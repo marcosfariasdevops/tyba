@@ -23,6 +23,15 @@ public val SkipSilencePref: Pref<Boolean> = boolPref(SKIP_SILENCE_SETTING, PrefS
 /** Evens out loudness between videos; off by default. */
 public val NormalizeVolumePref: Pref<Boolean> = boolPref(NORMALIZE_VOLUME_SETTING, PrefScope.SYNCED, false)
 
+/** Output volume multiplier (`1f..2f`, default `1f` = 100%). */
+public val VolumeBoostPref: Pref<Float> = Pref(VOLUME_BOOST_SETTING, PrefScope.SYNCED, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(1f, 2f) }
+
+/** Subtitle font size multiplier (`0.5f..2f`, default `1f`). */
+public val SubtitleScalePref: Pref<Float> = Pref(SUBTITLE_SCALE_SETTING, PrefScope.SYNCED, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(0.5f, 2f) }
+
+/** Subtitle background opacity (`0f..1f`, default `0.65f`). */
+public val SubtitleBackgroundAlphaPref: Pref<Float> = Pref(SUBTITLE_BG_ALPHA_SETTING, PrefScope.SYNCED, 0.65f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(0f, 1f) }
+
 /** Everything the player reads from settings, read once per load. */
 public data class PlaybackPrefs(
     val quality: Quality,
