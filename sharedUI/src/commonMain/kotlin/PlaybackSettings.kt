@@ -79,6 +79,8 @@ internal fun GesturesSection(library: Library, shown: SettingsSection?) = Sectio
             Gesture.DRAG_BRIGHTNESS -> Setting.gesturesBrightness
             Gesture.DRAG_VOLUME -> Setting.gesturesVolume
             Gesture.DOUBLE_TAP_SEEK -> Setting.gesturesDoubleTap
+            Gesture.HOLD_SPEED -> Setting.gesturesHoldSpeed
+            Gesture.PINCH_ZOOM -> Setting.gesturesPinchZoom
         }
         Box(Modifier.testTag("gesture-${gesture.name}")) {
             SwitchRow(setting, library, enabled = all.value)

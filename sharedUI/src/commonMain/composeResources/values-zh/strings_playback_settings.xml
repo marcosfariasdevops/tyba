@@ -46,6 +46,10 @@
     <string name="playback_audio_original">原声</string>
     <string name="gestures_double_tap">双击快进快退</string>
     <string name="gestures_double_tap_hint">双击视频左半或右半部分后退或前进 10 秒</string>
+    <string name="gestures_hold_speed">长按倍速播放</string>
+    <string name="gestures_hold_speed_hint">按住视频时以 2× 速度播放，松开后恢复</string>
+    <string name="gestures_pinch_zoom">双指缩放画面</string>
+    <string name="gestures_pinch_zoom_hint">在视频上双指捏合以切换“适应”和“填充”</string>
     <string name="playback_skip_silence">跳过静音</string>
     <string name="playback_skip_silence_hint">裁掉安静的片段。桌面版仅对无视频的音频生效。</string>
     <string name="playback_keep_awake">播放时保持唤醒</string>
