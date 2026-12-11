@@ -2,6 +2,21 @@
 
 Peer-to-peer sync between a user's own devices: pairing, what each device shares, battery behaviour, the device list and how history is attributed. No server, relay or account is involved.
 
+## Trust
+- Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
+- Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
+- Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
+- After pairing, every connection is mutual TLS 1.3 accepting only listed certificates.
+- Repos (with their pinned key), extensions and grants sync without the restore dialog, since a paired device is trusted. An extension row applies only if its signature verifies against its repo's pinned key and it passes the install rules: id and version are the signed manifest's, no move to another repo, not older than installed. Manual installs stay local.
+
+## Rows and conflicts
+- SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
+- Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
+- Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
+- Rows that only the author rule cannot settle (see review below) wait at timestamp -1, unsent.
+- User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
+- A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
+
 ## Pairing and reach
 - Devices discover each other with mDNS (`_tyba._tcp`) on the local network. For a VPN that does not forward mDNS, a paired device can carry a manual address (host or host:port; a MagicDNS name works). The default port is 47110; a busy port falls back to a free one.
 - Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match.
@@ -37,14 +52,15 @@ Any typed address can be tested too.
 
 ## Android
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
+- The service type is `connectedDevice`, not `dataSync`, which Android 15 limits to 6 hours a day.
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
-- Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one.
+- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
-- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, and on Android relays only on an unmetered network while sync runs.
+- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android relays only on an unmetered network while sync runs.
 
 ## Handoff and live state
 - A change is sent within a second while two devices are connected. Now-playing travels as a live message.

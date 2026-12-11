@@ -12,10 +12,26 @@ What Tyba runs on, how each build is made, and how the interface differs between
 | macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.tar.gz` with `Tyba.app` | libmpv from Homebrew (`brew install mpv`) | No |
 
 - Every package comes from the `v*` tag pipeline (`.github/workflows/release.yml`) and is attached to the GitHub release; nothing is built by hand.
-- The Android APK and the Flatpak are built by their own jobs. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash.
+- The Android APK and the Flatpak are built by their own jobs. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash; the `.msi` is built by `scripts/package/msi.sh`, and the macOS `Tyba.app` loads Homebrew's mpv.
 - The desktop app runs on JDK 25 (the Temurin build named by `jdkBuild` in `desktopApp/build.gradle.kts`); building from source needs JDK 25 and the Android SDK ([README](../README.md)).
 - Updates: Android through Obtainium or the GitHub release; Linux, Windows and macOS by installing the new package. There is no in-app update, no Flathub or F-Droid listing yet, and the extensions index is checked daily ([PRD](PRD.md)).
 - Not supported: iOS and Android TV.
+
+## Stack
+
+- UI: one Compose Multiplatform UI (Android and JVM desktop) in Material 3, adaptive. Libraries are chosen in `gradle/libs.versions.toml`: Room, Coil, JetBrains navigation, DataStore, WorkManager (Android downloads), Ktor (HTTP, and the point where the extension host allowlist is enforced), quickjs-kt (extensions), Media3 on Android.
+- Desktop player: libmpv through mpv_kmp, using the render API in software mode into a Compose canvas. Separate audio and video streams from an extension are joined as one `edl://` URL, because `audio-files` starts about 7 s out of sync.
+- JDK: Temurin 25 everywhere (toolchains, CI images, Flatpak job, portable runtimes). Every launcher passes `-XX:+UseCompactObjectHeaders`. The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains an AOT cache in the first session of at least 20 s and uses it afterwards; it cannot use the one-step `-XX:AOTCacheOutput` because `jpackage` strips `bin/java`.
+- Android: minimum API 29, so every device-sync socket can enforce TLS 1.3 (`TLSv1.3` only, see `sharedLogic/src/commonMain/kotlin/sync/Identity.kt`).
+- Theme: materialkolor builds a Material 3 scheme from the Linux accent, read from the portal's `org.freedesktop.appearance` through `gdbus`, so no new permission is needed.
+
+## Linux sandbox
+
+The Flatpak runs on `org.gnome.Platform` with these permissions: network, PulseAudio, DRI, X11 with shared IPC (AWT draws only through X11, so the app runs on XWayland), `xdg-pictures/tyba` for screenshots and `xdg-videos/tyba` for downloads, read-only `xdg-config/kwinrc`, and notification and tray bus names. There is no `--filesystem=home`.
+
+- FFmpeg and its CLI come from the runtime and remux downloads with stream copy.
+- yt-dlp stays out, because it needs `--talk-name=org.freedesktop.Flatpak`, which escapes the sandbox.
+- mpv, libplacebo and libass are built as Flatpak modules.
 
 ## Interface
 

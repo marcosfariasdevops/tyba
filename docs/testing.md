@@ -12,6 +12,22 @@ All CI (builds, tests, spotless, detekt, Android lint, coverage) runs on GitHub 
 
 CI is the only gate: it runs the full gate (`.github/workflows/ci.yml`: the commit lint, gitleaks, `scripts/check/docs.sh`, then `./gradlew --continue spotlessCheck`, `./gradlew --continue detektChecks` and `./gradlew --continue check coverageRatchet`) on every pull request, drafts included, and on every push to `dev` and `master`, with the same checks for every module ([ADR 0015](adr/0015-zero-findings-gate.md)). `static`, `tests` and `lint` run side by side ([ADR 0016](adr/0016-ci-pipeline.md)) and the required `check` job passes when they all did. A change that lifts a module's coverage raises its floor in `config/coverage/floors.properties`. A branch need not be up to date with `dev` to merge (#464): merge `dev` in only on a conflict, since the push run on `dev` tests the combined tree. The `checks` job also runs `scripts/check/test-commits.sh` (a `test(...)` commit may change only tests) and `scripts/check/agents.sh` (skills, their symlinks and the Claude deny list agree with `.agents/skills` and `.antigravityignore`). On a pull request the Gradle steps cover only the modules it touches, the modules that depend on them and `:testing` (Konsist), and are skipped for a change Gradle does not read; a change to a root build file, `gradle/`, `build-logic/` or `config/` runs every module, and so does a push to `dev` or `master` ([ADR 0017](adr/0017-github-forge.md)). `scripts/ci/affected.sh` holds the mapping and `scripts/ci/affected-test.sh` its cases ([ADR 0016](adr/0016-ci-pipeline.md)). A module build file that reads another module's files without a project dependency needs a rule there. The nightly workflow (`.github/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page (`gh workflow run nightly.yml`). A push to `dev` or `master` also submits the Gradle dependency graph for Dependabot alerts (the `dependency-submission` job, outside the gate); GitHub's automatic dependency submission is off, since it ran on every branch. The hooks run only the checks that take seconds, so don't run the gate or a whole module's tests locally.
 
+## Layers
+| Layer | Tool | Catches |
+|---|---|---|
+| Compiler | Kotlin, `allWarningsAsErrors` | Deprecated APIs, dead conditions |
+| Formatting | ktlint through Spotless, every standard rule, whole tree | Style drift |
+| Static analysis | detekt with type resolution and the Compose rules; Android Lint, warnings as errors (`config/lint/lint.xml`) | Bugs; API levels against minSdk 29, manifest and resource errors |
+| Architecture | Konsist (`:testing`) | Module layering, `sharedLogic` free of Compose, source directories without the package prefix, fakes only in `testing`, no mocking library, no function that only forwards to a public `Pref` |
+| Unit, flows, properties | kotlin.test, Turbine, kotest-property, fakes in `testing` | Logic, emissions, edge cases |
+| UI | Compose `runComposeUiTest` | Screen behaviour, headless |
+| Visual | Roborazzi goldens, 1% pixel tolerance | Layout regressions across the adaptive breakpoints |
+| Coverage | Kover, a floor per module that only goes up (target 85%) | Code no test runs |
+| Test strength | PIT on `sharedLogic`, nightly | Code the tests run but do not check |
+| Fuzzing | Jazzer: seeds in `check`, long runs nightly | Crashes on untrusted input |
+
+detekt's `style`, `naming` and `complexity` sets and the Compose naming and API-convention rules are off, each with a `# why:` in `config/detekt/detekt.yml`: formatting belongs to ktlint and complexity is judged in review. A broad catch is either specific or a boundary (UI action runner, extension call, network or IO edge, crash handler) that never swallows `CancellationException`. The Compose rules on are those about correctness: stale lambdas in effects, boxing state, mutable parameters, `Modifier.composed`, misplaced modifiers, reused slots. The four lint rules that compare the catalog with online releases are `AndroidGradlePluginVersion`, `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi`: dependency and SDK updates are changes of their own. A tool upgrade that brings findings fixes them in the same pull request, and a module's maturity never lightens its gate.
+
 ## Static checks
 | Check | Run | Fix |
 |---|---|---|

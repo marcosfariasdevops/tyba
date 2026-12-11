@@ -21,6 +21,10 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - A subscription carries `uploadGapMillis`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel.
 - A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
 
+## In code
+- `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
+- Adding a table is one entry plus its `Tables.kt` row; `BackupTablesTest.everyTableHasACase` asks for its round trip in merge and replace.
+
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:

@@ -1,6 +1,6 @@
 # Architecture
 
-Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-no-di.md) and [ADR 0002](docs/adr/0002-module-layout-and-no-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
+Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-no-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
 
 ## Modules
 
@@ -15,7 +15,16 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
-Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)).
+Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
+
+## Conventions
+
+- `desktopApp` is a plain `kotlin("jvm")` module with `src/main` and `src/test`.
+- Packages: `io.gitlab.marcosfariasdev.tyba.sharedlogic`, `...sharedui` (resources in `...sharedui.resources`), `io.gitlab.marcosfariasdev.tyba` for `androidApp` and `...tyba.desktop` for `desktopApp`. A source file's directory is its package relative to the module's base package (`sharedLogic/src/commonMain/kotlin/library/Database.kt`), never the full `io/gitlab/...` chain.
+- The shared modules target `jvm()` and Android only. `commonMain` may use JDK APIs Android also ships, `java.io.File` included.
+- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm` and `tyba.android.application`. A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
+- No DI container. The entry points (`MainActivity`, `Main.kt`) build the graph once. `App`, the screens and the platform interfaces take what they need as parameters or, for the whole tree, through a `CompositionLocal` (`LocalPlayerUi`, `LocalDesktop`). Tests build the same graph with `testLibrary(...)` and `AppFixture` from `testing`.
+- Gradle task paths are `:sharedLogic:jvmTest` and `:sharedUI:jvmTest`. Nothing persisted depends on package names: sync messages carry explicit `@SerialName`s.
 
 ## How data moves
 
@@ -23,7 +32,7 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 2. `Library` calls extensions (and RSS feeds directly) to refresh subscriptions, search and resolve streams, and keeps the results in the database.
 3. The UI observes `Library`'s flows; the platform shells pass `Library` down to it, with no DI framework ([ADR 0002](docs/adr/0002-module-layout-and-no-di.md)).
 4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress back to `Library`.
-5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md), [ADR 0007](docs/adr/0007-device-sync.md)).
+5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md)).
 
 ## Module dependencies
 

@@ -38,13 +38,16 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 
 - Regular comments: an extension implements `comments(id, cursor, order?, source?)` returning `Page<Comment>` (API 1.18.0, no capability). A null cursor is the first page; a `Comment.repliesCursor` passed as cursor returns that comment's replies. `Comment` is `{id, text, author?, publishedAtMillis?, likes?, replies?, repliesCursor?, pinned, byCreator, hearted}`. Read-only. Pages load as the list nears its end, replies when expanded.
 - The order is one global synced setting, `player.commentOrder`: Most liked, Most recent, Hearted by creator. The host maps it to a source order (`newest` for Most recent, else `top`), passed only when `Manifest.commentSorts` (API 1.21.0, overridable per `SourceSpec`) lists it, else the first listed; a source with none gets nothing. The host sorts the loaded comments itself (stable, missing values last, pinned first); Hearted by creator filters the pages loaded so far.
+- Regular comments sit below the video page's actions and load on demand. The host sorts; the source's own order is only a hint.
 - Time-synced comments (capability `timed-comments`, API 1.14.0): `timedComments(id, fromSeconds)` returns the comments in `[fromSeconds, untilSeconds)`; the host asks for the next window near `untilSeconds` and after a seek. The app draws them on both platforms, not as subtitles.
-- The Comments control has three modes: Off, Side panel (a list that follows playback) and Over the video (scrolling, top and bottom comments). `player.comments`, per device, default Side panel.
+- The Comments control has three modes: Off, Side panel (a list that follows playback) and Over the video (scrolling, top and bottom comments). `player.comments`, per device, default Side panel. Timed comments and live chat share these modes.
+- Out of scope: posting, liking, translating, keyword filtering, chat login, deletions, subs, raids and third-party emotes. Emote and badge images load like thumbnails and are not gated by `domains`. Tests replay chat output and frames recorded through the harness, with no live socket.
 
 ## Live chat
 
 - Read-only chat (Twitch, Kick, Bilibili Live) for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`, `minApi` 1.9.0).
 - The URL must be `wss` and its host must pass the `http` allowlist. Frames are batched (up to 100 or 250 ms); `reply` frames are sent back. `ChatEndpoint.binary` passes frames base64-encoded both ways.
+- An extension that needs a socket host other than its own lists it in `domains`, which the user approves on update.
 - Reconnect backoff 1, 2, 5, 10, 30 s, calling `chat` again each time; gives up after 8 failures in a row and stops when the player leaves the item. `{ unavailable }` shows its reason and opens no socket.
 
 ## Subtitles
