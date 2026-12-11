@@ -164,3 +164,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0158](0158-extension-webview.md) | Sandboxed multiplatform WebView for extensions | Accepted |
 | [0159](0159-floating-player-hud-and-fullscreen-drawer.md) | Floating player HUD capsule and fullscreen/theater side drawer | Superseded |
 | [0160](0160-material3-expressive-player-controls.md) | Adaptive Material Design 3 Expressive player controls | Accepted |
+| [0161](0161-pokuar-media-graph-amendments.md) | Amend 0072 for pokuar: CC0 seed sources, provenance, lookup, sign-in and private tracker | Accepted |
