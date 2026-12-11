@@ -1,7 +1,7 @@
 name: nightly
 
 # why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0015).
-# A scheduled workflow runs from the default branch's copy of this file, and dev is the default branch (#631), where the work lands. The jobs run side by
+# A scheduled workflow runs from the default branch's copy of this file, and dev must stay the default branch (#631), where the work lands. The jobs run side by
 # side on GitHub's runners (ADR 0017): fuzzing every night, since a longer run reaches more inputs; the release builds and PIT only when dev
 # changed the modules they cover since they last passed (by hand: always), since the same code gives the same result (ADR 0016).
 on:

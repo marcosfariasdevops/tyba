@@ -1,6 +1,6 @@
 ---
 name: project-cleanup
-description: Clean up a repository after its work has landed - delete local and remote branches whose pull request merged (squash included) and the worktrees they sit in, fast-forward local dev/master, close open issues a merged pull request closes (GitHub does not when the merge goes into dev), and flag pull requests already in their base and stale branches, pull requests and issues. GitHub and Forgejo/Gitea. Use when the user asks to clean up, tidy or prune a repo, its branches, worktrees, issues or pull requests ("close what is done", "delete merged branches", "which issues can be closed", "project cleanup", "housekeeping").
+description: Clean up a repository after its work has landed - delete local and remote branches whose pull request merged (squash included) and the worktrees they sit in, fast-forward local dev/master, close open issues a merged pull request closes (GitHub does so only for a merge into the default branch, so check which one that is), and flag pull requests already in their base and stale branches, pull requests and issues. GitHub and Forgejo/Gitea. Use when the user asks to clean up, tidy or prune a repo, its branches, worktrees, issues or pull requests ("close what is done", "delete merged branches", "which issues can be closed", "project cleanup", "housekeeping").
 ---
 
 # project-cleanup
