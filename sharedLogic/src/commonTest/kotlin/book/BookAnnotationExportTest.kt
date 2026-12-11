@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -38,6 +39,27 @@ class BookAnnotationExportTest {
         assertTrue(content.contains("> First line\n> Second line"))
         assertTrue(content.contains("\\[this\\]"))
         assertTrue(content.contains("35%"))
+    }
+
+    @Test fun exportUsesTheChaptersAndOffsetsOfTheOpenDocument() {
+        val document = BookDocument(
+            "Book",
+            chapters = listOf(
+                BookChapter("one", "First", listOf(Block.Paragraph(listOf(Run("abcd"))))),
+                BookChapter("two", "Second", listOf(Block.Paragraph(listOf(Run("efgh"))))),
+            ),
+        )
+        val highlights = listOf(
+            BookHighlight("one", "books", "item", 0, 1, "a", BookHighlightColor.BLUE, note = "Remember"),
+            BookHighlight("two", "books", "item", document.chapterStart(1), document.chapterStart(1) + 1, "e", BookHighlightColor.PINK),
+        )
+        assertEquals(
+            listOf(
+                BookAnnotationExportEntry("Book", "First", "a", "Remember", BookHighlightColor.BLUE, 0),
+                BookAnnotationExportEntry("Book", "Second", "e", null, BookHighlightColor.PINK, 50),
+            ),
+            document.annotationExportEntries("Book", highlights),
+        )
     }
 
     @Test fun emptyJsonIsAValidArray() {

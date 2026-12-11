@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,6 +19,12 @@ class BookMarginNotesTest {
         assertEquals(original.copy(note = "First idea"), lib.bookHighlightsOf(item).first().single())
         lib.setBookHighlightNote(id, " ")
         assertEquals(original, lib.bookHighlightsOf(item).first().single())
+    }
+
+    @Test fun highlightFromAnOlderBackupDecodesWithoutANote() {
+        val legacy = """{"id":"legacy","source":"books","itemId":"a","startOffset":5,"endOffset":9,"quote":"text","color":"BLUE"}"""
+        val highlight = Json.decodeFromString<BookHighlight>(legacy)
+        assertEquals(BookHighlight("legacy", "books", "a", 5, 9, "text", BookHighlightColor.BLUE), highlight)
     }
 
     @Test fun backupRoundTripPreservesNotesAndUnannotatedHighlights() = runTest {
