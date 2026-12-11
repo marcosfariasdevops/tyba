@@ -841,7 +841,10 @@ private fun BookScrollMode(
             val block = i - starts[chapter]
             // why: a chapter break is a larger gap before the chapter's first block
             val gap = if (block == 0 && chapter > 0) style.paragraphGap * CHAPTER_BREAK_GAPS else 0.dp
-            BookBlock(book, doc.chapters[chapter].blocks[block], style, onLink, Modifier.padding(top = gap))
+            BookBlock(
+                book, doc.chapters[chapter].blocks[block], style, onLink, Modifier.padding(top = gap),
+                blockStart = doc.offsetOf(BookPosition(chapter, block)),
+            )
         }
         item(key = -1L) { endPage(Modifier.fillMaxWidth().heightIn(min = BookEndMinHeight)) }
     }
