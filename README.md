@@ -26,6 +26,15 @@
 
 Prebuilt packages for every supported platform are published on [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases).
 
+| Platform | Needs | Architectures | UI |
+|---|---|---|---|
+| Android | 10 or later | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| Linux | Flatpak | x64 | Material 3 |
+| Windows | 10 or later | x64 | Material 3 |
+| macOS | 11 or later | Apple silicon, Intel | Material 3 |
+
+Builds, signing and how the interface differs between platforms: [Platforms](docs/platforms.md).
+
 ### Android 10+
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcosfariasdevops/tyba">
@@ -115,6 +124,7 @@ The technical documentation is in English:
 - [PRD](docs/PRD.md): what the app does and what it leaves out.
 - [ADRs](docs/adr/README.md): each architectural decision and why it was made.
 - [Architecture](ARCHITECTURE.md): the modules and how data moves between them.
+- [Platforms](docs/platforms.md): builds, requirements and how the interface differs between platforms.
 - [State](STATE.md): what is missing and the known limits.
 - [Glossary](GLOSSARY.md): the terms used across the code and docs.
 - [AGENTS.md](AGENTS.md): how to work on the repository (branches, checks, releases).

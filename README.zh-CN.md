@@ -28,6 +28,15 @@
 
 所有支持平台的预构建安装包均发布在 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases)。
 
+| 平台 | 要求 | 架构 | 界面 |
+|---|---|---|---|
+| Android | 10 或更高 | arm64-v8a、armeabi-v7a、x86_64、x86 | Material 3 |
+| Linux | Flatpak | x64 | Material 3 |
+| Windows | 10 或更高 | x64 | Material 3 |
+| macOS | 11 或更高 | Apple 芯片、Intel | Material 3 |
+
+构建、签名以及各平台界面的差异：[平台](docs/platforms.md)。
+
 ### Android 10+
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcosfariasdevops/tyba">
@@ -125,6 +134,7 @@ sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 
 - [PRD](docs/PRD.md)：应用的功能与不包含的内容。
 - [ADR](docs/adr/README.md)：每项架构决策及其理由。
 - [架构](ARCHITECTURE.md)：各模块以及数据在模块间的流动。
+- [平台](docs/platforms.md)：构建、系统要求以及各平台界面的差异。
 - [状态](STATE.md)：尚未完成的功能和已知限制。
 - [术语表](GLOSSARY.md)：代码和文档中使用的术语。
 - [AGENTS.md](AGENTS.md)：如何参与本仓库的开发（分支、检查、发布）。
