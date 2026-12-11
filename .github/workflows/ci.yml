@@ -41,6 +41,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: sh scripts/check/commits.sh "origin/$BASE_REF..HEAD"
+      # why: a test(...) commit is the red step of TDD; the code that makes it pass belongs in a later commit
+      - name: test commits
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/test-commits.sh "origin/$BASE_REF..HEAD"
       # why: the gitleaks binary runs with the job's rights, so the download must be the exact file that was reviewed
       - name: gitleaks
         env:

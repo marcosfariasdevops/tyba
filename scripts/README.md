@@ -4,9 +4,9 @@ Shell for what Gradle does not do: git, GitHub, the CI jobs and packaging outsid
 
 | Folder | What | Scripts |
 | --- | --- | --- |
-| `scripts/check` | Checks CI runs besides Gradle | `commits.sh` and `commit-header.sh` (Conventional Commits), `docs.sh` (links and paths in the docs), `adr-index.sh` (prints `docs/adr/README.md`), `agents.sh` (skills, symlinks and `.claude/settings.json` agree with `.agents/skills` and `.antigravityignore`; `--write` regenerates the deny list) |
+| `scripts/check` | Checks CI runs besides Gradle | `commits.sh` and `commit-header.sh` (Conventional Commits), `docs.sh` (links and paths in the docs), `adr-index.sh` (prints `docs/adr/README.md`), `test-commits.sh` (a `test(...)` commit changes only tests), `agents.sh` (skills, symlinks and `.claude/settings.json` agree with `.agents/skills` and `.antigravityignore`; `--write` regenerates the deny list) |
 | `scripts/ci` | The CI jobs | `jdk.sh` (fetches the exact Temurin build), `android-sdk.sh` (installs the pinned SDK in a job), `affected.sh` (the Gradle tasks a change needs) and `affected-test.sh` (its cases), `nightly.sh` (what the nightly runs) and `nightly-test.sh` (its cases) |
 | `scripts/package` | Packages built outside Gradle | `flatpak.sh`, `portable.sh` (Windows and macOS, with `msi.sh` and `windows-jvm-args.sh`), `metainfo.sh` (Flatpak release list) |
 | `scripts/release` | Versions, tags and the GitHub release | `tag.sh` (tags the next release), `version.sh`, `changelog.sh`, `github.sh` (uploads to the GitHub release) |
-| `scripts/dev` | A dev machine | `setup.sh` (checks `gh`, enables the hooks, installs `tyba-gradle`), `tyba-gradle` (local Gradle, one run at a time), `flags.sh` (bundles the country flags) |
+| `scripts/dev` | A dev machine | `setup.sh` (checks `gh`, enables the hooks, installs `tyba-gradle`), `tyba-gradle` (local Gradle, one run at a time), `flags.sh` (bundles the country flags), `tdd-worktree.sh` (a worktree without the implementation or without the tests, for TDD) |
 | `scripts/hooks` | Git hooks (`core.hooksPath`) | `commit-msg`, `pre-commit` |
