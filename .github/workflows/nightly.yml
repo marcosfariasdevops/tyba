@@ -118,6 +118,7 @@ jobs:
   # and not a release (ADR 0163). Its own state, so the x64 job passing does not mark this one. By hand it also keeps the bundle, to try it
   # on a real aarch64 machine before a release.
   flatpak-arm64:
+    # why: it is a release build too, so the same word in the jobs input switches it on
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
@@ -129,6 +130,7 @@ jobs:
       ANDROID_HOME: /opt/android-sdk
       FLATPAK_BUILDER: flatpak-builder
     steps:
+      # why: the same packages as the flatpak job of release.yml; keep the two lists in step
       - name: tools
         run: |
           dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh >/dev/null
