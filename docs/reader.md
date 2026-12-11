@@ -117,7 +117,7 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 - The file is checked (DRM, fixed layout, parse), then copied into the app's data folder under the SHA-256 of its bytes; the app keeps no reference to the original path. The hash is the work id and the entry id; the work joins the library as a tracked work (Planned) with the book's title and no cover row (the cover is read from the copy).
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
-- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, text selection, highlights, notes, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
+- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, text selection, highlights, reader-authored annotations, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions

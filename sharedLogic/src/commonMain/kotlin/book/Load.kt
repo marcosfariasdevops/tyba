@@ -87,8 +87,12 @@ internal fun webTarget(baseUrl: String?, raw: String): String? {
 
 /** A one-chapter book from an HTML fragment; images not found by [local] are fetched from their URL with [headers]. */
 internal fun htmlBook(html: String, baseUrl: String?, headers: Map<String, String>, title: String?, itemId: String, local: (String) -> BookImage? = { null }): OpenedBook {
-    val blocks = htmlBlocks(html) { raw -> raw.trim().takeIf { it.startsWith("#") } ?: webTarget(baseUrl, raw) }
-    val chapter = BookChapter(itemId, blocks.title, blocks.blocks, blocks.anchors, blocks.notes, blocks.noteLinks)
+    val blocks = htmlBlocks(
+        html,
+        resolveLink = { raw -> raw.trim().takeIf { it.startsWith('#') } ?: webTarget(baseUrl, raw) },
+        resolveImage = { raw -> raw.takeUnless { it.trimStart().startsWith('#') }?.let { webTarget(baseUrl, it) } },
+    )
+    val chapter = BookChapter(itemId, blocks.title, blocks.blocks, blocks.anchors, blocks.anchorEnds, blocks.noteAnchors)
     return OpenedBook(BookDocument(title ?: blocks.title ?: itemId, chapters = listOf(chapter)), { src -> local(src) ?: BookImage.Url(src, headers) }, {})
 }
 

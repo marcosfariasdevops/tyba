@@ -5,9 +5,11 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.TextNode
 
 /** [resolve] maps an href or src as written to the stored target, or null to drop the link or image. */
-public fun htmlBlocks(html: String, resolve: (String) -> String? = { it }): ChapterBlocks {
+public fun htmlBlocks(html: String, resolve: (String) -> String? = { it }): ChapterBlocks = htmlBlocks(html, resolve, resolve)
+
+internal fun htmlBlocks(html: String, resolveLink: (String) -> String?, resolveImage: (String) -> String?): ChapterBlocks {
     val doc = Ksoup.parse(html)
-    val converter = HtmlConverter(resolve)
+    val converter = HtmlConverter(resolveLink, resolveImage)
     converter.walk(doc.body(), Ctx())
     return converter.finish(doc.title())
 }
@@ -52,12 +54,14 @@ private class ListMark(val marker: String, val depth: Int) {
     var used = false
 }
 
+private data class InlineLink(val target: String, val noteReference: Boolean)
+
 /** Collapses whitespace as it receives text, and merges neighbouring runs that look the same. */
 private class Inline {
     val runs = ArrayList<Run>()
     private var space = true
 
-    fun text(raw: String, marks: Set<TextMark>, link: String?) {
+    fun text(raw: String, marks: Set<TextMark>, link: InlineLink?) {
         val sb = StringBuilder()
         for (c in raw) {
             if (c.isHtmlSpace()) {
@@ -71,7 +75,7 @@ private class Inline {
         add(sb.toString(), marks, link)
     }
 
-    fun lineBreak(marks: Set<TextMark>, link: String?) {
+    fun lineBreak(marks: Set<TextMark>, link: InlineLink?) {
         trimEnd()
         add("\n", marks, link)
         space = true
@@ -99,13 +103,13 @@ private class Inline {
         }
     }
 
-    private fun add(s: String, marks: Set<TextMark>, link: String?) {
+    private fun add(s: String, marks: Set<TextMark>, link: InlineLink?) {
         if (s.isEmpty()) return
         val last = runs.lastOrNull()
-        if (last != null && last.marks == marks && last.link == link) {
+        if (last != null && last.marks == marks && last.link == link?.target && last.noteReference == (link?.noteReference == true)) {
             runs[runs.lastIndex] = last.copy(text = last.text + s)
         } else {
-            runs += Run(s, marks, link)
+            runs += Run(s, marks, link?.target, link?.noteReference == true)
         }
     }
 }
@@ -115,17 +119,20 @@ private class Scope(val ctx: Ctx, val make: (List<Run>) -> Block, val collect: (
     val buf = Inline()
 }
 
-private class HtmlConverter(private val resolve: (String) -> String?) {
+private class HtmlConverter(
+    private val resolveLink: (String) -> String?,
+    private val resolveImage: (String) -> String?,
+) {
     private val blocks = ArrayList<Block>()
     private val anchors = LinkedHashMap<String, Int>()
     private val pending = ArrayList<String>()
-    private val notes = LinkedHashMap<String, String>()
-    private val noteLinks = LinkedHashSet<String>()
+    private val anchorEnds = LinkedHashMap<String, Int>()
+    private val noteAnchors = LinkedHashSet<String>()
 
     fun finish(docTitle: String): ChapterBlocks {
         if (blocks.isNotEmpty()) pending.forEach { anchors[it] = blocks.lastIndex }
         val heading = blocks.firstNotNullOfOrNull { (it as? Block.Heading)?.text?.takeIf { t -> t.isNotBlank() } }
-        return ChapterBlocks(blocks, anchors, heading ?: docTitle.takeIf { it.isNotBlank() }, notes, noteLinks)
+        return ChapterBlocks(blocks, anchors, heading ?: docTitle.takeIf { it.isNotBlank() }, anchorEnds, noteAnchors)
     }
 
     private fun emit(b: Block) {
@@ -158,7 +165,7 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
         if (collect != null) collect(runs) else emit(scope.make(runs))
     }
 
-    private fun walkChildren(parent: Element, scope: Scope, marks: Set<TextMark>, link: String?) {
+    private fun walkChildren(parent: Element, scope: Scope, marks: Set<TextMark>, link: InlineLink?) {
         for (node in parent.childNodes()) {
             if (node is TextNode) {
                 scope.buf.text(node.getWholeText(), marks, link)
@@ -168,19 +175,20 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
         }
     }
 
-    private fun handle(el: Element, scope: Scope, marks: Set<TextMark>, link: String?) {
+    private fun handle(el: Element, scope: Scope, marks: Set<TextMark>, link: InlineLink?) {
         if (isDropped(el)) return
         val blockElement = isBlock(el)
         if (blockElement) flush(scope)
-        registerIds(el)
-        if (blockElement) {
-            block(el, scope.ctx.copy(centered = scope.ctx.centered || isCentered(el)))
-        } else {
-            inline(el, scope, marks, link)
+        withAnchor(el) {
+            if (blockElement) {
+                block(el, scope.ctx.copy(centered = scope.ctx.centered || isCentered(el)))
+            } else {
+                inline(el, scope, marks, link)
+            }
         }
     }
 
-    private fun inline(el: Element, scope: Scope, marks: Set<TextMark>, link: String?) {
+    private fun inline(el: Element, scope: Scope, marks: Set<TextMark>, link: InlineLink?) {
         val tag = el.normalName()
         when {
             tag == "br" -> scope.buf.lineBreak(marks, link)
@@ -188,10 +196,10 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
             tag == "math" -> scope.buf.text(el.text(), marks, link)
 
             else -> {
-                val href = if (tag == "a" && el.hasAttr("href")) resolve(el.attr("href")) else null
-                if (href != null && el.isNoteReference()) noteLinks += href
+                val href = if (tag == "a" && el.hasAttr("href")) resolveLink(el.attr("href")) else null
+                val nextLink = href?.let { InlineLink(it, el.isNoteReference()) } ?: link
                 val inner = marks + listOfNotNull(MARKS[tag])
-                walkChildren(el, scope, inner, href ?: link)
+                walkChildren(el, scope, inner, nextLink)
             }
         }
     }
@@ -233,8 +241,9 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
         for (child in el.children()) {
             if (isDropped(child)) continue
             if (child.normalName() == "li") {
-                registerIds(child)
-                listItem(child, if (ordered) "${n++}." else "•", inner.copy(centered = ctx.centered || isCentered(child)))
+                withAnchor(child) {
+                    listItem(child, if (ordered) "${n++}." else "•", inner.copy(centered = ctx.centered || isCentered(child)))
+                }
             } else {
                 handle(child, Scope(inner, paragraphMaker(inner)), inner.marks, null)
             }
@@ -253,7 +262,7 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
 
     private fun image(el: Element) {
         val raw = listOf("src", "href", "xlink:href").firstNotNullOfOrNull { el.attr(it).takeIf { v -> v.isNotBlank() } } ?: return
-        val src = resolve(raw) ?: return
+        val src = resolveImage(raw) ?: return
         emit(Block.Image(src, el.attr("alt").takeIf { it.isNotBlank() }, plainInt(el.attr("width")), plainInt(el.attr("height"))))
     }
 
@@ -262,11 +271,12 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
     private fun table(el: Element, ctx: Ctx) {
         for (child in el.children()) {
             if (isDropped(child)) continue
-            registerIds(child)
-            when (child.normalName()) {
-                "tr" -> row(child, ctx)
-                "thead", "tbody", "tfoot" -> table(child, ctx)
-                else -> block(child, ctx)
+            withAnchor(child) {
+                when (child.normalName()) {
+                    "tr" -> row(child, ctx)
+                    "thead", "tbody", "tfoot" -> table(child, ctx)
+                    else -> block(child, ctx)
+                }
             }
         }
     }
@@ -292,17 +302,27 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
         val out = ArrayList<Run>()
         for (r in runs) {
             val last = out.lastOrNull()
-            if (last != null && last.marks == r.marks && last.link == r.link) out[out.lastIndex] = last.copy(text = last.text + r.text) else out += r
+            if (last != null && last.marks == r.marks && last.link == r.link && last.noteReference == r.noteReference) out[out.lastIndex] = last.copy(text = last.text + r.text) else out += r
         }
         return out
     }
 
-    private fun registerIds(el: Element) {
-        el.attr("id").takeIf { it.isNotEmpty() }?.let { id ->
+    private fun registerIds(el: Element): String? {
+        val id = el.attr("id").takeIf { it.isNotEmpty() }
+        if (id != null) {
             pending += id
-            if (el.isNote()) el.text().takeIf { it.isNotBlank() }?.let { notes[id] = it }
+            anchorEnds.remove(id)
+            if (el.isNote()) noteAnchors += id else noteAnchors -= id
         }
         if (el.normalName() == "a") el.attr("name").takeIf { it.isNotEmpty() }?.let { pending += it }
+        return id
+    }
+
+    private inline fun withAnchor(el: Element, render: () -> Unit) {
+        val id = registerIds(el)
+        val start = blocks.size
+        render()
+        if (id != null && blocks.size - start > 1) anchorEnds[id] = blocks.size
     }
 
     private fun isBlock(el: Element): Boolean {
@@ -319,8 +339,7 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
     private fun isCentered(el: Element): Boolean = el.normalName() == "center" || el.attr("style").lowercase().filterNot { it.isWhitespace() }.contains("text-align:center")
 }
 
-private fun Element.isNote(): Boolean =
-    attr("epub:type").split(' ').any { it == "footnote" || it == "endnote" } ||
-        attr("role") in setOf("doc-footnote", "doc-endnote")
+private fun Element.isNote(): Boolean = attr("epub:type").split(' ').any { it == "footnote" || it == "endnote" } ||
+    attr("role") in setOf("doc-footnote", "doc-endnote")
 
 private fun Element.isNoteReference(): Boolean = "noteref" in attr("epub:type").split(' ') || attr("role") == "doc-noteref"

@@ -31,8 +31,8 @@ private fun readEpubChapter(pkg: EpubPackage, href: String, tocTitle: String?): 
         tocTitle ?: parsed?.title,
         parsed?.blocks.orEmpty(),
         parsed?.anchors.orEmpty(),
-        parsed?.notes.orEmpty(),
-        parsed?.noteLinks.orEmpty(),
+        parsed?.anchorEnds.orEmpty(),
+        parsed?.noteAnchors.orEmpty(),
     )
 }
 

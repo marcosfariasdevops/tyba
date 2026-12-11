@@ -3,7 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 public enum class TextMark { BOLD, ITALIC, UNDERLINE, STRIKE, CODE, SUPERSCRIPT, SUBSCRIPT, SMALL }
 
 /** A stretch of text with the same marks; [link] is a resolved target (an http(s) URL, or "<chapterHref>#<id>" inside the book). */
-public data class Run(val text: String, val marks: Set<TextMark> = emptySet(), val link: String? = null)
+public data class Run(
+    val text: String,
+    val marks: Set<TextMark> = emptySet(),
+    val link: String? = null,
+    val noteReference: Boolean = false,
+)
 
 public sealed interface Block {
     /** Characters this block counts in a text offset (docs/reader.md): its text length; 1 for an image or a rule. */
@@ -53,8 +58,8 @@ public data class BookChapter(
     val title: String?,
     val blocks: List<Block>,
     val anchors: Map<String, Int> = emptyMap(),
-    val notes: Map<String, String> = emptyMap(),
-    val noteLinks: Set<String> = emptySet(),
+    val anchorEnds: Map<String, Int> = emptyMap(),
+    val noteAnchors: Set<String> = emptySet(),
 ) {
     /** Offset of each block's first character, plus the chapter length last (cached, see Offsets.kt). */
     internal val blockStarts: IntArray by lazy { cumulative(blocks.map { it.length + 1 }) }
@@ -83,6 +88,6 @@ public data class ChapterBlocks(
     val blocks: List<Block>,
     val anchors: Map<String, Int>,
     val title: String?,
-    val notes: Map<String, String> = emptyMap(),
-    val noteLinks: Set<String> = emptySet(),
+    val anchorEnds: Map<String, Int> = emptyMap(),
+    val noteAnchors: Set<String> = emptySet(),
 )
