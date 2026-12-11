@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 
 public const val BOOK_TEXT_SIZE_MIN: Int = 12
 public const val BOOK_TEXT_SIZE_MAX: Int = 36
@@ -48,6 +49,11 @@ public fun decodeBookTextSize(raw: String): Int? = when (raw) {
 public val BookFlowPref: Pref<BookFlow> = enumPref("reader.book.flow", PrefScope.SYNCED, BookFlow.PAGED)
 public val BookPagesPerScreenPref: Pref<PagesPerScreen> = enumPref("reader.book.pagesPerScreen", PrefScope.SYNCED, PagesPerScreen.AUTO)
 public val BookFontPref: Pref<BookFont> = enumPref("reader.book.font", PrefScope.SYNCED, BookFont.SERIF)
+/** An imported font ([customFontRef]); empty means [BookFontPref] decides. A device without the file shows Serif and says so. */
+public val BookCustomFontPref: Pref<String> = stringPref("reader.book.customFont", PrefScope.SYNCED)
+
+/** Automatic hyphenation of justified text; has no effect on a platform that cannot hyphenate (docs/reader.md). */
+public val BookHyphenationPref: Pref<Boolean> = boolPref("reader.book.hyphenation", PrefScope.SYNCED, true)
 public val BookTextSizePref: Pref<Int> = Pref("reader.book.size", PrefScope.SYNCED, BOOK_TEXT_SIZE_DEFAULT, Int::toString, ::decodeBookTextSize)
 public val BookAlignmentPref: Pref<BookAlignment> = enumPref("reader.book.alignment", PrefScope.SYNCED, BookAlignment.LEFT)
 public val BookLineSpacingPref: Pref<BookLineSpacing> = enumPref("reader.book.lineSpacing", PrefScope.SYNCED, BookLineSpacing.NORMAL)
@@ -62,8 +68,10 @@ public val BookReaderPrefs: List<Pref<*>> = listOf(
     BookFlowPref,
     BookPagesPerScreenPref,
     BookFontPref,
+    BookCustomFontPref,
     BookTextSizePref,
     BookAlignmentPref,
+    BookHyphenationPref,
     BookLineSpacingPref,
     BookParagraphSpacingPref,
     BookMarginsPref,
