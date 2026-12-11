@@ -12,24 +12,24 @@ Tyba's surface is a desktop window (Compose for Desktop on XWayland) plus an And
 | **Journey** (`scripts/journey.sh`) | `App`, navigation, every screen, `Library` on a real SQLite file, the signed `fake-channel` and `fake-sources` extensions running in the JS runtime | Player engine (`FakeEngine`, which reports itself as playing at 12:34), download host, network (the start-up refresh is off), window frame and tray | Proving almost any UI feature, plus its DB side effects |
 | **Live** (`scripts/live.sh`) | The installed Flatpak: window, tray, mpv, network | You cannot click inside it from a script. Only screenshots. It runs the **installed** build, not this checkout | Proving the window launches, how it looks, and playback by eye |
 
-All paths below are relative to the repo root. Helpers live in `.claude/skills/verify-tyba/scripts/`. Evidence goes to `build/verify/<run>/`. Back it up before `./gradlew clean`, which deletes `build/`.
+All paths below are relative to the repo root. Helpers live in `.agents/skills/verify-tyba/scripts/`. Evidence goes to `build/verify/<run>/`. Back it up before `./gradlew clean`, which deletes `build/`.
 
 ## Launch
 
 Journey: there is no server. Each run builds, seeds a fresh library and starts and stops its own App:
 
 ```sh
-.claude/skills/verify-tyba/scripts/journey.sh .claude/skills/verify-tyba/journeys/browse-subscribe.journey [run-name]
+.agents/skills/verify-tyba/scripts/journey.sh .agents/skills/verify-tyba/journeys/browse-subscribe.journey [run-name]
 ```
 
 - The first run in a fresh worktree compiles for about 1 to 2 minutes. Later runs take 10 to 20 s.
 - The script runs Gradle through `scripts/dev/tyba-gradle`, so it waits for a running CI job and queues behind other agents' builds on `/tmp/tyba-gradle.lock`. Use it rather than `./gradlew :desktopApp:shots`, which does neither.
 - Ready means `transcript.txt` has its first `journey …` line. The run is over when it prints `PASS` (exit 0) or `FAILED` (exit 1). With no transcript, compilation failed: read `build/verify/<run>/gradle.log`.
 
-Live, real window (from a REPL, await it with a short timeout so it keeps running in the background):
+Live, real window (run in the background; it stays in the foreground while the window is open):
 
-```js
-const live = await $`.claude/skills/verify-tyba/scripts/live.sh start mycheck`.timeout(15000)  // live.running.outputPath = app log
+```sh
+.agents/skills/verify-tyba/scripts/live.sh start mycheck
 ```
 
 - Ready means `live.sh doctor mycheck` exits 0. That takes about 5 s. On first launch the window shows an empty Feed ("No subscriptions yet") and the "Archive what you watch?" card.
@@ -91,7 +91,7 @@ To check something no journey command covers (a key chord, a hover), add a comma
 Side effects: query the library the journey left behind, read-only:
 
 ```sh
-python3 -I .claude/skills/verify-tyba/scripts/sql.py build/verify/<run> "SELECT name FROM sqlite_master WHERE type='table'"
+python3 -I .agents/skills/verify-tyba/scripts/sql.py build/verify/<run> "SELECT name FROM sqlite_master WHERE type='table'"
 ```
 
 Proof standards:

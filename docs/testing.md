@@ -31,9 +31,9 @@ Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and
 | A parser, a codec, a round-trip | A kotest-property test over generated input | `src/commonTest` |
 | A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/jvmTest` |
 | A screen's look | `ScreenshotTest` (Roborazzi) at compact, medium and expanded widths, light and dark | `sharedUI/src/jvmTest/kotlin/screenshots` |
-| A whole user flow on desktop | A verify-tyba journey (`.claude/skills/verify-tyba`) | `.claude/skills/verify-tyba/journeys` |
+| A whole user flow on desktop | A verify-tyba journey (`.agents/skills/verify-tyba`) | `.agents/skills/verify-tyba/journeys` |
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
-| Desktop frame time and memory of a flow | A perf journey (`journeys/perf-*.journey`, [performance](performance.md)) | `.claude/skills/verify-tyba/journeys` |
+| Desktop frame time and memory of a flow | A perf journey (`journeys/perf-*.journey`, [performance](performance.md)) | `.agents/skills/verify-tyba/journeys` |
 | Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
 
 ## Screen goldens

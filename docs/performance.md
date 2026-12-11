@@ -6,7 +6,7 @@ How Tyba's runtime speed and memory are measured, what the numbers are, and what
 
 ### Desktop: perf journeys
 
-The verify-tyba journeys (`.claude/skills/verify-tyba`) run the real `App` offscreen on a seeded library and time each frame on the UI thread. Each writes `perf.txt` beside its evidence:
+The verify-tyba journeys (`.agents/skills/verify-tyba`) run the real `App` offscreen on a seeded library and time each frame on the UI thread. Each writes `perf.txt` beside its evidence:
 
 | Journey | Times |
 |---|---|
@@ -16,8 +16,8 @@ The verify-tyba journeys (`.claude/skills/verify-tyba`) run the real `App` offsc
 | `perf-tabs-desktop`, `perf-tabs-phone` | Four rounds of tab switches and a feed scroll |
 
 ```sh
-.claude/skills/verify-tyba/scripts/journey.sh .claude/skills/verify-tyba/journeys/perf-scroll-desktop.journey
-JOURNEY_JFR=1 .claude/skills/verify-tyba/scripts/journey.sh .claude/skills/verify-tyba/journeys/perf-scroll-desktop.journey jfr-scroll
+.agents/skills/verify-tyba/scripts/journey.sh .agents/skills/verify-tyba/journeys/perf-scroll-desktop.journey
+JOURNEY_JFR=1 .agents/skills/verify-tyba/scripts/journey.sh .agents/skills/verify-tyba/journeys/perf-scroll-desktop.journey jfr-scroll
 jfr view hot-methods build/verify/jfr-scroll/journey.jfr
 jfr print --events jdk.NativeMethodSample build/verify/jfr-scroll/journey.jfr   # Skia's drawing is native
 ```

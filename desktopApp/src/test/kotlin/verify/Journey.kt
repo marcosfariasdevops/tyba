@@ -131,9 +131,9 @@ private const val MICROS_PER_MILLI = 1_000L
 private const val P95 = 0.95
 
 /**
- * Runs one journey file against the real App, the way a user moves through it: see .claude/skills/verify-tyba/SKILL.md for the
+ * Runs one journey file against the real App, the way a user moves through it: see .agents/skills/verify-tyba/SKILL.md for the
  * commands. Writes transcript.txt, a PNG and a semantics tree per `shot`, and keeps the journey's library as library.db.
- * Run with `.claude/skills/verify-tyba/scripts/journey.sh <file>` (the :desktopApp:journey task; excluded from `check`).
+ * Run with `.agents/skills/verify-tyba/scripts/journey.sh <file>` (the :desktopApp:journey task; excluded from `check`).
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Journey {
