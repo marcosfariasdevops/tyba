@@ -28,6 +28,8 @@ packaging/flatpak/x.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
 .pr_agent.toml
+.antigravityignore
+.agents/skills/a/SKILL.md
 .claude/skills/a/SKILL.md" ""
 expect ".github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/config.yml
