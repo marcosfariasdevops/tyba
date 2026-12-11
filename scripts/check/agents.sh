@@ -3,10 +3,12 @@
 # what to run or edit to fix it, so an agent can act on the output alone.
 # - every directory in .agents/skills has a SKILL.md whose name is the directory's, a symlink to it in .claude/skills,
 #   and a mention in AGENTS.md; .claude/skills holds nothing else
+# - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
 # Usage: sh scripts/check/agents.sh [--write]
-# --write fixes what a script can: the skill symlinks and permissions.deny (rebuilt from .antigravityignore).
+# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore) and .claude/agents
+# (rebuilt from .agents/roles).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -22,7 +24,30 @@ expected_deny() {
         }' .antigravityignore | sort -u
 }
 
+# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, tools, hook), added here
+claude_agent() {
+    awk '
+        NR == 1 && $0 == "---" { infront = 1; next }
+        infront && $0 == "---" { infront = 0; body = 1
+            print "---"; print name; print description; print model; print tools
+            matcher = (guard == "read-only" || guard == "reviewer") ? "Bash|Write|Edit|MultiEdit|NotebookEdit" : "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"
+            print "hooks:"; print "  PreToolUse:"; print "    - matcher: \"" matcher "\""; print "      hooks:"; print "        - type: command"
+            print "          command: sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh\" " guard
+            print "---"; next }
+        infront && /^name:/ { name = $0 }
+        infront && /^description:/ { description = $0 }
+        infront && /^model:/ { model = $0 }
+        infront && /^tools:/ { tools = $0 }
+        infront && /^guard:/ { guard = $2 }
+        body { print }
+    ' "$1"
+}
+
 if [ "${1:-}" = "--write" ]; then
+    for role in .agents/roles/*.md; do
+        agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
+        claude_agent "$role" > ".claude/agents/$agent.md"
+    done
     deny=$(expected_deny | jq -R . | jq -s .)
     tmp=$(mktemp)
     jq --argjson d "$deny" '.permissions.deny = $d' .claude/settings.json > "$tmp" && mv "$tmp" .claude/settings.json
@@ -57,6 +82,18 @@ for entry in .claude/skills/*; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue
     [ -d ".agents/skills/$(basename "$entry")" ] ||
         miss "$entry: has no skill of that name in .agents/skills. Skills live in .agents/skills and .claude/skills holds only symlinks to them: move the content there, or delete $entry."
+done
+
+for role in .agents/roles/*.md; do
+    agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
+    [ -n "$agent" ] && grep -q '^guard: ' "$role" || { miss "$role: the front matter needs name: and guard: (read-only, reviewer, test-writer or implementer)."; continue; }
+    claude_agent "$role" | cmp -s - ".claude/agents/$agent.md" ||
+        miss ".claude/agents/$agent.md: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
+done
+for agent in .claude/agents/*.md; do
+    [ -e "$agent" ] || continue
+    name=$(basename "$agent" .md)
+    grep -qx "name: $name" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Move its prompt to .agents/roles/ and run: sh scripts/check/agents.sh --write, or delete $agent."
 done
 
 for hook in $(grep -rhoE '\.claude/hooks/[A-Za-z0-9_.-]+' .claude/agents | sort -u); do
