@@ -37,4 +37,15 @@ class BookReadingToolsTest {
         assertEquals(BookReadingTime(0, 0), index.remaining(book.length))
         assertEquals(BookReadingTime(2, 4), index.remaining(0, wordsPerMinute = 100))
     }
+
+    @Test fun readingPaceIgnoresIdleTimeAndUnrealisticPageTurns() {
+        val pace = BookReadingPace()
+        assertEquals(200, pace.wordsPerMinute)
+        pace.record(150, elapsedSeconds = 30)
+        assertEquals(220, pace.wordsPerMinute)
+        pace.record(150, elapsedSeconds = 300)
+        pace.record(150, elapsedSeconds = 1)
+        pace.record(0, elapsedSeconds = 30)
+        assertEquals(220, pace.wordsPerMinute)
+    }
 }
