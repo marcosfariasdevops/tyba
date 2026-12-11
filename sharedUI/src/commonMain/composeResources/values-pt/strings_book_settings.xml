@@ -46,4 +46,13 @@
     <string name="book_status_bar_hint">Mostra o capítulo e o progresso com as barras ocultas</string>
     <string name="reader_section_books">Livros</string>
     <string name="book_defaults_hint">Todo livro abre com estas opções até você mudar uma configuração no leitor dele.</string>
+    <string name="book_font_custom">Fonte personalizada</string>
+    <string name="book_font_import">Importar fonte</string>
+    <string name="book_font_import_failed">Esse arquivo não é uma fonte utilizável. Escolha um arquivo .ttf ou .otf.</string>
+    <string name="book_font_custom_missing">A fonte personalizada não está neste dispositivo, então o livro mostra Serif. Importe-a aqui para usá-la.</string>
+    <string name="book_font_remove">Remover</string>
+    <string name="book_font_custom_hint">Importe um arquivo .ttf ou .otf para ler com ele</string>
+    <string name="book_font_custom_active">Usando a fonte importada</string>
+    <string name="book_hyphenation">Hifenização</string>
+    <string name="book_hyphenation_hint">Divide palavras longas no fim da linha, no idioma do livro; só com texto justificado</string>
 </resources>

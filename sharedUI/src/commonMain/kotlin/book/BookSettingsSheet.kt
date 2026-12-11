@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -54,10 +55,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookHyphenationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMargins
@@ -103,12 +106,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow_paged
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow_scroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_atkinson
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_missing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_inter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_lexend
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_literata
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_sans
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_serif
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_source_serif
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins_narrow
@@ -247,6 +256,7 @@ internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: ()
                     FontPicker(library, item)
                     TextSize(library, item)
                     WorkChoice(library, item, BookAlignmentPref, Res.string.book_alignment, null, BookAlignment.entries) { it.label }
+                    if (hyphenationSupported) WorkToggle(library, item, BookHyphenationPref, Res.string.book_hyphenation, Res.string.book_hyphenation_hint)
                     WorkChoice(library, item, BookLineSpacingPref, Res.string.book_line_spacing, null, BookLineSpacing.entries) { it.label }
                     WorkChoice(library, item, BookParagraphSpacingPref, Res.string.book_paragraph_spacing, null, BookParagraphSpacing.entries) { it.label }
                 }
@@ -294,6 +304,13 @@ internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: ()
 @Composable
 private fun FontPicker(library: Library, item: PlayItem) {
     val state = rememberReaderPref(library, BookFontPref, item)
+    val customPref = rememberReaderPref(library, BookCustomFontPref, item)
+    val custom = rememberCustomFont(library, customPref.value)
+    var importFailed by remember { mutableStateOf(false) }
+    val import = rememberFontImporter(library) { ref ->
+        importFailed = ref == null
+        if (ref != null) customPref.set(ref)
+    }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Text(stringResource(Res.string.book_font), style = MaterialTheme.typography.titleSmall)
         FlowRow(
@@ -303,12 +320,37 @@ private fun FontPicker(library: Library, item: PlayItem) {
         ) {
             BookFont.entries.forEach { font ->
                 FilterChip(
-                    selected = font == state.value,
-                    onClick = { state.set(font) },
+                    selected = font == state.value && custom == CustomFont.None,
+                    onClick = {
+                        state.set(font)
+                        if (custom != CustomFont.None) customPref.set("")
+                    },
                     label = { Text(stringResource(font.label), fontFamily = font.toFontFamily()) },
                     modifier = Modifier.testTag("book-font-${font.name}"),
                 )
             }
+            if (custom is CustomFont.Ready) {
+                FilterChip(
+                    selected = true,
+                    onClick = {},
+                    label = { Text(stringResource(Res.string.book_font_custom), fontFamily = custom.family) },
+                    modifier = Modifier.testTag("book-font-custom"),
+                )
+            }
+            AssistChip(import, { Text(stringResource(Res.string.book_font_import)) }, Modifier.testTag("book-font-import"))
+        }
+        val note = when {
+            importFailed -> Res.string.book_font_import_failed
+            custom == CustomFont.Missing -> Res.string.book_font_custom_missing
+            else -> null
+        }
+        if (note != null) {
+            Text(
+                stringResource(note),
+                Modifier.padding(top = Spacing.xs).testTag("book-font-note"),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (importFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
