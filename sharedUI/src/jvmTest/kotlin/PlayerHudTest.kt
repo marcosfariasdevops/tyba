@@ -242,12 +242,12 @@ class PlayerHudTest {
         waitForIdle()
         assertEquals(250L, ui.platform.engine.state.value.subtitleDelayMillis)
 
-        onNodeWithTag("hud-drawer-tab-chapters").performClick()
+        onNodeWithTag("hud-drawer-tab-chapters").performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Intro").assertExists()
         onNodeWithText("Wrap Up").assertExists()
 
-        onNodeWithTag("hud-drawer-tab-queue").performClick()
+        onNodeWithTag("hud-drawer-tab-queue").performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Clear played").assertExists()
 
@@ -274,7 +274,7 @@ class PlayerHudTest {
         waitForIdle()
         onNodeWithTag("player-hud-drawer").assertExists()
         onNodeWithTag("hud-drawer-tab-subtitles").assertExists()
-        onNodeWithTag("hud-drawer-tab-chapters").performClick()
+        onNodeWithTag("hud-drawer-tab-chapters").performScrollTo().performClick()
         waitForIdle()
         onNodeWithText("Intro").assertExists()
     }

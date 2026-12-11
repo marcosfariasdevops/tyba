@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
@@ -76,7 +77,7 @@ internal class PlayerScreenState(
         private set
     var holdSpeedActive by mutableStateOf(false)
         private set
-    var holdSpeedTarget by mutableStateOf(2f)
+    var holdSpeedTarget by mutableFloatStateOf(2f)
         private set
     var hudFeedback by mutableStateOf<String?>(null)
         private set

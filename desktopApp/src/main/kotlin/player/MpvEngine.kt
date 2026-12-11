@@ -456,7 +456,10 @@ class MpvEngine internal constructor(
         set("mute", if (muted) "yes" else "no")
         synchronized(stateLock) { _state.value = _state.value.copy(muted = muted) }
     }
-    private fun applyVolume() = set("volume", (baseVolume * volumeBoost * 100f).coerceIn(0f, 200f).toString())
+    private fun applyVolume() {
+        val pct = ((baseVolume * volumeBoost * 100f).coerceIn(0f, 200f) * 10f).roundToInt() / 10f
+        set("volume", pct.toString())
+    }
     private fun volumeOf(): Float {
         val raw = prop("volume")?.toFloatOrNull() ?: 100f
         return (raw / (100f * volumeBoost.coerceAtLeast(1f))).coerceIn(0f, 1f)

@@ -94,6 +94,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -192,17 +193,19 @@ internal fun hudDarkColorScheme(): ColorScheme {
 }
 
 @Composable
-private fun topScrimModifier(): Modifier = if (LocalAccessibility.current.highContrast) {
-    Modifier.background(Color.Black)
+@ReadOnlyComposable
+private fun topScrimBrush(): Brush = if (LocalAccessibility.current.highContrast) {
+    SolidColor(Color.Black)
 } else {
-    Modifier.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
+    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent))
 }
 
 @Composable
-private fun bottomScrimModifier(): Modifier = if (LocalAccessibility.current.highContrast) {
-    Modifier.background(Color.Black)
+@ReadOnlyComposable
+private fun bottomScrimBrush(): Brush = if (LocalAccessibility.current.highContrast) {
+    SolidColor(Color.Black)
 } else {
-    Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f))))
+    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f)))
 }
 
 @Composable
@@ -226,7 +229,7 @@ internal fun HudTopChrome(
     Row(
         modifier
             .fillMaxWidth()
-            .then(topScrimModifier())
+            .background(topScrimBrush())
             .testTag("player-hud-top")
             .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(Unit) { detectTapGestures {} }
@@ -256,7 +259,7 @@ internal fun HudTopChrome(
                 }
             }
         }
-        if (fullscreen) PlayerActions(n, compact = true)
+        if (fullscreen && !narrow) PlayerActions(n, compact = true)
         if (narrow && !failed) pickers()
     }
 }
@@ -378,7 +381,7 @@ internal fun HudBottomBar(
     Column(
         modifier
             .fillMaxWidth()
-            .then(bottomScrimModifier())
+            .background(bottomScrimBrush())
             .testTag("player-hud-bottom")
             .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(Unit) { detectTapGestures {} }
@@ -737,7 +740,7 @@ internal fun HudStatusPill(
     } ?: return
     val tag = if (holdSpeedActive) "hud-hold-speed" else "hud-feedback"
     Surface(
-        modifier = modifier.padding(top = Spacing.md).testTag(tag),
+        modifier = modifier.padding(top = Spacing.md).semantics(mergeDescendants = true) {}.testTag(tag),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

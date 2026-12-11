@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -31,6 +30,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -135,18 +135,21 @@ class AndroidPlayerPlatform private constructor(
             // why: the TextureView keeps the previous item's last frame until the new item draws its first
             if (!state.rendered) Box(Modifier.matchParentSize().background(Color.Black))
             if (state.selectedSubtitle != null && cues.isNotEmpty()) {
-                Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 24.dp),
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color.Black.copy(alpha = appearance.backgroundAlpha),
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 24.dp)
+                        .background(Color.Black.copy(alpha = appearance.backgroundAlpha), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
-                    Text(
-                        cues.joinToString("\n"),
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = Color.White,
-                        fontSize = (16f * appearance.scale).sp,
-                        lineHeight = (22f * appearance.scale).sp,
-                        textAlign = TextAlign.Center,
+                    BasicText(
+                        text = cues.joinToString("\n"),
+                        style = TextStyle(
+                            color = Color.White,
+                            fontSize = (16f * appearance.scale).sp,
+                            lineHeight = (22f * appearance.scale).sp,
+                            textAlign = TextAlign.Center,
+                        ),
                     )
                 }
             }
