@@ -105,7 +105,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Unlocking returns to the screen that was open | [ ] | [ ] |
 | A backup restored on another device neither sets nor clears its lock | [ ] | [ ] |
 
-## Hardware (open from ADR 0001)
+## Hardware
 
 Not blocking step 5 (grill §10).
 
