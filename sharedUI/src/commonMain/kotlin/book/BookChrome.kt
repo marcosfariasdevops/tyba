@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
@@ -51,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_spread
@@ -79,6 +81,7 @@ internal fun BookTopBar(
     onJumpBack: () -> Unit = {},
     fullscreen: Boolean = false,
     onFullscreen: (() -> Unit)? = null,
+    onFind: (() -> Unit)? = null,
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(modifier.fillMaxWidth().background(bar).testTag("book-top-bar")) {
@@ -94,6 +97,9 @@ internal fun BookTopBar(
             },
             navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.reader_close), onClose) },
             actions = {
+                if (onFind != null) {
+                    IconAction(Icons.Default.Search, stringResource(Res.string.book_search_hint), onFind, Modifier.testTag("book-find"))
+                }
                 if (canJumpBack) {
                     IconAction(Icons.AutoMirrored.Filled.Undo, stringResource(Res.string.book_jump_back), onJumpBack, Modifier.testTag("book-jump-back"))
                 }

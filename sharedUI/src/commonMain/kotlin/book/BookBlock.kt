@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
@@ -26,6 +27,7 @@ internal fun BookBlock(
     onLink: (String) -> Unit,
     modifier: Modifier = Modifier,
     imageMaxHeight: Dp = 560.dp,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = style.maxColumn).fillMaxWidth().padding(horizontal = style.margin).padding(top = style.gapBefore(block))) {
@@ -36,7 +38,7 @@ internal fun BookBlock(
 
                 else -> {
                     val text = remember(block, style, onLink) { block.annotated(style, onLink) }
-                    BasicText(text, Modifier.fillMaxWidth().padding(start = style.indentOf(block)), style = style.textStyleFor(block))
+                    BasicText(text, Modifier.fillMaxWidth().padding(start = style.indentOf(block)), style = style.textStyleFor(block), onTextLayout = onTextLayout)
                 }
             }
         }

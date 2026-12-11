@@ -22,6 +22,7 @@ internal enum class BookKeyAction {
     FONT_DECREASE,
     FONT_RESET,
     TOGGLE_FULLSCREEN,
+    FIND,
     TOGGLE_TOC,
     TOGGLE_SETTINGS,
     CYCLE_SPREAD,
@@ -41,6 +42,7 @@ internal fun bookKeyAction(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean
             visualBack -> BookKeyAction.PREV_CHAPTER
             Key.Equals, Key.Plus, Key.NumPadAdd -> BookKeyAction.FONT_INCREASE
             Key.Minus, Key.NumPadSubtract -> BookKeyAction.FONT_DECREASE
+            Key.F -> if (shift) null else BookKeyAction.FIND
             Key.Zero, Key.NumPad0 -> BookKeyAction.FONT_RESET
             else -> null
         }
