@@ -156,21 +156,31 @@ internal class SyncSession(
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
             val idleNow = idle.distinctUntilChanged().stateIn(this)
-            val sender = launch { push(channel, peerId, asked.await(), selection.tables, idleNow, onSent, onCount) }
+            val sender = launch { sendQuietly { push(channel, peerId, asked.await(), selection.tables, idleNow, onSent, onCount) } }
             val pinger = launch {
-                idleNow.collectLatest { i ->
-                    val every = if (i) idlePingEveryMillis else pingEveryMillis
-                    channel.send(Message.Pace(every))
-                    while (true) {
-                        delay(every)
-                        channel.send(Message.Ping)
+                sendQuietly {
+                    idleNow.collectLatest { i ->
+                        val every = if (i) idlePingEveryMillis else pingEveryMillis
+                        channel.send(Message.Pace(every))
+                        while (true) {
+                            delay(every)
+                            channel.send(Message.Ping)
+                        }
                     }
                 }
             }
             // why: a peer may still hold what this device played before handoff was turned off here
-            val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it, it?.let { p -> (clock() - p.atMillis).coerceAtLeast(0) })) } else channel.send(Message.Now(null)) }
-            val offers = launch { offer.collect { channel.send(it) } }
-            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff, selection.fullFrom))
+            val live = launch {
+                sendQuietly {
+                    if (selection.handoff) {
+                        playback.collect { channel.send(Message.Now(it, it?.let { p -> (clock() - p.atMillis).coerceAtLeast(0) })) }
+                    } else {
+                        channel.send(Message.Now(null))
+                    }
+                }
+            }
+            val offers = launch { sendQuietly { offer.collect { channel.send(it) } } }
+            sendQuietly { channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff, selection.fullFrom)) }
             try {
                 pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead, onFullPage)
             } finally {
@@ -180,6 +190,15 @@ internal class SyncSession(
         }
     } catch (_: IOException) {
         null
+    }
+
+    // why: a write failure while the peer is closing with Bye must not abort pull() before it reads that Bye (#566)
+    private suspend fun sendQuietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (ignored: IOException) {
+            // pull() observes the peer's Bye, EOF, or IOException and ends the session
+        }
     }
 
     private suspend fun pull(
