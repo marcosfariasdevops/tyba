@@ -776,35 +776,33 @@ private fun Controls(
             val showQuickSkips = barClass.atLeastExpanded
             val showAspectButton = barClass.atLeastExpanded
             // why: ADR 0056 & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
-            val aspectRow = if (!n.audioOnly) {
-                OptRow.Sub(
-                    Icons.Default.AspectRatio,
-                    stringResource(Res.string.player_aspect_ratio),
-                    scaleModeLabel(c.videoScaleMode),
-                    VideoScaleMode.entries.map { mode ->
-                        OptRow.Choice(scaleModeLabel(mode), c.videoScaleMode == mode) {
-                            controller.setVideoScaleMode(mode)
-                        }
-                    },
-                )
-            } else {
-                null
-            }
-            val theaterRow = if (wide && !fullscreen) {
-                OptRow.Toggle(Icons.Default.Crop169, stringResource(Res.string.player_theater), theater) { onTheater() }
-            } else {
-                null
-            }
-            var displayExtrasAdded = false
-            fun MutableList<OptRow>.addDisplayExtras() {
-                if (displayExtrasAdded) return
-                displayExtrasAdded = true
-                aspectRow?.let(::add)
-                theaterRow?.let(::add)
-            }
+            val displayExtras = listOfNotNull(
+                if (!n.audioOnly) {
+                    OptRow.Sub(
+                        Icons.Default.AspectRatio,
+                        stringResource(Res.string.player_aspect_ratio),
+                        scaleModeLabel(c.videoScaleMode),
+                        VideoScaleMode.entries.map { mode ->
+                            OptRow.Choice(scaleModeLabel(mode), c.videoScaleMode == mode) {
+                                controller.setVideoScaleMode(mode)
+                            }
+                        },
+                    )
+                } else {
+                    null
+                },
+                if (wide && !fullscreen) {
+                    OptRow.Toggle(Icons.Default.Crop169, stringResource(Res.string.player_theater), theater) { onTheater() }
+                } else {
+                    null
+                },
+            )
+            val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
+            val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
+            val insertedInLoop = insertAfterQuality || insertBeforeId != null
             val optionRows = buildList {
                 options.forEach { row ->
-                    if (row.id == OptionId.SPEED || row.id == OptionId.AUDIO_ONLY) addDisplayExtras()
+                    if (row.id == insertBeforeId) addAll(displayExtras)
                     if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
                     if (row.id == OptionId.SLEEP_TIMER && comments.available) {
                         add(
@@ -833,7 +831,7 @@ private fun Controls(
                                 }
                                 add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
                             }
-                            if (row.id == OptionId.QUALITY) addDisplayExtras()
+                            if (insertAfterQuality && row.id == OptionId.QUALITY) addAll(displayExtras)
                         }
 
                         is OptionRow.Toggle -> {
@@ -887,7 +885,7 @@ private fun Controls(
                         }
                     }
                 }
-                addDisplayExtras()
+                if (!insertedInLoop) addAll(displayExtras)
                 add(OptRow.Divider)
                 if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(Res.string.bookmarks_add), onBookmark))
                 if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot), onShoot))
