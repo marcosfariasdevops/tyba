@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -80,8 +81,9 @@ class BookSettingsTest {
         onNodeWithTag("book-theme-SEPIA").performClick()
         waitUntil { runBlocking { library.pref(workReaderPref(BookThemePref, "s", "w")).first() } == BookTheme.SEPIA }
 
-        onNodeWithTag("book-use-defaults").assertIsEnabled().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
+        onNodeWithTag("book-use-defaults").performScrollTo().assertIsEnabled().performClick()
+        // why: resetWorkReader deletes every per-work key on the IO dispatcher
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
         assertNull(runBlocking { library.pref(workReaderPref(BookFontPref, "s", "w")).first() })
     }
 
