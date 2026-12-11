@@ -49,6 +49,7 @@ public fun decodeBookTextSize(raw: String): Int? = when (raw) {
 public val BookFlowPref: Pref<BookFlow> = enumPref("reader.book.flow", PrefScope.SYNCED, BookFlow.PAGED)
 public val BookPagesPerScreenPref: Pref<PagesPerScreen> = enumPref("reader.book.pagesPerScreen", PrefScope.SYNCED, PagesPerScreen.AUTO)
 public val BookFontPref: Pref<BookFont> = enumPref("reader.book.font", PrefScope.SYNCED, BookFont.SERIF)
+
 /** An imported font ([customFontRef]); empty means [BookFontPref] decides. A device without the file shows Serif and says so. */
 public val BookCustomFontPref: Pref<String> = stringPref("reader.book.customFont", PrefScope.SYNCED)
 

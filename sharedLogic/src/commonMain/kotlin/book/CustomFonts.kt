@@ -11,6 +11,7 @@ private const val HASH_LENGTH = 64
 private const val MAGIC_LENGTH = 4
 private const val FONT_SUFFIX = ".font"
 private const val PART_SUFFIX = ".part"
+
 /** The largest font file accepted, checked before the file is read (an imported font is held in memory while it is copied). */
 public const val MAX_FONT_BYTES: Long = 20L * 1024 * 1024
 private val TRUETYPE_MAGIC = byteArrayOf(0, 1, 0, 0)
@@ -23,8 +24,7 @@ public class InvalidFont : Exception("not a usable font file")
 public fun customFontRef(hash: String): String = CUSTOM_PREFIX + hash
 
 /** The hash inside a [customFontRef], or null for anything else (an empty value, a path, a short or non-hex hash). */
-public fun parseCustomFontRef(raw: String): String? =
-    raw.removePrefix(CUSTOM_PREFIX).takeIf { raw.startsWith(CUSTOM_PREFIX) && it.length == HASH_LENGTH && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+public fun parseCustomFontRef(raw: String): String? = raw.removePrefix(CUSTOM_PREFIX).takeIf { raw.startsWith(CUSTOM_PREFIX) && it.length == HASH_LENGTH && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
 
 /** Whether [bytes] start like a TrueType (0x00010000, `true`), OpenType (`OTTO`) or collection (`ttcf`) file. */
 public fun isFontData(bytes: ByteArray): Boolean {
