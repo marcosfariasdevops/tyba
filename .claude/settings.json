@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./**/build/**)",
+      "Read(./**/.gradle/**)",
+      "Read(./**/.kotlin/**)",
+      "Read(./gradle/wrapper/gradle-wrapper.jar)",
+      "Read(./**/__pycache__/**)",
+      "Read(./**/*.pyc)",
+      "Read(./**/hs_err_pid*.log)",
+      "Read(./**/*.jfr)",
+      "Read(./**/*.hprof)",
+      "Read(./.cifuzz-corpus/**)",
+      "Read(./**/crash-*)",
+      "Read(./androidApp/src/release/generated/**)",
+      "Read(./sharedUI/src/commonMain/composeResources/files/about/**)",
+      "Read(./.claude/worktrees/**)",
+      "Read(./local.properties)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.keystore)",
+      "Read(./**/*.jks)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)"
+    ]
+  }
+}

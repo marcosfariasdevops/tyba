@@ -4,6 +4,14 @@
 - UI guidelines: Follow Material Design 3 adaptive and Expressive guidelines closely; prefer standard M3 components and keep the same pattern across every screen (`.agents/skills/m3-compliance`).
 - Existing work: Before implementing an issue, check local and remote branches, worktrees, stashes, and open pull requests to continue existing work rather than duplicate it.
 - Skills and roles: Project skills live in `.agents/skills/` (`verify-tyba`, `m3-compliance`, `flatpak-compliance`, `ci-optimization`, `parallel-issues`, `project-cleanup`, `create-readme`, symlinked under `.claude/skills/` for Claude Code); role prompts for read-only exploration, TDD (`test-writer`, `implementer`), and `reviewer` live in `.claude/agents/`.
+- Layout: `ARCHITECTURE.md` has the modules and their dependencies ([ADR 0093](docs/adr/0093-shared-modules-are-sharedlogic-and-sharedui.md)). Where to work:
+  - Android only: `androidApp` (activity, Media3 engine, services, background work); anything shared goes down to `sharedUI` or `sharedLogic`.
+  - Desktop only: `desktopApp` (window, libmpv engine, tray, packaging with `packaging/` and `scripts/package/`).
+  - Screens and navigation: `sharedUI`. Library, player controller, extensions, sync, downloads, trackers: `sharedLogic`. Both build for the JVM and Android, so keep them free of platform APIs outside `androidMain` and `jvmMain`.
+  - Extension contract: `extension-api` (a change here is a versioned API change, [ADR 0003](docs/adr/0003-extension-trust.md)).
+  - Fakes and Konsist rules: `testing`. Extension HTTP record/replay and repo signing: `harness`. Android baseline profile: `baselineprofile`.
+  - Build setup: `build-logic` convention plugins; check thresholds in `config/`; CI and release scripts in `scripts/`; `spikes/` is throwaway.
+  - Ignore build outputs and caches (`build/`, `.gradle/`, `.kotlin/`, crash dumps): `.antigravityignore` and `.claude/settings.json` (`permissions.deny`) list them for both tools; keep the two in step.
 - Read `docs/PRD.md` for scope and `docs/adr/` for why. A change that contradicts an ADR needs a new ADR, not a silent edit.
 - Docs describe the present: no plans or write-ups of finished work in the tree (git history and issues keep them). `scripts/check/docs.sh` (in CI) fails on a relative link or a backticked path that does not exist, and on a stale ADR index: after adding an ADR run `sh scripts/check/adr-index.sh > docs/adr/README.md`.
 - Testing and static checks: `docs/testing.md`. Every tool runs with its full standard rule set and the tree holds zero findings, with no baselines ([ADR 0099](docs/adr/0099-zero-findings-every-standard-rule.md)). Fix a finding rather than suppress it.
