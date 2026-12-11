@@ -80,7 +80,7 @@ internal object WebViewSessionRegistry {
 
 /**
  * Android WebView backend enforcing [WebViewPolicy] on every navigation/sub-resource and routing
- * all traffic through [WebViewProxy] via `androidx.webkit.ProxyController` (ADR 0158).
+ * all traffic through [WebViewProxy] via `androidx.webkit.ProxyController` (ADR 0003).
  */
 class AndroidWebViewBackend(
     private val context: Context,
@@ -233,7 +233,7 @@ class AndroidWebViewBackend(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             val config = ProxyConfig.Builder()
                 .addProxyRule("http://${proxy.hostPort()}")
-                // why: ADR 0158, strip Chromium's implicit loopback/local bypass rules so all traffic flows through LoopbackProxy
+                // why: ADR 0003, strip Chromium's implicit loopback/local bypass rules so all traffic flows through LoopbackProxy
                 .removeImplicitRules()
                 .build()
             suspendCancellableCoroutine { cont ->
@@ -297,7 +297,7 @@ internal fun attachProfileStorage(webView: WebView, extensionId: String): Profil
 
 @SuppressLint("SetJavaScriptEnabled")
 internal fun configureSandboxedSettings(settings: WebSettings) {
-    // why: ADR 0158, extensions use WebView specifically for JS-rendered pages and interactive login flows
+    // why: ADR 0003, extensions use WebView specifically for JS-rendered pages and interactive login flows
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
     settings.allowFileAccess = false

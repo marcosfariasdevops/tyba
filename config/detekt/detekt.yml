@@ -1,12 +1,12 @@
-# ADR 0108: detekt runs the rule sets that find bugs. Everything switched off below says why.
+# ADR 0015: detekt runs the rule sets that find bugs. Everything switched off below says why.
 # Rule sets on, every rule at its default: potential-bugs, exceptions, empty-blocks, coroutines, performance.
 
 style:
-  # why: ktlint owns formatting and line length (ADR 0099); the other style rules are conventions, not bugs
+  # why: ktlint owns formatting and line length (ADR 0015); the other style rules are conventions, not bugs
   active: false
 
 naming:
-  # why: package layout is the KMP layout (ADR 0064), not directory equals package; Composables are PascalCase by design
+  # why: package layout is the KMP layout (ADR 0002), not directory equals package; Composables are PascalCase by design
   active: false
 
 complexity:

@@ -27,7 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** ADR 0121: the extension page's server, text and secret fields. */
+/** ADR 0003: the extension page's server, text and secret fields. */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionSettingFieldsTest {
     private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"1.33.0","domains":[],"userDomains":true,"capabilities":[],"settings":[{"key":"server","type":"server","title":"Server"},{"key":"user","type":"text","title":"User name"},{"key":"password","type":"secret","title":"Password"}]}"""

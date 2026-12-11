@@ -18,13 +18,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** Which list a tracked work is in (ADR 0070); one to one with AniList's statuses. */
+/** Which list a tracked work is in (docs/library.md); one to one with AniList's statuses. */
 public enum class TrackStatus { CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED, REPEATING }
 
 /**
- * A series (or comic) in the user's tracking lists (ADR 0070), keyed like its subscription. [score] is 0-100, null when not rated.
+ * A series (or comic) in the user's tracking lists (docs/library.md), keyed like its subscription. [score] is 0-100, null when not rated.
  * [progress]: finished entries in history. [total] and [ongoing] are cached from the series. [startedOn] and [finishedOn] are ISO dates.
- * [tags]: the user's own tags (ADR 0084), one per line ([tagList]).
+ * [tags]: the user's own tags (docs/backup.md), one per line ([tagList]).
  */
 @Entity(tableName = "tracked", primaryKeys = ["source", "seriesId"])
 public data class TrackedWork(
@@ -54,7 +54,7 @@ public val TrackedWork.tagList: List<String> get() = tags.split('\n').filter { i
 /** This work with [tags], trimmed, blank and repeated ones dropped. */
 public fun TrackedWork.withTags(tags: List<String>): TrackedWork = copy(tags = tagsText(tags.map { it.trim() }.distinct()))
 
-/** Every tag on [rows], each once, sorted ignoring case (ADR 0084). A tag exists while a work has it. */
+/** Every tag on [rows], each once, sorted ignoring case (docs/backup.md). A tag exists while a work has it. */
 public fun trackTags(rows: List<TrackedWork>): List<String> = rows.flatMap { it.tagList }.distinct().sortedBy { it.lowercase() }
 
 /** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
@@ -99,7 +99,7 @@ public interface TrackedDao {
     @Query("DELETE FROM tracked")
     public suspend fun deleteAll()
 
-    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (docs/backup.md)
     @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
 
@@ -111,7 +111,7 @@ public interface TrackedDao {
 /** The finished entries [n] of one series, from [TrackedDao.finishedEntriesBySeries]. */
 public data class SeriesCount(val seriesId: String, val n: Int)
 
-/** Adds a series the user finishes an episode of to the lists, as In progress (ADR 0070). */
+/** Adds a series the user finishes an episode of to the lists, as In progress (docs/library.md). */
 public val TrackSeriesPref: Pref<Boolean> = boolPref("tracking.auto", PrefScope.SYNCED, true)
 
 /** How scores show and are entered; stored scores are 0-100 whatever the scale. */
@@ -235,7 +235,7 @@ internal fun Series.isLast(ref: EntryRef): Boolean {
 internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()
 
 /**
- * What one change in history does to a tracked row (ADR 0070). [row]: the stored row, or [fresh] for an untracked series. [finishedNow]: an episode
+ * What one change in history does to a tracked row (docs/library.md). [row]: the stored row, or [fresh] for an untracked series. [finishedNow]: an episode
  * just became finished; [finishedLast]: it is the series' final one. Null when nothing is stored (an untracked series and no reason to add it).
  */
 internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, finishedNow: Boolean, finishedLast: Boolean, autoTrack: Boolean, today: String, now: Long): TrackedWork? {
@@ -252,7 +252,7 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
     return if (r == row) row else r.copy(updatedAtMillis = now)
 }
 
-/** Brings the series of [item] in step after its history row changed: progress recounted, status moved (ADR 0070). No-op for anything but an episode. */
+/** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
 internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
     val ref = item.entry ?: return
     val row = db.tracked().get(item.source, ref.seriesId)
@@ -274,7 +274,7 @@ internal suspend fun Library.recountTracked(source: String, seriesId: String) {
 }
 
 /**
- * Once per device (ADR 0070): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
+ * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
  * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
  */
 public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault()) {
@@ -319,7 +319,7 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
     set(TrackingSeededPref, true)
 }
 
-/** What Statistics shows of the lists (ADR 0070). [scores]: how many works have each score, by tens (10..100). [completedByYear]: works finished per year. */
+/** What Statistics shows of the lists (docs/library.md). [scores]: how many works have each score, by tens (10..100). [completedByYear]: works finished per year. */
 public data class TrackingStats(
     val byStatus: Map<TrackStatus, Int>,
     val entries: Int,

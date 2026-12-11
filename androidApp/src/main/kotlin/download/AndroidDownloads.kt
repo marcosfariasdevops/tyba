@@ -34,7 +34,7 @@ object AndroidDownloads {
         it.onBattery.value = !isCharging(context.applicationContext)
     }
 
-    // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0037)
+    // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0007)
     private fun relayOnlyUnmetered(context: Context, library: Library) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         fun check() {

@@ -74,7 +74,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * What plays while a reader is open, as a floating toolbar over the page (ADR 0145): the cover in a progress ring (a tap opens the player),
+ * What plays while a reader is open, as a floating toolbar over the page (docs/player.md): the cover in a progress ring (a tap opens the player),
  * play or pause, and next. Dragged sideways past [TUCK_DRAG] it tucks into half a cover bubble on that edge, which brings it back on a tap.
  * It sits above the reader's bottom bar while the bars show, and above the page chip while they are hidden.
  */
@@ -194,7 +194,7 @@ private fun PlayToggle(player: PlayerUi) {
 
 /**
  * While a reader covers the app, a video plays as audio only, and gets its picture back when the reader closes or the full player opens over it
- * (ADR 0145). An item already audio only stays so, and the switch is not remembered for the items after it.
+ * (docs/player.md). An item already audio only stays so, and the switch is not remembered for the items after it.
  */
 @Composable
 internal fun ReaderAudio(player: PlayerUi) {

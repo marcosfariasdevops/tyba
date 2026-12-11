@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val PAIR_LINK_PREFIX = "tyba://pair?"
 
 /**
- * Reads a pairing QR code (or, in [MODE_WIREGUARD], a WireGuard config QR code, #224) with the camera (ADR 0034) and returns its text in [EXTRA_TEXT].
+ * Reads a pairing QR code (or, in [MODE_WIREGUARD], a WireGuard config QR code, #224) with the camera (docs/sync.md) and returns its text in [EXTRA_TEXT].
  * The camera permission is asked here, so only a user who taps Scan QR is ever asked.
  */
 class ScanActivity : ComponentActivity() {

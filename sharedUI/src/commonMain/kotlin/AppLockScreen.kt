@@ -93,7 +93,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The OS's own check of the user (ADR 0017). Android asks for the device credential; the desktop has none yet and uses the app's PIN or password. */
+/** The OS's own check of the user (ADR 0012). Android asks for the device credential; the desktop has none yet and uses the app's PIN or password. */
 interface OsAuth {
     /** False when the OS cannot check the user, e.g. no screen lock is set. */
     fun available(): Boolean
@@ -107,7 +107,7 @@ internal class LockUi(val lock: AppLock, val osAuth: OsAuth?)
 
 internal val LocalLock = staticCompositionLocalOf<LockUi?> { null }
 
-// why: ADR 0017, an opaque surface in place of the whole UI; the desktop keeps its title bar so the window can still move and close
+// why: ADR 0012, an opaque surface in place of the whole UI; the desktop keeps its title bar so the window can still move and close
 @Composable
 internal fun LockScreen(library: Library, ui: LockUi) = Surface(Modifier.fillMaxSize().testTag("lock-screen"), color = MaterialTheme.colorScheme.background) {
     Column(Modifier.fillMaxSize()) {

@@ -48,12 +48,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
-/** The works a source lists under one of its tags (ADR 0082). */
+/** The works a source lists under one of its tags (docs/library.md). */
 @Serializable
 internal data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
 
 /**
- * A series' genres and tags as chips (ADR 0082). A tag with an id opens its works when [browsable] (the source implements `tagged`);
+ * A series' genres and tags as chips (docs/library.md). A tag with an id opens its works when [browsable] (the source implements `tagged`);
  * the others only name the genre.
  */
 @OptIn(ExperimentalLayoutApi::class)

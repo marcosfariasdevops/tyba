@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.PooledConnection
 
 /**
- * A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`;
+ * A synced table (ADR 0007), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`;
  * rows outside it stay on the device. [seedTime] is SQL over `R` giving the row's own time in ms, its timestamp when it is seeded; null seeds at 1.
  */
 internal class SyncedTable(val name: String, val keep: String? = null, val seedTime: String? = null) {
@@ -40,7 +40,7 @@ internal const val SEQ_BASE = "(SELECT MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0
 
 /**
  * Runs [block], local deletes in the caller's write transaction, and drops the tombstones it logged, so the deletes stay on this
- * device and never delete rows on a peer (ADR 0113). Does only [block] when sync was never started.
+ * device and never delete rows on a peer (ADR 0007). Does only [block] when sync was never started.
  */
 internal suspend fun <T> PooledConnection.withoutSyncDeletes(block: suspend () -> T): T {
     val mark = usePrepared("SELECT $SEQ_BASE") { st -> if (st.step() && !st.isNull(0)) st.getLong(0) else null }
@@ -62,7 +62,7 @@ private fun logRow(table: String, alias: String, c: Columns, deleted: Boolean): 
 
 /**
  * Insert and update log the row only when its content differs from the logged one, so a refresh that rewrites the same rows sends nothing.
- * Delete logs before the row goes, so a parent's tombstone comes before its cascaded children's and a peer sees the parent first (ADR 0113);
+ * Delete logs before the row goes, so a parent's tombstone comes before its cascaded children's and a peer sees the parent first (ADR 0007);
  * it logs even while a peer's rows are applied: a delete there cascades to children the peer may never have had.
  */
 internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {

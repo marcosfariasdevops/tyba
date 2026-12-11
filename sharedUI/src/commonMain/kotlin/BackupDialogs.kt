@@ -123,7 +123,7 @@ private val BackupSection.hint: StringResource get() = when (this) {
     BackupSection.SECRETS -> Res.string.data_section_secrets_hint
 }
 
-/** One checkbox row per section of [offered], each with what it holds (ADR 0085); the ones not [enabled] cannot be ticked. */
+/** One checkbox row per section of [offered], each with what it holds (ADR 0008); the ones not [enabled] cannot be ticked. */
 @Composable
 private fun SectionChecks(offered: List<BackupSection>, picked: SnapshotStateList<BackupSection>, enabled: (BackupSection) -> Boolean = { true }) {
     offered.forEach { s ->
@@ -141,7 +141,7 @@ private fun SectionChecks(offered: List<BackupSection>, picked: SnapshotStateLis
 }
 
 /**
- * ADR 0086: the sections an automatic backup holds. Secrets is never offered, since an automatic backup is never encrypted.
+ * ADR 0008: the sections an automatic backup holds. Secrets is never offered, since an automatic backup is never encrypted.
  * [onConfirm] gets the ticked sections; Save is off while none is ticked.
  */
 @Composable
@@ -167,7 +167,7 @@ internal fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: ()
 }
 
 /**
- * ADR 0085: the sections to back up, every one but Secrets ticked to start. ADR 0086: an optional password, typed twice; Secrets can be ticked only
+ * ADR 0008: the sections to back up, every one but Secrets ticked to start. ADR 0008: an optional password, typed twice; Secrets can be ticked only
  * once it is set, and is unticked again when it is cleared. [onConfirm] gets null for a plain backup.
  */
 @Composable
@@ -223,7 +223,7 @@ internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupS
 }
 
 /**
- * ADR 0085: the sections the file holds, all ticked; merge or replace (merge to start); and, while Extensions is ticked, the file's repos to trust,
+ * ADR 0008: the sections the file holds, all ticked; merge or replace (merge to start); and, while Extensions is ticked, the file's repos to trust,
  * the ones with the key trusted now or a new one ticked to start.
  */
 @Composable
@@ -293,7 +293,7 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
     )
 }
 
-/** ADR 0086: asks for an encrypted backup's password; [onSubmit] returns the error to show, or null once the file is open. */
+/** ADR 0008: asks for an encrypted backup's password; [onSubmit] returns the error to show, or null once the file is open. */
 @Composable
 internal fun BackupPasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (String) -> String?) {
     val scope = rememberCoroutineScope()

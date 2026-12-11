@@ -10,7 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import org.jetbrains.compose.resources.stringResource
 
-/** The pages a section opens in place of its category's page (ADR 0061), besides the sections that are pages of their own. */
+/** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
 internal object InPlace {
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
@@ -25,7 +25,7 @@ internal object InPlace {
  */
 internal val LocalOpenPage = staticCompositionLocalOf<MutableState<String?>> { mutableStateOf(null) }
 
-/** A category drawn as its sections (ADR 0135): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
+/** A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
 @Composable
 internal fun SectionsPage(library: Library, category: SettingsCategory, section: SettingsSection?) {
     val desktop = LocalDesktop.current

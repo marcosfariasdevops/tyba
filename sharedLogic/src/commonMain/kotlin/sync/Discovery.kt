@@ -19,7 +19,7 @@ public data class Found(val deviceId: String, val name: String, val hosts: List<
     val addresses: List<String> get() = hosts.map { "${if (':' in it) "[$it]" else it}:$port" }
 }
 
-/** How devices find each other without an address typed in: mDNS on the LAN (ADR 0028). */
+/** How devices find each other without an address typed in: mDNS on the LAN (ADR 0007). */
 public interface Discovery {
     public val found: StateFlow<List<Found>>
     public fun start(deviceId: String, name: String, port: Int)

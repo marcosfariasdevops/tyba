@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** A series' shelf (ADR 0080, 0088, 0103), over fake sources that are JS bundles. */
+/** A series' shelf (docs/library.md), over fake sources that are JS bundles. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeriesShelfTest {
     private val threads = TestThreads()

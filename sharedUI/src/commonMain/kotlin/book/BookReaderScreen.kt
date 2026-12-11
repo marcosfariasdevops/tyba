@@ -199,7 +199,7 @@ private class BookDisplayPrefs(
 )
 
 /**
- * The book reader (ADR 0124, ADR 0162), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
+ * The book reader (docs/reader.md, docs/reader.md), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
  * so every entry gets its own state; leaving closes it.
  */
 @Composable
@@ -556,7 +556,7 @@ internal fun bookLinkTarget(doc: BookDocument, current: Int, target: String): Bo
     return BookPosition(chapter, found.anchors[fragment] ?: 0)
 }
 
-/** The page after the last one (ADR 0096: a stop, never automatic): the next entry to read, or the end of the book. */
+/** The page after the last one (docs/player.md: a stop, never automatic): the next entry to read, or the end of the book. */
 @Composable
 private fun BookEndPage(nextLabel: String?, readNext: () -> Unit, close: () -> Unit, modifier: Modifier) {
     Column(

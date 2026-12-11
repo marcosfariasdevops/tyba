@@ -445,7 +445,7 @@ internal fun choiceLabel(command: PlayerCommand, audiobook: Boolean = false): St
 
     is PlayerCommand.SleepIn -> stringResource(Res.string.player_sleep_minutes, command.minutes)
 
-    // why: ADR 0148, an audiobook's item ends at each chapter
+    // why: docs/library.md, an audiobook's item ends at each chapter
     PlayerCommand.SleepAtEnd -> stringResource(if (audiobook) Res.string.player_sleep_end_of_chapter else Res.string.player_sleep_end_of_item)
 
     is PlayerCommand.SleepExtend -> stringResource(Res.string.player_sleep_extend, command.minutes)

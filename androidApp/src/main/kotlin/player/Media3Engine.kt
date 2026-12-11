@@ -99,7 +99,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
 
-    // why: ADR 0132 and 0143, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
+    // why: docs/player.md, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
     // cache, so the seek bar's preview decodes frames from what playback downloaded instead of asking the network again; one cache per
     // folder and process, and the engine is one per process
     private val cacheOnce = lazy { SimpleCache(File(context.cacheDir, "playback"), LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_BYTES), StandaloneDatabaseProvider(context)) }
@@ -515,7 +515,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     }
 }
 
-/** What the seek bar's preview reads for a source (ADR 0132, 0143). */
+/** What the seek bar's preview reads for a source (docs/player.md). */
 internal sealed interface PreviewSource {
     /** A progressive video stream: from the playback cache for a web URL, the file itself otherwise. */
     data class Stream(val url: String) : PreviewSource

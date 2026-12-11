@@ -53,7 +53,7 @@ globalThis.extension = {
     return { items: d.entries.map(e => ({ id: e.id, type: "video", title: "Ep " + e.n, url: "https://example.org/" + e.id, durationSeconds: 1400, publishedAtMillis: e.at, entry: entry(id, e) })) };
   } };"""
 
-/** The media link page read model (ADR 0071 "The page"): the merged recent list, copies, Continue per series, member state and following from the page. */
+/** The media link page read model (ADR 0006 "The page"): the merged recent list, copies, Continue per series, member state and following from the page. */
 class MediaLinkPageTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L

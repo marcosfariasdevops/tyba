@@ -33,7 +33,7 @@ import kotlin.random.Random
 @Serializable
 public data class TunnelServer(val name: String, val config: String)
 
-// why: the tunnel's configs hold private keys and belong to this device's network, so they are device-only and no backup or sync carries them (ADR 0092)
+// why: the tunnel's configs hold private keys and belong to this device's network, so they are device-only and no backup or sync carries them (ADR 0009)
 public val TunnelOnPref: Pref<Boolean> = boolPref("device.net.tunnel", PrefScope.DEVICE, false)
 public val TunnelServersPref: Pref<List<TunnelServer>> = Pref(
     "device.net.tunnel.servers",
@@ -45,7 +45,7 @@ public val TunnelCurrentPref: Pref<Int> = Pref("device.net.tunnel.current", Pref
 
 private const val SETTLE_MILLIS = 20_000L
 
-/** Keeps the [Tunnel] on what the prefs say, and tells [AppNetwork] where to send traffic (ADR 0092). */
+/** Keeps the [Tunnel] on what the prefs say, and tells [AppNetwork] where to send traffic (ADR 0009). */
 public class TunnelControl internal constructor(private val library: Library, private val tunnel: Tunnel?) {
     private val idle: TunnelState get() = if (tunnel?.available == true) TunnelState.Off else TunnelState.Unavailable
     private val _state = MutableStateFlow(idle)
@@ -62,7 +62,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
     /** Null while the tunnel is off; a route with no port while it is on but not up. */
     public val route: StateFlow<TunnelRoute?> = _route.asStateFlow()
 
-    /** True while an item is open in the player and has not ended; a timed switch waits for false (ADR 0094). */
+    /** True while an item is open in the player and has not ended; a timed switch waits for false (ADR 0009). */
     public fun playbackActive(active: Boolean) {
         playing.value = active
     }
@@ -160,7 +160,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
             val route = t.start(config)
             _route.value = route
             _state.value = TunnelState.Up(name)
-            // why: the first fetch left the tunnel and later ones go through it (ADR 0094); the call keeps the 24 h rule itself
+            // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
             if (target is Target.Provider) {
                 // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts
                 if (library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)

@@ -24,7 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ContentImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.StillFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.UnsupportedImageFormat
 
-/** The request for one page: the chapter's [headers] go with it (ADR 0069), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
+/** The request for one page: the chapter's [headers] go with it (docs/reader.md), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
 internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0): ImageRequest = ImageRequest.Builder(context)
     .data(page.url)
     .httpHeaders(NetworkHeaders.Builder().apply { headers.forEach { (k, v) -> set(k, v) } }.build())
@@ -73,9 +73,9 @@ internal fun sliceRequest(
     .build()
 
 /**
- * The request for the part of a page [region] names (ADR 0133): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
+ * The request for the part of a page [region] names (docs/reader.md): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
  * as sharp as the page; the bitmap cap still applies. [onScan] gets the page's size and what was kept after the borders, from a Coil thread.
- * An animated page only trimmed plays whole and untrimmed (ADR 0141); a half of one shows the half of its first frame.
+ * An animated page only trimmed plays whole and untrimmed (docs/reader.md); a half of one shows the half of its first frame.
  */
 internal fun regionRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, region: PageRegion, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
     .size(Size.ORIGINAL)
@@ -92,7 +92,7 @@ internal fun regionRequest(context: PlatformContext, page: PageImage, headers: M
     }
     .build()
 
-/** Subsampling only for a still page: zoomimage would draw tiles of an animation's first frame over it, as it already declines to on Android (ADR 0141). */
+/** Subsampling only for a still page: zoomimage would draw tiles of an animation's first frame over it, as it already declines to on Android (docs/reader.md). */
 internal data object OnlyStillPagesSubsample : CoilComposeSubsamplingImageGenerator {
     override suspend fun generateImage(context: PlatformContext, imageLoader: ImageLoader, result: SuccessResult, painter: Painter): SubsamplingImageGenerateResult? = if (result.image is BitmapImage) null else SubsamplingImageGenerateResult.Error("an animated page is not subsampled")
 }

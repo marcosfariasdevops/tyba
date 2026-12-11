@@ -105,7 +105,7 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
 }
 
 /**
- * Where next and previous go, and whether they can (ADR 0066 for entries). One rule answers both, so the buttons never promise what the player will not do.
+ * Where next and previous go, and whether they can (ADR 0019 for entries). One rule answers both, so the buttons never promise what the player will not do.
  * Not thread-safe: called from the controller's scope only.
  */
 internal class Navigation(val source: NavigationSource) {

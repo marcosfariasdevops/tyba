@@ -19,7 +19,7 @@ public data class TitleCondition(val op: TitleOp, val text: String, val negate: 
 @Serializable
 public data class SmartChannel(val source: String, val creatorId: String)
 
-/** Every part must hold; an empty set means any (ADR 0023). An item without a duration fails a duration bound. */
+/** Every part must hold; an empty set means any (docs/library.md). An item without a duration fails a duration bound. */
 @Serializable
 public data class SmartRules(
     val channels: Set<SmartChannel> = emptySet(),
@@ -125,7 +125,7 @@ public suspend fun Library.removeUnmatched(id: Long) {
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
 
-/** Call inside a transaction. Appends [allItems] that match and no hidden word or members-only switch hides (ADR 0022, 0026), oldest first, skipping ones already in or removed by hand. */
+/** Call inside a transaction. Appends [allItems] that match and no hidden word or members-only switch hides (docs/library.md), oldest first, skipping ones already in or removed by hand. */
 internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
     if (allItems.isEmpty()) return
     val d = distractionsNow()

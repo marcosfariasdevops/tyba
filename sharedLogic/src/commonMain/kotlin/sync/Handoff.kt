@@ -46,7 +46,7 @@ private const val STORE_EVERY_MILLIS = 15_000L
 private const val CATCH_UP_MILLIS = 3_000L
 
 /**
- * Handoff (ADR 0028): tells the other devices what this one plays, takes up a peer's item paused when nothing plays here,
+ * Handoff (ADR 0007): tells the other devices what this one plays, takes up a peer's item paused when nothing plays here,
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
  * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
@@ -147,7 +147,7 @@ public class Handoff(
 }
 
 /**
- * What the take-up looks at (ADR 0028): the peers' live playbacks and the stored last one, while [on]. The stored one was read on
+ * What the take-up looks at (ADR 0007): the peers' live playbacks and the stored last one, while [on]. The stored one was read on
  * another clock and may be hours old, so it never counts as still playing, and a live playback of the same device replaces it.
  */
 internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: Flow<RemotePlayback?>, on: Flow<Boolean>): Flow<List<RemotePlayback>> = combine(live, stored, on) { l, s, handoff ->

@@ -14,7 +14,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import javax.imageio.ImageIO
 
-/** Page actions of the comic reader on the desktop (ADR 0133): Save writes to ~/Pictures/tyba, Copy puts the image on the clipboard. There is no share sheet. */
+/** Page actions of the comic reader on the desktop (docs/reader.md): Save writes to ~/Pictures/tyba, Copy puts the image on the clipboard. There is no share sheet. */
 internal class DesktopPageActions(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     // shortcut: assumes ~/Pictures like the screenshots do; a localized XDG_PICTURES_DIR is not read

@@ -1,5 +1,5 @@
-# ADR 0067: the series page offers Play S1 E1, then Continue S1 E1 once the episode has progress in history; the Episodes panel lists the season.
-# The player stays in front (ADR 0058), so the Continue label is read from the series page behind it.
+# docs/library.md: the series page offers Play S1 E1, then Continue S1 E1 once the episode has progress in history; the Episodes panel lists the season.
+# The player stays in front (docs/ui.md), so the Continue label is read from the series page behind it.
 size desktop
 seed showcase
 click Browse

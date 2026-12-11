@@ -11,7 +11,7 @@ internal const val WALK_TO_END_MAX_PAGES: Int = 1000
 
 /**
  * The entries of one section of a series that are loaded so far, and the walk from them to the neighbouring entries, across pages and
- * into the next or previous section (ADR 0066). [ref] names the section; every item in [items] carries an [EntryRef], filled from [ref] when
+ * into the next or previous section (ADR 0019). [ref] names the section; every item in [items] carries an [EntryRef], filled from [ref] when
  * the source left it out, so callers never fill it themselves. Immutable: [load] and [more] return a new walk. Source errors propagate.
  */
 public class SectionWalk internal constructor(
@@ -84,7 +84,7 @@ public class SectionWalk internal constructor(
     /**
      * The entry after [id]: the loaded list, else the next page, else the first entry of the next non-empty section. Entries the source lists
      * unavailable are passed over (API 1.29.0), so the reader and the player never land on one. With a [visit] the entry is one release of the next
-     * entry that has one to open (ADR 0140). Null at the end or when [id] is not loaded.
+     * entry that has one to open (docs/reader.md). Null at the end or when [id] is not loaded.
      */
     public suspend fun next(id: String, visit: ChapterVisit? = null): Item? {
         val at = items.indexOfFirst { it.id == id }
@@ -115,7 +115,7 @@ public class SectionWalk internal constructor(
 
     /**
      * The entry before [id]: the loaded list, else the last entry of the previous non-empty section, passing over unavailable entries.
-     * With a [visit] the entry is one release of the previous entry that has one to open (ADR 0140). Null at the start or when [id] is not loaded.
+     * With a [visit] the entry is one release of the previous entry that has one to open (docs/reader.md). Null at the start or when [id] is not loaded.
      */
     public suspend fun previous(id: String, visit: ChapterVisit? = null): Item? {
         val at = items.indexOfFirst { it.id == id }

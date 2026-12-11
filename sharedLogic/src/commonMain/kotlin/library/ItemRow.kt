@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 
 /**
  * The item fields every row that snapshots an item carries, under the names its columns already have.
- * Rows implement it by overriding their own vals, so no column changes (ADR 0068).
+ * Rows implement it by overriding their own vals, so no column changes (ADR 0019).
  */
 public interface ItemRow {
     public val source: String

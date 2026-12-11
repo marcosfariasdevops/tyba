@@ -34,7 +34,7 @@ What the numbers are not: the journey draws with Skia's software rasteriser on a
 tyba-gradle :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest
 ```
 
-The emulator starts from a fresh install, with no subscriptions or history, so the scroll benchmarks measure an empty screen until the journey seeds content; startup and tab switches are meaningful as they are. The emulator needs about 3 GB on top of Gradle, so run it only while no CI job runs (tyba-gradle waits for that). There is no reader benchmark: a fresh install has no comic source, and this repository holds no source code ([ADR 0003](adr/0003-extension-trust.md)).
+The emulator starts from a fresh install, with no subscriptions or history, so the scroll benchmarks measure an empty screen until the journey seeds content; startup and tab switches are meaningful as they are. The emulator needs about 3 GB on top of Gradle, so run it only while no CI job runs (tyba-gradle waits for that). There is no reader benchmark: a fresh install has no comic source, and this repository holds no source code ([ADR 0004](adr/0004-extension-trust.md)).
 
 ## Current numbers
 
@@ -58,3 +58,18 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 - The reader's crop-border scan reads sampled pixels one at a time: about 1.2 ms per 1000x1500 page and 0.6 ms per 800x12000 strip, on Coil's thread. Not worth batching.
 - The reader preloads with the request and the size it draws with (`PagePreload.kt`): a bare request decoded the page at its original size (38–41 MB of image cache for nine Fixture Comic pages) and, for slices and cropped or split pages, under a key the drawn request never hit.
 - Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.
+
+## Memory diagnostics
+
+- Settings > About > Diagnostics holds Crash reports and **Memory**. A sample every 10 s, always on, on every platform: `/proc/self/status` where it exists (resident size and its anonymous, file and shared parts, peak, swap, threads), the Java heap, and platform figures (desktop: memory outside the heap and direct buffers, plus process size from the OS on Windows and macOS; Android: PSS by kind and the native heap).
+- Markers in the same history: app start, screen opened (route name only), playback opened and closed, first video frame with the decoder (mpv, Media3), Android trim requests, and one the user adds. Setup facts: version, OS, Flatpak or not, JVM flags, CPUs, RAM, GPU vendor and driver from `/sys/class/drm`, Compose render API, mpv hardware decoding.
+- Stored in `<data dir>/diagnostics/memory.log`: about 6 hours (2500 one-line entries), so a run that ended or crashed is still there at the next start. **Copy report** gives this run's figures (now, min, max), each marker with the resident size before it and the most within a minute after, and one row a minute for 90 minutes; **Share/Save** writes the whole history. Nothing leaves the device unless the user copies or exports it.
+- The timeline shows swap and resident plus swapped, since a page swapped out leaves the resident figure without being freed.
+- Native memory tracking is a desktop switch: it leaves `diagnostics/native-tracking` and the Flatpak and portable launchers add `-XX:NativeMemoryTracking=summary` at the next start. Samples then carry the JVM's committed total and larger categories, and `outside-jvm` (resident minus that total) estimates what native libraries hold. Native installers' launchers ignore the switch; the page says when a restart has not applied it. The Flatpak launcher skips AOT training while tracking is on. The runtime image includes `jdk.management` and `jdk.jfr` for this.
+
+## Native heap trim
+
+- On the desktop the resident size can climb past 1.2 GB while the Java heap stays at 40–120 MB: glibc keeps freed memory in the arenas of threads that come and go (mpv decoder threads, QuickJS runs, image decodes). `MALLOC_ARENA_MAX=2` moves it into fewer arenas without returning it.
+- The desktop app starts with `-XX:TrimNativeHeapInterval=30000` in the Compose `jvmArgs`, so the Flatpak and jpackage installers carry it. HotSpot calls `malloc_trim` every 30 s on its own thread: each trim returned 3–230 MB (about 70 MB on average) in 4–23 ms, and the resident size settled at about 780 MB in the measured runs.
+- Only glibc can trim: on Windows and macOS HotSpot turns the flag off and logs a warning at start, and `scripts/package/portable.sh`, which builds only those two, leaves it out.
+- The remaining baseline (about 400 MB native, 380 MB JVM) is not growth.

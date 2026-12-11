@@ -37,7 +37,7 @@ private fun Project.kotlinToolchain() {
     }
 }
 
-// why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
+// why: ADR 0015, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
@@ -126,7 +126,7 @@ class AndroidTestPlugin : Plugin<Project> {
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }
             }
             // why: AGP has no lint for a test module, and nothing else compiles it in check, so check compiles one variant for the
-            // compiler's warnings-as-errors (ADR 0110); the generator itself runs on a managed device, outside CI
+            // compiler's warnings-as-errors (ADR 0015); the generator itself runs on a managed device, outside CI
             tasks.named("check") { dependsOn("compileNonMinifiedReleaseKotlin") }
         }
     }

@@ -207,7 +207,7 @@ internal fun trackerService(syncId: Int): String = when (syncId) {
     else -> "mihon-tracker-$syncId"
 }
 
-/** The external id scheme of a tracker (ADR 0072); null for trackers without a known one. */
+/** The external id scheme of a tracker (ADR 0006); null for trackers without a known one. */
 internal fun trackerScheme(syncId: Int): String? = trackerService(syncId).takeIf { it == "mal" || it == "anilist" || it == "mangaupdates" }
 
 /** Mihon's status code of MyAnimeList (1) and AniList (2) as a [TrackStatus]; null for any other tracker or code. */

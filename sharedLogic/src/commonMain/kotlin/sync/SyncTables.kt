@@ -11,7 +11,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The latest change of one synced row (ADR 0028): its primary key as a JSON array, the hybrid timestamp and device that wrote it,
+ * The latest change of one synced row (ADR 0007): its primary key as a JSON array, the hybrid timestamp and device that wrote it,
  * and its content as a JSON object ([row]; null for a tombstone). [seq] numbers entries on this device, so a peer can ask for what came after.
  */
 @Entity(tableName = "sync_log", primaryKeys = ["tbl", "pk"], indices = [Index("seq", unique = true)])
@@ -77,22 +77,22 @@ public interface SyncDao {
     @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log")
     public suspend fun lastSeq(): Long
 
-    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0113) are never sent. */
+    /** Entries past [after] that [skipDevice] did not write; distrusted entries (timestamp 0, ADR 0007) are never sent. */
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
 
-    /** As [after], only of [tables]; distrusted entries (ADR 0113) are never sent. */
+    /** As [after], only of [tables]; distrusted entries (ADR 0007) are never sent. */
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl IN (:tables) ORDER BY seq LIMIT :limit")
     public suspend fun afterIn(after: Long, skipDevice: String, tables: List<String>, limit: Int): List<SyncLogEntry>
 
-    /** How many entries [afterIn] would return without a limit; distrusted entries (ADR 0113) are never sent. */
+    /** How many entries [afterIn] would return without a limit; distrusted entries (ADR 0007) are never sent. */
     @Query("SELECT COUNT(*) FROM sync_log WHERE seq > :after AND device != :skipDevice AND ts > 0 AND tbl IN (:tables)")
     public suspend fun countAfter(after: Long, skipDevice: String, tables: List<String>): Long
 
     @Query("SELECT COUNT(*) FROM sync_log")
     public fun observeSize(): Flow<Long>
 
-    /** Live entries that await the user's review (timestamp -1, ADR 0131), oldest first. */
+    /** Live entries that await the user's review (timestamp -1, docs/library.md), oldest first. */
     @Query("SELECT * FROM sync_log WHERE deleted = 0 AND ts = -1 ORDER BY seq")
     public fun observeReview(): Flow<List<SyncLogEntry>>
 

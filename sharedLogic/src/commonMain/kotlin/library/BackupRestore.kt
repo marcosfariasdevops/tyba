@@ -6,13 +6,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RestoreRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import kotlinx.coroutines.withContext
 
-/** What a backup holds and what a restore takes, picked by the user (ADR 0085). [SECRETS] only goes in an encrypted backup (ADR 0086). */
+/** What a backup holds and what a restore takes, picked by the user (ADR 0008). [SECRETS] only goes in an encrypted backup (ADR 0008). */
 public enum class BackupSection { TITLES, HISTORY, PLAYLISTS, EXTENSIONS, SETTINGS, PERSONALIZATION, NETWORK, SECRETS }
 
-/** What a backup holds unless the user picks otherwise: every section but Secrets (ADR 0086). */
+/** What a backup holds unless the user picks otherwise: every section but Secrets (ADR 0008). */
 public val DEFAULT_BACKUP_SECTIONS: Set<BackupSection> = BackupSection.entries.toSet() - BackupSection.SECRETS
 
-/** [MERGE] joins the backup with this device's data; [REPLACE] swaps each picked section for the backup's (ADR 0085). */
+/** [MERGE] joins the backup with this device's data; [REPLACE] swaps each picked section for the backup's (ADR 0008). */
 public enum class RestoreMode { MERGE, REPLACE }
 
 /** A read backup, checked, waiting for the user to pick the repos to trust and the [sections] to restore. */
@@ -37,11 +37,11 @@ public suspend fun Library.previewRestore(bytes: ByteArray, password: String? = 
 public suspend fun Library.restoreBackup(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = restoreBackup(previewRestore(bytes), mode = mode)
 
 /**
- * Restores the [sections] the file holds, by [mode] (ADR 0085, 0090): a table the file lacks is not touched; a table it has is merged or
+ * Restores the [sections] the file holds, by [mode] (ADR 0008): a table the file lacks is not touched; a table it has is merged or
  * replaced by its own rule. Repos: only the [trusted] ones are added (a different key replaces the pinned one). Grants: only those an installed
  * extension accepts, or that wait for an extension not installed yet. Extensions are then installed again from their trusted repos, and their
  * stored values follow. Downloads are merged; one without its file is MISSING. A subscription keeps its last refresh, and its local upload gap,
- * description and tags when the backup lacks them (ADR 0083). Nothing is touched if the backup is invalid.
+ * description and tags when the backup lacks them (docs/backup.md). Nothing is touched if the backup is invalid.
  */
 public suspend fun Library.restoreBackup(
     preview: RestorePreview,

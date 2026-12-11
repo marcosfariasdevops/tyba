@@ -27,7 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages_defaul
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The series page's language button (ADR 0089, 0116, 0126): the language picker over the languages the work lists, the checked ones in the order they are asked for and reorderable, saved for this work only; "Use default" clears the pick. [onChanged] reloads the entries. */
+/** The series page's language button (docs/library.md and docs/ui.md): the language picker over the languages the work lists, the checked ones in the order they are asked for and reorderable, saved for this work only; "Use default" clears the pick. [onChanged] reloads the entries. */
 @Composable
 internal fun WorkLanguagesAction(library: Library, source: String, series: Series, onChanged: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }

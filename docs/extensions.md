@@ -1,0 +1,61 @@
+# Extensions
+
+Sources live outside the app: it ships no scraping code. An extension is a sandboxed JavaScript bundle installed from a signed repo or by hand.
+
+## Sandbox and API
+
+- **Format.** An extension is one bundled `.js` plus `manifest.json` (`id`, `name`, `version`, `minApi`, `domains`, `capabilities`, and optional fields such as `sources`, `settings`, `strings`, `idSpace`, `userDomains`). Extensions are written in TypeScript against an SDK generated from `:extension-api` (`extension-api/src/commonMain/kotlin/Api.kt`, `API_VERSION` 1.39.0). The bundle sets `globalThis.extension` to an object of optional async functions returning plain JSON.
+- **Sandbox.** Bundles run in QuickJS with 64 MB of memory. The host exposes only `http` (Ktor, every redirect hop checked against the allowlist, text or base64 bodies), `html`, `json`, a per-extension `store`, `settings`, `grants` and a few read-only globals. Nothing else is reachable. JS is slower than native, so hot paths such as HTML parsing are host functions. Podcasts over RSS/OPML are native, not an extension.
+- **Versioning.** Semver. The app refuses an extension whose `minApi` is newer than the app's API. Within a major version changes are additive only; a function the host can check for (`resolveUrl`, `comments`, `series`, `pages`) needs no capability and no `minApi`.
+- **URL claiming.** An extension may implement `resolveUrl(url)` returning `{kind, id, timeSeconds?}` or null. The host calls it lazily on tap, extension by extension, within 3 s in total, cached per session. A throw means "mine, but failed". Ties go to the extension whose `idSpace` (or id) matches the current source, then to installation order. A link cannot be styled as "opens in X" before the tap.
+- **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
+- **WebView.** Capability `webview` (`minApi` 1.39.0) exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Older hosts refuse such extensions with an update prompt. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS). Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data".
+
+## Repos and signing
+
+- A repo publishes `index.json` (`{publicKey, extensions: [{id, name, version, manifest, bundle, signature}]}`) and an Ed25519 key.
+- The signature covers `sha256(manifest.json) || sha256(bundle.js)`, so a repo cannot widen `domains` without re-signing.
+- When adding a repo the user sees the key fingerprint (first 16 bytes of `sha256(publicKey)`, hex in groups of 4) and trusts it once.
+- An update signed with another key is refused; rotation means removing and re-adding the repo. A version that asks for more domains needs approval again.
+- A first run without the official repo has nothing installed until the user adds a repo.
+
+## Domains
+
+- The allowlist is the signed `domains` plus the user's grants, stored per extension on the device; a repo update cannot add, see or remove them.
+- A manifest with `userDomains: true` may have empty `domains`. The user adds hosts (validated like manifest domains), and a `server` setting also grants its host. Grants to an extension without `userDomains` are refused.
+- The extension reads its grants from the frozen `grants.domains`. Items of federated extensions (PeerTube and the like, on hosts no signed list can cover) carry the host in their id (`host/...`).
+- Image URLs load only over http(s), and local files only under the download folders and the app cache. A link from an extension, a peer or a backup opens in the system only if it is an http(s) address with a host, and an HLS variant or audio URI must be one too.
+
+## Manual install
+
+- Settings > Extensions > Install manually takes a zip, jar, tar, tar.gz or pasted text with `manifest.json` and the bundle, checked like a repo install but unsigned, after a warning and approval of every listed domain.
+- It hangs off a keyless `local:` repo row that is never fetched, listed or backed up. It has no updates; installing again replaces it. An id installed from a repo is refused.
+- Trust in a manual extension rests on the user alone; the allowlist and sandbox still apply. Manual extensions do not travel in backups or sync.
+
+## Restore trust
+
+- Restoring a backup previews its repos against the pinned ones (new, same key, different key) and the user ticks which to trust; only same-key repos start ticked.
+- Ticking a different key replaces the pinned one like remove and re-add, taking the old extensions and their grants. An unticked repo is not restored and its extensions' grants are dropped.
+- Bad grants are dropped and counted. A grant for a not-yet-installed extension stays pending until a trusted repo installs it and its signed manifest accepts it; a manual install never inherits pending grants.
+- `Trust.kt` is the only writer of the repos, extensions and grants tables.
+
+## Official repo
+
+- `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Extensions. A leak of its key needs an app release with a new key.
+- It holds only sources for servers the user runs (Jellyfin, Plex, Subsonic, OPDS, Audiobookshelf) and public-domain or openly licensed media from the publisher's own API or feed. Nothing that scrapes a commercial site, bypasses a paywall, DRM or sign-in, or breaks a source's terms.
+- Scraper extensions live in the separate `tyba-extensions` repo, which is never pre-added and never merged into this one; one scraper in the official repo would undo why it ships.
+
+## Opt-in integrations
+
+Settings has a **Third-party integrations** page. Every integration is off by default, sends nothing while off, and has its own server URL, so a mirror or self-hosted instance works. The settings text states what each one sends. They are built-in clients (two HTTP calls each), not extensions; a server API change is an app release. An item counts as a YouTube video when its `url` is a YouTube watch, shorts, live, embed or `youtu.be` URL; core never reads a source or extension id for this. Turning one on tells its server what the user browses or watches.
+
+- **SponsorBlock and DeArrow** use the hash-prefix endpoints: only the first 4 hex characters of `sha256(videoId)` leave the device. SponsorBlock segments merge with those from extensions declaring `segments`; the per-category action (skip, ask, ignore) and colour apply to both. DeArrow replaces titles and thumbnails in lists and the player only for locked submissions or those with votes >= 0.
+- **Return YouTube Dislike** calls `GET <server>/votes?videoId=<id>` (default `https://returnyoutubedislikeapi.com`) only for the item open in the player. It has no hash-prefix endpoint, so it is the one integration that sends the full id, and the page says so. It is read-only, shows an estimate next to Dislike, and any failure means no count.
+- **AniSkip** (`https://api.aniskip.com`, read-only) calls `GET {server}/v2/skip-times/{malId}/{episode}` only for a video entry numbered 1 or more, with types `op`, `ed`, `mixed-op`, `mixed-ed`, `recap`. The MAL id comes from the work's MyAnimeList tracker link, then a media link member (`mal:<id>` or a MyAnimeList URL), then the work's AniList link resolved through AniList's `idMal` (not stored, since a stored MAL link would be pushed to the tracker). No id means no request. `op`/`mixed-op` map to INTRO, `ed`/`mixed-ed` to OUTRO, and `recap` to `SegmentCategory.RECAP` (never sent to SponsorBlock).
+- **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
+- **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
+- **YouTube Piped.** The `youtube` extension (in `tyba-extensions`) extracts locally by default, calling only `youtube.com` through the ANDROID_VR player client. It sets `userDomains: true`; a Piped API host the user adds is their opt-in to route through it, tried in order with local extraction as the fallback. Ids stay bare YouTube ids. Through Piped the instance sees what the user watches; locally, YouTube does.
+
+## Decisions
+
+[Sources are sandboxed extensions](adr/0003-extensions-are-sandboxed-scripts.md), [repo trust](adr/0004-extension-trust.md), [opt-in integrations](adr/0005-opt-in-integrations.md).

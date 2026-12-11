@@ -238,7 +238,7 @@ private fun PeriodChips(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
     }
 }
 
-/** All, then one chip per device (ADR 0039). */
+/** All, then one chip per device (docs/sync.md). */
 @Composable
 private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onSelect: (DeviceFilter) -> Unit) {
     Row(

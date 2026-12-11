@@ -51,7 +51,7 @@ public fun List<CreatorRef>.channelLabel(): String = when (size) {
     else -> "${first().name} +${size - 1}"
 }
 
-/** A channel an item can open, with the source it lives on (ADR 0154): the item's own source or a copy's. */
+/** A channel an item can open, with the source it lives on (docs/library.md): the item's own source or a copy's. */
 public data class ChannelTarget(val source: String, val creator: CreatorRef)
 
 /** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */

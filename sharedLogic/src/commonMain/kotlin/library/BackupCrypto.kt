@@ -9,7 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** The shortest password an encrypted backup takes (ADR 0086). */
+/** The shortest password an encrypted backup takes (ADR 0008). */
 public const val BACKUP_PASSWORD_MIN: Int = 8
 
 /** Argon2id cost, stored in each file's header so a later change keeps old files readable. */

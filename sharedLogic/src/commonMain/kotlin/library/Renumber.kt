@@ -11,7 +11,7 @@ private fun rows(c: SQLiteConnection, r: Renumbered): List<Row> = c.prepare("SEL
 }
 
 /**
- * Gives every row with a numeric id an id that is unique across devices (ADR 0028), and moves child rows along.
+ * Gives every row with a numeric id an id that is unique across devices (ADR 0007), and moves child rows along.
  * [Tables] says which tables and how: random ids, or ids derived from what a row is, so two devices merge it.
  */
 internal fun renumberIds(c: SQLiteConnection, only: Set<String>) {

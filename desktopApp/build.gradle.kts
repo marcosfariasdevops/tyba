@@ -22,7 +22,7 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
-    // why: the native StatusNotifierItem tray (ADR 0032); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
+    // why: the native StatusNotifierItem tray (docs/ui.md); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.unixsocket)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
@@ -82,7 +82,7 @@ tasks.register<Test>("journey") {
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
 // the rest is what :desktopApp:suggestRuntimeModules lists. scripts/package/portable.sh links the same list.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
-// JDK 25 exposes only jfrConfigure on it (ADR 0063)
+// JDK 25 exposes only jfrConfigure on it (docs/performance.md)
 val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
 // why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes
@@ -176,7 +176,7 @@ compose.desktop {
         // Keep scripts/package/portable.sh (which bypasses jvmArgs) in step.
         jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+UseCompactObjectHeaders")
         // why: glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size climbed to 1.3 GB and stayed after playback closed;
-        // a malloc_trim every 30 s gave back 50-230 MB each time (ADR 0065). Only glibc trims, so scripts/package/portable.sh (Windows, macOS) leaves it out.
+        // a malloc_trim every 30 s gave back 50-230 MB each time (docs/performance.md). Only glibc trims, so scripts/package/portable.sh (Windows, macOS) leaves it out.
         jvmArgs("-XX:TrimNativeHeapInterval=30000")
         // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
         jvmArgs("--enable-native-access=ALL-UNNAMED")

@@ -75,7 +75,7 @@ internal fun BookPage(
 }
 
 /**
- * Two columns side by side for a dual-page spread (ADR 0162), separated by a [BookSpreadGutter] with a spine divider.
+ * Two columns side by side for a dual-page spread (docs/reader.md), separated by a [BookSpreadGutter] with a spine divider.
  * Either [leftSlice] or [rightSlice] may be null on a trailing odd page.
  */
 @Composable

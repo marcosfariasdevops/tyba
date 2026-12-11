@@ -134,7 +134,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
-/** A media link's page (ADR 0071). */
+/** A media link's page (ADR 0006). */
 @Serializable
 internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
@@ -153,7 +153,7 @@ private const val RECENT = "recent"
 private val MemberView.tabKey: String get() = key.source + "/" + key.kind + "/" + key.refId
 
 /**
- * A media link's page (ADR 0071 "The page"), laid out as the channel and series pages: the header (avatar, name, member chips, actions)
+ * A media link's page (ADR 0006 "The page"), laid out as the channel and series pages: the header (avatar, name, member chips, actions)
  * beside the content from an expanded width and its first row when narrower, a Continue row, then Recent and one tab per member.
  */
 @Composable
@@ -407,7 +407,7 @@ private fun MemberChip(library: Library, m: MemberState, extensions: List<Instal
     )
 }
 
-/** One button per series member with history (ADR 0067), labelled in its own terms: "Comic · Ch. 40 · p. 8/20". */
+/** One button per series member with history (docs/library.md), labelled in its own terms: "Comic · Ch. 40 · p. 8/20". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ContinueRow(library: Library, continues: List<MemberContinue>, inset: Dp) {

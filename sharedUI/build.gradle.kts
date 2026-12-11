@@ -17,7 +17,7 @@ kotlin {
     sourceSets {
         all {
             languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
-            // why: ADR 0046, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
+            // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
             languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
         }
         commonMain.dependencies {
@@ -44,7 +44,7 @@ kotlin {
             implementation(libs.zoomimage.compose.coil3)
             implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
-            // why: ADR 0030, draws the pairing QR code; only its encoder is used
+            // why: docs/sync.md, draws the pairing QR code; only its encoder is used
             implementation(libs.zxing.core)
         }
         androidMain.dependencies {
@@ -74,7 +74,7 @@ kotlin {
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
 
-// why: ADR 0107, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
+// why: ADR 0015, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 

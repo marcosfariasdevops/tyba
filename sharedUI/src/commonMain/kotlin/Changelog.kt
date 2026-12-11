@@ -194,7 +194,7 @@ private fun ChangeType.colors(scheme: ColorScheme): Pair<Color, Color> = when (t
     ChangeType.DEPRECATED, ChangeType.OTHER -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
 }
 
-/** Settings › About › What's new (ADR 0135): a filter chip per type, then a card per release, the newest open. */
+/** Settings › About › What's new (docs/ui.md): a filter chip per type, then a card per release, the newest open. */
 @Composable
 internal fun ChangelogView(text: String) {
     val releases = remember(text) { parseChangelog(text) }

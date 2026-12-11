@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** The desktop's own decoders (ADR 0141), run through a Coil loader the way the reader loads a page. */
+/** The desktop's own decoders (docs/reader.md), run through a Coil loader the way the reader loads a page. */
 class ImageDecodersTest {
     private val context = PlatformContext.INSTANCE
 

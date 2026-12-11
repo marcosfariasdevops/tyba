@@ -154,7 +154,7 @@ internal val TrackStatus.icon: ImageVector get() = when (this) {
     TrackStatus.REPEATING -> Icons.Outlined.Replay
 }
 
-/** ADR 0070: a list's name follows the type it holds, and a mixed list (null) takes the generic one. */
+/** docs/library.md: a list's name follows the type it holds, and a mixed list (null) takes the generic one. */
 internal fun TrackStatus.label(type: ContentType?): StringResource = when (type) {
     null -> when (this) {
         TrackStatus.CURRENT -> Res.string.tracking_current
@@ -220,7 +220,7 @@ internal fun scoreText(score: Int, scale: ScoreScale): String = when (scale) {
 /** The one type of every row, or null when they mix (the lists then use the generic names). */
 internal fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel() }.distinct().singleOrNull()?.let { first().type }
 
-/** ADR 0070: the statuses head Library's list, with their counts, under a Tracking heading, then the user's tags (ADR 0084); the sections follow under Library. */
+/** docs/library.md: the statuses head Library's list, with their counts, under a Tracking heading, then the user's tags (docs/backup.md); the sections follow under Library. */
 @Composable
 internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStatus?, selectedTag: String?, onPick: (TrackStatus) -> Unit, onTag: (String) -> Unit) {
     val rows by remember { library.trackedWorks() }.collectAsState(emptyList())
@@ -266,7 +266,7 @@ private enum class TrackSort(val label: StringResource) {
 
 /**
  * One status's works as a poster grid, with type chips when the lists hold more than one type, a sort and Statistics.
- * With a [tag] (ADR 0084): the works with that tag instead, status chips next to the type chips, and Rename and Delete; [onTag] moves to the renamed tag, or back to [status] (null) once the tag is gone.
+ * With a [tag] (docs/backup.md): the works with that tag instead, status chips next to the type chips, and Rename and Delete; [onTag] moves to the renamed tag, or back to [status] (null) once the tag is gone.
  */
 @Composable
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {

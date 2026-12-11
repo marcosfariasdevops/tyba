@@ -19,12 +19,12 @@ public fun extensionSecretKey(extensionId: String, key: String): String = "${DEV
 
 private val SECRET_KEY = Regex("device\\.ext\\.[a-z0-9][a-z0-9.-]{0,63}\\.secret\\.[a-z][a-zA-Z0-9]{0,31}")
 
-/** Whether [key] is an extension's `secret` setting key (ADR 0121); these belong to the Secrets backup section. */
+/** Whether [key] is an extension's `secret` setting key (ADR 0003); these belong to the Secrets backup section. */
 public fun isExtensionSecretKey(key: String): Boolean = SECRET_KEY.matches(key)
 
 public fun rateLimitPref(extensionId: String): Pref<RateLimit> = Pref(rateLimitKey(extensionId), PrefScope.DEVICE, RateLimit.Auto, RateLimit::encode) { RateLimit.parse(it) }
 
-// why: a secret must not sync or reach a plain backup, so it is a device.* key that only the encrypted Secrets section carries (ADR 0086, 0121)
+// why: a secret must not sync or reach a plain backup, so it is a device.* key that only the encrypted Secrets section carries (ADRs 0008, 0003)
 public fun extensionSecretPref(extensionId: String, key: String): Pref<String?> = optionalStringPref(extensionSecretKey(extensionId, key), PrefScope.DEVICE)
 
 public fun extensionSettingPref(extensionId: String, key: String): Pref<String?> = optionalStringPref(extensionSettingKey(extensionId, key), PrefScope.SYNCED)

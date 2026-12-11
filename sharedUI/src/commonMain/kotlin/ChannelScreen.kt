@@ -184,7 +184,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 
 @Composable
 internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
-    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
     val info by produceState<ChannelInfo?>(null, route, titles) {
         value = library.cachedChannelInfo(route.source, route.creatorId)
@@ -228,7 +228,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {

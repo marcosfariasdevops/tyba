@@ -25,7 +25,7 @@ internal sealed interface RelayDecision {
 }
 
 /**
- * The relay's admission rules (ADR 0037), in the order they are checked: only a group member, only with the relay on and allowed by the
+ * The relay's admission rules (ADR 0007), in the order they are checked: only a group member, only with the relay on and allowed by the
  * platform, only with no proxy or WireGuard tunnel set, at most [MAX_TUNNELS] at once. That the target is public is checked when it is dialed ([relayTarget]).
  */
 internal fun relayDecision(member: Boolean, relayOn: Boolean, relayAllowed: Boolean, proxySet: Boolean, open: Int): RelayDecision = when {
@@ -33,7 +33,7 @@ internal fun relayDecision(member: Boolean, relayOn: Boolean, relayAllowed: Bool
 
     !relayOn || !relayAllowed -> RelayDecision.Deny(BYE_RELAY_OFF)
 
-    // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy or tunnel (ADR 0024, 0092)
+    // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy or tunnel (ADR 0009)
     proxySet -> RelayDecision.Deny(BYE_PROXY_SET)
 
     open >= MAX_TUNNELS -> RelayDecision.Deny(BYE_BUSY)
@@ -69,7 +69,7 @@ internal class AdmittedPeers(
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
 
-    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0102)
+    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (docs/sync.md)
     private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
     private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
 
@@ -107,7 +107,7 @@ internal class AdmittedPeers(
     }
 
     /**
-     * Answers [request] from [peerId] over [channel] (ADR 0037). [admit] runs once the peer is known to be a member. When the rules allow it,
+     * Answers [request] from [peerId] over [channel] (ADR 0007). [admit] runs once the peer is known to be a member. When the rules allow it,
      * the target is dialed and [bridge] moves bytes between it and the peer until either ends.
      */
     suspend fun serveTunnel(peerId: String, request: Message.Tunnel, channel: MessageChannel, admit: () -> Unit, bridge: suspend (Upstream) -> Unit) {

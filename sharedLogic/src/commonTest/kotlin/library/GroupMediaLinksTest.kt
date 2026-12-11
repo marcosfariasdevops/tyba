@@ -7,7 +7,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0071: a group holds a media link only when it is ticked; ticking, banning and rules never reach a link on their own. */
+/** ADR 0006: a group holds a media link only when it is ticked; ticking, banning and rules never reach a link on their own. */
 class GroupMediaLinksTest {
     private val yt = Subscription(YOUTUBE_SOURCE, "UCa", "Alice")
     private val pt = Subscription("peertube", "alice@pt", "alice (PeerTube)")

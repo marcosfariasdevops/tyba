@@ -22,7 +22,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** ADR 0051, 0059: the side pane's own width decides, one pane under medium-expanded and two from expanded, with the panes and handle tagged. */
+/** docs/ui.md: the side pane's own width decides, one pane under medium-expanded and two from expanded, with the panes and handle tagged. */
 @OptIn(ExperimentalTestApi::class)
 class SidePaneTest {
     private fun androidx.compose.ui.test.ComposeUiTest.host(width: Int) = setContent {

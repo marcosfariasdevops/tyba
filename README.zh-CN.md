@@ -106,7 +106,7 @@
 官方仓库（你自己的服务器和公有领域媒体）已预先添加在 **设置 › 来源 › 仓库** 中，你也可以在那里添加其他仓库。或者在 **手动安装** 中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 压缩包，或直接粘贴两者。
 
 > [!IMPORTANT]
-> 手动安装的扩展没有签名，也不会自动更新（[ADR 0009](docs/adr/0009-manual-install.md)）。
+> 手动安装的扩展没有签名，也不会自动更新（[ADR 0004](docs/adr/0004-extension-trust.md)）。
 
 <a id="build-from-source"></a>
 

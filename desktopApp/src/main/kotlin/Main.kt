@@ -105,11 +105,11 @@ fun main() {
     }
     val player = PlayerUi(library, controller, platform, downloads)
     inhibitWhilePlaying(controller, library, scope)
-    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0017)
+    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
-    // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (ADR 0032)
+    // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (docs/ui.md)
     val nativeTray = SniTray.watcherPresent()
     val awtTray = runCatching { SystemTray.isSupported() }.getOrDefault(false)
     val visibility = WindowVisibility(
@@ -129,7 +129,7 @@ fun main() {
     watchUploads(library, scope, tray, { visibility.looking }) { items ->
         scope.launch {
             visibility.raise()
-            // why: ADR 0017, an item opened from outside waits for the unlock and is dropped if the app goes away again
+            // why: ADR 0012, an item opened from outside waits for the unlock and is dropped if the app goes away again
             lock.whenOpen {
                 if (items.size == 1) scope.launch { player.open(items[0].toPlayItem()) } else feedRequests.tryEmit(Unit)
             }

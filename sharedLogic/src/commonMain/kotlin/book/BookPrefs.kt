@@ -33,7 +33,7 @@ public enum class BookColumnWidth(public val dp: Int) { NARROW(560), NORMAL(680)
 
 /**
  * Decodes [BookTextSizePref]: an integer in [BOOK_TEXT_SIZE_MIN]..[BOOK_TEXT_SIZE_MAX], or one of the legacy
- * six-step enum names (`XS`..`XXL`) so existing synced preferences migrate cleanly (ADR 0162).
+ * six-step enum names (`XS`..`XXL`) so existing synced preferences migrate cleanly (docs/reader.md).
  */
 public fun decodeBookTextSize(raw: String): Int? = when (raw) {
     "XS" -> 14
@@ -57,7 +57,7 @@ public val BookColumnWidthPref: Pref<BookColumnWidth> = enumPref("reader.book.co
 public val BookThemePref: Pref<BookTheme> = enumPref("reader.book.theme", PrefScope.SYNCED, BookTheme.APP)
 public val BookStatusBarPref: Pref<Boolean> = boolPref("reader.book.statusBar", PrefScope.SYNCED, true)
 
-/** The book settings a work can hold its own value of (ADR 0124, ADR 0104, ADR 0162); tap zones, fullscreen, orientation and volume keys are shared with comics. */
+/** The book settings a work can hold its own value of (docs/reader.md, docs/reader.md, docs/reader.md); tap zones, fullscreen, orientation and volume keys are shared with comics. */
 public val BookReaderPrefs: List<Pref<*>> = listOf(
     BookFlowPref,
     BookPagesPerScreenPref,

@@ -53,7 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_views
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What a series calls its sections and entries (ADR 0068). */
+/** What a series calls its sections and entries (ADR 0019). */
 internal data class Terms(val section: SectionTerm, val entry: EntryTerm) {
     companion object {
         // why: an EntryRef does not carry the series' labels, so rows made from one fall back to what the content type calls them
@@ -137,7 +137,7 @@ internal fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { ent
 @Composable
 internal fun creatorLine(item: PlayItem, copies: List<FeedItem> = emptyList()): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { null }
 
-/** "p. 8/20" for a comic chapter read part way, from its history row (ADR 0069); null for anything else. */
+/** "p. 8/20" for a comic chapter read part way, from its history row (docs/reader.md); null for anything else. */
 @Composable
 internal fun pageProgress(e: HistoryEntry?): String? {
     val label = e?.progress?.pageLabel ?: return null

@@ -1,0 +1,49 @@
+# Network and cache
+
+How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when it uses its cache instead of asking a source.
+
+## One network for the app
+
+- Every request on the JVM side goes through one OkHttp client, `AppNetwork.client`: Ktor clients (`appHttpClient()`), Coil (a Ktor fetcher), Media3 (`OkHttpDataSource`) and the extension runtime. Its proxy selector and DNS read the current settings at each new connection, so a change applies at once and idle connections are dropped. A connection already open (a video playing) keeps its route until the next load.
+- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on. It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
+- Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor uses relays.
+
+## Proxy
+
+- HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
+- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced, never in a backup. The login is plain text in the local table; the field is masked.
+- Fails closed: an unreachable proxy fails the request, a 407 or rejected SOCKS5 login raises a `ProxyAuthException`. There is no direct fallback and no retry without credentials.
+
+## DNS-over-HTTPS
+
+- Presets: Cloudflare (standard, malware, family), Google, Quad9 (standard, with ECS, unfiltered), AdGuard (default, family, unfiltered), CleanBrowsing (security, adult, family), OpenDNS (standard, FamilyShield), or a custom https URL. Presets carry bootstrap addresses, so reaching the resolver needs no system lookup. DNS4EU and Control D work through a custom URL. An unknown saved value reads as Off.
+- Names without a dot and local suffixes (`.local`, `.lan`, `.internal`, `.home.arpa`, `.localhost`) use the system resolver. A custom resolver with no valid URL fails every lookup.
+- While a proxy is on, the proxy resolves names and DoH is not used.
+- Lookups are not cached beyond connection reuse.
+- The choice is synced and backed up (`net.doh`, `net.doh.url`). A preset or Off from a restore or a peer applies at once. A custom URL from a restore or a peer is held as pending: `device.net.doh.active` is the resolver in use, `device.net.doh.trusted` the custom URL this device accepted, and Settings > Network offers Use and Keep current. A URL typed on this device applies at once.
+
+## WireGuard tunnel
+
+- An optional userspace tunnel (`wireproxy`, pinned, run as a child process) replaces the proxy as the upstream through its local SOCKS5 port (random login per run). App traffic only: no system VPN, no TUN device. Names resolve inside the tunnel; only the server endpoint name is resolved by the app (DoH or system).
+- Sources: imported `.conf` files, or every server of one Mullvad account (registered as a device through the API) or one Windscribe account (from one imported generated config). One source is active (`device.net.tunnel.source`).
+- Block detection: 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry once.
+- Filter by country or city (`device.net.tunnel.filter`); a filter matching nothing fails closed. Optional rotation (all off by default): each new playback session, every N minutes (waits until no video is open), a random server at start.
+- Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
+- All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`AppNetwork.outsideTunnel`), later ones go through it.
+- Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), verified by sha256.
+- Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
+
+## Cache instead of the source
+
+- A fresh cached page is the answer: within its window the source is not called; past it, the cached page is drawn and the fetch replaces it. A row stamped ahead of the device clock is not fresh.
+- Two synced settings under Settings > Updates > Smart updates: **Reuse pages for** (Never, 15 min, 30 min default, 1 h, 3 h) covers channel tab first pages (with their cursor) and Explore section first pages; **Reuse channel headers for** (Never, 6 h, 1 day default, 1 week) covers channel headers and Explore's section list. Never means always ask the source.
+- Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
+- Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
+- Rebuildable files go to the platform cache dir (`Library.cacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
+- Once a day, `channel_cache` rows and cache files older than 30 days are pruned. Search stays in memory (10 min), bounded to the last 64 lists.
+- A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
+
+## Decisions
+
+- [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)

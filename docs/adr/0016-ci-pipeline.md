@@ -1,0 +1,26 @@
+# 0016: CI is the only gate, and it builds only what a change affects
+
+Status: accepted
+
+## Context
+Checks that nobody runs locally and a gate that takes 20 minutes both fail: contributors skip the first and wait on the second. Most pull requests touch one module or only docs, yet a full build runs every module's tests, lint and screenshots, and a single sequential job makes wall time the sum of its parts.
+
+## Decision
+- `.github/workflows/ci.yml` is the gate, for every pull request (drafts included) and every push to `dev` and `master`. Branch protection requires one `check` job. Gradle checks never run locally; hooks run only second-long checks.
+- Seconds-long checks run first in their own job; the Gradle work then splits into static analysis, tests and Android lint, side by side, so wall time is the longest job.
+- `check` passes when every other job passed or was skipped, so a job that a change does not affect never blocks.
+- On a pull request only the modules a change affects are built, mapped from the changed files by a script with its own tests; an unknown path counts as global and runs everything. A push runs every module.
+- Gradle state is cached in the Actions cache; slow checks (fuzzing, mutation testing, release builds) run nightly instead of in the gate.
+- The jobs, the mapping, caching, the nightly workflow and the measurements are in [docs/testing.md](../testing.md) and [docs/build-performance.md](../build-performance.md).
+
+## Alternatives
+- One `check` job: wall time was the sum of detekt and the tests.
+- A `paths:` filter on the workflow: the job would not run and the required check would never report.
+- A coverage ratchet over affected modules only: the numbers would be wrong.
+- Gradle's up-to-date checks alone: a cancelled or failed earlier run reruns every module.
+
+## Consequences
+- A docs-only pull request finishes in seconds; a one-module change skips the other modules' lint and screenshots.
+- A wrong mapping skips checks silently; the mapping's tests cover each rule.
+- Each job pays its own setup and compiles what its tasks need.
+- The caches share the repository's quota and can be evicted.

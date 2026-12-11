@@ -28,7 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** ADR 0049: History's search filters in place, and a titled detail page has the flexible bar. */
+/** docs/ui.md: History's search filters in place, and a titled detail page has the flexible bar. */
 @OptIn(ExperimentalTestApi::class)
 class AppBarTest {
     private fun item(id: String, title: String) = PlayItem("a", id, ContentType.VIDEO, title, "u", "c", "n", durationSeconds = 100)

@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_STEP
 
 private const val BOOK_WHEEL_GAP_MS = 250L
 
-/** Reader-local keyboard actions in the ebook reader (ADR 0162). */
+/** Reader-local keyboard actions in the ebook reader (docs/reader.md). */
 internal enum class BookKeyAction {
     NEXT_PAGE,
     PREV_PAGE,

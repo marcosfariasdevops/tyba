@@ -30,7 +30,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val BOOK_SIZE_PRESETS = listOf(12, 14, 16, 18, 20, 22, 24, 28, 32, 36)
 
-// why: these are the defaults every work opens with until it gets its own value in the reader (ADR 0104).
+// why: these are the defaults every work opens with until it gets its own value in the reader (docs/reader.md).
 @Composable
 internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.READER_READING, shown) {

@@ -20,14 +20,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
 /**
- * A series page's header (ADR 0066). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
+ * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
  * cached copy or, failing that, what the subscription knows (no sections).
  */
 public data class SeriesInfo(val source: String, val series: Series, val followed: Boolean, val error: String? = null)
 
 private fun Subscription.toSeries() = Series(creatorId, name, url.orEmpty(), poster = avatar)
 
-/** The series' header, from the cache while fresh (ADR 0062), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
+/** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
 public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesInfo {
     if (source == LOCAL_SOURCE) return SeriesInfo(source, localBookSeries(seriesId), followed = false)
     val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
@@ -128,7 +128,7 @@ private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series)
     if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
 }
 
-/** What a series page's Continue plays (ADR 0066): [item], and [resume] when it carries on from history rather than starting the series. */
+/** What a series page's Continue plays (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. */
 public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
 
 /**
@@ -162,7 +162,7 @@ public data class SectionReads(val finished: Int, val started: Boolean)
 /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
 public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
     rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
-        // why: an entry read in two languages is one finished entry (ADR 0119)
+        // why: an entry read in two languages is one finished entry (ADR 0019)
         .mapValues { (_, l) -> SectionReads(l.filter { it.finished }.distinctBy { it.entry?.number ?: it.itemId }.size, l.any { !it.finished }) }
 }
 

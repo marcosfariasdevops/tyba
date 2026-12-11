@@ -20,7 +20,7 @@ all="check coverageRatchet"
 expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
-docs/adr/0001-x.md" ""
+docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh
 packaging/flatpak/x.yml

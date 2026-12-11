@@ -82,7 +82,7 @@ public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, not
     )
 }
 
-/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, ADR 0133). */
+/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, docs/reader.md). */
 public suspend fun Library.toggleChapterBookmark(item: PlayItem, pageIndex: Int): Boolean {
     val existing = db.bookmarks().observeFor(item.source, item.itemId).first().filter { it.positionMillis == pageIndex.toLong() }
     if (existing.isNotEmpty()) {

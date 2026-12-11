@@ -15,8 +15,8 @@ num_max_findings = 5
 extra_instructions = """
 Follow AGENTS.md and docs/adr/:
 - Flag bugs, logic errors, unhandled errors, races, missing tests for new behavior, and broken repository rules.
-- Never allow source or scraping code in this repo (extensions live in tyba-extensions, ADR 0003).
-- Do not suppress static-analysis findings; fix them instead (ADR 0099).
+- Never allow source or scraping code in this repo (extensions live in tyba-extensions, ADR 0004).
+- Do not suppress static-analysis findings; fix them instead (ADR 0015).
 - Settings must be read/written via pref, set, or rememberPref on the Pref, never via a forwarding wrapper function.
 - CI actions must be pinned by full commit SHA with the version in a comment, minimal permissions, and persist-credentials: false.
 - Distinguish blocking findings (must fix before merge) from nits (comments, names, wording).

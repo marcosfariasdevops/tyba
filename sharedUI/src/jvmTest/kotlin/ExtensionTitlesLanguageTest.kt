@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0117: the extension page's "Titles language" row picks one source's language. */
+/** docs/library.md: the extension page's "Titles language" row picks one source's language. */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionTitlesLanguageTest {
     private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"1.0.0","domains":["a.example"],"capabilities":[],"languages":["ja"]}"""

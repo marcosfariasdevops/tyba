@@ -38,7 +38,7 @@ public data class GroupedSubscriptions(
     /** The followed members of the media links [ids], each once. */
     public fun followedOf(ids: Collection<Long>): Set<SubKey> = ids.mapNotNull(links::byId).flatMapTo(LinkedHashSet()) { l -> l.followed.map { it.key } }
 
-    /** What a rule looks at for [sub]: its own name, description, tags and item categories; never a media link's (ADR 0071). */
+    /** What a rule looks at for [sub]: its own name, description, tags and item categories; never a media link's (ADR 0006). */
     public fun factsOf(sub: Subscription): ChannelFacts = ChannelFacts(listOf(sub.name), sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
 
     /** The subscriptions [rule] matches, before any source narrowing. */
@@ -46,7 +46,7 @@ public data class GroupedSubscriptions(
 
     /**
      * Whether [group]'s rule takes a channel not subscribed yet, on [source] with [facts]: it matches, within the group's sources, and the rule
-     * of no group it leaves out (ADR 0042) takes it too.
+     * of no group it leaves out (docs/library.md) takes it too.
      */
     public fun ruleTakesNew(group: Group, source: String, facts: ChannelFacts): Boolean {
         fun takes(g: Group) = g.includes(source, g.rule?.matches(facts) == true)
@@ -57,12 +57,12 @@ public data class GroupedSubscriptions(
     public fun matchedOf(groupId: Long): Set<SubKey> = ruled[groupId].orEmpty() - leftOutOf(groupId)
 
     /**
-     * The group's channels before its own exclusions (ADR 0042): (matches + added + its media links' followed members) - banned, narrowed by its sources. Empty for an all-channels
+     * The group's channels before its own exclusions (docs/library.md): (matches + added + its media links' followed members) - banned, narrowed by its sources. Empty for an all-channels
      * group, which no group can leave out.
      */
     public fun baseOf(groupId: Long): Set<SubKey> = base[groupId].orEmpty()
 
-    /** The ids of the groups whose channels [groupId]'s rule leaves out (ADR 0042). */
+    /** The ids of the groups whose channels [groupId]'s rule leaves out (docs/library.md). */
     public fun excludesOf(groupId: Long): Set<Long> = excludes[groupId].orEmpty()
 
     /** The channels [groupId]'s rule leaves out: the [baseOf] of each group it excludes. */
@@ -74,7 +74,7 @@ public data class GroupedSubscriptions(
     /** The channels banned from the group; a ban wins over a match, an add and a ticked media link. */
     public fun bannedOf(groupId: Long): Set<SubKey> = banned[groupId].orEmpty()
 
-    /** The ids of the media links ticked in the group (ADR 0071). */
+    /** The ids of the media links ticked in the group (ADR 0006). */
     public fun groupMediaLinks(groupId: Long): Set<Long> = ticked[groupId].orEmpty()
 
     /** The followed members of the media links ticked in the group, before bans. */
@@ -85,7 +85,7 @@ public data class GroupedSubscriptions(
 
     /**
      * Group id -> the subscriptions it shows, in [subscriptions] order: every subscription for an all-channels group, else (matched + added +
-     * the followed members of its ticked media links) - banned (ADR 0033, 0071), the matches less the ones it leaves out (ADR 0042); narrowed
+     * the followed members of its ticked media links) - banned (ADR 0006 and docs/library.md), the matches less the ones it leaves out (docs/library.md); narrowed
      * by the group's sources ([Group.includes]).
      */
     public val membersByGroup: Map<Long, List<Subscription>> by lazy {

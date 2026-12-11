@@ -30,7 +30,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** ADR 0080: a comic's volumes are a shelf of covers; the chosen volume's chapters are listed, beside the shelf on a wide page. */
+/** docs/library.md: a comic's volumes are a shelf of covers; the chosen volume's chapters are listed, beside the shelf on a wide page. */
 @OptIn(ExperimentalTestApi::class)
 class ComicVolumesTest {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
@@ -85,7 +85,7 @@ globalThis.extension = {
         onNodeWithTag("volume-chapters-pane").assertExists()
     }
 
-    // why: ADR 0048, the chapters pane is resized by the same drag handle as every side pane
+    // why: docs/ui.md, the chapters pane is resized by the same drag handle as every side pane
     @Test fun draggingTheShelfHandleWidensTheShelf() = runDesktopComposeUiTest(1300, 900) {
         val lib = library()
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }

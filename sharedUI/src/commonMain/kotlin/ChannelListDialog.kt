@@ -39,7 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The channels to list for an item (ADR 0154): its native [creators] plus each linked copy's channel on its own source, loaded once. */
+/** The channels to list for an item (docs/library.md): its native [creators] plus each linked copy's channel on its own source, loaded once. */
 @Composable
 internal fun rememberChannelTargets(source: String, itemId: String?, creators: List<CreatorRef>): List<ChannelTarget> {
     val library = LocalPlayerUi.current.library
@@ -50,14 +50,14 @@ internal fun rememberChannelTargets(source: String, itemId: String?, creators: L
 }
 
 /**
- * Lists every channel an item credits (ADR 0154): its native creators plus the channel of each linked or deduplicated copy, each with
+ * Lists every channel an item credits (docs/library.md): its native creators plus the channel of each linked or deduplicated copy, each with
  * an avatar, a name, a tap that opens the channel and a Subscribe or Unsubscribe button. A single channel never opens this.
  */
 @Composable
 internal fun ChannelListDialog(targets: List<ChannelTarget>, onDismiss: () -> Unit) {
     val library = LocalPlayerUi.current.library
     val shell = LocalShell.current
-    // why: a source only earns a badge when the channels span several, so a single-source list stays clean (ADR 0154)
+    // why: a source only earns a badge when the channels span several, so a single-source list stays clean (docs/library.md)
     val installed = rememberInstalled(library).orEmpty()
     val multiSource = remember(targets) { targets.map { it.source }.distinct().size > 1 }
     AdaptiveDialog(

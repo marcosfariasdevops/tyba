@@ -16,7 +16,7 @@ import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * The desktop's redirect target (ADR 0097): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
+ * The desktop's redirect target (ADR 0005): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
  * that the browser reaches after the sign-in. [port] 0 picks a free one. Throws [IOException] from the constructor when the port is taken.
  */
 public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {

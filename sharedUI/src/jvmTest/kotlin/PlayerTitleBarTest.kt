@@ -20,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** ADR 0066: the expanded player sits on the chrome under the window buttons, with no rail column; the back arrow sits before the title on the video's bar. */
+/** ADR 0019: the expanded player sits on the chrome under the window buttons, with no rail column; the back arrow sits before the title on the video's bar. */
 @OptIn(ExperimentalTestApi::class)
 class PlayerTitleBarTest {
     private object Controls : WindowControls {

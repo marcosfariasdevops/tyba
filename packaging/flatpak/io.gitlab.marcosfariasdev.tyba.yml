@@ -1,5 +1,5 @@
 app-id: io.gitlab.marcosfariasdev.tyba
-# why: ADR 0158, provides WebKitGTK 6.0 on top of Freedesktop 26.08 without bundling a browser
+# why: ADR 0003, provides WebKitGTK 6.0 on top of Freedesktop 26.08 without bundling a browser
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -8,18 +8,18 @@ finish-args:
   - --share=network
   - --socket=pulseaudio
   - --device=dri
-  # why: upstream AWT is X11-only (JDK 25 too, ADR 0035), so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
+  # why: upstream AWT is X11-only (JDK 25 too, ADR 0001), so Compose Desktop needs XWayland; fallback-x11 would hide X11 on a Wayland session.
   - --socket=x11
   - --share=ipc
   # why: screenshots (grill §8); only ~/Pictures/tyba, still no home access.
   - --filesystem=xdg-pictures/tyba:create
   # why: "Move downloads to ~/Videos/tyba" (downloads grill §7); only that folder, still no home access.
   - --filesystem=xdg-videos/tyba:create
-  # why: color correction (ADR 0014) reads whether the KDE effect is on; the only way from the sandbox, read-only, one file.
+  # why: color correction (ADR 0013) reads whether the KDE effect is on; the only way from the sandbox, read-only, one file.
   - --filesystem=xdg-config/kwinrc:ro
   # why: new-upload notifications (issue 34) go to the desktop's notification daemon over the session bus.
   - --talk-name=org.freedesktop.Notifications
-  # why: the native tray item (ADR 0032) registers with the panel's watcher; it registers by unique name, so no --own-name
+  # why: the native tray item (docs/ui.md) registers with the panel's watcher; it registers by unique name, so no --own-name
   - --talk-name=org.kde.StatusNotifierWatcher
 cleanup:
   - /include
@@ -56,7 +56,7 @@ modules:
         url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
         sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
 
-  # why: a prebuilt release pinned by sha256 (ADR 0092); the tarball holds only the binary, so there is no license file to install
+  # why: a prebuilt release pinned by sha256 (ADR 0009); the tarball holds only the binary, so there is no license file to install
   - name: wireproxy
     buildsystem: simple
     build-commands:

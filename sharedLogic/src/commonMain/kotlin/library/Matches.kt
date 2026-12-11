@@ -29,7 +29,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * One copy of a video or an entry a media link's followed members have on several sources (ADR 0040, 0071): its group ([groupKey]), its media
+ * One copy of a video or an entry a media link's followed members have on several sources (ADR 0006 and docs/library.md): its group ([groupKey]), its media
  * link and whether it is the copy shown ([preferred]); [preferredSource]/[preferredItemId] name the shown copy. An item in two media links has
  * a row in each. Derived from the feed on each device.
  */
@@ -84,7 +84,7 @@ public interface MatchDao {
     public suspend fun deleteAll()
 }
 
-/** The other copies of an item over its media links (ADR 0071), for the channel list (ADR 0154). */
+/** The other copies of an item over its media links (ADR 0006), for the channel list (docs/library.md). */
 public suspend fun Library.channelCopies(source: String, itemId: String): List<FeedItem> = db.matches().copiesOf(source, itemId)
 
 /**
@@ -118,7 +118,7 @@ public fun oneCopyEach(items: List<FeedItem>, index: MatchIndex, sources: Set<St
 /** Every media link's matches, as the Feed applies them. */
 public fun Library.matchIndex(): Flow<MatchIndex> = db.matches().observe().map(::MatchIndex)
 
-/** Only media link [linkId]'s matches, for its page (ADR 0071). */
+/** Only media link [linkId]'s matches, for its page (ADR 0006). */
 public fun Library.matchIndex(linkId: Long): Flow<MatchIndex> = db.matches().observeFor(linkId).map(::MatchIndex)
 
 private val prefJson = Json { ignoreUnknownKeys = true }
@@ -179,7 +179,7 @@ public suspend fun Library.rematchAll() {
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
 internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions")
 
-/** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (ADR 0040). */
+/** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
 internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
     if (tables.none { it in MATCH_INPUTS }) return
     try {
@@ -226,7 +226,7 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 private suspend fun Library.subscriptionKinds(): Map<SubKey, SubscriptionKind> = db.subscriptions().list().associate { it.key to it.kind }
 
 /**
- * Shares [entry] with every other copy of its item (ADR 0071): a video copy gets its position and finished mark; an entry copy (matched by
+ * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
  * number) gets only a finished mark, as a row at position 0 when it has none.
  */
 internal suspend fun Library.shareWithCopies(entry: HistoryEntry) {
@@ -249,7 +249,7 @@ private const val KNOWN_COPIES = 100
 
 /**
  * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])
- * from another followed member of one of its media links is not news (ADR 0071).
+ * from another followed member of one of its media links is not news (ADR 0006).
  */
 internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedItem> {
     if (fresh.isEmpty()) return fresh
@@ -280,7 +280,7 @@ internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedIt
 private const val SUGGEST_ITEMS = 200
 
 /**
- * Pairs of subscriptions that look like one channel or one work (ADR 0040, 0071): channel pairs with matching videos and series pairs
+ * Pairs of subscriptions that look like one channel or one work (ADR 0006 and docs/library.md): channel pairs with matching videos and series pairs
  * with similar titles, the most evidence first, then by the first one's name.
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)

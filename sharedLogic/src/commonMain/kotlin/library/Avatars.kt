@@ -25,7 +25,7 @@ public const val HEAVY_AVATAR_PAUSE_MILLIS: Long = 2_000
 
 /**
  * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
- * at a time; saves each avatar, description and tags as they arrive (descriptions and tags feed group rules, ADR 0033).
+ * at a time; saves each avatar, description and tags as they arrive (descriptions and tags feed group rules, docs/library.md).
  * A source under heavy load waits for the refresh round, takes only channels refreshed without error, one call at a time with a pause.
  * A failing call sets the lastError of a subscription that had no avatar. Returns how many avatars were saved.
  */
@@ -83,7 +83,7 @@ private suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription)
     false
 }
 
-/** Saves the description and tags of [c] on the subscription, if there is one (ADR 0033), and the external ids it gives (ADR 0072). */
+/** Saves the description and tags of [c] on the subscription, if there is one (docs/library.md), and the external ids it gives (ADR 0006). */
 internal suspend fun Library.storeDetails(source: String, creatorId: String, c: Creator) {
     db.subscriptions().setDetails(source, creatorId, c.description.orEmpty(), tagsText(c.tags))
     rememberCreatorIds(source, c, creatorId)

@@ -576,7 +576,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         }
                     }
                 }
-                // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
+                // why: docs/player.md, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
                 val paged = !fullscreen
                 // why: #399 and #445, a phone in landscape or portrait gives the video the whole width; the frame is for windows with room
                 val framed = paged && !window.compactHeight && !window.compactWidth
@@ -768,14 +768,14 @@ private fun Controls(
     val overlayDrawerAvailable = fullscreen || theater
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
-            // why: ADR 0051, the bar's own width class: compact moves captions and options to the top bar and drops volume
+            // why: docs/ui.md, the bar's own width class: compact moves captions and options to the top bar and drops volume
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
             val showVolume = barClass.atLeastMedium
             val volumeSlider = barClass.atLeastExpanded
             val showQuickSkips = barClass.atLeastExpanded
             val showAspectButton = barClass.atLeastExpanded
-            // why: ADR 0056 & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
+            // why: docs/player.md & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
             val displayExtras = listOfNotNull(
                 if (!n.audioOnly) {
                     OptRow.Sub(
@@ -1097,7 +1097,7 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
 
 /**
  * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the description under
- * it (ADR 0137), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
+ * it (docs/player.md), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
  * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
@@ -1110,7 +1110,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
-    // why: a multi-channel item opens the channel list instead of jumping to the primary (ADR 0154)
+    // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     var subscribing by remember(n.item) { mutableStateOf(false) }
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }
@@ -1132,7 +1132,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 }
             }
         }
-        // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
+        // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
         val primary = targets.singleOrNull()
@@ -1195,7 +1195,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
             }
         }
         channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
-        // why: ADR 0148, who reads an audiobook sits next to its author
+        // why: docs/library.md, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(
                 stringResource(Res.string.player_read_by, names.joinToString(", ")),
@@ -1219,7 +1219,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
             }
         }
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
-        // why: ADR 0073, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
+        // why: docs/player.md, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
         if (below != null || comments.belowPending) {
             Text(stringResource(Res.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -1244,7 +1244,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     }
 }
 
-/** Views, date and category under the channel's name (ADR 0058); the category has its icon before it. Nothing when all three are missing. */
+/** Views, date and category under the channel's name (docs/ui.md); the category has its icon before it. Nothing when all three are missing. */
 @Composable
 internal fun DetailsFacts(views: Long?, publishedAtMillis: Long?, category: String?, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val lead = listOfNotNull(
