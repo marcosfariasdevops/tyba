@@ -6,4 +6,7 @@
     <string name="book_reader_broken">Este arquivo não é um EPUB legível.</string>
     <string name="book_reader_end">Fim do livro</string>
     <string name="book_reader_next">Próximo: %1$s</string>
+    <string name="book_jump_back">Voltar ao ponto anterior</string>
+    <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
+    <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
 </resources>

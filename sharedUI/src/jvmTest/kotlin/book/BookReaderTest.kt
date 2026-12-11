@@ -5,17 +5,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.navigationevent.DirectNavigationEventInput
@@ -26,6 +30,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
@@ -34,9 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -45,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import java.security.KeyPairGenerator
@@ -278,5 +287,101 @@ class BookReaderTest {
         assertNull(bookLinkTarget(doc, 0, "missing.xhtml#x"))
         assertEquals(0, bookPercent(0, 0))
         assertEquals(50, bookPercent(50, 100))
+    }
+
+    @Test fun wideWindowShowsDualPageSpreadAndTogglingKeepsPlace() = runDesktopComposeUiTest(1200, 800) {
+        val library = testLibrary()
+        writeBook(library, "spread1", "c1.xhtml" to paragraphs(80))
+        mount(library)
+        open(item("spread1"))
+        waitForText("P001")
+        // why: on a 1200x800 window Auto enables two columns, so two distinct page slices are visible side by side
+        val nodes = onAllNodesWithText("P0", substring = true).fetchSemanticsNodes()
+        assertTrue(nodes.any { it.positionInRoot.x > 550f }, "second column renders on the right half")
+
+        // Toggle Auto -> Two -> One via D key; P001 stays visible at offset 0
+        onRoot().performKeyInput { pressKey(Key.D) }
+        waitForIdle()
+        onRoot().performKeyInput { pressKey(Key.D) }
+        waitForIdle()
+        waitForText("P001")
+        val singleNodes = onAllNodesWithText("P0", substring = true).fetchSemanticsNodes()
+        assertTrue(singleNodes.all { it.positionInRoot.x < 500f }, "single column stays centered")
+    }
+
+    @Test fun keyboardNavigationResizesFontJumpsChaptersAndBack() = runDesktopComposeUiTest(500, 800) {
+        val library = testLibrary()
+        writeBook(
+            library,
+            "keys1",
+            "c1.xhtml" to "<h1>First</h1>" + paragraphs(30),
+            "c2.xhtml" to "<h1>Second</h1><p>Chapter two start</p>",
+        )
+        mount(library)
+        open(item("keys1"))
+        waitForText("P001")
+
+        // Page forward with Space and back with Shift+Space
+        onRoot().performKeyInput { pressKey(Key.Spacebar) }
+        waitForIdle()
+        onAllNodesWithText("P001", substring = true).assertCountEquals(0)
+        onRoot().performKeyInput {
+            keyDown(Key.ShiftLeft)
+            pressKey(Key.Spacebar)
+            keyUp(Key.ShiftLeft)
+        }
+        waitForIdle()
+        waitForText("P001")
+
+        // Jump to next chapter with ] and jump back with Backspace
+        onRoot().performKeyInput { pressKey(Key.RightBracket) }
+        waitForIdle()
+        waitForText("Chapter two start")
+        onRoot().performKeyInput { pressKey(Key.Backspace) }
+        waitForIdle()
+        waitForText("P001")
+
+        // Font resize via Ctrl+=, Ctrl+-, Ctrl+0
+        onRoot().performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Equals)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 19 }
+        onRoot().performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.Zero)
+            keyUp(Key.CtrlLeft)
+        }
+        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 18 }
+    }
+
+    @Test fun statusBarShowsOnlyWhenChromeIsHiddenAndEscLayersDismiss() = runDesktopComposeUiTest(500, 800) {
+        val library = testLibrary()
+        writeBook(library, "status1", "c1.xhtml" to "<h1>Opening</h1><p>Body text</p>")
+        mount(library)
+        open(item("status1"))
+        waitForText("Body text")
+        onAllNodesWithTag("book-status-bar").assertCountEquals(0)
+
+        // M hides chrome -> status bar appears
+        onRoot().performKeyInput { pressKey(Key.M) }
+        waitForIdle()
+        onNodeWithTag("book-status-bar").assertExists()
+
+        // Disabling BookStatusBarPref hides status bar
+        runBlocking { library.set(BookStatusBarPref, false) }
+        waitForIdle()
+        onAllNodesWithTag("book-status-bar").assertCountEquals(0)
+
+        // F toggles fullscreen, Esc exits fullscreen first, then closes reader
+        onRoot().performKeyInput { pressKey(Key.F) }
+        waitUntil { runBlocking { library.pref(ReaderFullscreenPref).first() } }
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitUntil { !runBlocking { library.pref(ReaderFullscreenPref).first() } }
+        assertTrue(ui.readingBook != null, "first Escape exits fullscreen without closing the book")
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertNull(ui.readingBook)
     }
 }

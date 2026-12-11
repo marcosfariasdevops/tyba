@@ -1,6 +1,6 @@
 # 0072: An optional media graph service: suggested links, a tracker account and an open catalogue
 
-Status: accepted, 2026-11-23. Issue #150. Builds on [0071](0071-media-links.md) (media links) and [0070](0070-tracking-lists.md) (tracking). Relaxes the PRD's "No server" principle to "no required server", in the way [0007](0007-third-party-integrations.md) admits opt-in services, detailed by [0097](0097-anilist-and-myanimelist-write-only-sync.md) (AniList and MyAnimeList login and push).
+Status: accepted, 2026-11-23, amended by [0161](0161-pokuar-media-graph-amendments.md). Issue #150. Builds on [0071](0071-media-links.md) (media links) and [0070](0070-tracking-lists.md) (tracking). Relaxes the PRD's "No server" principle to "no required server", in the way [0007](0007-third-party-integrations.md) admits opt-in services, detailed by [0097](0097-anilist-and-myanimelist-write-only-sync.md) (AniList and MyAnimeList login and push).
 
 ## Context
 Media links (0071) are made by hand on each device, and suggestions only compare what the user already follows. The user wants the knowledge to be shared:

@@ -17,6 +17,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
@@ -40,7 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
@@ -49,8 +52,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import kotlin.math.roundToInt
 
 private const val NORMALIZE_GAIN_MILLIBELS = 600
+private const val MAX_BOOST_GAIN_MILLIBELS = 1200
+private const val MAX_TOTAL_GAIN_MILLIBELS = 1500
 private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
 
 @OptIn(UnstableApi::class)
@@ -66,6 +72,12 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 8)
     override val events = _events
     override val subtitleFormats = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.TTML)
+    override val subtitleDelayRange: LongRange = 0L..10_000L
+
+    private val _cues = MutableStateFlow<List<String>>(emptyList())
+    val cues: StateFlow<List<String>> = _cues.asStateFlow()
+    private val _subtitleAppearance = MutableStateFlow(SubtitleAppearance())
+    val subtitleAppearance: StateFlow<SubtitleAppearance> = _subtitleAppearance.asStateFlow()
 
     private val main = Handler(Looper.getMainLooper())
     private var kind: StreamKind = StreamKind.PROGRESSIVE
@@ -75,6 +87,10 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var rendered = false
     private var muted = false
     private var volume = 1f
+    private var volumeBoost = 1f
+    private var videoScaleMode = VideoScaleMode.FIT
+    private var subtitleDelayMillis = 0L
+    private var cueGeneration = 0
     private var hasPrev = false
     private var hasNext = false
     private var released = false
@@ -106,7 +122,17 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     init {
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
-            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNormalize()
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyAudioGain()
+
+            override fun onCues(cueGroup: CueGroup) {
+                val texts = cueGroup.cues.mapNotNull { it.text?.toString()?.takeIf(String::isNotBlank) }
+                if (subtitleDelayMillis <= 0L) {
+                    _cues.value = texts
+                } else {
+                    val gen = cueGeneration
+                    main.postDelayed({ if (!released && cueGeneration == gen) _cues.value = texts }, subtitleDelayMillis)
+                }
+            }
 
             // why: the TextureView keeps the previous item's last frame until the new one draws its first
             override fun onRenderedFirstFrame() {
@@ -184,6 +210,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         endedSent = false
         started = false
         rendered = false
+        cueGeneration++
+        _cues.value = emptyList()
         val http = OkHttpDataSource.Factory(source.relay?.okHttp ?: AppNetwork.client).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = DefaultDataSource.Factory(context, http)
@@ -271,12 +299,18 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         rendered = false
         segmented = false
         preview = null
+        cueGeneration++
+        _cues.value = emptyList()
         exo.stop()
         exo.clearMediaItems()
         publish()
     }
 
-    override fun seekTo(millis: Long) = exo.seekTo(millis)
+    override fun seekTo(millis: Long) {
+        cueGeneration++
+        _cues.value = emptyList()
+        exo.seekTo(millis)
+    }
     override fun seekToLiveEdge() = exo.seekToDefaultPosition()
     override fun setSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
 
@@ -299,18 +333,42 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun setNormalizeVolume(enabled: Boolean) {
         normalize = enabled
-        applyNormalize()
+        applyAudioGain()
+    }
+
+    override fun setVolumeBoost(boost: Float) {
+        volumeBoost = boost.coerceIn(1f, 2f)
+        applyAudioGain()
+        publish()
+    }
+
+    override fun setVideoScaleMode(mode: VideoScaleMode) {
+        videoScaleMode = mode
+        publish()
+    }
+
+    override fun setSubtitleDelay(delayMillis: Long) {
+        subtitleDelayMillis = delayMillis.coerceIn(subtitleDelayRange.first, subtitleDelayRange.last)
+        cueGeneration++
+        _cues.value = emptyList()
+        publish()
+    }
+
+    override fun setSubtitleAppearance(appearance: SubtitleAppearance) {
+        _subtitleAppearance.value = appearance
     }
 
     // why: LoudnessEnhancer is bound to one audio session and Media3 hands out a new id on some reconfigurations
-    private fun applyNormalize() {
+    private fun applyAudioGain() {
         enhancer?.release()
         enhancer = null
+        val boostGain = ((volumeBoost - 1f) * MAX_BOOST_GAIN_MILLIBELS).roundToInt()
+        val targetGain = ((if (normalize) NORMALIZE_GAIN_MILLIBELS else 0) + boostGain).coerceIn(0, MAX_TOTAL_GAIN_MILLIBELS)
         val id = exo.audioSessionId
-        if (!normalize || id == C.AUDIO_SESSION_ID_UNSET) return
+        if (targetGain == 0 || id == C.AUDIO_SESSION_ID_UNSET) return
         enhancer = runCatching {
             LoudnessEnhancer(id).apply {
-                setTargetGain(NORMALIZE_GAIN_MILLIBELS)
+                setTargetGain(targetGain)
                 enabled = true
             }
         }.getOrNull()
@@ -325,6 +383,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     override fun selectAudio(trackId: String) = select(C.TRACK_TYPE_AUDIO, trackId)
 
     override fun selectSubtitle(trackId: String?) {
+        cueGeneration++
+        _cues.value = emptyList()
         if (trackId == null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
@@ -359,8 +419,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun release() {
         released = true
+        cueGeneration++
         enhancer?.release()
-        main.removeCallbacks(ticker)
+        main.removeCallbacksAndMessages(null)
         controller?.let { MediaController.releaseFuture(it) }
         exo.release()
         if (cacheOnce.isInitialized()) cache.release()
@@ -447,6 +508,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             subtitleTracks = subs,
             selectedSubtitle = if (textOff) null else selSub,
             stats = stats,
+            videoScaleMode = videoScaleMode,
+            volumeBoost = volumeBoost,
+            subtitleDelayMillis = subtitleDelayMillis,
         )
     }
 }

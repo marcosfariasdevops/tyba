@@ -16,13 +16,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
@@ -31,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -54,8 +58,7 @@ class BookSettingsTest {
     private val loose = PlayItem("s", "e2", ContentType.BOOK, "Entry", "u")
 
     private fun ComposeUiTest.pickLargeSize() {
-        // why: the size is a stepped slider; setting its progress is what a drag to the fourth step does
-        onNodeWithTag("book-size").performSemanticsAction(SemanticsActions.SetProgress) { it(BookTextSize.L.ordinal.toFloat()) }
+        onNodeWithTag("book-size").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
     }
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
@@ -63,21 +66,32 @@ class BookSettingsTest {
         setContent { TestHost(library) { BookSettingsSheet(library, inWork, {}) {} } }
         onNodeWithTag("book-use-defaults").assertIsNotEnabled()
         pickLargeSize()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == BookTextSize.L }
-        assertEquals(BookTextSize.M, runBlocking { library.pref(BookTextSizePref).first() }, "the default is untouched")
+        waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == 20 }
+        assertEquals(18, runBlocking { library.pref(BookTextSizePref).first() }, "the default is untouched")
         assertNull(runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "other")).first() }, "another work keeps the default")
+
+        onNodeWithTag("book-font-LITERATA").performClick()
+        waitUntil { runBlocking { library.pref(workReaderPref(BookFontPref, "s", "w")).first() } == BookFont.LITERATA }
+
+        onNodeWithTag("book-tab-LAYOUT").performClick()
+        onNodeWithText("Two").performClick()
+        waitUntil { runBlocking { library.pref(workReaderPref(BookPagesPerScreenPref, "s", "w")).first() } == PagesPerScreen.TWO }
+
         onNodeWithTag("book-tab-READING").performClick()
-        onNodeWithText("Sepia").performClick()
+        onNodeWithTag("book-theme-SEPIA").performClick()
         waitUntil { runBlocking { library.pref(workReaderPref(BookThemePref, "s", "w")).first() } == BookTheme.SEPIA }
-        onNodeWithTag("book-use-defaults").assertIsEnabled().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
+
+        onNodeWithTag("book-use-defaults").performScrollTo().assertIsEnabled().performClick()
+        // why: resetWorkReader deletes every per-work key on the IO dispatcher
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
+        assertNull(runBlocking { library.pref(workReaderPref(BookFontPref, "s", "w")).first() })
     }
 
     @Test fun aBookOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library) { BookSettingsSheet(library, loose, {}) {} } }
         pickLargeSize()
-        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == BookTextSize.L }
+        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 20 }
     }
 
     @Test fun settingsReaderBooksChangesTheDefault() = runComposeUiTest {

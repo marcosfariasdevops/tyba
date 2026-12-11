@@ -56,10 +56,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 public const val SPEED_SETTING: String = "player.speed"
 public const val SKIP_SILENCE_SETTING: String = "player.skipSilence"
 public const val NORMALIZE_VOLUME_SETTING: String = "player.normalizeVolume"
+public const val VOLUME_BOOST_SETTING: String = "player.volumeBoost"
+public const val SUBTITLE_SCALE_SETTING: String = "player.subtitleScale"
+public const val SUBTITLE_BG_ALPHA_SETTING: String = "player.subtitleBgAlpha"
 public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
@@ -180,6 +184,12 @@ public class PlayerController internal constructor(
     /** Replay the current item when it ends instead of moving on in the queue. */
     public val loop: StateFlow<Boolean> = _loop.asStateFlow()
 
+    private val _abLoop = MutableStateFlow(AbLoop())
+
+    /** Optional A-B segment repeat bounds for the current item. */
+    public val abLoop: StateFlow<AbLoop> = _abLoop.asStateFlow()
+    private var abLoopWaitingForReturn: Boolean = false
+
     /** Names the machine-translated track by its language tag; the UI sets it to a localised label. */
     public var translatedLabel: (String) -> String = { it }
 
@@ -207,6 +217,11 @@ public class PlayerController internal constructor(
     init {
         scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
         scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
+        scope.launch { library.pref(VolumeBoostPref).collect { engine.setVolumeBoost(it) } }
+        scope.launch {
+            combine(library.pref(SubtitleScalePref), library.pref(SubtitleBackgroundAlphaPref), ::SubtitleAppearance)
+                .collect { engine.setSubtitleAppearance(it) }
+        }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { library.tunnelControl.playbackActive(it) } }
@@ -339,6 +354,9 @@ public class PlayerController internal constructor(
         }
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
+        _abLoop.value = AbLoop()
+        abLoopWaitingForReturn = false
+        engine.setSubtitleDelay(0L)
         if (push && current != null) navigation.left(current.item)
         updateNavigation()
         val newVideo = current == null || current.item.source != item.source || current.item.itemId != item.itemId
@@ -483,7 +501,8 @@ public class PlayerController internal constructor(
 
     public fun setSpeed(speed: Float) {
         if (_nowPlaying.value?.live == true) return
-        val v = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
+        val clamped = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
+        val v = ((clamped * 20f).roundToInt() / 20f).coerceIn(SPEEDS.first(), SPEEDS.last())
         engine.setSpeed(v)
         session?.speed = v
         scope.launch { library.set(SpeedPref, v) }
@@ -537,6 +556,65 @@ public class PlayerController internal constructor(
 
     public fun setLoop(on: Boolean) {
         _loop.value = on
+    }
+
+    /** Marks the A-point for segment repeat at [millis] (defaults to current position). */
+    public fun setLoopStart(millis: Long = engine.state.value.positionMillis) {
+        if (_nowPlaying.value?.live == true) return
+        val start = millis.coerceAtLeast(0L)
+        val end = _abLoop.value.endMillis?.takeIf { it > start }
+        _abLoop.value = AbLoop(startMillis = start, endMillis = end)
+        abLoopWaitingForReturn = false
+    }
+
+    /** Marks the B-point for segment repeat at [millis]; sets A to `0` when unset. */
+    public fun setLoopEnd(millis: Long = engine.state.value.positionMillis) {
+        if (_nowPlaying.value?.live == true) return
+        val end = millis.coerceAtLeast(0L)
+        val start = _abLoop.value.startMillis ?: 0L
+        if (end <= start) return
+        _abLoop.value = AbLoop(startMillis = start, endMillis = end)
+        abLoopWaitingForReturn = false
+    }
+
+    /** Clears any A-B loop bounds. */
+    public fun clearAbLoop() {
+        _abLoop.value = AbLoop()
+        abLoopWaitingForReturn = false
+    }
+
+    /** Sets how the video picture fits its viewport. */
+    public fun setVideoScaleMode(mode: VideoScaleMode) {
+        engine.setVideoScaleMode(mode)
+    }
+
+    /** Cycles video scale mode (`FIT` -> `CROP` -> `STRETCH` -> `FIT`) and returns the new mode. */
+    public fun cycleVideoScaleMode(): VideoScaleMode {
+        val all = VideoScaleMode.entries
+        val next = all[(all.indexOf(engine.state.value.videoScaleMode) + 1) % all.size]
+        setVideoScaleMode(next)
+        return next
+    }
+
+    /** Sets the volume boost multiplier (`1f..2f`) and persists it. */
+    public fun setVolumeBoost(boost: Float) {
+        scope.launch { library.set(VolumeBoostPref, boost.coerceIn(1f, 2f)) }
+    }
+
+    /** Shifts subtitle timing for the current item, clamped to the engine's supported range. */
+    public fun setSubtitleDelay(delayMillis: Long) {
+        val range = engine.subtitleDelayRange
+        engine.setSubtitleDelay(delayMillis.coerceIn(range.first, range.last))
+    }
+
+    /** Sets subtitle text scale (`0.5f..2f`) and persists it. */
+    public fun setSubtitleScale(scale: Float) {
+        scope.launch { library.set(SubtitleScalePref, scale.coerceIn(0.5f, 2f)) }
+    }
+
+    /** Sets subtitle background opacity (`0f..1f`) and persists it. */
+    public fun setSubtitleBackgroundAlpha(alpha: Float) {
+        scope.launch { library.set(SubtitleBackgroundAlphaPref, alpha.coerceIn(0f, 1f)) }
     }
 
     /** Shows [chapters] from a comment in place of the item's own, until [clearCommentChapters] or the next item; nothing is saved. */
@@ -634,6 +712,9 @@ public class PlayerController internal constructor(
         saveProgress()
         saveSession()
         session = null
+        _abLoop.value = AbLoop()
+        abLoopWaitingForReturn = false
+        engine.setSubtitleDelay(0L)
         engine.stop()
         _nowPlaying.value = null
     }
@@ -649,6 +730,19 @@ public class PlayerController internal constructor(
             return
         }
         val s = session ?: return
+        val ab = _abLoop.value
+        val abStart = ab.startMillis
+        val abEnd = ab.endMillis
+        if (ab.active && abStart != null && abEnd != null && !np.live && es.playing && es.started) {
+            if (es.positionMillis >= abEnd) {
+                if (!abLoopWaitingForReturn) {
+                    abLoopWaitingForReturn = true
+                    engine.seekTo(abStart)
+                }
+            } else {
+                abLoopWaitingForReturn = false
+            }
+        }
         val t = s.tick(es, library.clock(), np.live, np.segments, actions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)

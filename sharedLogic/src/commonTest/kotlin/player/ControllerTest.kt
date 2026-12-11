@@ -1365,4 +1365,82 @@ class ControllerTest {
         c.play(rss("b"))
         assertEquals(3, tunnel.started.size)
     }
+
+    @Test fun fineSpeedStepsRoundAndClamp() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        c.setSpeed(1.13f)
+        assertEquals(1.15f, e.state.value.speed)
+        c.setSpeed(5f)
+        assertEquals(3f, e.state.value.speed)
+        c.setSpeed(0.1f)
+        assertEquals(0.25f, e.state.value.speed)
+    }
+
+    @Test fun abLoopSeeksBackAtEndAndClearsOnNewItem() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        e.play()
+        e.seekTo(10_000L)
+        c.setLoopStart()
+        e.seekTo(25_000L)
+        c.setLoopEnd()
+        assertEquals(AbLoop(10_000L, 25_000L), c.abLoop.value)
+        assertTrue(c.abLoop.value.active)
+
+        e.seeks.clear()
+        e.state.update { it.copy(positionMillis = 25_500L) }
+        c.onState(e.state.value)
+        assertEquals(listOf(10_000L), e.seeks)
+
+        c.clearAbLoop()
+        assertEquals(AbLoop(), c.abLoop.value)
+
+        // Setting B before A falls back to 0..B, and opening a new item clears the loop
+        e.seekTo(15_000L)
+        c.setLoopEnd()
+        assertEquals(AbLoop(0L, 15_000L), c.abLoop.value)
+        c.play(rss("b"))
+        assertEquals(AbLoop(), c.abLoop.value)
+    }
+
+    @Test fun abLoopIgnoresLiveItems() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("live", ContentType.LIVE))
+        e.seekTo(5_000L)
+        c.setLoopStart()
+        e.seekTo(15_000L)
+        c.setLoopEnd()
+        assertEquals(AbLoop(), c.abLoop.value)
+    }
+
+    @Test fun videoScaleCyclesThroughAllModes() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        assertEquals(VideoScaleMode.FIT, e.state.value.videoScaleMode)
+        assertEquals(VideoScaleMode.CROP, c.cycleVideoScaleMode())
+        assertEquals(VideoScaleMode.CROP, e.state.value.videoScaleMode)
+        assertEquals(VideoScaleMode.STRETCH, c.cycleVideoScaleMode())
+        assertEquals(VideoScaleMode.FIT, c.cycleVideoScaleMode())
+        c.setVideoScaleMode(VideoScaleMode.CROP)
+        assertEquals(VideoScaleMode.CROP, e.state.value.videoScaleMode)
+    }
+
+    @Test fun volumeBoostAndSubtitlePrefsFlowToEngineAndDelayResets() = runTest {
+        val (_, e, c) = setup()
+        c.play(rss("a"))
+        c.setVolumeBoost(1.75f)
+        c.setSubtitleScale(1.5f)
+        c.setSubtitleBackgroundAlpha(0.85f)
+        e.state.await { it.volumeBoost == 1.75f }
+        e.subtitleAppearanceFlow.await { it == SubtitleAppearance(1.5f, 0.85f) }
+
+        c.setSubtitleDelay(50_000L)
+        assertEquals(10_000L, e.state.value.subtitleDelayMillis)
+        c.setSubtitleDelay(-50_000L)
+        assertEquals(-10_000L, e.state.value.subtitleDelayMillis)
+
+        c.play(rss("b"))
+        assertEquals(0L, e.state.value.subtitleDelayMillis)
+    }
 }

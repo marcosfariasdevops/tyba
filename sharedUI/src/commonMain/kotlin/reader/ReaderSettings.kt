@@ -331,7 +331,7 @@ internal fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pre
 }
 
 @Composable
-private fun WorkToggle(library: Library, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
+internal fun WorkToggle(library: Library, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
     val state = rememberReaderPref(library, pref, chapter)
     Toggle(stringResource(title), stringResource(hint), state.value, state::set)
 }

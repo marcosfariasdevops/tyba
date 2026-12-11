@@ -1,10 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
@@ -144,12 +149,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_explore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_alignment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_width
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_defaults_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_paragraph_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers_hint
@@ -265,8 +275,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_double_tap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_double_tap_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_enabled
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_enabled_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_hold_speed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_hold_speed_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_minimize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_minimize_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_pinch_zoom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_pinch_zoom_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_swipe_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_swipe_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_volume
@@ -523,6 +537,8 @@ internal class Setting private constructor(
         val gesturesVolumeScope = add(SettingsSection.GESTURES, Res.string.gestures_volume_scope, Res.string.gestures_volume_scope_hint, pref = SystemVolumePref, androidOnly = true)
         val gesturesBrightnessScope = add(SettingsSection.GESTURES, Res.string.gestures_brightness_scope, Res.string.gestures_brightness_scope_hint, pref = SystemBrightnessPref, androidOnly = true)
         val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint, pref = gesturePref(Gesture.DOUBLE_TAP_SEEK))
+        val gesturesHoldSpeed = add(SettingsSection.GESTURES, Res.string.gestures_hold_speed, Res.string.gestures_hold_speed_hint, pref = gesturePref(Gesture.HOLD_SPEED))
+        val gesturesPinchZoom = add(SettingsSection.GESTURES, Res.string.gestures_pinch_zoom, Res.string.gestures_pinch_zoom_hint, pref = gesturePref(Gesture.PINCH_ZOOM))
         val linksTitle = add(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted)
 
         val readerReading = add(SettingsSection.READER_READING, Res.string.reader_tab_reading, help = Res.string.reader_defaults_hint)
@@ -547,11 +563,16 @@ internal class Setting private constructor(
         val readerFullscreen = add(SettingsSection.READER_DISPLAY, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint, pref = ReaderFullscreenPref)
         val readerBooks = add(SettingsSection.READER_BOOKS, Res.string.reader_section_books, help = Res.string.book_defaults_hint)
         val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
+        val bookPagesPerScreen = add(SettingsSection.READER_BOOKS, Res.string.reader_per_screen, pref = BookPagesPerScreenPref)
         val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)
         val bookSize = add(SettingsSection.READER_BOOKS, Res.string.book_size, pref = BookTextSizePref)
+        val bookAlignment = add(SettingsSection.READER_BOOKS, Res.string.book_alignment, pref = BookAlignmentPref)
         val bookLineSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_line_spacing, pref = BookLineSpacingPref)
+        val bookParagraphSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_paragraph_spacing, pref = BookParagraphSpacingPref)
         val bookMargins = add(SettingsSection.READER_BOOKS, Res.string.book_margins, pref = BookMarginsPref)
+        val bookColumnWidth = add(SettingsSection.READER_BOOKS, Res.string.book_column_width, pref = BookColumnWidthPref)
         val bookTheme = add(SettingsSection.READER_BOOKS, Res.string.book_theme, pref = BookThemePref)
+        val bookStatusBar = add(SettingsSection.READER_BOOKS, Res.string.book_status_bar, Res.string.book_status_bar_hint, pref = BookStatusBarPref)
 
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)

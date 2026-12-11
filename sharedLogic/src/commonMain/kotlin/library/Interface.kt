@@ -17,6 +17,8 @@ public enum class Gesture {
     DRAG_BRIGHTNESS,
     DRAG_VOLUME,
     DOUBLE_TAP_SEEK,
+    HOLD_SPEED,
+    PINCH_ZOOM,
 }
 
 // why: the master switch keeps each gesture's own choice, so turning it back on restores them

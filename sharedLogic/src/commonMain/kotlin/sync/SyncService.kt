@@ -137,6 +137,10 @@ internal const val MAX_UNADMITTED = 16
 /** How long [SyncService.syncNow] lets the restart Bye take before it closes the connection anyway. */
 private const val RESTART_BYE_MILLIS = 2_000L
 
+/** How long a rejected connection lets the peer read Bye and close first before closing the socket. */
+private const val REJECT_DRAIN_MILLIS = 500
+private const val REJECT_DRAIN_FRAMES = 8
+
 /**
  * The connections that have not been admitted yet, oldest first. A new one takes a slot and, when its address or the whole device is
  * full, evicts the oldest holder (so a silent host cannot lock the user's own devices out). Safe from any thread.
@@ -753,6 +757,8 @@ public class SyncService(
 
                 is Admission.Reject -> {
                     c.channel.send(Message.Bye(a.reason))
+                    // why: let the peer read Bye and close first so its startup frames do not hit a closed socket and trigger TCP RST (#566)
+                    drainAfterBye(c.channel)
                     return
                 }
 
@@ -853,6 +859,15 @@ public class SyncService(
                 existing.close()
                 return true
             }
+        }
+    }
+
+    private suspend fun drainAfterBye(channel: MessageChannel) {
+        channel.readTimeout(REJECT_DRAIN_MILLIS)
+        try {
+            repeat(REJECT_DRAIN_FRAMES) { if (channel.receive() == null) return }
+        } catch (ignored: IOException) {
+            // peer closed or timed out after reading Bye; finally closes the socket next
         }
     }
 }

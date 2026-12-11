@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerDetails
@@ -224,5 +225,6 @@ private val samples: Map<String, Any> by lazy {
         "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
         relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
+        SubtitleBackgroundAlphaPref.key to 0.85f,
     )
 }

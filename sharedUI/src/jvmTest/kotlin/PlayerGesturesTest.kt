@@ -99,4 +99,16 @@ class PlayerGesturesTest {
         assertEquals(1f, stepsToLevel(255, 255))
         assertEquals(0f, stepsToLevel(3, 0))
     }
+
+    @Test
+    fun holdSpeedAndPinchZoomRespectGestureSettings() {
+        assertTrue(all.on(Gesture.HOLD_SPEED))
+        assertTrue(all.on(Gesture.PINCH_ZOOM))
+        val disabled = GestureSettings(enabled = false)
+        assertEquals(false, disabled.on(Gesture.HOLD_SPEED))
+        assertEquals(false, disabled.on(Gesture.PINCH_ZOOM))
+        val customOff = GestureSettings(off = setOf(Gesture.HOLD_SPEED))
+        assertEquals(false, customOff.on(Gesture.HOLD_SPEED))
+        assertTrue(customOff.on(Gesture.PINCH_ZOOM))
+    }
 }

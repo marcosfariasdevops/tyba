@@ -452,8 +452,9 @@ class SyncServiceTest {
         eventually { a.sync.status.value[b.id()]?.connected?.takeIf { it } }
         b.sync.publish(RemotePlayback(b.id(), "B", item, 1_000, playing = true, atMillis = 1))
         eventually { a.sync.remote.value[b.id()] }
-        a.sync.publish(RemotePlayback(a.id(), "A", item, 2_000, playing = true, atMillis = 2))
+        // why: read before publishing so a fast loopback delivery cannot increment pauseRequests before the baseline is captured (#566)
         val pauses = b.sync.pauseRequests.value
+        a.sync.publish(RemotePlayback(a.id(), "A", item, 2_000, playing = true, atMillis = 2))
         eventually { b.sync.remote.value[a.id()]?.takeIf { it.positionMillis == 2_000L } }
         eventually { b.sync.pauseRequests.value.takeIf { it > pauses } }
         assertNotNull(a.sync.remote.value[b.id()])

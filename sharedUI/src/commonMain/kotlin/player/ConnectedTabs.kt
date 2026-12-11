@@ -28,7 +28,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 
 /** One choice of [ConnectedTabs]; [labelModifier] decorates its label (the queue's bounce). */
-internal class ConnectedTab(val label: String, val icon: ImageVector, val labelModifier: Modifier = Modifier)
+internal class ConnectedTab(
+    val label: String,
+    val icon: ImageVector,
+    val labelModifier: Modifier = Modifier,
+    val modifier: Modifier = Modifier,
+)
 
 /**
  * The player page's menus (ADR 0058): a connected button group read as a tab list, one tab selected. Up to three share the width; more keep their
@@ -48,7 +53,7 @@ internal fun ConnectedTabs(tabs: List<ConnectedTab>, selected: Int, onSelect: (I
             ToggleButton(
                 on,
                 { onSelect(i) },
-                (if (fill) Modifier.weight(1f) else Modifier).clearAndSetSemantics {
+                tab.modifier.then(if (fill) Modifier.weight(1f) else Modifier).clearAndSetSemantics {
                     role = Role.Tab
                     this.selected = on
                     contentDescription = tab.label

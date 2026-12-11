@@ -48,6 +48,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -569,6 +570,24 @@ class SyncSessionTest {
         pipe.b.send(Message.Bye(BYE_NOT_PAIRED))
         assertEquals(BYE_NOT_PAIRED, withTimeout(5_000) { end.await() })
         pipe.cut()
+    }
+
+    @Test fun aByeStillArrivesWhenSendingFails() = runTest {
+        val (a, _) = pair()
+        a.add("kept here")
+        var received = false
+        val ch = object : MessageChannel {
+            override suspend fun send(m: Message) = throw IOException("broken pipe")
+            override suspend fun receive(): Message? = if (!received) {
+                received = true
+                Message.Bye(BYE_NOT_PAIRED)
+            } else {
+                null
+            }
+            override fun close() {}
+        }
+        val result = withTimeout(5_000) { with(a) { run(ch) }.await() }
+        assertEquals(BYE_NOT_PAIRED, result)
     }
 
     @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runTest {

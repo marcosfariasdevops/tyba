@@ -6,4 +6,7 @@
     <string name="book_reader_broken">此文件不是可读的 EPUB。</string>
     <string name="book_reader_end">全书完</string>
     <string name="book_reader_next">下一章：%1$s</string>
+    <string name="book_jump_back">返回跳转前</string>
+    <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
+    <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
 </resources>

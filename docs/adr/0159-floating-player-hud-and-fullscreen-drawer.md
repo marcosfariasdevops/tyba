@@ -1,6 +1,6 @@
 # 0159: Floating player HUD capsule and fullscreen/theater side drawer
 
-Status: accepted, 2026-12-10. Supersedes the Bar and Options points of [0056](0056-player-bar-and-details.md) and amends the Back point's chrome of [0073](0073-player-back-in-the-video-bar.md). Issue #583.
+Status: superseded by [0160](0160-material3-expressive-player-controls.md), 2026-12-10. Supersedes the Bar and Options points of [0056](0056-player-bar-and-details.md) and amends the Back point's chrome of [0073](0073-player-back-in-the-video-bar.md). Issue #583.
 
 ## Context
 The video player overlay used full-width top and bottom black gradient bands with a single left-aligned bottom row (`Prev`, `Play`, `Next`, `Volume`, `0:12 / 10:00`, `Chapter`, `CC`, `Settings`, `Panel`, `PiP`, `Fullscreen`) and dropdown or modal sheet menus. `tyba` already renders seek-bar frame previews, chapter breaks, SponsorBlock segments, bookmarks and comment heat, which fit a cleaner floating HUD inspired by Juxtopposed's VLC redesign (*"I Redesigned VLC After 25 Years"*). In fullscreen and theater modes, opening options or chapters also covered the center of the video or required leaving fullscreen.
