@@ -251,9 +251,10 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
         onDispose { windowMode.setReaderOrientation(null) }
     }
     var attempt by remember { mutableIntStateOf(0) }
+    val start = remember(item) { player.readingBookStart }
     val load by produceState<BookReaderLoad>(BookReaderLoad.Loading, attempt) {
         value = BookReaderLoad.Loading
-        val result = openForReading(library, item)
+        val result = openForReading(library, item, start)
         value = result
         awaitDispose { (result as? BookReaderLoad.Ready)?.book?.close() }
     }
@@ -283,9 +284,9 @@ private fun BookRejection.message() = when (this) {
     BookRejection.TOO_LARGE, BookRejection.BROKEN, BookRejection.NOT_EPUB -> Res.string.book_reader_broken
 }
 
-private suspend fun openForReading(library: Library, item: PlayItem): BookReaderLoad = try {
+private suspend fun openForReading(library: Library, item: PlayItem, start: Int?): BookReaderLoad = try {
     val book = library.openBook(item.source, item.itemId, title = item.title)
-    BookReaderLoad.Ready(book, library.resumeOffset(item))
+    BookReaderLoad.Ready(book, start ?: library.resumeOffset(item))
 } catch (e: CancellationException) {
     throw e
 } catch (ignored: BookUnsupported) {
@@ -368,6 +369,7 @@ private fun BookReaderReady(
     var settingsOpen by remember { mutableStateOf(false) }
     var tocOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    val marks = rememberBookBookmarks(library, item, length)
     var pageProgress by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     val jumpHistory = remember { mutableStateListOf<Int>() }
     val moves = remember { BookReaderMoves() }
@@ -409,7 +411,12 @@ private fun BookReaderReady(
     val next = rememberNextBookEntry(library, item)
     val terms = Terms.of(ContentType.BOOK)
     val nextLabel = next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
-    val readNext: () -> Unit = { next?.let { player.readingBook = it } }
+    val readNext: () -> Unit = {
+        next?.let {
+            player.readingBookStart = null
+            player.readingBook = it
+        }
+    }
     val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
         offset = at
@@ -484,7 +491,8 @@ private fun BookReaderReady(
                 BookKeyAction.FONT_RESET -> prefs.fontSize.set(BOOK_TEXT_SIZE_DEFAULT)
                 BookKeyAction.FIND -> searchOpen = true
                 BookKeyAction.TOGGLE_FULLSCREEN -> prefs.fullscreen.set(!prefs.fullscreen.value)
-                BookKeyAction.TOGGLE_TOC -> if (doc.toc.isNotEmpty()) tocOpen = !tocOpen
+                BookKeyAction.TOGGLE_TOC -> tocOpen = !tocOpen
+                BookKeyAction.TOGGLE_BOOKMARK -> marks.toggle(offsetNow)
                 BookKeyAction.TOGGLE_SETTINGS -> settingsOpen = !settingsOpen
                 BookKeyAction.CYCLE_SPREAD -> if (prefs.flow == BookFlow.PAGED) prefs.pagesPerScreen.set(cyclePagesPerScreen(prefs.pagesPerScreen.value))
                 BookKeyAction.TOGGLE_CHROME -> chrome = !chrome
@@ -534,6 +542,8 @@ private fun BookReaderReady(
                 fullscreen = prefs.fullscreen.value,
                 onFullscreen = { prefs.fullscreen.set(!prefs.fullscreen.value) },
                 onFind = { searchOpen = true },
+                bookmarked = marks.onPage(offsetNow),
+                onBookmark = { marks.toggle(offsetNow) },
             )
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
@@ -542,7 +552,7 @@ private fun BookReaderReady(
                 length,
                 rtl,
                 { jumpWithHistory(doc.positionOf(it)) },
-                onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() },
+                onToc = { tocOpen = true },
                 onSettings = { settingsOpen = true },
                 onPreviousChapter = prevChapterAction,
                 onNextChapter = nextChapterAction,
@@ -563,7 +573,10 @@ private fun BookReaderReady(
         }
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
-    if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), jumpWithHistory) { tocOpen = false }
+    if (tocOpen) {
+        val rows = bookBookmarkRows(doc, marks.marks.value, length)
+        BookTocSheet(doc.toc, doc.positionOf(offset), jumpWithHistory, { tocOpen = false }, rows, { jumpWithHistory(doc.positionOf(it.offset)) }, doc.toc.isEmpty())
+    }
 }
 
 /**
