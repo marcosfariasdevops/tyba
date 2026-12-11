@@ -134,6 +134,7 @@ public suspend fun Library.pruneLocalBooks(): Unit = withContext(ioDispatcher) {
                 val hash = name.removeSuffix("." + format.extension)
                 if ((format == BookFormat.EPUB || copyHash.matches(hash)) && db.tracked().get(LOCAL_SOURCE, hash) == null) f.delete()
             }
+
             name.startsWith(PART_PREFIX) && name.endsWith(PART_SUFFIX) -> if (f.lastModified() < cutoff) f.delete()
         }
     }

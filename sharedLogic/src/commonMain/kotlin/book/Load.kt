@@ -43,8 +43,7 @@ public class OpenedBook internal constructor(
 }
 
 /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
-public fun Library.localBookFile(hash: String): File =
-    BookFormat.entries.map { File(booksDir, "$hash.${it.extension}") }.firstOrNull { it.isFile } ?: File(booksDir, "$hash.epub")
+public fun Library.localBookFile(hash: String): File = BookFormat.entries.map { File(booksDir, "$hash.${it.extension}") }.firstOrNull { it.isFile } ?: File(booksDir, "$hash.epub")
 
 private val bookJson = Json { ignoreUnknownKeys = true }
 

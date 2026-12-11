@@ -13,11 +13,14 @@ private fun textOf(file: File): String {
 /** Opens [file] as a book of [format]; an EPUB keeps its file open until the book closes, the other formats are read whole. */
 internal fun openBookFile(file: File, format: BookFormat): OpenedBook = when (format) {
     BookFormat.EPUB -> openEpubFile(file)
+
     BookFormat.FB2 -> {
         if (file.length() > MAX_TEXT_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 20 MB")
         val book = readFb2(file.readBytes())
         OpenedBook(book.document, { src -> book.images[src]?.let { BookImage.Bytes(it) } }, {})
     }
+
     BookFormat.MARKDOWN -> OpenedBook(readMarkdown(textOf(file)), { src -> BookImage.Url(src, emptyMap()) }, {})
+
     BookFormat.TEXT -> OpenedBook(readPlainText(textOf(file)), { null }, {})
 }
