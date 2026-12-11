@@ -19,12 +19,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -33,6 +43,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -52,6 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
+import kotlin.math.roundToInt
 
 class AndroidPlayerPlatform private constructor(
     private val context: Context,
@@ -75,10 +87,37 @@ class AndroidPlayerPlatform private constructor(
     @Composable
     override fun VideoSurface(modifier: Modifier) {
         val state = engine.state.collectAsState().value
+        val cues = media3.cues.collectAsState().value
+        val appearance = media3.subtitleAppearance.collectAsState().value
         val stats = state.stats
         val w = stats.width
         val h = stats.height
-        Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+        val viewModifier = when (state.videoScaleMode) {
+            VideoScaleMode.FIT -> if (w != null && h != null) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize()
+
+            VideoScaleMode.CROP -> if (w != null && h != null) {
+                Modifier.layout { measurable, constraints ->
+                    val maxW = constraints.maxWidth
+                    val maxH = constraints.maxHeight
+                    if (maxW == Constraints.Infinity || maxH == Constraints.Infinity || maxW == 0 || maxH == 0) {
+                        val p = measurable.measure(constraints)
+                        layout(p.width, p.height) { p.place(0, 0) }
+                    } else {
+                        val videoRatio = w.toFloat() / h
+                        val boxRatio = maxW.toFloat() / maxH
+                        val targetW = if (videoRatio > boxRatio) (maxH * videoRatio).roundToInt() else maxW
+                        val targetH = if (videoRatio > boxRatio) maxH else (maxW / videoRatio).roundToInt()
+                        val p = measurable.measure(Constraints.fixed(targetW, targetH))
+                        layout(maxW, maxH) { p.place((maxW - targetW) / 2, (maxH - targetH) / 2) }
+                    }
+                }
+            } else {
+                Modifier.fillMaxSize()
+            }
+
+            VideoScaleMode.STRETCH -> Modifier.fillMaxSize()
+        }
+        Box(modifier.background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
             // why: a SurfaceView's picture is a separate window layer that can keep its old bounds when fullscreen rotates and moves the view (#75); a TextureView draws in the view tree, so the video always fills the view's current bounds
             AndroidView(
                 factory = {
@@ -87,7 +126,7 @@ class AndroidPlayerPlatform private constructor(
                         surface = v
                     }
                 },
-                modifier = if (w != null && h != null) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize(),
+                modifier = viewModifier,
                 onRelease = { v ->
                     media3.exo.clearVideoTextureView(v)
                     if (surface === v) surface = null
@@ -95,6 +134,22 @@ class AndroidPlayerPlatform private constructor(
             )
             // why: the TextureView keeps the previous item's last frame until the new item draws its first
             if (!state.rendered) Box(Modifier.matchParentSize().background(Color.Black))
+            if (state.selectedSubtitle != null && cues.isNotEmpty()) {
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 24.dp),
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.Black.copy(alpha = appearance.backgroundAlpha),
+                ) {
+                    Text(
+                        cues.joinToString("\n"),
+                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = Color.White,
+                        fontSize = (16f * appearance.scale).sp,
+                        lineHeight = (22f * appearance.scale).sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
     }
 

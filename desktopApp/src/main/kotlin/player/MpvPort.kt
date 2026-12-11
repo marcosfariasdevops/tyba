@@ -33,7 +33,7 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
     init {
         forceCNumericLocale()
         // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
-        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "demuxer-max-bytes" to "$DEMUXER_BYTES", "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES)))
+        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "demuxer-max-bytes" to "$DEMUXER_BYTES", "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES, "volume-max" to "200")))
         local = LocalMpvPlayer(mpv, scope) {}
     }
 

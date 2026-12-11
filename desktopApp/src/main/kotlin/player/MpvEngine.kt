@@ -8,7 +8,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
+import kotlin.math.roundToInt
 
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 class MpvEngine internal constructor(
@@ -68,6 +71,16 @@ class MpvEngine internal constructor(
     @Volatile private var normalize = false
 
     @Volatile private var hasVideo = true
+
+    @Volatile private var baseVolume = 1f
+
+    @Volatile private var volumeBoost = 1f
+
+    @Volatile private var videoScaleMode = VideoScaleMode.FIT
+
+    @Volatile private var subtitleDelayMillis = 0L
+
+    @Volatile private var subtitleAppearance = SubtitleAppearance()
 
     // why: poll runs off the main thread; a poll that began before load() must not publish the previous file's position over the new one
     private val stateLock = Any()
@@ -137,7 +150,16 @@ class MpvEngine internal constructor(
             anchorNanos = nanoTime()
             openBack = DEFAULT_LIVE_BACK
             openElapsedMillis = 0
-            _state.value = EngineState(loaded = true, live = source.live, buffering = true, volume = volumeOf(), muted = prop("mute") == "yes")
+            _state.value = EngineState(
+                loaded = true,
+                live = source.live,
+                buffering = true,
+                volume = volumeOf(),
+                muted = prop("mute") == "yes",
+                videoScaleMode = videoScaleMode,
+                volumeBoost = volumeBoost,
+                subtitleDelayMillis = subtitleDelayMillis,
+            )
         }
         trace("load start=${source.startMillis}ms live=${source.live} kind=${source.kind} separateAudio=${source.audioUrl != null}")
         this.source = source
@@ -147,6 +169,9 @@ class MpvEngine internal constructor(
         loggedTracks = null
         hasVideo = !source.audioOnly
         applyFilters()
+        applyVideoScale()
+        applySubtitleAppearance()
+        set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
         val (ua, others) = headerArgs(source.headers)
         set("http-proxy", source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
@@ -349,6 +374,9 @@ class MpvEngine internal constructor(
                 subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
                 selectedSubtitle = prop("sid")?.takeIf { it != "no" },
                 stats = stats,
+                videoScaleMode = videoScaleMode,
+                volumeBoost = volumeBoost,
+                subtitleDelayMillis = subtitleDelayMillis,
             )
         }
         // why: a live stream has no end, so EOF means the connection dropped; reopen once per load instead of freezing
@@ -419,15 +447,20 @@ class MpvEngine internal constructor(
 
     // why: publish at once, the next poll may be 250 ms away and the UI reads the state right after the call
     override fun setVolume(volume: Float) {
-        set("volume", (volume * 100).toString())
+        baseVolume = volume.coerceIn(0f, 1f)
+        applyVolume()
         set("mute", "no")
-        synchronized(stateLock) { _state.value = _state.value.copy(volume = volume, muted = false) }
+        synchronized(stateLock) { _state.value = _state.value.copy(volume = baseVolume, muted = false) }
     }
     override fun setMuted(muted: Boolean) {
         set("mute", if (muted) "yes" else "no")
         synchronized(stateLock) { _state.value = _state.value.copy(muted = muted) }
     }
-    private fun volumeOf() = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f
+    private fun applyVolume() = set("volume", (baseVolume * volumeBoost * 100f).coerceIn(0f, 200f).toString())
+    private fun volumeOf(): Float {
+        val raw = prop("volume")?.toFloatOrNull() ?: 100f
+        return (raw / (100f * volumeBoost.coerceAtLeast(1f))).coerceIn(0f, 1f)
+    }
     override fun setSkipSilence(enabled: Boolean) {
         skipSilence = enabled
         applyFilters()
@@ -437,6 +470,55 @@ class MpvEngine internal constructor(
         applyFilters()
     }
     private fun applyFilters() = set("af", audioFilters(skipSilence, normalize, hasVideo))
+
+    override fun setVideoScaleMode(mode: VideoScaleMode) {
+        videoScaleMode = mode
+        applyVideoScale()
+        synchronized(stateLock) { _state.value = _state.value.copy(videoScaleMode = mode) }
+    }
+
+    private fun applyVideoScale() {
+        when (videoScaleMode) {
+            VideoScaleMode.FIT -> {
+                set("keepaspect", "yes")
+                set("panscan", "0.0")
+            }
+
+            VideoScaleMode.CROP -> {
+                set("keepaspect", "yes")
+                set("panscan", "1.0")
+            }
+
+            VideoScaleMode.STRETCH -> {
+                set("keepaspect", "no")
+                set("panscan", "0.0")
+            }
+        }
+    }
+
+    override fun setVolumeBoost(boost: Float) {
+        volumeBoost = boost.coerceIn(1f, 2f)
+        applyVolume()
+        synchronized(stateLock) { _state.value = _state.value.copy(volumeBoost = volumeBoost) }
+    }
+
+    override fun setSubtitleDelay(delayMillis: Long) {
+        subtitleDelayMillis = delayMillis.coerceIn(subtitleDelayRange.first, subtitleDelayRange.last)
+        set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
+        synchronized(stateLock) { _state.value = _state.value.copy(subtitleDelayMillis = subtitleDelayMillis) }
+    }
+
+    override fun setSubtitleAppearance(appearance: SubtitleAppearance) {
+        subtitleAppearance = appearance
+        applySubtitleAppearance()
+    }
+
+    private fun applySubtitleAppearance() {
+        set("sub-scale", subtitleAppearance.scale.coerceIn(0.5f, 2f).toString())
+        val alphaByte = (subtitleAppearance.backgroundAlpha.coerceIn(0f, 1f) * 255f).roundToInt()
+        val hex = alphaByte.toString(16).uppercase().padStart(2, '0')
+        set("sub-back-color", "#${hex}000000")
+    }
 
     override fun setMaxHeight(height: Int?) {
         maxHeight = height
