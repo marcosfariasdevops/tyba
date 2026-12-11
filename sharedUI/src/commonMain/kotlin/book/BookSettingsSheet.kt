@@ -20,6 +20,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
@@ -113,6 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_inter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_lexend
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_literata
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_sans
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_serif
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_source_serif
@@ -330,11 +334,13 @@ private fun FontPicker(library: Library, item: PlayItem) {
                 )
             }
             if (custom is CustomFont.Ready) {
-                FilterChip(
+                // why: tapping the chip, or its close icon, removes the imported font; the copy stays on disk
+                InputChip(
                     selected = true,
-                    onClick = {},
+                    onClick = { customPref.set("") },
                     label = { Text(stringResource(Res.string.book_font_custom), fontFamily = custom.family) },
                     modifier = Modifier.testTag("book-font-custom"),
+                    trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.book_font_remove), Modifier.size(InputChipDefaults.IconSize)) },
                 )
             }
             AssistChip(import, { Text(stringResource(Res.string.book_font_import)) }, Modifier.testTag("book-font-import"))

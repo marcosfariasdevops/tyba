@@ -11,6 +11,8 @@ private const val HASH_LENGTH = 64
 private const val MAGIC_LENGTH = 4
 private const val FONT_SUFFIX = ".font"
 private const val PART_SUFFIX = ".part"
+/** The largest font file accepted, checked before the file is read (an imported font is held in memory while it is copied). */
+public const val MAX_FONT_BYTES: Long = 20L * 1024 * 1024
 private val TRUETYPE_MAGIC = byteArrayOf(0, 1, 0, 0)
 private val TAGS = listOf("OTTO", "true", "ttcf")
 
@@ -42,7 +44,7 @@ public fun Library.customFontFile(ref: String): File? = parseCustomFontRef(ref)?
  * platform's check that the stored file really loads as a font; a file that fails it is removed again. Throws [InvalidFont] for either failure.
  */
 public suspend fun Library.importCustomFont(bytes: ByteArray, loads: (File) -> Boolean): String = withContext(ioDispatcher) {
-    if (!isFontData(bytes)) throw InvalidFont()
+    if (bytes.size > MAX_FONT_BYTES || !isFontData(bytes)) throw InvalidFont()
     val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     fontsDir.mkdirs()
     val target = File(fontsDir, hash + FONT_SUFFIX)

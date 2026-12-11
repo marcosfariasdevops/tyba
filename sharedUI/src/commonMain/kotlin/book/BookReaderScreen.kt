@@ -258,7 +258,7 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
     }
     val close = { player.readingBook = null }
     val language = (load as? BookReaderLoad.Ready)?.book?.document?.language
-    val prefs = BookDisplayPrefs(style.hyphenated(language, hyphenate), flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
+    val prefs = BookDisplayPrefs(remember(style, language, hyphenate) { style.hyphenated(language, hyphenate) }, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
     Surface(Modifier.fillMaxSize(), color = style.background, contentColor = style.content) {
         when (val state = load) {
             is BookReaderLoad.Ready -> BookReaderReady(player, item, state.book, state.startOffset, prefs, close)

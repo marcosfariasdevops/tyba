@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,7 +13,9 @@ import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.customFontFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importCustomFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -41,8 +44,16 @@ internal sealed interface CustomFont {
     data class Ready(val family: FontFamily) : CustomFont
 }
 
+// why: a synced ref can name a font this device lacks; importing it writes the same pref value, so the resolution must be redone by a tick, not by the pref
+private val fontsVersion = mutableIntStateOf(0)
+
+/** Tells every [rememberCustomFont] that the stored fonts changed, so a Missing one is looked up again. */
+internal fun notifyFontsChanged() {
+    fontsVersion.intValue++
+}
+
 @Composable
-internal fun rememberCustomFont(library: Library, ref: String): CustomFont = remember(library, ref) {
+internal fun rememberCustomFont(library: Library, ref: String): CustomFont = remember(library, ref, fontsVersion.intValue) {
     when {
         ref.isEmpty() -> CustomFont.None
         else -> library.customFontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
@@ -56,9 +67,11 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
     var busy by remember { mutableStateOf(false) }
     val picker = rememberFilePickerLauncher(type = FileKitType.File(setOf("ttf", "otf")), mode = FileKitMode.Single) { file ->
         if (file != null && !busy) {
+            // why: the size is checked before the bytes are read, so a huge file never fills memory
             busy = true
             scope.launch {
                 val ref = try {
+                    if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
                     library.importCustomFont(file.readBytes(), ::customFontLoads)
                 } catch (ignored: InvalidFont) {
                     null
@@ -66,6 +79,7 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
                     null
                 }
                 busy = false
+                if (ref != null) notifyFontsChanged()
                 onDone(ref)
             }
         }
