@@ -28,6 +28,15 @@
 
 Os pacotes prontos para todas as plataformas suportadas ficam disponíveis nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases).
 
+| Plataforma | Requisitos | Arquiteturas | Interface |
+|---|---|---|---|
+| Android | 10 ou superior | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| Linux | Flatpak | x64 | Material 3 |
+| Windows | 10 ou superior | x64 | Material 3 |
+| macOS | 11 ou superior | Apple silicon, Intel | Material 3 |
+
+Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](docs/platforms.md).
+
 ### Android 10+
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcosfariasdevops/tyba">
@@ -54,12 +63,39 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 ## Recursos
 
-- **Feed cronológico, sem algoritmo**: feed unificado de inscrições para vídeos, lives, podcasts (RSS e OPML nativos), quadrinhos, livros e audiolivros, com grupos personalizados, regras e filtros.
-- **Player e leitores**: player baseado em Media3 (Android) e libmpv (desktop) com capítulos, pré-visualização na barra de progresso, pulo de segmentos via SponsorBlock e AniSkip, DeArrow, Return YouTube Dislike, fila persistente, áudio em segundo plano e picture-in-picture, além de leitores integrados de quadrinhos e livros EPUB/HTML.
-- **Downloads e arquivo**: downloads offline integrados (incluindo capítulos de quadrinhos, livros e audiolivros) e arquivo automático opcional do que você assiste, com limite de espaço e regras.
-- **Sincronização direta entre dispositivos**: sincronize inscrições, histórico, progresso, playlists, fila e extensões direto entre seus aparelhos (rede local/mDNS, pareamento por QR ou VPN), sem servidor central, sem conta obrigatória e sem telemetria.
-- **Privacidade e rede**: bloqueio opcional do app, proxy HTTP/SOCKS5, DNS-over-HTTPS e túnel WireGuard integrado.
-- **Idiomas**: interface em inglês, português do Brasil e chinês simplificado; segue o idioma do sistema ou pode ser escolhida em **Configurações › Aparência e acessibilidade › Idioma do app**.
+### Tipos de mídia
+
+| Tipo | O que você tem |
+|---|---|
+| Vídeo | Inscrições, busca, páginas de canal e de série (temporadas, continuar assistindo), comentários, seletor de qualidade e de faixa de áudio, legendas |
+| Live | Transmissões ao vivo com chat ao vivo somente leitura |
+| Podcasts | RSS e OPML nativos, sem precisar de extensão; áudio em segundo plano |
+| Quadrinhos, mangás, webtoons | Capítulos como imagens de página; leitura vertical, da esquerda para a direita e da direita para a esquerda, uma página ou página dupla, seis layouts de zonas de toque |
+| Livros | Arquivos EPUB e capítulos em HTML em um leitor paginado ou com rolagem, com fontes, espaçamento e sete temas; abra seu próprio EPUB sem DRM do aparelho |
+| Audiolivros | Os capítulos tocam como uma única obra, com narradores, tempo restante do livro e o ponto retomado por livro |
+
+### Funcionalidades
+
+| Área | Funcionalidade | O que faz |
+|---|---|---|
+| Biblioteca | Feed cronológico | Um feed único de tudo o que você segue, filtrado por tipo e fonte, sem algoritmo de recomendação |
+| | Grupos | Canais escolhidos à mão ou regras (termos ou regex sobre nomes, tags e categorias) que incluem sozinhas as novas inscrições que combinam |
+| | Playlists inteligentes | Reúnem itens do seu feed por canal, tipo, título e duração; as pastas de playlist funcionam como tags |
+| | Links de mídia | Juntam canais e séries de qualquer fonte em uma página, como os canais de um criador ou uma série e sua adaptação em quadrinhos; um duplicado conta como assistido uma vez |
+| | Listas de acompanhamento | Em andamento, Planejado, Concluído e mais, com nota e progresso; enviadas ao AniList e ao MyAnimeList quando você entra na conta |
+| | Importação e backup | Importe OPML, YouTube Takeout, FreeTube, NewPipe e Mihon; backup por seção, com criptografia opcional e backup automático opcional |
+| Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
+| | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
+| | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |
+| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android; o player é o Media3 no Android e o libmpv no desktop |
+| Downloads | Downloads offline | Vídeos, capítulos de quadrinhos, livros e audiolivros, com o downloader integrado |
+| | Arquivo automático | Opcional: guarda o que você assiste, com limite de espaço, regras por fonte e tipo, e nunca remove itens fixados |
+| Sincronização | Sincronização direta | Inscrições, histórico, progresso, playlists, fila e extensões entre seus aparelhos por rede local, pareamento por QR ou VPN, sem servidor, sem conta e sem telemetria |
+| | Continuar em outro aparelho e retransmissão | Retome em um aparelho o que outro tocou; carregue uma fonte bloqueada por outro aparelho pareado |
+| Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
+| | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
+| | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e PIN ou senha no desktop |
+| Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>
 
@@ -98,6 +134,7 @@ Os documentos técnicos estão em inglês:
 - [PRD](docs/PRD.md): o que o app faz e o que fica de fora.
 - [ADRs](docs/adr/README.md): cada decisão de arquitetura e o porquê dela.
 - [Arquitetura](ARCHITECTURE.md): os módulos e como os dados passam entre eles.
+- [Plataformas](docs/platforms.md): builds, requisitos e como a interface muda entre as plataformas.
 - [Estado](STATE.md): o que falta e os limites conhecidos.
 - [Glossário](GLOSSARY.md): os termos que o código e os documentos usam.
 - [AGENTS.md](AGENTS.md): como trabalhar no repositório (branches, verificações, releases).

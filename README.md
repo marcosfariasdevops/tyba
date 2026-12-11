@@ -26,6 +26,15 @@
 
 Prebuilt packages for every supported platform are published on [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases).
 
+| Platform | Needs | Architectures | UI |
+|---|---|---|---|
+| Android | 10 or later | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| Linux | Flatpak | x64 | Material 3 |
+| Windows | 10 or later | x64 | Material 3 |
+| macOS | 11 or later | Apple silicon, Intel | Material 3 |
+
+Builds, signing and how the interface differs between platforms: [Platforms](docs/platforms.md).
+
 ### Android 10+
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcosfariasdevops/tyba">
@@ -50,12 +59,39 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 ## Features
 
-- **Chronological feed, no algorithm**: unified subscriptions feed across video, live, podcasts (native RSS & OPML), comics, books, and audiobooks, with custom groups, rules, and filters.
-- **Player & readers**: Media3 (Android) and libmpv (desktop) player with chapters, seek-bar previews, SponsorBlock and AniSkip skip segments, DeArrow, Return YouTube Dislike, a persistent queue, background audio, and picture-in-picture, plus built-in comic and EPUB/HTML book readers.
-- **Downloads & archive**: built-in offline downloads (including comic chapters, books, and audiobooks) and optional archive-as-you-go with size caps and rules.
-- **Direct device sync**: sync subscriptions, history, progress, playlists, queue, and extensions directly between your devices (LAN/mDNS, QR pairing, or VPN) with no central server, no required account, and no telemetry.
-- **Privacy & network**: optional app lock, HTTP/SOCKS5 proxy, DNS-over-HTTPS, and built-in WireGuard tunnel.
-- **Languages**: interface in English, Brazilian Portuguese, and Simplified Chinese; follows the system language or pick one in **Settings › Appearance & accessibility › App language**.
+### Media types
+
+| Type | What you get |
+|---|---|
+| Video | Subscriptions, search, channel and series pages (seasons, continue watching), comments, quality and audio-track picker, subtitles |
+| Live | Live streams with read-only live chat |
+| Podcasts | Native RSS and OPML, no extension needed; background audio |
+| Comics, manga, webtoons | Chapters as page images; vertical, left-to-right and right-to-left reading, one page or a two-page spread, six tap-zone layouts |
+| Books | EPUB files and HTML chapters in a paged or scrolling reader with fonts, spacing and seven themes; open your own DRM-free EPUB from the device |
+| Audiobooks | Chapters play as one work, with narrators, time left in the book and the place resumed per book |
+
+### Features
+
+| Area | Feature | What it does |
+|---|---|---|
+| Library | Chronological feed | One merged feed of everything you follow, filtered by type and source, with no recommendation algorithm |
+| | Groups | Hand-picked channels or rules (terms or a regex over names, tags and categories) that pick up matching new subscriptions on their own |
+| | Smart playlists | Collect matching items from your feed by channel, type, title and duration; playlist folders work as tags |
+| | Media links | Join channels and series from any source into one page, such as a creator's channels or a series and its comic adaptation; a duplicate counts as watched once |
+| | Tracking lists | In progress, Planned, Completed and more, with score and progress; pushed to AniList and MyAnimeList when you sign in |
+| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe and Mihon; backup by section, optionally encrypted, with optional auto-backup |
+| Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
+| | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
+| | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
+| | Queue and background | A persistent queue, background audio, picture-in-picture on Android; the player is Media3 on Android and libmpv on desktop |
+| Downloads | Offline downloads | Videos, comic chapters, books and audiobooks, with the downloader built in |
+| | Archive as you go | Optional: saves what you watch, with a size cap, rules by source and type, and never evicts pinned items |
+| Sync | Direct device sync | Subscriptions, history, progress, playlists, queue and extensions between your devices over LAN, QR pairing or VPN, with no server, no account and no telemetry |
+| | Handoff and relay | Pick up on one device what another played; load a blocked source through another paired device |
+| Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
+| | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
+| | App lock | Optional lock for the whole UI, with the device credential on Android and a PIN or password on desktop |
+| Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions
 
@@ -88,6 +124,7 @@ The technical documentation is in English:
 - [PRD](docs/PRD.md): what the app does and what it leaves out.
 - [ADRs](docs/adr/README.md): each architectural decision and why it was made.
 - [Architecture](ARCHITECTURE.md): the modules and how data moves between them.
+- [Platforms](docs/platforms.md): builds, requirements and how the interface differs between platforms.
 - [State](STATE.md): what is missing and the known limits.
 - [Glossary](GLOSSARY.md): the terms used across the code and docs.
 - [AGENTS.md](AGENTS.md): how to work on the repository (branches, checks, releases).

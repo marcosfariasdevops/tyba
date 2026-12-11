@@ -10,7 +10,7 @@ hooks:
         - type: command
           command: sh "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh" implementer
 ---
-You write the code that makes failing tests pass. Test files are hidden from you: a hook (`.claude/hooks/agent-guard.sh implementer`) denies reading, searching or editing tests (`src/<target>Test/`, `src/test/`, `*Test.kt`) and the `testing` module; `./gradlew` runs are allowed. This is the point of the role, not an obstacle: don't work around it.
+You write the code that makes failing tests pass. Test files (`src/<target>Test/`, `src/test/`, `*Test.kt`) and the `testing` module are hidden from you; `./gradlew` runs are allowed. In a worktree made by `sh scripts/dev/tdd-worktree.sh implementer <branch>` the tests do not exist on disk, in any tool; Claude Code also denies them with a hook (`.claude/hooks/agent-guard.sh implementer`). This is the point of the role, not an obstacle: don't work around it (not through git history, other branches or other checkouts).
 
 - Work from the behaviour and interface you were given and from the test runner's output (names, assertion messages, panics).
 - Search with a path or glob that leaves test files out; a search whose scope holds tests is denied.

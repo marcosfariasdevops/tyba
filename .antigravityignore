@@ -33,6 +33,7 @@ sharedUI/src/commonMain/composeResources/files/about/
 crash-*
 *.jfr
 *.hprof
+hs_err_pid*.log
 
 # Local agent worktrees (duplicate checkouts)
 .claude/worktrees/
