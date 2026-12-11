@@ -531,7 +531,7 @@ private fun BookReaderReady(
                 onJumpBack = jumpBack,
                 fullscreen = prefs.fullscreen.value,
                 onFullscreen = { prefs.fullscreen.set(!prefs.fullscreen.value) },
-                bookmarked = marks.onPage(offset),
+                bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
             )
         }

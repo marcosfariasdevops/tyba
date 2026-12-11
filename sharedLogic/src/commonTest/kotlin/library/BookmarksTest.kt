@@ -91,7 +91,7 @@ class BookmarksTest {
         assertEquals(listOf(4L), lib.db.bookmarks().list().map { it.positionMillis })
         assertFalse(lib.toggleChapterBookmark(chapter, 4), "a second press on the page removes it")
         assertEquals(emptyList(), lib.db.bookmarks().list())
-            }
+    }
 
     @Test fun theToggleOnlyTouchesTheBookmarksOfThatPage() = runTest {
         val lib = testLibrary()
