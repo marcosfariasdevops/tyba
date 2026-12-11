@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** How the reader's cut requests treat an animated page (ADR 0141). */
+/** How the reader's cut requests treat an animated page (docs/reader.md). */
 class AnimatedPageRequestsTest {
     private val context = PlatformContext.INSTANCE
     private val page = PageImage("animated.gif")

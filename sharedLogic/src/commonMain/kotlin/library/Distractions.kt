@@ -26,7 +26,7 @@ public data class Distractions(
     val hideExploreFeeds: Boolean = false,
     /** Members-only items and posts, on every surface. */
     val hideMembersOnly: Boolean = false,
-    /** Hidden words (ADR 0026). */
+    /** Hidden words (docs/library.md). */
     val words: List<HiddenWord> = emptyList(),
     /** Hidden channels the user is not subscribed to; subscribing lifts the hiding. */
     val channels: Set<SubKey> = emptySet(),
@@ -34,7 +34,7 @@ public data class Distractions(
     private val matcher by lazy { HiddenMatcher(words) }
 
     /**
-     * Whether [item] is hidden on [surface] (ADR 0022, 0026): the Shorts and lives switches apply on every surface but smart playlist
+     * Whether [item] is hidden on [surface] (docs/library.md): the Shorts and lives switches apply on every surface but smart playlist
      * collection and the reader's next and previous chapter, hidden words on every surface but a channel or media link page, hidden channels only where [Surface.hidesChannels].
      */
     public fun hides(surface: Surface, item: Candidate): Boolean = (hideMembersOnly && item.membersOnly) ||
@@ -52,7 +52,7 @@ public data class Distractions(
     public fun upNext(detail: Detail?, sourceKey: String = ""): UpNext = UpNext(if (hideUpNext) emptyList() else detail?.related.orEmpty().distinctBy { it.id }.filterNot { hides(Surface.UP_NEXT, it.candidate(sourceKey)) }, hideUpNext)
 }
 
-/** Where an item is listed; decides which of the Distractions rules apply to it (ADR 0026). */
+/** Where an item is listed; decides which of the Distractions rules apply to it (docs/library.md). */
 public enum class Surface(internal val hidesSwitches: Boolean, internal val hidesWords: Boolean, internal val hidesChannels: Boolean) {
     FEED(true, true, false),
     NOTIFICATION(true, true, false),

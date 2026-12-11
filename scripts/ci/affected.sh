@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: a pull request runs Gradle only for the modules it touches and the modules that depend on them, and not at all when it touches
-# nothing Gradle reads (#451, ADR 0123). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
+# nothing Gradle reads (#451, ADR 0016). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
 # Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs

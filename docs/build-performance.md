@@ -11,7 +11,7 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 | New worktree, commit already built elsewhere (the CI case) | 108 s | 6 s |
 | Nothing changed (same worktree) | 3 s | 3 s |
 
-Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran, because multiplatform test tasks were kept out of the cache. [ADR 0105](adr/0105-multiplatform-test-tasks-are-cached.md) caches them.
+Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran, because multiplatform test tasks were kept out of the cache. [ADR 0016](adr/0016-ci-pipeline.md) caches them.
 
 To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/profile/*.html`. To see why a task missed the cache: `-Dorg.gradle.caching.debug=true`, then compare the input hashes it prints in two checkouts. Build scans (`--scan`) upload to a public service, so they are not used here.
 
@@ -23,12 +23,12 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Parallel execution | `org.gradle.parallel=true` | Modules build at the same time |
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | A CI job's Gradle calls share one daemon, which ends with the job's machine |
-| Build cache | `org.gradle.caching=true`, local cache only | CI keeps the build cache in the Actions cache (`actions/cache` in `.github/actions/gradle`, [ADR 0151](adr/0151-ci-caches-gradle-with-actions-cache.md)): every run writes it; a pull request's entries are scoped to that pull request, so its next push starts from its own last build |
+| Build cache | `org.gradle.caching=true`, local cache only | CI keeps the build cache in the Actions cache (`actions/cache` in `.github/actions/gradle`, [ADR 0016](adr/0016-ci-pipeline.md)): every run writes it; a pull request's entries are scoped to that pull request, so its next push starts from its own last build |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
 | Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
-| Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0093); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
+| Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0002); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
 | Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google and the plugin portal | Nothing to resolve again on each build |
 | Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. A fork takes a worker lease, so 2 forks need 2 workers |
 | `forkEvery` | Not set | A new JVM per batch only adds startup time here |
@@ -41,17 +41,36 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0146](adr/0146-github-is-the-only-forge.md)), as five jobs ([ADR 0150](adr/0150-ci-runs-static-tests-and-lint-side-by-side.md)):
+The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0017](adr/0017-github-forge.md)), as five jobs ([ADR 0016](adr/0016-ci-pipeline.md)):
 
-- `checks` runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then `affected.sh`. On a pull request the doc check and the self-tests pass at once when it changes nothing they read ([ADR 0134](adr/0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md)).
-- `static` (spotless, then detekt), `tests` (`check coverageRatchet` without detekt and Android lint) and `lint` (Android lint) then run side by side, each with its own Gradle setup and cache entries. `affected.sh` picks each job's tasks from the changed files: none for a change Gradle does not read, every module for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A job with no tasks is skipped.
+- `checks` runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then `affected.sh`. On a pull request the doc check and the self-tests pass at once when it changes nothing they read ([ADR 0016](adr/0016-ci-pipeline.md)).
+- `static` (spotless, then detekt), `tests` (`check coverageRatchet` without detekt and Android lint) and `lint` (Android lint) then run side by side, each with its own Gradle setup and cache entries. `affected.sh` picks each job's tasks from the changed files: none for a change Gradle does not read, every module for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the touched modules, their dependents and `:testing` ([ADR 0016](adr/0016-ci-pipeline.md)). A job with no tasks is skipped.
 - `check`, the one check branch protection requires, passes when every other job passed or was skipped.
 
 A push to `dev` or `master` runs every module and fills the Gradle cache a new pull request starts from; each pull request then writes its own entries, which only its later pushes restore. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`). Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the three jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
 
+### CI details
+
+- Branch protection on `dev` and `master` requires the `check` job. A newer push to a pull request cancels its running jobs; a push to `dev` or `master` runs to the end, since the release waits for `master`'s run.
+- `checks` lints the pull request's commits (Conventional Commits, `scripts/check/test-commits.sh`) and scans them with gitleaks (pinned version and hash); on a push gitleaks scans the whole history. `tests` installs the X11 and OpenGL libraries the desktop tests need when the image lacks them. Failed jobs upload their reports and screenshot diffs.
+- `dependency-submission` runs on pushes only, outside the gate, without a cache.
+- A file Gradle does not read (docs, most of `scripts/`, `packaging/`, `.claude/`, the nightly and release workflows) runs no Gradle. A root build file, `gradle/`, `build-logic/`, the rest of `config/`, `ci.yml` and `scripts/ci/` run everything. `coverageRatchet` reads every measured module, because Kover's merged report credits classes with every module's tests; unaffected modules come from the build cache.
+- `.github/actions/gradle` installs the pinned Temurin JDK (`scripts/ci/jdk.sh`: `actions/setup-java` cannot name a respin such as 25.0.5.1+2, and jlink refuses jmods of another build), Gradle (`setup-gradle` with the basic provider and its cache disabled, so no proprietary cache code runs) and the pinned Android SDK (`scripts/ci/android-sdk.sh`). `actions/cache` keeps two entries per job: the Gradle home, keyed by the build files' hash, and the build cache with the configuration cache and `build-logic`'s execution history, saved every run and restored from the job's newest entry on the same branch, then the base branch.
+- Test tasks are cacheable (`kotlin.tests.individualTaskReports=true`, so a failing test fails its own task and a failure is never stored).
+- The caches share the repository's 10 GB and GitHub evicts the least recently used; `actions/cache` uploads a whole Gradle home when a build file changes. A scheduled workflow stops after 60 days without repository activity. The nightly keeps its state (`scripts/ci/nightly.sh`) and the fuzz corpus in the Actions cache; PIT runs the changed groups, the one tried longest ago first.
+- Workflows pin every action by commit SHA, keep a read-only token except where a job uploads, and check out without credentials.
+
+### Forge and releases
+
+GitHub holds code, issues, pull requests, CI and releases; there is no mirror, and the extension repositories stay where they are. `.github/workflows/release.yml` runs on a `v*` tag from `scripts/release/tag.sh` (feat minor, fix and perf patch, breaking major, `-alpha.N` while the channel is alpha; an annotated tag on `master`). It checks the tag name and that the commit is on `master`, waits for `ci.yml` to pass on that commit, builds the signed APKs and the portable Windows and macOS packages in one job and the Flatpak bundles (x64 and arm64, one job each on its own runner, the same multi-arch Fedora image) in privileged containers in two more; the three jobs upload distinct file names, so `github.sh` needs no lock, and attaches the files to the GitHub release with `scripts/release/github.sh` (pre-release for alpha and beta). Release builds use no caches, and releases are not pruned. The reviewer posts a comment review with `gh` whose first line is the verdict, because GitHub refuses an approval on one's own pull request. `tyba-gradle` queues local Gradle runs (a lock and a 20-minute timeout), since parallel agents share the machine's memory; `scripts/dev/setup.sh` checks that `gh` is logged in, enables the hooks and installs it.
+
+### Dependency floors
+
+`gradle/dependency-floors.txt` lists, one `group:name:version` per line, the lowest version Gradle may resolve for a transitive module that has a security advisory, with a comment naming who brings it (the Android Gradle Plugin: Bouncy Castle, Guava, Wire, jose4j, JDOM; Android lint: commons-lang3, HttpClient; Kover's reporter: FreeMarker; Roborazzi's Truth: Guava). `settings.gradle.kts` adds a resolution rule to every configuration of every project, the build script classpath included: a request for less than the floor resolves to the floor (`because` names the rule in `dependencyInsight`); a request for more, or a dynamic version, is left alone. The comparison reads only the numbers: a request for Guava below 33.7.2 resolves to `33.7.2-jre`, one at or above keeps its own flavour, and Guava's Gradle metadata gives Android builds the Android variant either way. A line goes once nothing asks for less than it.
+
 ### Where the time goes
 
-From the CI logs of the local Forgejo runner this repository used before ADR 0146 (2026-11-30, one worker, the build cache on the runner's volume):
+From the CI logs of the local Forgejo runner this repository used before ADR 0017 (2026-11-30, one worker, the build cache on the runner's volume):
 
 | Run | Change | Gradle | Executed |
 |---|---|---|---|
@@ -71,7 +90,7 @@ A job's time is its cache misses. What `affected.sh` saves is the tasks a change
 
 ### Configuration cache and the seconds-long checks
 
-A CI job checks out anew, so its first Gradle call configures ("no cached configuration is available", 2 to 7 s); the job's calls run different task sets, so each one configured. `setup-gradle` never carried the configuration cache between runs, even with the `GRADLE_ENCRYPTION_KEY` secret of [ADR 0149](adr/0149-ci-keeps-the-configuration-cache.md) (#554); `actions/cache` now keeps the project's `.gradle/configuration-cache` and `build-logic/convention/build` with its execution history (`build-logic/.gradle/<version>/executionHistory`), encrypted with that key ([ADR 0151](adr/0151-ci-caches-gradle-with-actions-cache.md)). Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF.
+A CI job checks out anew, so its first Gradle call configures ("no cached configuration is available", 2 to 7 s); the job's calls run different task sets, so each one configured. `setup-gradle` never carried the configuration cache between runs, even with the `GRADLE_ENCRYPTION_KEY` secret of [ADR 0016](adr/0016-ci-pipeline.md) (#554); `actions/cache` now keeps the project's `.gradle/configuration-cache` and `build-logic/convention/build` with its execution history (`build-logic/.gradle/<version>/executionHistory`), encrypted with that key ([ADR 0016](adr/0016-ci-pipeline.md)). Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF.
 
 The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job on the local runner, about 5 s of each cached job; on a pull request they now pass at once unless it changes a file they read.
 
@@ -88,7 +107,7 @@ Rules that need a resolved type skip the expressions these errors touch; the res
 
 ### Nightly
 
-The nightly (`.github/workflows/nightly.yml`) runs its jobs side by side: `fuzz` every night, `release-builds` and `pitest` only when `dev` changed the modules they cover since they last passed ([ADR 0125](adr/0125-nightly-runs-what-changed-within-a-budget.md), [ADR 0146](adr/0146-github-is-the-only-forge.md)). From the job logs of the local runner (2026-11-30):
+The nightly (`.github/workflows/nightly.yml`) runs its jobs side by side: `fuzz` every night, `release-builds` and `pitest` only when `dev` changed the modules they cover since they last passed ([ADR 0016](adr/0016-ci-pipeline.md), [ADR 0017](adr/0017-github-forge.md)). From the job logs of the local runner (2026-11-30):
 
 | Run | Job | Time | What it spent |
 |---|---|---|---|

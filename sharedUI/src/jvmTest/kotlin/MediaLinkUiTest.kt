@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 // why: v2, whose StandardTestDispatcher runs effects on the test thread; the v1 runner's UnconfinedTestDispatcher resumes a
 // collectAsState of a flowOn(Default) flow on a worker thread, whose state write races the frame and can be missed for good (#269)
 
-/** ADR 0071 in the UI: the Add to media link picker, the media link page and Edit members, the Subscriptions rows and the group editor's rows. */
+/** ADR 0006 in the UI: the Add to media link picker, the media link page and Edit members, the Subscriptions rows and the group editor's rows. */
 @OptIn(ExperimentalTestApi::class)
 class MediaLinkUiTest {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")

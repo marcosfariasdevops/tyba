@@ -12,7 +12,7 @@ import kotlin.math.min
 
 private const val PLACEHOLDER_RATIO = 2f / 3f
 
-/** Space between the two columns in a dual-page spread (ADR 0162). */
+/** Space between the two columns in a dual-page spread (docs/reader.md). */
 internal val BookSpreadGutter: Dp = 24.dp
 
 /** Height reserved at the bottom of paged mode for [BookStatusBar] when enabled. */

@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.defaultCategoryTargets
 
-/** What the Mihon mapping screen edits (ADR 0087), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
+/** What the Mihon mapping screen edits (docs/backup.md), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
 internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<ImportExtension>, val tags: List<String>) {
     /** The fetched source lists, null until the user agreed to fetch them. */
     var hosts: SourceHosts? by mutableStateOf(null)

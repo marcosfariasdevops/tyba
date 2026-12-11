@@ -59,7 +59,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
     val player = LocalPlayerUi.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    // why: a post can credit several channels; the row opens the list when it does (ADR 0154)
+    // why: a post can credit several channels; the row opens the list when it does (docs/library.md)
     val channels = post.creators.ifEmpty { listOfNotNull(post.creator) }
     val targets = rememberChannelTargets(source, post.video?.id, channels)
     var channelsDialog by remember(post.id) { mutableStateOf<List<ChannelTarget>?>(null) }

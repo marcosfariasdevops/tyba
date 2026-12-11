@@ -19,7 +19,7 @@ public const val YOUTUBE_SOURCE: String = "youtube"
 
 public data class SubKey(val source: String, val creatorId: String)
 
-/** What a subscription follows (ADR 0066): a channel's uploads, or a series' latest section. For [SERIES], [Subscription.creatorId] is the series id. */
+/** What a subscription follows (ADR 0019): a channel's uploads, or a series' latest section. For [SERIES], [Subscription.creatorId] is the series id. */
 public enum class SubscriptionKind { CHANNEL, SERIES }
 
 @Entity(tableName = "subscriptions", primaryKeys = ["source", "creatorId"])
@@ -40,7 +40,7 @@ public data class Subscription(
     val uploadGapMillis: Long? = null,
     /** Whether this channel's new uploads notify: follow [NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
     @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
-    /** The channel's description on its source, for group rules (ADR 0033); null = not fetched yet, "" = it has none. */
+    /** The channel's description on its source, for group rules (docs/library.md); null = not fetched yet, "" = it has none. */
     val description: String? = null,
     /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
     @ColumnInfo(defaultValue = "") val tags: String = "",
@@ -65,7 +65,7 @@ public data class Group(
     val allChannels: Boolean = false,
     /** The source category this group collects when auto-grouping is on; it survives a rename. */
     val autoCategory: String? = null,
-    /** The fields [rule] matches; empty: no rule (ADR 0033). */
+    /** The fields [rule] matches; empty: no rule (docs/library.md). */
     @ColumnInfo(defaultValue = "") val ruleFields: Set<RuleField> = emptySet(),
     /** Comma-separated terms, or one regex when [ruleRegex]; blank: no rule. */
     @ColumnInfo(defaultValue = "") val ruleText: String = "",
@@ -86,7 +86,7 @@ public val Group.isCategory: Boolean get() = autoCategory != null
 )
 public data class GroupMember(val groupId: Long, val source: String, val creatorId: String)
 
-/** A channel taken out of a user group: it stays out even when the group's rule matches it or it was added (ADR 0033). */
+/** A channel taken out of a user group: it stays out even when the group's rule matches it or it was added (docs/library.md). */
 @Entity(
     tableName = "group_bans",
     primaryKeys = ["groupId", "source", "creatorId"],
@@ -98,7 +98,7 @@ public data class GroupMember(val groupId: Long, val source: String, val creator
 )
 public data class GroupBan(val groupId: Long, val source: String, val creatorId: String)
 
-/** A rule group leaving out the channels of another user group (ADR 0042). */
+/** A rule group leaving out the channels of another user group (docs/library.md). */
 @Entity(
     tableName = "group_exclusions",
     primaryKeys = ["groupId", "excludedGroupId"],
@@ -133,7 +133,7 @@ public data class FeedItem(
     val fetchedAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") override val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
-    /** Podcasting 2.0 `podcast:chapters` URL (ADR 0026); RSS items only. */
+    /** Podcasting 2.0 `podcast:chapters` URL (docs/library.md); RSS items only. */
     val chaptersUrl: String? = null,
     /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
@@ -229,23 +229,23 @@ public data class HistoryEntry(
     val partCount: Int? = null,
     /** "parts" or "episodes". */
     val partsKind: String? = null,
-    /** The device that wrote this row last (ADR 0039): its sync id and its name then; null for rows from before database 24. */
+    /** The device that wrote this row last (docs/sync.md): its sync id and its name then; null for rows from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
     /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow {
-    /** For a comic chapter (API 1.26.0, ADR 0069): the page last seen, 0-based; [positionMillis] holds it, never a time. */
+    /** For a comic chapter (API 1.26.0, docs/reader.md): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
 
-    /** For a book entry (ADR 0124): the text offset last read; [positionMillis] holds it, never a time. */
+    /** For a book entry (docs/reader.md): the text offset last read; [positionMillis] holds it, never a time. */
     val textOffset: Int get() = positionMillis.toInt()
 
-    /** For a book entry (ADR 0124): the length of the entry's text; [durationMillis] holds it, never a time. */
+    /** For a book entry (docs/reader.md): the length of the entry's text; [durationMillis] holds it, never a time. */
     val textLength: Int? get() = durationMillis?.toInt()
 
-    // why: a comic's row holds its page count where the duration goes (ADR 0069), which is no length to show on a card
+    // why: a comic's row holds its page count where the duration goes (docs/reader.md), which is no length to show on a card
     override val durationSeconds: Long? get() = durationMillis?.takeIf { type.hasDuration }?.let { it / 1000 }
 
     /** For a comic chapter: how many pages it has, null when unknown; [durationMillis] holds it. */
@@ -299,14 +299,14 @@ public data class Playlist(
     val remoteCreatorId: String? = null,
     val remoteCreatorName: String? = null,
     val remoteCreatorAvatar: String? = null,
-    /** Non-null: a smart playlist that collects feed items matching these rules (ADR 0023). */
+    /** Non-null: a smart playlist that collects feed items matching these rules (docs/library.md). */
     val rules: SmartRules? = null,
 ) {
     val synced: Boolean get() = remoteSource != null
     val smart: Boolean get() = rules != null
 }
 
-/** A tag over playlists: a playlist can be in any number of folders (ADR 0023). */
+/** A tag over playlists: a playlist can be in any number of folders (docs/library.md). */
 @Entity(tableName = "playlist_folders")
 public data class PlaylistFolder(
     @PrimaryKey(autoGenerate = true) val id: Long = newRowId(),

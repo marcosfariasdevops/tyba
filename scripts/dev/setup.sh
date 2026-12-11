@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sets up a machine to work on tyba, idempotently: checks that gh (GitHub's CLI) is installed and logged in, enables the hooks, installs
-# tyba-gradle in ~/.local/bin, and removes what the Forgejo setup left behind (ADR 0146).
+# tyba-gradle in ~/.local/bin, and removes what the Forgejo setup left behind (ADR 0017).
 #   sh scripts/dev/setup.sh
 set -eu
 cd "$(dirname "$0")/../.."

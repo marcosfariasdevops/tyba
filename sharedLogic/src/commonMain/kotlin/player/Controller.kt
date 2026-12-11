@@ -105,9 +105,9 @@ public data class NowPlaying(
     val audioQuality: AudioQuality = AudioQuality.HIGH,
     /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
     val transcript: List<TranscriptCue> = emptyList(),
-    /** The paired device this item loads through (ADR 0037); null when it loads directly. */
+    /** The paired device this item loads through (ADR 0007); null when it loads directly. */
     val relay: RelayProxy? = null,
-    /** The entry playing when the item has no parts (API 1.24.0, ADR 0066); null otherwise. */
+    /** The entry playing when the item has no parts (API 1.24.0, ADR 0019); null otherwise. */
     val entryRef: EntryRef? = null,
     /** The entries of the playing one's section, in order, once loaded; each carries its [EntryRef]. */
     val entries: List<Item> = emptyList(),
@@ -140,7 +140,7 @@ public sealed interface PlayerNotice {
 }
 
 /**
- * Where the engine sends an item it must not play (a comic chapter, ADR 0069): the app opens it its own way, and the reader resumes the page from history.
+ * Where the engine sends an item it must not play (a comic chapter, docs/reader.md): the app opens it its own way, and the reader resumes the page from history.
  * Only the app knows the screens, so core hands the item over instead of loading it.
  */
 public fun interface UnplayableSink {
@@ -297,7 +297,7 @@ public class PlayerController internal constructor(
         library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
         if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
             val finished = Progress.reached(np.item.type, pos, dur)
-            // why: ADR 0148, the source's answer never holds up playback
+            // why: docs/library.md, the source's answer never holds up playback
             scope.launch { library.pushProgress(np.item, p.id, pos, finished) }
         }
     }
@@ -325,7 +325,7 @@ public class PlayerController internal constructor(
         if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis) }.join()
     }
 
-    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0028). */
+    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0007). */
     public fun prepare(item: PlayItem, startMillis: Long? = null) {
         if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) }
     }
@@ -535,7 +535,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    /** Plays the current item with or without its picture; [remember] keeps the choice for the next items, which a reader's switch does not (ADR 0145). */
+    /** Plays the current item with or without its picture; [remember] keeps the choice for the next items, which a reader's switch does not (docs/player.md). */
     public fun setAudioOnly(on: Boolean, remember: Boolean = true) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)

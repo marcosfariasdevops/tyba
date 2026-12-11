@@ -4,14 +4,14 @@ import java.io.IOException
 
 /**
  * Where [AppNetwork] sends the app's traffic while a WireGuard tunnel is on: the SOCKS5 port on 127.0.0.1 with this run's login.
- * [port] is null while the tunnel is on but not up, and requests then fail instead of leaving directly (ADR 0092).
+ * [port] is null while the tunnel is on but not up, and requests then fail instead of leaving directly (ADR 0009).
  */
 public data class TunnelRoute(val port: Int?, val user: String = "", val password: String = "")
 
 /** The tunnel is on but not up: it is starting, failed, or this build has no WireGuard client. */
 public class TunnelDownException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-/** A WireGuard client that serves the app's traffic on a local SOCKS5 port (ADR 0092). */
+/** A WireGuard client that serves the app's traffic on a local SOCKS5 port (ADR 0009). */
 public interface Tunnel {
     /** True when this build can run a tunnel (the client binary is present). */
     public val available: Boolean

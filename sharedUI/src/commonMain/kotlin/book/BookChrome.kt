@@ -67,7 +67,7 @@ private const val STATUS_ALPHA = 0.6f
 /** The share of [length] that [offset] has read, 0 to 100. */
 internal fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (ADR 0050 overlays, ADR 0124, ADR 0162): back, the work and the chapter, jump-back and fullscreen. */
+/** The top bar over a book (docs/ui.md overlays, docs/reader.md, docs/reader.md): back, the work and the chapter, jump-back and fullscreen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookTopBar(
@@ -173,7 +173,7 @@ internal fun BookBottomBar(
     }
 }
 
-/** Subtle status footer drawn while the reader bars are hidden (ADR 0162). */
+/** Subtle status footer drawn while the reader bars are hidden (docs/reader.md). */
 @Composable
 internal fun BookStatusBar(
     chapterTitle: String?,

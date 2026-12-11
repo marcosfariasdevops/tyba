@@ -47,7 +47,7 @@ internal fun PlaybackSection(library: Library, shown: SettingsSection?) = Sectio
     Box(Modifier.testTag("comments-below")) { SwitchRow(Setting.distractionsComments, library) }
 }
 
-/** Library & feed › History; its per-source list is a page in place (ADR 0061). */
+/** Library & feed › History; its per-source list is a page in place (docs/ui.md). */
 @Composable
 internal fun HistorySection(library: Library, shown: SettingsSection?) {
     val page = LocalOpenPage.current

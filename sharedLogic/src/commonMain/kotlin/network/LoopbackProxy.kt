@@ -153,7 +153,7 @@ public fun hostPort(target: String, default: Int): Pair<String, Int> = if (targe
 
 /** Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver. */
 public fun dialLikeApp(host: String, port: Int): Upstream {
-    // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0092)
+    // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
     AppNetwork.ensureTunnel()
     val proxy = AppNetwork.proxy()
     val socket = when (proxy?.type()) {

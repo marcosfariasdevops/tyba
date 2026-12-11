@@ -29,7 +29,7 @@ public sealed interface TrackerLoginResult {
 
 private class Pending(val client: TrackerClient, val verifier: String?, val state: String?)
 
-/** Signs in to AniList and MyAnimeList (ADR 0097): [begin] gives the page to open, [complete] takes the redirect back. */
+/** Signs in to AniList and MyAnimeList (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
 public class TrackerLogin internal constructor(private val library: Library) {
     private val pending = ConcurrentHashMap<TrackerService, Pending>()
 

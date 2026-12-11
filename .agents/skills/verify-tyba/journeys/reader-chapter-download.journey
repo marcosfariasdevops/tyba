@@ -1,4 +1,4 @@
-# ADR 0079: a finished chapter download shows in Downloads as "3 pages · N MB" under its work and chapter, with no Pin, and opens in the
+# ADR 0010: a finished chapter download shows in Downloads as "3 pages · N MB" under its work and chapter, with no Pin, and opens in the
 # reader from its folder. The seed writes a 3-page copy of Fixture Comic ch 1 (the source has 6), so three pages in the reader prove the
 # folder was read.
 size desktop

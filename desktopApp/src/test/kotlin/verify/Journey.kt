@@ -105,7 +105,7 @@ import androidx.compose.ui.test.click as mouseClick
 /**
  * Main for a journey whose steps run on the Swing event thread: work started there runs at once, as Unconfined did (lifecycle's
  * main-thread check blocks on Main from that thread); work resumed from a worker (Coil's results, which zoomimage handles) waits in [queue],
- * on the test clock, and runs on the event thread when the clock moves, since zoomimage refuses any other thread (ADR 0069).
+ * on the test clock, and runs on the event thread when the clock moves, since zoomimage refuses any other thread (docs/reader.md).
  */
 private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoroutineDispatcher() {
     override val immediate: MainCoroutineDispatcher get() = this
@@ -165,7 +165,7 @@ class Journey {
 
     /**
      * A finished download of Fixture Comic chapter 1 under [location]: three pages (the source has six, so the reader showing three proves
-     * it read the folder) and its pages.json, the layout the download manager leaves (ADR 0079).
+     * it read the folder) and its pages.json, the layout the download manager leaves (ADR 0010).
      */
     private suspend fun seedChapterDownload(db: TybaDatabase, location: File) {
         val dir = File(location, "Fixture Comic - Ch 1").apply {
@@ -292,7 +292,7 @@ class Journey {
 
     /**
      * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
-     * on desktop (ADR 0069). Coroutines still run, since Main is Unconfined here and the test clock drives the frames.
+     * on desktop (docs/reader.md). Coroutines still run, since Main is Unconfined here and the test clock drives the frames.
      */
     private fun onEventThread(block: () -> Unit) {
         var failure: Throwable? = null

@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-// why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0079, 0148)
+// why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0010 and docs/library.md)
 internal const val AUDIOBOOK_INDEX = "parts.json"
 
 /** One downloaded chapter of an audiobook: its part, and the audio file in the book's folder ("" while it is not fetched yet). */
@@ -75,7 +75,7 @@ internal suspend fun Library.localAudiobook(source: String, itemId: String): Loc
 }
 
 /**
- * Plays a downloaded audiobook from its folder (ADR 0148): chapter [part], else the resumed one, else the first, each from its local file. A book
+ * Plays a downloaded audiobook from its folder (docs/library.md): chapter [part], else the resumed one, else the first, each from its local file. A book
  * opened without a chapter picked still asks its source for the place first, as online; an unreachable source leaves the local place.
  */
 internal suspend fun Library.localAudiobookMedia(item: PlayItem, part: Int?): ResolvedMedia? {

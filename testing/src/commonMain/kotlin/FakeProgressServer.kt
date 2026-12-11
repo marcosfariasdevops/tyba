@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A source server that keeps one audiobook's place (API 1.35.0, ADR 0148), stamped with its own [clock], which need not agree with the device's.
+ * A source server that keeps one audiobook's place (API 1.35.0, docs/library.md), stamped with its own [clock], which need not agree with the device's.
  * Its [http] answers `https://example.org/progress/<id>` with the place and `https://example.org/set/<id>/<partId>/<seconds>/<finished>` by
  * storing one; [calls] lists every path asked, in order.
  */

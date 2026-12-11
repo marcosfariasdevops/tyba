@@ -20,7 +20,7 @@ private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 internal data class PairingPeer(val id: String, val name: String, val certificate: X509Certificate)
 
 /**
- * Pairing as the pairing screen sees it (ADR 0030): whether this device is open for it, the one exchange that may run, the code shown and the
+ * Pairing as the pairing screen sees it (docs/sync.md): whether this device is open for it, the one exchange that may run, the code shown and the
  * user's answer, and what a successful pairing stores. [SyncService] hands it connections; it never dials or reads a socket.
  */
 internal class PairingSession(

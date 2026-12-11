@@ -5,14 +5,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 
 private class NamedKind(val table: String, val rowsOfKind: (alias: String) -> String)
 
-// why: categories, built-in and source playlists already take a derived id, so only rows with a random id can double (ADR 0095)
+// why: categories, built-in and source playlists already take a derived id, so only rows with a random id can double (ADR 0007)
 private val namedKinds = listOf(
     NamedKind("user_groups") { "$it.autoCategory IS NULL" },
     NamedKind("playlists") { "$it.builtin IS NULL AND $it.remoteSource IS NULL" },
     NamedKind("playlist_folders") { "1" },
 )
 
-// why: the smallest id survives, so every device that sees both rows picks the same one; the caller has the triggers on, so the merge travels (ADR 0095)
+// why: the smallest id survives, so every device that sees both rows picks the same one; the caller has the triggers on, so the merge travels (ADR 0007)
 internal suspend fun mergeSameNamed(c: PooledConnection): Int {
     var merged = 0
     for (kind in namedKinds) {

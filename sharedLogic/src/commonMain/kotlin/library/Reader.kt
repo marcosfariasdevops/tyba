@@ -26,8 +26,8 @@ import kotlin.math.floor
 public class PagesUnsupported(public val source: String) : IllegalStateException("$source cannot open chapters")
 
 /**
- * A chapter's page images: the downloaded pages first (file URIs, ADR 0079) unless [forDownload], else from the cache while fresh
- * (ADR 0062, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
+ * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
+ * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
  */
 public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
     callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
@@ -36,20 +36,20 @@ public suspend fun Library.chapterPages(source: String, itemId: String, forDownl
 /** The gap between pages in vertical mode. */
 public enum class PageGap { NONE, SMALL, LARGE }
 
-/** How many pages the paged modes show side by side; [AUTO] follows the window (ADR 0069). */
+/** How many pages the paged modes show side by side; [AUTO] follows the window (docs/reader.md). */
 public enum class PagesPerScreen { AUTO, ONE, TWO }
 
 /** How a page is scaled to the window; [ORIGINAL] draws it at its own pixel size. */
 public enum class PageFit { SCREEN, WIDTH, HEIGHT, ORIGINAL }
 
-/** Which side a paged page wider than the window opens at: the reading side ([AUTO]), or a fixed one (ADR 0069). */
+/** Which side a paged page wider than the window opens at: the reading side ([AUTO]), or a fixed one (docs/reader.md). */
 public enum class ZoomStart { AUTO, LEFT, CENTER, RIGHT }
 
 /** What shows behind the pages; [THEME] follows the app's surface colour. */
 public enum class ReaderBackground { BLACK, WHITE, GRAY, THEME }
 
 /**
- * Where a tap turns a page (ADR 0138): at the left and right edges ([EDGES]), the same swapped ([INVERTED]), nowhere but the bars ([OFF]),
+ * Where a tap turns a page (docs/reader.md): at the left and right edges ([EDGES]), the same swapped ([INVERTED]), nowhere but the bars ([OFF]),
  * on the left column and top band back and the right column and bottom band on ([L_SHAPED]), on a narrow left strip back and everywhere
  * below the top strip on ([KINDLE]), or on each side of a thin middle strip ([LEFT_RIGHT]). A stored name keeps its meaning.
  */
@@ -67,22 +67,22 @@ public val ZoomStartPref: Pref<ZoomStart> = enumPref("reader.zoomStart", PrefSco
 public val ReaderBackgroundPref: Pref<ReaderBackground> = enumPref("reader.background", PrefScope.SYNCED, ReaderBackground.BLACK)
 public val TapZonesPref: Pref<TapZones> = enumPref("reader.tapZones", PrefScope.SYNCED, TapZones.EDGES)
 
-/** Whether the overlay that shows the tap zones has been shown on this device; it shows once, the first time a reader opens (ADR 0138). */
+/** Whether the overlay that shows the tap zones has been shown on this device; it shows once, the first time a reader opens (docs/reader.md). */
 public val TapZonesSeenPref: Pref<Boolean> = boolPref("device.reader.tapZonesSeen", PrefScope.DEVICE, false)
 
 /** Whether "7 / 20" stays on screen while the reader's bars are hidden. */
 public val PageChipPref: Pref<Boolean> = boolPref("reader.pageChip", PrefScope.SYNCED, true)
 
-/** Whether the next chapter passes over chapters already finished in history (off by default, ADR 0069). */
+/** Whether the next chapter passes over chapters already finished in history (off by default, docs/reader.md). */
 public val SkipReadPref: Pref<Boolean> = boolPref("reader.skipRead", PrefScope.SYNCED, false)
 
 /** Whether the first page of a chapter stands alone in a spread, so the pairs match the printed book. */
 public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone", PrefScope.SYNCED, true)
 
-/** Whether a double-page scan on a narrow window shows as two halves, one after the other, rather than shrunk to fit (ADR 0133). */
+/** Whether a double-page scan on a narrow window shows as two halves, one after the other, rather than shrunk to fit (docs/reader.md). */
 public val SplitWidePagesPref: Pref<Boolean> = boolPref("reader.splitWide", PrefScope.SYNCED, true)
 
-/** Whether the blank margins around each page are trimmed (ADR 0133). */
+/** Whether the blank margins around each page are trimmed (docs/reader.md). */
 public val CropBordersPref: Pref<Boolean> = boolPref("reader.cropBorders", PrefScope.SYNCED, false)
 
 /** Whether pages are drawn in gray. */
@@ -102,7 +102,7 @@ public val ReaderFullscreenPref: Pref<Boolean> = boolPref("reader.fullscreen", P
 /** The mode the user picked for one work; null (the default) means none yet. */
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> = Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
-/** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104, ADR 0124). */
+/** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (docs/reader.md, docs/reader.md). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
     SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref,
@@ -111,7 +111,7 @@ public val WorkReaderPrefs: List<Pref<*>> = listOf(
 )
 
 /**
- * The work's own value of the reader setting [default], one of [WorkReaderPrefs]; null (the default) follows [default] (ADR 0104).
+ * The work's own value of the reader setting [default], one of [WorkReaderPrefs]; null (the default) follows [default] (docs/reader.md).
  * The mode has [workReadingModePref], which stores the extension API's key.
  */
 public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: String): Pref<T?> {
@@ -134,7 +134,7 @@ public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
     workKeys(source, seriesId).forEach { db.settings().delete(it) }
 }
 
-/** The user's pick for the work, else the source's hint, else the global default (ADR 0069). */
+/** The user's pick for the work, else the source's hint, else the global default (docs/reader.md). */
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
 
 /** The mode to read the work in, following the per-work pick and the global default as they change. */
@@ -144,7 +144,7 @@ public fun Library.readingMode(source: String, seriesId: String, sourceHint: Rea
 public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)
 
 /**
- * The page area split into the regions of [zones] (ADR 0069, ADR 0138), covering it exactly once; what [tapAction] looks up and the
+ * The page area split into the regions of [zones] (docs/reader.md, docs/reader.md), covering it exactly once; what [tapAction] looks up and the
  * zones overlay draws. A column ([ReadingMode.VERTICAL]) has one axis, so every layout but [TapZones.OFF] and [TapZones.INVERTED] scrolls
  * on the top and bottom thirds there. The paged layouts are drawn for left to right and mirrored for right to left.
  */
@@ -186,7 +186,7 @@ private fun sides(width: Float, left: TapAction, right: TapAction) = listOf(
 )
 
 /**
- * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069, ADR 0138): the action of the [tapRegions] it lands in.
+ * The action for a tap at ([x], [y]) as fractions of the page area (docs/reader.md, docs/reader.md): the action of the [tapRegions] it lands in.
  * Edge taps follow the reading direction.
  */
 public fun tapAction(zones: TapZones, mode: ReadingMode, x: Float, y: Float): TapAction = tapRegions(zones, mode).firstOrNull { x >= it.left && x < it.right && y >= it.top && y < it.bottom }?.action ?: TapAction.MENU

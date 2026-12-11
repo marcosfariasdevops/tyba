@@ -9,7 +9,7 @@ import coil3.request.Options
 import kotlinx.coroutines.CoroutineScope
 import okio.BufferedSource
 
-/** The image formats the app tells apart by their first bytes, because a platform decodes them with its own code or cannot decode them (ADR 0141). */
+/** The image formats the app tells apart by their first bytes, because a platform decodes them with its own code or cannot decode them (docs/reader.md). */
 internal enum class ImageFormat { GIF, WEBP, ANIMATED_WEBP, AVIF, JXL }
 
 /** How many bytes [imageFormat] needs to see. */
@@ -31,7 +31,7 @@ internal fun BufferedSource.imageFormat(): ImageFormat? {
     return imageFormat(peek.readByteArray(minOf(peek.buffer.size, FORMAT_HEADER_BYTES.toLong())))
 }
 
-/** Marks a request that cuts the image (a split half, a strip slice): it needs a bitmap, so an animated image decodes as its first frame (ADR 0141). */
+/** Marks a request that cuts the image (a split half, a strip slice): it needs a bitmap, so an animated image decodes as its first frame (docs/reader.md). */
 internal val StillFrame: Extras.Key<Boolean> = Extras.Key(default = false)
 
 /** A page in a format this platform cannot decode; the reader says so instead of offering a retry. */
@@ -45,7 +45,7 @@ internal class RefuseFormats(private val refused: Set<ImageFormat>) : Decoder.Fa
     }
 }
 
-/** Adds the decoders this platform needs beyond Coil's own (ADR 0141); an animation steps its frames in [scope]. */
+/** Adds the decoders this platform needs beyond Coil's own (docs/reader.md); an animation steps its frames in [scope]. */
 internal expect fun ComponentRegistry.Builder.addPlatformDecoders(scope: CoroutineScope)
 
 // why: the ISO base media file box "ftyp" lists the major brand at 8 and the compatible brands from 16 to the end of the box

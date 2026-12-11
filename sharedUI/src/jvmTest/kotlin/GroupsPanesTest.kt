@@ -36,7 +36,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0060: the groups fill the window and the editor replaces them, on every window. */
+/** docs/ui.md: the groups fill the window and the editor replaces them, on every window. */
 @OptIn(ExperimentalTestApi::class)
 class GroupsPanesTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource, vararg a: Any) = runBlocking { getString(r, *a) }

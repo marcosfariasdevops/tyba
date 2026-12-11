@@ -1,0 +1,31 @@
+# 0001: One Kotlin and Compose Multiplatform app for Android, Linux, Windows and macOS
+
+Status: accepted
+
+## Context
+The app has to run on Android and Linux, and must not be Electron or a web app. One consistent UI is preferred over per-platform looks. Windows and macOS are reachable at little cost because the desktop app is plain Compose for Desktop on the JVM. Every release is built on one Linux runner.
+
+## Decision
+- One Compose Multiplatform UI in Material 3 for Android and the JVM desktop; no per-platform look.
+- The desktop player is libmpv, the Android player is Media3.
+- Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions that work; tools that would escape the sandbox stay out.
+- Windows and macOS ship as unsigned portable packages built on Linux, without `jpackage`.
+- Android 10 is the minimum, so device-sync sockets can require TLS 1.3.
+- One pinned Temurin JDK everywhere.
+
+Libraries, flags, permissions and package formats are in [docs/platforms.md](../platforms.md).
+
+## Alternatives
+- **Flutter:** good video (media_kit), but Dart cannot load code at runtime, which the extension model needs.
+- **Qt/Kirigami:** the KDE look, but C++/QML and rough edges on Android.
+- **Two native UIs (Compose and GTK):** rejected for consistency.
+- **JetBrains Runtime with WLToolkit (native Wayland):** needs a patched Skiko and an EGL libmpv path. Revisit when Skiko supports it on the JVM.
+- **libVLC on desktop:** fails live HLS.
+- **BouncyCastle TLS 1.3 on Android 8 and 9:** a second TLS stack for old devices only.
+
+## Consequences
+- The desktop app bundles a JVM: a bigger install and more RAM.
+- Building needs the pinned JDK. Under XWayland fractional scaling can blur.
+- Unsigned Windows and macOS packages make the system warn on first open; macOS playback needs the user's Homebrew mpv.
+- Android 8 and 9 get no updates. Windows- and macOS-only code is not checked on real systems for each release.
+- Hardware decoding, CPU cost and HiDPI on the libmpv path are verified only on real hardware.

@@ -8,7 +8,7 @@ interface WindowMode {
     val fullscreen: StateFlow<Boolean>
     fun setFullscreen(on: Boolean)
 
-    /** What the comic reader's fullscreen does (ADR 0133): the player's fullscreen, unless the platform has a gentler one. Android hides the system bars and leaves the orientation alone. */
+    /** What the comic reader's fullscreen does (docs/reader.md): the player's fullscreen, unless the platform has a gentler one. Android hides the system bars and leaves the orientation alone. */
     fun setImmersive(on: Boolean) = setFullscreen(on)
 
     /** Android: holds the reader's orientation while a chapter is open; null gives the device its rotation back. The player's fullscreen still wins while it is on. Desktop: nothing. */

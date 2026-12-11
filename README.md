@@ -100,7 +100,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 The official repository (your own servers and public-domain media) is pre-added under **Settings › Sources › Repositories**, where you can also add other repositories. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
 
 > [!IMPORTANT]
-> Manually installed extensions are unsigned and do not auto-update ([ADR 0009](docs/adr/0009-manual-install.md)).
+> Manually installed extensions are unsigned and do not auto-update ([ADR 0004](docs/adr/0004-extension-trust.md)).
 
 ## Build from source
 

@@ -278,7 +278,7 @@ internal fun AppBar(
 }
 
 /**
- * The bar's overflow menu (ADR 0054): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
+ * The bar's overflow menu (docs/ui.md): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
  * [items] gets a close function to call before running an item.
  */
 @Composable
@@ -293,7 +293,7 @@ internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -
 internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
 
 /**
- * The space above every top bar, title or search (ADR 0053): Material's system-bar insets, with at least [BarTopGap] at the top.
+ * The space above every top bar, title or search (docs/ui.md): Material's system-bar insets, with at least [BarTopGap] at the top.
  * Material's bars sit 4dp under the status bar, which gives them room on a phone; a desktop window and the rail's content card have no
  * status bar, so without the gap the bar touched the top edge.
  */
@@ -439,7 +439,7 @@ internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
 ) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
     repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
-    // why: ADR 0152, the overflow trigger at the end of the row is a compact filter icon chip
+    // why: docs/ui.md, the overflow trigger at the end of the row is a compact filter icon chip
     SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 
@@ -533,8 +533,8 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
 }
 
 /**
- * Adaptive overflow container for [OverflowChipRow] (ADR 0152): a [ModalBottomSheet] on compact windows, or Material's menu popup
- * from medium width up (matching ADR 0126); call it inside a Box with the chip.
+ * Adaptive overflow container for [OverflowChipRow] (docs/ui.md): a [ModalBottomSheet] on compact windows, or Material's menu popup
+ * from medium width up (matching docs/ui.md); call it inside a Box with the chip.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -572,7 +572,7 @@ internal fun groupSegment(
         groups.map { g ->
             RowChip("group/${g.id}", selected == g.id) {
                 val inspectLabel = stringResource(Res.string.groups_channels)
-                // why: a sparkle tells a group that follows a rule (ADR 0033) from one picked by hand
+                // why: a sparkle tells a group that follows a rule (docs/library.md) from one picked by hand
                 FilterChip(
                     selected == g.id,
                     { onSelect(g.id) },

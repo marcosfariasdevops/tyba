@@ -7,7 +7,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** ADR 0156: stored variants preserve previously saved losing images, and pins round-trip on the device. */
+/** docs/library.md: stored variants preserve previously saved losing images, and pins round-trip on the device. */
 class StoredThumbnailTest {
     @Test fun storeThumbnailVariantsPreservesPreviouslySavedVariants() = runBlocking {
         val l = Library(testDatabase())

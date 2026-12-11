@@ -57,7 +57,7 @@ internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) 
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)
                 .components {
-                    // why: an extension must not show local files (ADR 0003, #199), so every request is checked here, before any fetcher
+                    // why: an extension must not show local files (ADR 0004, #199), so every request is checked here, before any fetcher
                     add(OnlyAllowedImages { downloads.locations().map { File(it.path) } + library.cacheDir })
                     add(CacheOnlyWhileBlocked(blocked))
                     add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))

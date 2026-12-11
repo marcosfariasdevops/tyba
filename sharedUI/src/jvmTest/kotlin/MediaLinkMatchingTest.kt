@@ -42,7 +42,7 @@ private const val WAIT = 30_000L
 // why: v2, whose StandardTestDispatcher runs effects on the test thread; the v1 runner's UnconfinedTestDispatcher resumes a
 // collectAsState of a flowOn(Default) flow on a worker thread, whose state write races the frame and can be missed for good (#269)
 
-/** Suggested links, one copy per video and the source order (ADR 0040). */
+/** Suggested links, one copy per video and the source order (docs/library.md). */
 @OptIn(ExperimentalTestApi::class)
 class MediaLinkMatchingTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource, vararg args: Any) = runBlocking { getString(r, *args) }

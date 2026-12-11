@@ -85,7 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** [this] channel of a Browse result as a member to add (ADR 0071), whether followed or not. */
+/** [this] channel of a Browse result as a member to add (ADR 0006), whether followed or not. */
 internal fun ChannelRoute.asMember(): NewMember = NewMember(MemberKey(source, SubscriptionKind.CHANNEL, creatorId), name ?: creatorId, avatar)
 
 /** [this] Browse result as a member: a series card is its series, anything else its channel; null for an item with neither. */
@@ -116,7 +116,7 @@ internal fun linkChoices(links: List<MediaLinkView>, member: NewMember, other: N
 }
 
 /**
- * Add to media link… (ADR 0071 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member
+ * Add to media link… (ADR 0006 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member
  * from the subscriptions or a search of the sources. With [other] (an accepted suggestion) the pair is preselected. A new media link's page
  * opens. [onLinked] runs once a link is made or joined. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
  */
@@ -133,7 +133,7 @@ internal fun AddToMediaLinkPicker(
 }
 
 /**
- * Add member (ADR 0071 "Making one", the page edits its members): the subscriptions and a search across the sources, prefilled with
+ * Add member (ADR 0006 "Making one", the page edits its members): the subscriptions and a search across the sources, prefilled with
  * media link [link]'s name; the picked channel or series joins [link], followed or not.
  */
 @Composable

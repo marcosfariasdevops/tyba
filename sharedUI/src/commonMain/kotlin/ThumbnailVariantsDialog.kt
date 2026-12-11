@@ -120,7 +120,7 @@ private suspend fun fetchThumbnailBytes(library: Library, url: String): ByteArra
 
 /**
  * Browses an item's thumbnail variants (the source's own, DeArrow when enabled, each source variant, and any variants saved on disk,
- * ADR 0156) and lets the user pin one, keeping its image on the device, or go back to the source's own.
+ * docs/library.md) and lets the user pin one, keeping its image on the device, or go back to the source's own.
  */
 @Composable
 internal fun ThumbnailVariantsDialog(

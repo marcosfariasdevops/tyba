@@ -30,11 +30,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_over_so
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0114, a work's own grouping overrides the global per-group setting; Default clears it, so the work follows the setting again
+// why: ADR 0019, a work's own grouping overrides the global per-group setting; Default clears it, so the work follows the setting again
 
 /**
  * The "Organize in…" dialog of a work: [presets] and Custom as the number of entries per block, or Default ([globalSize]) for none of its own; [overSource] makes the blocks
- * replace the source's volumes. [onSave] gets a null size for Default. The links ([onNewVolume], [onRestore]) lead to the own-volume actions (ADR 0088).
+ * replace the source's volumes. [onSave] gets a null size for Default. The links ([onNewVolume], [onRestore]) lead to the own-volume actions (docs/library.md).
  */
 @Composable
 internal fun OrganizeDialog(

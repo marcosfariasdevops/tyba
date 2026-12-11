@@ -67,7 +67,7 @@ public fun Library.start(
         }
     }
     scope.launch {
-        // ADR 0120: pre-added on first run and on upgrade unless the user removed it
+        // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { seedOfficialRepo() }
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
@@ -77,7 +77,7 @@ public fun Library.start(
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
-        // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (ADR 0127)
+        // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
         launch { attempt { watchTitlesLanguage() } }
         attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()

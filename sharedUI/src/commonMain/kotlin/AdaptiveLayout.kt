@@ -49,8 +49,8 @@ import androidx.window.core.layout.computeWindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 
 /**
- * The navigation the shell draws (ADR 0046). Auto takes Material's own pick for the window ([NavigationSuiteScaffoldDefaults.navigationSuiteType]);
- * the Interface setting forces one. A rail is always the collapsed one (ADR 0057).
+ * The navigation the shell draws (ADR 0014). Auto takes Material's own pick for the window ([NavigationSuiteScaffoldDefaults.navigationSuiteType]);
+ * the Interface setting forces one. A rail is always the collapsed one (docs/ui.md).
  */
 internal fun navigationSuiteType(mode: UiLayout, info: WindowAdaptiveInfo): NavigationSuiteType = when (mode) {
     UiLayout.PHONE -> NavigationSuiteType.ShortNavigationBarCompact
@@ -71,7 +71,7 @@ internal val WindowSizeClass.atLeastExpanded: Boolean get() = isWidthAtLeastBrea
 internal val WindowSizeClass.atLeastLarge: Boolean get() = isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND)
 
 /**
- * Material's size class of a pane or bar [width] (ADR 0051), for content that sits in less than the window: a screen that fills the
+ * Material's size class of a pane or bar [width] (docs/ui.md), for content that sits in less than the window: a screen that fills the
  * window reads `LocalShell.current.window`, anything inside a pane, a detail pane or a bar asks its own width. Height is left at 0 because layouts here
  * decide on width alone.
  */
@@ -93,7 +93,7 @@ internal val SidePaneAnchors = listOf(
 /** Both panes of a supporting-pane scaffold beside each other, the third hidden. */
 internal val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
-/** The drag handle between two panes (ADR 0048), tagged "$tag-pane-handle"; every pane scaffold that can be resized draws this one. */
+/** The drag handle between two panes (docs/ui.md), tagged "$tag-pane-handle"; every pane scaffold that can be resized draws this one. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, tag: String) {
@@ -134,7 +134,7 @@ private fun RestoreAnchorOnResize(
 }
 
 /**
- * The one supporting-pane scaffold (ADR 0048, 0059): [main] with [side] beside it as a pane, snapping to [SidePaneAnchors] and resized by
+ * The one supporting-pane scaffold (docs/ui.md): [main] with [side] beside it as a pane, snapping to [SidePaneAnchors] and resized by
  * [PaneDragHandle]. The caller picks the [directive] and the [value] that decides which panes show; [value] also keys the expansion state. Panes are
  * tagged "$tag-main-pane" and [sideTag] (none when null). [sideModifier] sizes the side pane (default [Sizes.sidePanel] wide) and [sideDragToResize]
  * draws a sheet handle when the caller levitates it; [expansion] lets the caller keep the width it was dragged to.
@@ -172,7 +172,7 @@ internal fun SidePaneScaffold(
 }
 
 /**
- * A supporting pane that the pane's own [width] decides (ADR 0051), not the window's, as the page can sit in a detail pane: from an expanded
+ * A supporting pane that the pane's own [width] decides (docs/ui.md), not the window's, as the page can sit in a detail pane: from an expanded
  * width [side] is beside [main], else there is one pane and this draws [fallback]. [main] and [side] get their pane's width; [main] also gets
  * whether [side] is beside it. Panes are tagged "$tag-main-pane" and [sideTag].
  */
@@ -199,7 +199,7 @@ internal fun SidePane(
 }
 
 /**
- * A page with a header (about, actions) over a grid, laid out as Material's supporting pane (ADR 0059): once the page's own [width] is expanded,
+ * A page with a header (about, actions) over a grid, laid out as Material's supporting pane (docs/ui.md): once the page's own [width] is expanded,
  * [header] is a supporting pane beside the grid, given its inset and width; narrower, there is one pane and the page draws the header as the grid's first row.
  * [content] gets the main pane's width and whether the header is beside it. [tag] names the panes for tests.
  */
@@ -227,7 +227,7 @@ private class LastKey<K : Any> {
 }
 
 /**
- * Material's list-detail layout (ADR 0046, 0047) driven by one [selected] key that the caller owns (saveable, deep links): on one pane the
+ * Material's list-detail layout (ADR 0014 and docs/ui.md) driven by one [selected] key that the caller owns (saveable, deep links): on one pane the
  * list shows iff [selected] is null, else the detail; on two panes both show. Back, the system's or [ListDetailPane.back], calls
  * [onSelect] with null; on two panes only when [backOnTwoPanes]. [detail] gets the selection, or on one pane the last one while its pane
  * animates out; null only on two panes with nothing picked. Panes are tagged "$tag-list-pane", "$tag-detail-pane", "$tag-pane-handle";

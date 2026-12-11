@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import java.text.Normalizer
 
-/** Names this similar or more (edit distance over the longer length) are the same channel name (ADR 0040). */
+/** Names this similar or more (edit distance over the longer length) are the same channel name (docs/library.md). */
 public const val NAME_SIMILARITY: Double = 0.8
 
 /** Titles this similar or more are the same video's title. */
@@ -156,11 +156,11 @@ public fun preferredCopy(copies: List<FeedItem>, order: List<String>, override: 
     return copies.minWith(compareBy<FeedItem>({ rank[it.source] ?: Int.MAX_VALUE }, { it.source }, { it.itemId }))
 }
 
-/** [entry]'s position and finished mark as the history row of [copy], another copy of the same video (ADR 0040). */
+/** [entry]'s position and finished mark as the history row of [copy], another copy of the same video (docs/library.md). */
 public fun HistoryEntry.forCopy(copy: FeedItem): HistoryEntry = copy(
     source = copy.source, itemId = copy.itemId, type = copy.type, title = copy.title, url = copy.url,
     creatorId = copy.creatorId, creatorName = copy.creatorName, thumbnail = copy.thumbnail, thumbnails = copy.thumbnails,
-    // why: a paged copy's duration column is its own page count (ADR 0069), never the other copy's
+    // why: a paged copy's duration column is its own page count (docs/reader.md), never the other copy's
     durationMillis = if (!copy.type.hasDuration) null else copy.durationSeconds?.let { it * 1000 } ?: durationMillis,
     partId = null, partIndex = null, partCount = null, partsKind = null, entry = copy.entry,
 )
@@ -186,9 +186,9 @@ public fun firstCopies(fresh: List<FeedItem>, known: List<FeedItem>, creatorOf: 
     }
 }
 
-/** What makes a [LinkSuggestion] likely (ADR 0071). */
+/** What makes a [LinkSuggestion] likely (ADR 0006). */
 public sealed interface SuggestionEvidence {
-    /** A channel pair's same videos on each ([LinkSuggestion.a]'s item first), newest first (ADR 0040). */
+    /** A channel pair's same videos on each ([LinkSuggestion.a]'s item first), newest first (docs/library.md). */
     public data class SameVideos(val matches: List<Pair<FeedItem, FeedItem>>) : SuggestionEvidence
 
     /**
@@ -198,7 +198,7 @@ public sealed interface SuggestionEvidence {
     public data class SimilarTitles(val sharedNumbers: Int?, val typeA: ContentType? = null, val typeB: ContentType? = null) : SuggestionEvidence
 }
 
-/** A pair of subscriptions that look like one channel or one work on two sources or in two types, with its [evidence] (ADR 0040, 0071). */
+/** A pair of subscriptions that look like one channel or one work on two sources or in two types, with its [evidence] (ADR 0006 and docs/library.md). */
 public data class LinkSuggestion(val a: Subscription, val b: Subscription, val evidence: SuggestionEvidence) {
     val key: String get() = linkPairKey(a.key, b.key)
 
@@ -227,7 +227,7 @@ private fun settled(a: Subscription, b: Subscription, links: MediaLinks, dismiss
 
 /**
  * The pairs of channel [subscriptions] worth checking for a suggestion: different sources, [similarNames], not in one media link
- * already (ADR 0071) and not in [dismissed] ([linkPairKey]s).
+ * already (ADR 0006) and not in [dismissed] ([linkPairKey]s).
  */
 public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     // why: a channel is never paired with a series; series pairs are [seriesCandidates]
@@ -259,7 +259,7 @@ public fun suggestion(pair: Pair<Subscription, Subscription>, itemsA: List<FeedI
 }
 
 /**
- * The pairs of series [subscriptions] worth checking for a suggestion (ADR 0071): [similarTitles] names, on any sources, not in one
+ * The pairs of series [subscriptions] worth checking for a suggestion (ADR 0006): [similarTitles] names, on any sources, not in one
  * media link already and not in [dismissed]. Whether a same-source pair differs in type is [seriesSuggestion]'s to tell.
  */
 public fun seriesCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {

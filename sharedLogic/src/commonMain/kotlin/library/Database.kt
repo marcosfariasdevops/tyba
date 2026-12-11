@@ -22,7 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
-/** Peers sync only at the same version (ADR 0028). */
+/** Peers sync only at the same version (ADR 0007). */
 public const val DB_VERSION: Int = 46
 
 @Database(
@@ -73,7 +73,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun sync(): SyncDao
 }
 
-/** Database 22 (ADR 0033): a name-match group's terms become a rule on Name, the same comma-separated text. */
+/** Database 22 (docs/library.md): a name-match group's terms become a rule on Name, the same comma-separated text. */
 @RenameColumn(tableName = "user_groups", fromColumnName = "nameTerms", toColumnName = "ruleText")
 internal class GroupRulesMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
@@ -81,7 +81,7 @@ internal class GroupRulesMigration : AutoMigrationSpec {
     }
 }
 
-/** Database 28 (ADR 0066): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
+/** Database 28 (ADR 0019): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
 internal class EpisodeColumnsMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
         for (table in listOf("queue", "updates", "playlist_items", "downloads")) {
@@ -95,7 +95,7 @@ internal class EpisodeColumnsMigration : AutoMigrationSpec {
 }
 
 /**
- * Database 30 (ADR 0071): linked creators become media links with the same ids, their members channel members that cache the
+ * Database 30 (ADR 0006): linked creators become media links with the same ids, their members channel members that cache the
  * subscription's name, avatar and url. Manual, since an auto migration drops the old tables before its spec could copy them.
  */
 internal val MediaLinksMigration: Migration = object : Migration(29, 30) {

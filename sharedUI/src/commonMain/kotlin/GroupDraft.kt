@@ -41,7 +41,7 @@ private class Opened(
 
 /**
  * The group editor's draft of the user group [groupId] (null: a new one): the fields being edited, the group as it was opened, and the
- * rules the channel list and the save follow (ADR 0033 ticks, ADR 0042 groups left out, ADR 0071 media links ticked on their own).
+ * rules the channel list and the save follow (docs/library.md ticks, docs/library.md groups left out, ADR 0006 media links ticked on their own).
  * Plain snapshot state, so the editor renders it and [GroupsScreen] asks [isDirty] before dropping it. Nothing reads [model] until [load].
  */
 @Stable
@@ -130,7 +130,7 @@ internal class GroupDraft(val groupId: Long?) {
 
     private val hasRule by derivedStateOf { rule != null }
 
-    /** The user groups this group's rule can leave out (ADR 0042): not all-channels, not this group. */
+    /** The user groups this group's rule can leave out (docs/library.md): not all-channels, not this group. */
     val others: List<Group> get() = model?.userGroups.orEmpty().filter { !it.allChannels && it.id != groupId }
 
     // why: derived, so typing in the name field does not run the rule over every channel
@@ -170,7 +170,7 @@ internal class GroupDraft(val groupId: Long?) {
     fun isMember(key: SubKey): Boolean = (key in matched || key in added || key in linked) && key !in banned && inSources(key)
 
     /**
-     * The same as ticking in the Groups dialog (ADR 0033): a member leaves (a match or a ticked media link's member is banned), else it joins
+     * The same as ticking in the Groups dialog (docs/library.md): a member leaves (a match or a ticked media link's member is banned), else it joins
      * (a ban is lifted, and it is added unless the rule or a ticked media link already takes it). Only [key] changes, never its media links.
      */
     fun toggle(key: SubKey) {
@@ -183,7 +183,7 @@ internal class GroupDraft(val groupId: Long?) {
         }
     }
 
-    /** Ticks or unticks media link [id]: its followed members join or leave with it (ADR 0071). */
+    /** Ticks or unticks media link [id]: its followed members join or leave with it (ADR 0006). */
     fun toggleMediaLink(id: Long) {
         mediaLinks = if (id in mediaLinks) mediaLinks - id else mediaLinks + id
     }

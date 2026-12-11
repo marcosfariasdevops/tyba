@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /** The VPN providers Tyba can set up an account for. */
 public enum class ProviderKind { MULLVAD, WINDSCRIBE }
 
-// why: these are secrets kept device-only (ADR 0094), so no toString prints them
+// why: these are secrets kept device-only (ADR 0009), so no toString prints them
 
 /** What the device stores for one provider account. */
 @Serializable

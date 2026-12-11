@@ -63,12 +63,12 @@ private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
 private const val REMOVED_PAGE = 50
 private val AHEAD_CHOICES = listOf(0, 1, 2, 3, 5, MAX_DOWNLOAD_AHEAD)
 
-/** Downloads & data › Archive; the items removed from it are a page in place (ADR 0061). */
+/** Downloads & data › Archive; the items removed from it are a page in place (docs/ui.md). */
 @Composable
 internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
     val archive = rememberPref(library, ArchivePref)
     val ahead = rememberPref(library, DownloadAheadPref)
-    // why: chapters downloaded ahead are archive rows, so the space and the Wi-Fi rule apply to them with archiving off too (ADR 0142)
+    // why: chapters downloaded ahead are archive rows, so the space and the Wi-Fi rule apply to them with archiving off too (ADR 0010)
     val archived = archive.value || ahead.value > 0
     val removed = rememberPref(library, RemovedDownloadsPref)
     val page = LocalOpenPage.current
@@ -82,7 +82,7 @@ internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
         )
         SwitchRow(Setting.dlsetWifi, library, enabled = archived)
         ArchiveRulesSettings(library, enabled = archive.value)
-        // why: ADR 0061, the removed list grows with use, so it is a page of its own opened from one tile
+        // why: docs/ui.md, the removed list grows with use, so it is a page of its own opened from one tile
         if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { page.value = InPlace.REMOVED_DOWNLOADS }
     }
 }
@@ -98,7 +98,7 @@ internal fun ManualDownloadsSection(library: Library, shown: SettingsSection?) =
     SwitchRow(Setting.dlsetSaveVariants, library)
 }
 
-/** Downloads & data › Chapters: download the next chapters ahead and delete the read ones (ADR 0142). */
+/** Downloads & data › Chapters: download the next chapters ahead and delete the read ones (ADR 0010). */
 @Composable
 internal fun DownloadChaptersSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.CHAPTERS, shown) {
     val off = stringResource(Res.string.dlset_ahead_off)

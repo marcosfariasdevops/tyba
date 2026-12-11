@@ -1,6 +1,6 @@
 name: release
 
-# A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0146): the
+# A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
 # gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs and the portable Windows and macOS
 # packages, and the flatpak jobs the Linux bundles (x64 and arm64).
 on:
@@ -103,7 +103,7 @@ jobs:
 
   # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
   # bubblewrap needs the privileged container, which GitHub's runners allow. The digest is a multi-arch index, so the arm64 runner pulls
-  # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages job (ADR 0163)
+  # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages job
   flatpak:
     needs: gate
     name: flatpak-${{ matrix.arch }}

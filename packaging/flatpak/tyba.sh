@@ -1,5 +1,5 @@
 #!/bin/sh
-# why: the JDK 25 AOT cache halves the time to the first window (ADR 0035). jpackage strips bin/java, which the one-step
+# why: the JDK 25 AOT cache halves the time to the first window (ADR 0001). jpackage strips bin/java, which the one-step
 # -XX:AOTCacheOutput needs, so the first session records, this launcher then assembles the cache with the app launcher
 # itself (same classpath), and later sessions use it. The key changes with every build, so an update trains a new cache.
 set -u
@@ -8,7 +8,7 @@ dir="${XDG_CACHE_HOME:-$HOME/.cache}/aot"
 key=$(cat /app/tyba/lib/app/tyba.cfg /app/tyba/lib/runtime/release | sha256sum | cut -c1-16)
 cache="$dir/$key.aot"
 user_opts="${JAVA_TOOL_OPTIONS:-}"
-# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (ADR 0063)
+# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (docs/performance.md)
 nmt=
 if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/tyba/diagnostics/native-tracking" ]; then
   nmt=1

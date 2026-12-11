@@ -28,20 +28,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 
-/** The tallest a dialog grows before its body scrolls inside it, the title and the actions pinned (ADR 0126). */
+/** The tallest a dialog grows before its body scrolls inside it, the title and the actions pinned (docs/ui.md). */
 internal val DialogMaxHeight = 560.dp
 
 /** Material's widest basic dialog. */
 internal val DialogMaxWidth = 560.dp
 
-/** Whether a dialog opens as a basic dialog (from the medium window class) rather than a bottom sheet (compact) (ADR 0126). */
+/** Whether a dialog opens as a basic dialog (from the medium window class) rather than a bottom sheet (compact) (docs/ui.md). */
 @Composable
 @ReadOnlyComposable
 internal fun dialogFits(): Boolean = LocalShell.current.window.atLeastMedium
 
 /**
  * A dialog with a [title], a pinned [header] (a hint, a search field) and a [body] that scrolls on its own (a LazyColumn, or a Column with
- * verticalScroll): a basic dialog no taller than [DialogMaxHeight] when [wide], else a bottom sheet with the same parts, opened whole (ADR 0126). The buttons
+ * verticalScroll): a basic dialog no taller than [DialogMaxHeight] when [wide], else a bottom sheet with the same parts, opened whole (docs/ui.md). The buttons
  * sit at the trailing edge, [confirmButton] last. The dialog's surface is tagged [tag].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +91,7 @@ internal fun AdaptiveDialog(
 /**
  * A dialog whose [content] draws its own title and actions (a full-bleed banner, a grid, steps): Material's custom-content dialog, [DialogMaxWidth]
  * wide and no taller than [DialogMaxHeight], when [wide], else a bottom sheet ([fullSheet] opens it expanded, with no half-open stop). [content]
- * gets the padding its parts take there; a part that scrolls takes `weight(1f, fill = false)` so the cap holds (ADR 0126).
+ * gets the padding its parts take there; a part that scrolls takes `weight(1f, fill = false)` so the cap holds (docs/ui.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

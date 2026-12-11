@@ -4,7 +4,7 @@ Thanks for helping with Tyba. Bugs and ideas go in the [issues](https://github.c
 
 ## Before you start
 
-For anything beyond a small fix, open an issue first and say what you plan, so we can agree on the approach before you spend time on it. Read the [PRD](docs/PRD.md) for what the app does and leaves out, and the [ADRs](docs/adr/README.md) behind the part you change: a change that goes against one needs a new ADR (then `sh scripts/check/adr-index.sh > docs/adr/README.md`). The app has no sources of its own: source and scraping code goes to the extensions (the official ones are in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions)), never here ([ADR 0003](docs/adr/0003-extension-trust.md)). The UI follows Material 3 and its adaptive layouts. [AGENTS.md](AGENTS.md) holds the full rules; this page is the short version.
+For anything beyond a small fix, open an issue first and say what you plan, so we can agree on the approach before you spend time on it. Read the [PRD](docs/PRD.md) for what the app does and leaves out, and the [ADRs](docs/adr/README.md) behind the part you change: a change that goes against one edits that ADR in place and says why in the pull request (then `sh scripts/check/adr-index.sh > docs/adr/README.md`), and a change of behaviour updates the topic doc under `docs/`. The app has no sources of its own: source and scraping code goes to the extensions (the official ones are in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions)), never here ([ADR 0004](docs/adr/0004-extension-trust.md)). The UI follows Material 3 and its adaptive layouts. [AGENTS.md](AGENTS.md) holds the full rules; this page is the short version.
 
 ## Building and checking
 

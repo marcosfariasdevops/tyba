@@ -36,7 +36,7 @@ internal class ConnectedTab(
 )
 
 /**
- * The player page's menus (ADR 0058): a connected button group read as a tab list, one tab selected. Up to three share the width; more keep their
+ * The player page's menus (docs/ui.md): a connected button group read as a tab list, one tab selected. Up to three share the width; more keep their
  * own width and scroll sideways.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

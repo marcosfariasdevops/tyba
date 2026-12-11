@@ -49,7 +49,7 @@ private var player: PlayerUi? = null
 // why: per process, so a pairing link opened before the Activity is recreated is still shown
 private val pairLink = MutableStateFlow<PairRequest?>(null)
 
-// why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0017)
+// why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0012)
 private var lock: AppLock? = null
 
 // why: per process, so the Activity that comes back cancels the grace job an earlier one started
@@ -61,7 +61,7 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
+    // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (docs/sync.md)
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = PairRequest(it, scanned = true) }
     }
@@ -148,7 +148,7 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
             Unit
         }
-        // why: ADR 0017, an item opened from a notification waits for the unlock
+        // why: ADR 0012, an item opened from a notification waits for the unlock
         lock?.whenOpen(open) ?: open()
     }
 

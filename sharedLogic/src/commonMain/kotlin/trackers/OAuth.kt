@@ -5,7 +5,7 @@ import io.ktor.http.Url
 import io.ktor.http.parseQueryString
 import java.security.SecureRandom
 
-/** Fixed redirects (ADR 0097): both services want the exact URI registered. */
+/** Fixed redirects (ADR 0005): both services want the exact URI registered. */
 public object TrackerRedirects {
     public const val DESKTOP: String = "http://localhost:47615/callback"
     public const val ANILIST_ANDROID: String = "tyba://anilist-auth"

@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 
-/** Whether a paged book shows two columns side by side (ADR 0162): [perScreen] decides, and on auto an expanded or landscape window does. */
+/** Whether a paged book shows two columns side by side (docs/reader.md): [perScreen] decides, and on auto an expanded or landscape window does. */
 public fun bookSpreads(flow: BookFlow, perScreen: PagesPerScreen, expanded: Boolean, landscape: Boolean): Boolean = when {
     flow != BookFlow.PAGED -> false
     perScreen == PagesPerScreen.ONE -> false
@@ -21,7 +21,7 @@ public data class BookScreen(
     val lastPage: Int,
 )
 
-/** Pairs [pageCount] pages into screens (ADR 0162); in right-to-left [rtl] spreads the earlier page sits on the right. */
+/** Pairs [pageCount] pages into screens (docs/reader.md); in right-to-left [rtl] spreads the earlier page sits on the right. */
 public fun bookSpreadScreens(pageCount: Int, spread: Boolean, rtl: Boolean): List<BookScreen> {
     if (pageCount <= 0) return emptyList()
     if (!spread) return (0 until pageCount).map { BookScreen(left = it, right = null, firstPage = it, lastPage = it) }

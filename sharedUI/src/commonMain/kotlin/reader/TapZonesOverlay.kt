@@ -53,7 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_dismis
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_show
 import org.jetbrains.compose.resources.stringResource
 
-/** Whether the tap-zones overlay is on screen: on its own the first time a reader opens on the device, and when the reader sheet asks (ADR 0138). */
+/** Whether the tap-zones overlay is on screen: on its own the first time a reader opens on the device, and when the reader sheet asks (docs/reader.md). */
 @Stable
 internal class TapZonesHint(first: Boolean, private val markSeen: () -> Unit) {
     var visible by mutableStateOf(first)

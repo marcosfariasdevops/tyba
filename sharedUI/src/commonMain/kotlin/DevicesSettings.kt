@@ -290,7 +290,7 @@ private fun ThisDeviceCard(library: Library) {
     if (pairing) PairDialog(library) { pairing = false }
 }
 
-// why: only where the platform can keep running in the background (Android, ADR 0038); asking for the battery exemption happens when the switch is turned on, never earlier
+// why: only where the platform can keep running in the background (Android, ADR 0007); asking for the battery exemption happens when the switch is turned on, never earlier
 @Composable
 private fun ReachableRows(library: Library, reach: BackgroundReach) {
     val on = rememberPref(library, SyncReachablePref)
@@ -314,7 +314,7 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
     }
 }
 
-// why: which networks sync may use is an Android matter (ADR 0102); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
+// why: which networks sync may use is an Android matter (docs/sync.md); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
 @Composable
 private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
     val policy = rememberPref(library, SyncNetworkPolicyPref)
@@ -492,7 +492,7 @@ private fun ConnectionRows(library: Library) {
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
 }
 
-/** [request]: a link the platform pushed (ADR 0030); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once; a link that cannot be read shows an error and starts nothing. */
+/** [request]: a link the platform pushed (docs/sync.md); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once; a link that cannot be read shows an error and starts nothing. */
 @Composable
 internal fun PairDialog(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
@@ -563,7 +563,7 @@ internal fun PairDialog(library: Library, request: PairRequest? = null, onDismis
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
                             FilledTonalButton({ scope.launch { sync.pairTo(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
                         }
-                        // why: ADR 0034, the scan result reopens this dialog through App's pairLink flow, so this one closes first
+                        // why: docs/sync.md, the scan result reopens this dialog through App's pairLink flow, so this one closes first
                         scanner?.let { s ->
                             TextButton({
                                 s.scan()

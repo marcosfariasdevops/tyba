@@ -9,7 +9,7 @@ roborazzi = "1.79.0"
 # why: Material 3 Expressive (MotionScheme.expressive, ButtonGroup, LoadingIndicator) is public only from this line; 1.9.0 is the last stable and keeps it internal
 material3 = "1.12.0-alpha03"
 materialkolor = "5.0.1"
-# why: ADR 0046, the window size classes and pane scaffolds; the navigation suite on the material3 version only brings 1.2.0
+# why: ADR 0014, the window size classes and pane scaffolds; the navigation suite on the material3 version only brings 1.2.0
 adaptive = "1.3.0"
 agp = "9.5.1"
 activity = "1.13.0"
@@ -36,11 +36,11 @@ jna = "5.19.1"
 # why: the version FileKit already brings, so the tray and the file dialogs share one dbus-java
 dbus-java = "5.2.2"
 coil = "3.6.3"
-# why: ADR 0069, the paged comic reader's zoom, pan and pager handoff (Apache-2.0); the spike passed on 1.7.0
+# why: docs/reader.md, the paged comic reader's zoom, pan and pager handoff (Apache-2.0); the spike passed on 1.7.0
 zoomimage = "1.7.0"
-# why: ADR 0141, AVIF on the desktop in pure Java (MPL-2.0); Skia has no AVIF decoder
+# why: docs/reader.md, AVIF on the desktop in pure Java (MPL-2.0); Skia has no AVIF decoder
 avif = "0.1.0"
-# why: ADR 0141, JPEG XL on the desktop in pure Java (MIT); published only through JitPack, so pinned to a commit
+# why: docs/reader.md, JPEG XL on the desktop in pure Java (MIT); published only through JitPack, so pinned to a commit
 jxlatte = "724163904b"
 work = "2.12.0"
 webkit = "1.18.0"
@@ -51,7 +51,7 @@ leakcanary = "2.14"
 benchmark = "1.5.0"
 uiautomator = "2.4.1"
 androidx-test-junit = "1.3.0"
-# why: ADR 0017, the last stable line; 1.4.0 is still a release candidate
+# why: ADR 0012, the last stable line; 1.4.0 is still a release candidate
 biometric = "1.1.0"
 # why: biometric 1.1.0 brings fragment 1.2.5, whose FragmentActivity breaks registerForActivityResult (fixed in 1.3.0)
 fragment = "1.9.1"
@@ -78,7 +78,7 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose" }
-# why: the Roborazzi desktop capture records and verifies the screen goldens (ADR 0107); it is test-only
+# why: the Roborazzi desktop capture records and verifies the screen goldens (ADR 0015); it is test-only
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi-core", version.ref = "roborazzi" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }

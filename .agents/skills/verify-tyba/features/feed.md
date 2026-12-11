@@ -1,6 +1,6 @@
 # Feed
 
-The Feed is the home screen: uploads from every subscription, filtered by group, category and content-type chips, plus a `Source` menu chip and a `Hide watched` chip (ADR 0054). The bar holds Subscriptions, Refresh (desktop), `View` (layout options only) and `More options` (Refresh all).
+The Feed is the home screen: uploads from every subscription, filtered by group, category and content-type chips, plus a `Source` menu chip and a `Hide watched` chip (docs/ui.md). The bar holds Subscriptions, Refresh (desktop), `View` (layout options only) and `More options` (Refresh all).
 
 ## Sub-features
 

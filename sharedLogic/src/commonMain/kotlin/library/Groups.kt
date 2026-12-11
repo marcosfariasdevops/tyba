@@ -24,16 +24,16 @@ private suspend fun Library.storeMediaLinks(groupId: Long, linkIds: Collection<L
     db.groups().addMediaLinks(ticks(groupId, linkIds.filter { it in known }))
 }
 
-// why: only a rule has matches to leave out, and an all-channels group or a category is never left out (ADR 0042)
+// why: only a rule has matches to leave out, and an all-channels group or a category is never left out (docs/library.md)
 private suspend fun Library.storeExclusions(group: Group, excluded: Collection<Long>) {
     if (group.rule == null) return
     val allowed = db.groups().listUserGroups().filter { !it.allChannels && it.id != group.id }.mapTo(HashSet()) { it.id }
     db.groups().addExclusions(excluded.distinct().filter { it in allowed }.map { GroupExclusion(group.id, it) })
 }
 
-/** What a group rule can look at (ADR 0033). */
+/** What a group rule can look at (docs/library.md). */
 public enum class RuleField {
-    /** The subscription's name; a media link's name is never matched (ADR 0071). */
+    /** The subscription's name; a media link's name is never matched (ADR 0006). */
     NAME,
     DESCRIPTION,
 
@@ -60,7 +60,7 @@ public class ChannelFacts(
 }
 
 /**
- * A group's rule over the checked [fields] (ADR 0033): [text] is comma-separated terms, a field matching when it contains any of them,
+ * A group's rule over the checked [fields] (docs/library.md): [text] is comma-separated terms, a field matching when it contains any of them,
  * or with [regex] one regular expression found anywhere in a field. Both ignore case; an invalid regex matches nothing.
  */
 public data class GroupRule(val fields: Set<RuleField>, val text: String, val regex: Boolean = false) {
@@ -99,8 +99,8 @@ private fun checked(group: Group): Group {
 }
 
 /**
- * Creates a group: [members] (the channels added by hand), [banned] and [mediaLinks] (the ids of the ticked media links, ADR 0071) are kept
- * for a group that does not hold all channels; [excluded] (the ids of the user groups whose channels the rule leaves out, ADR 0042) only with a rule.
+ * Creates a group: [members] (the channels added by hand), [banned] and [mediaLinks] (the ids of the ticked media links, ADR 0006) are kept
+ * for a group that does not hold all channels; [excluded] (the ids of the user groups whose channels the rule leaves out, docs/library.md) only with a rule.
  */
 public suspend fun Library.createGroup(
     name: String,
@@ -202,9 +202,9 @@ public suspend fun Library.moveGroup(id: Long, toIndex: Int) {
 public suspend fun Library.setGroupsOf(key: SubKey, groupIds: Set<Long>): Unit = setGroupsOfAll(listOf(key), groupIds)
 
 /**
- * The Groups dialog (ADR 0033): for each user group that does not hold all channels, ticked ([groupIds]) lifts a ban on [keys] and adds them
+ * The Groups dialog (docs/library.md): for each user group that does not hold all channels, ticked ([groupIds]) lifts a ban on [keys] and adds them
  * unless the rule already matches; unticked drops the add and bans them when the rule matches. Ticking a subscription never pulls in the
- * other members of its media links (ADR 0071). [mediaLinks] (media link ids, the dialog of a media link row) are ticked in the ticked groups
+ * other members of its media links (ADR 0006). [mediaLinks] (media link ids, the dialog of a media link row) are ticked in the ticked groups
  * and unticked in the others. Categories stay.
  */
 public suspend fun Library.setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>, mediaLinks: Collection<Long> = emptyList()) {
@@ -232,7 +232,7 @@ internal suspend fun Library.applyTicks(model: GroupedSubscriptions, keys: Colle
     }
 }
 
-/** Replaces the media links ticked in group [groupId] with [linkIds] (ADR 0071); an all-channels group or a category keeps none. */
+/** Replaces the media links ticked in group [groupId] with [linkIds] (ADR 0006); an all-channels group or a category keeps none. */
 public suspend fun Library.setGroupMediaLinks(groupId: Long, linkIds: Set<Long>) {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {

@@ -46,7 +46,7 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** The speed every load of this session plays at: the plan's (1 for live), then the user's [PlayerController.setSpeed]. */
     var speed: Float = 1f
 
-    /** The paired device this item loads through (ADR 0037); null when direct. */
+    /** The paired device this item loads through (ADR 0007); null when direct. */
     var relay: RelayProxy? = null
 
     /** Playing time measured so far (the watch session). */

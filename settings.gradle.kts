@@ -6,7 +6,7 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
-        // why: ADR 0141, jxlatte is published only there; nothing else may resolve from it
+        // why: docs/reader.md, jxlatte is published only there; nothing else may resolve from it
         maven("https://jitpack.io") { content { includeModule("com.github.Traneptora", "jxlatte") } }
     }
 }
@@ -14,7 +14,7 @@ rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
 
-// why: ADR 0147, plugins and test libraries bring versions with known vulnerabilities; every configuration of every project, the
+// why: ADR 0018, plugins and test libraries bring versions with known vulnerabilities; every configuration of every project, the
 // plugin classpath included, resolves at least the version gradle/dependency-floors.txt names
 run {
     val floors = file("gradle/dependency-floors.txt").readLines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -28,7 +28,7 @@ run {
             val order = (0 until maxOf(have.size, need.size)).map { have.getOrElse(it) { 0 } - need.getOrElse(it) { 0 } }.firstOrNull { it != 0 }
             if (order != null && order < 0) {
                 useVersion(floor)
-                because("ADR 0147: gradle/dependency-floors.txt")
+                because("ADR 0018: gradle/dependency-floors.txt")
             }
         }
     }

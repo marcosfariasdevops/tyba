@@ -183,10 +183,10 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The rounded groups the categories sit in, on the phone overview and in the wide side list; ADR 0135: they have no titles, each category names its intent. */
+/** The rounded groups the categories sit in, on the phone overview and in the wide side list; docs/ui.md: they have no titles, each category names its intent. */
 internal enum class CategoryGroup { CONTENT, DATA, APP, ABOUT }
 
-// why: ADR 0135, one category per thing the user wants to do; entries keep list order, so the overview and the side list match. [pagesTitle] heads the tiles of the sections that are pages of their own
+// why: docs/ui.md, one category per thing the user wants to do; entries keep list order, so the overview and the side list match. [pagesTitle] heads the tiles of the sections that are pages of their own
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val pagesTitle: StringResource? = null) {
     WATCHING(Icons.Default.PlayCircle, Res.string.settings_cat_watching, Res.string.settings_cat_watching_hint, CategoryGroup.CONTENT, Res.string.settings_pages_integrations),
     READING(Icons.AutoMirrored.Filled.MenuBook, Res.string.settings_cat_reading, Res.string.settings_cat_reading_hint, CategoryGroup.CONTENT),
@@ -203,7 +203,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
 
-/** What makes a section a page of its own: the [icon] and [hint] of the tile on its category's page that opens it (ADR 0135). */
+/** What makes a section a page of its own: the [icon] and [hint] of the tile on its category's page that opens it (docs/ui.md). */
 internal class SectionPage(val icon: ImageVector, val hint: StringResource)
 
 /**
@@ -356,7 +356,7 @@ internal fun Modifier.groupTile(): Modifier {
 
 internal val GroupInset = Spacing.lg
 
-// why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (ADR 0135)
+// why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
@@ -367,7 +367,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, sectio
     SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(library, category, section)
 }
 
-// why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
+// why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
@@ -497,7 +497,7 @@ private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCat
     modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
 ) {
     CategoryGroup.entries.forEach { group ->
-        // why: ADR 0135, the groups have no titles; a gap sets each run apart, as the overview's rounded groups do
+        // why: docs/ui.md, the groups have no titles; a gap sets each run apart, as the overview's rounded groups do
         if (group != CategoryGroup.entries.first()) Spacer(Modifier.height(Spacing.md))
         categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
     }

@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import kotlin.math.abs
 
-/** A read mark or page from an imported backup (ADR 0087), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none. */
+/** A read mark or page from an imported backup (docs/backup.md), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none. */
 @Entity(tableName = "pending_progress", primaryKeys = ["source", "seriesId", "chapterUrl"])
 public data class PendingProgress(
     val source: String,
@@ -25,7 +25,7 @@ public data class PendingProgress(
     val addedAtMillis: Long,
 )
 
-/** A tracker's own record of a tracked work, kept as the import found it (ADR 0087) for tracker sync (#182). [status] is the tracker's own code; [startedOn] and [finishedOn] ISO dates. */
+/** A tracker's own record of a tracked work, kept as the import found it (docs/backup.md) for tracker sync (#182). [status] is the tracker's own code; [startedOn] and [finishedOn] ISO dates. */
 @Entity(tableName = "tracker_records", primaryKeys = ["source", "seriesId", "service"])
 public data class TrackerRecord(
     val source: String,
@@ -113,7 +113,7 @@ internal fun matchPending(pending: List<PendingProgress>, items: List<Item>): Li
 }
 
 /**
- * Turns the pending marks of a work that [items] name into history (ADR 0087) and drops them. A chapter already finished stays as it is, and
+ * Turns the pending marks of a work that [items] name into history (docs/backup.md) and drops them. A chapter already finished stays as it is, and
  * a part read one keeps its own page.
  */
 internal suspend fun Library.applyPendingProgress(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
@@ -134,7 +134,7 @@ internal suspend fun Library.applyPendingProgress(source: String, seriesId: Stri
                 )
                 val next = when {
                     p.finished && row?.finished != true -> {
-                        // why: a comic's duration column is its page count (ADR 0069), never a length in seconds, and its position is the last page
+                        // why: a comic's duration column is its page count (docs/reader.md), never a length in seconds, and its position is the last page
                         val duration = base.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
                         val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
                         base.copy(positionMillis = position, durationMillis = duration, finished = true, lastWatchedAtMillis = p.addedAtMillis, deviceId = deviceId, deviceName = deviceName)
@@ -154,6 +154,6 @@ internal suspend fun Library.applyPendingProgress(source: String, seriesId: Stri
         }
     }
     written.forEach { shareWithCopies(it) }
-    // why: no trackAfterHistory: applying an import must not move the status (ADR 0087)
+    // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
     recountTracked(source, seriesId)
 }

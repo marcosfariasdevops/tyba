@@ -50,7 +50,7 @@ internal val PageFit.scale: ContentScale get() = when (this) {
 }
 
 /**
- * The paged modes (ADR 0069): one screen per pager page, a single page or a spread, each zoomable with zoomimage; right to left lays the
+ * The paged modes (docs/reader.md): one screen per pager page, a single page or a spread, each zoomable with zoomimage; right to left lays the
  * pager out reversed. Pager page 0 holds [start] and the one after the last screen [end], so screen s is pager page s + 1 ([LEAD]).
  * [onTap] gets the tap's x as a fraction of the width.
  */
@@ -213,7 +213,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
     }
 }
 
-/** How pages are drawn, apart from where they sit (ADR 0133): the borders to trim, the colour filter, and where a request reports what it scanned. */
+/** How pages are drawn, apart from where they sit (docs/reader.md): the borders to trim, the colour filter, and where a request reports what it scanned. */
 internal class PageDrawing(val crop: CropAxes?, val colorFilter: ColorFilter?, val scanned: (Int, PageScan) -> Unit)
 
 // why: a portrait box with a LoadingIndicator keeps the shape of a pending single page or spread (#253).

@@ -25,7 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** AniList's GraphQL API (ADR 0097): the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
+/** AniList's GraphQL API (ADR 0005): the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
 public class AniListClient(private val http: HttpClient, private val endpoint: String = "https://graphql.anilist.co") {
     /** The name of the user [token] belongs to. */
     public suspend fun viewerName(token: String): String {

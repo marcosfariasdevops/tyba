@@ -24,7 +24,7 @@ private const val SD_HEIGHT = 576
 internal class Keyframe(val bitmap: Bitmap, val decoder: String)
 
 /**
- * Decodes one keyframe of an HLS or DASH segment (ADR 0143): Media3's extractors (MediaExtractorCompat, the ones playback parses the same
+ * Decodes one keyframe of an HLS or DASH segment (docs/player.md): Media3's extractors (MediaExtractorCompat, the ones playback parses the same
  * bytes with) find the first keyframe in [bytes], or the one at or before `seekUs` in a whole file, and a MediaCodec decoder turns it into a
  * picture [width] px wide. A software decoder comes first, so the preview never takes a hardware decoder from playback.
  */

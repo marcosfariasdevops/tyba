@@ -7,7 +7,7 @@ import io.ktor.http.Url
 import kotlinx.serialization.Serializable
 import java.io.File
 
-/** Outcome of a headless WebView load, carrying the page result plus captured cookies and UA (ADR 0158). */
+/** Outcome of a headless WebView load, carrying the page result plus captured cookies and UA (ADR 0003). */
 @Serializable
 public data class WebViewLoadOutcome(
     val result: WebViewResult,
@@ -15,7 +15,7 @@ public data class WebViewLoadOutcome(
     val userAgent: String? = null,
 )
 
-/** Snapshot of an interactive WebView session's cookies and `User-Agent`, or cancellation state (ADR 0158). */
+/** Snapshot of an interactive WebView session's cookies and `User-Agent`, or cancellation state (ADR 0003). */
 @Serializable
 public data class WebViewSessionSnapshot(
     val cookies: List<WebViewCookie> = emptyList(),

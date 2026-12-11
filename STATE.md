@@ -2,14 +2,14 @@
 
 ## Working
 
-Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desktop, except what Not yet lists below. Windows and macOS run the same desktop app and are tested less ([ADR 0106](docs/adr/0106-windows-and-macos-portable-packages.md)). How each part behaves, and why, is in the [ADRs](docs/adr/README.md).
+Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desktop, except what Not yet lists below. Windows and macOS run the same desktop app and are tested less ([ADR 0001](docs/adr/0001-stack-and-platforms.md)). How each part behaves, and why, is in the [ADRs](docs/adr/README.md).
 
 ## Not yet
 
-- Updates: no in-app check of new releases on Android; no Flathub or F-Droid listing; the Windows and macOS packages are not signed ([ADR 0106](docs/adr/0106-windows-and-macos-portable-packages.md)).
+- Updates: no in-app check of new releases on Android; no Flathub or F-Droid listing; the Windows and macOS packages are not signed ([ADR 0001](docs/adr/0001-stack-and-platforms.md)).
 - Casting.
 - Signing in to a source.
-- Trakt for tracking lists (AniList and MyAnimeList are in, [ADR 0097](docs/adr/0097-anilist-and-myanimelist-write-only-sync.md)).
+- Trakt for tracking lists (AniList and MyAnimeList are in, [ADR 0005](docs/adr/0005-opt-in-integrations.md)).
 - The Tier C reader features from the Mihon comparison (#472 to #478).
 
 ## Known limits

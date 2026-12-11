@@ -12,10 +12,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The highest age rating the user allows (ADR 0075). Adult sources show only from [ContentRating.EROTICA] up. */
+/** The highest age rating the user allows (docs/library.md). Adult sources show only from [ContentRating.EROTICA] up. */
 public val MaxContentRatingPref: Pref<ContentRating> = enumPref("content.maxRating", PrefScope.SYNCED, ContentRating.SUGGESTIVE)
 
-/** The languages the user reads, as comma-separated tags in their order (ADR 0075); empty: the app's language, then English. */
+/** The languages the user reads, as comma-separated tags in their order (docs/library.md); empty: the app's language, then English. */
 public val ReadingLanguagesPref: Pref<String> = stringPref("content.readingLanguages", PrefScope.SYNCED)
 
 /** The reading languages extensions read as `readingLanguages`: the picked tags, or the app's primary language and English when none is picked. */
@@ -35,11 +35,11 @@ public fun languageCovers(pick: String, tag: String): Boolean {
 
 private fun languageKey(tag: String): String = tag.replace('_', '-').lowercase().let { if (it == "es-la") "es-419" else it }
 
-/** The languages picked for one work (ADR 0089): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
+/** The languages picked for one work (docs/library.md): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
 public fun workLanguagesPref(source: String, seriesId: String): Pref<String> = stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)
 
 /**
- * The languages to ask for a work in (ADR 0089, 0116). [pick] (the stored value) when it names tags the work lists, in the pick's order (all of it when the work
+ * The languages to ask for a work in (docs/library.md). [pick] (the stored value) when it names tags the work lists, in the pick's order (all of it when the work
  * lists none); else the tags of [seriesLanguages] that [global] covers ([languageCovers]), in [global]'s order; none covered: the
  * work's first language. A work that lists no languages and has no pick gets [global].
  */
@@ -65,7 +65,7 @@ public fun Manifest.languagesOf(sourceId: String?): List<String> = sources.first
 public fun adultSourcesShown(max: ContentRating): Boolean = max >= ContentRating.EROTICA
 
 /**
- * What the host keeps of what a source lists (ADR 0075). [maxRating]: items rated above it are dropped. [adultSource]: an unrated item
+ * What the host keeps of what a source lists (docs/library.md). [maxRating]: items rated above it are dropped. [adultSource]: an unrated item
  * counts as [ContentRating.EROTICA] instead of [ContentRating.SAFE]. [readingLanguages]: an entry of a series in another language is
  * dropped; empty keeps every language. The default keeps everything.
  */

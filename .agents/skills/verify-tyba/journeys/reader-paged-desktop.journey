@@ -1,4 +1,4 @@
-# ADR 0069: a comic opens in the reader from its series page. Fixture Comic hints right to left; on a wide window the paged modes pair
+# docs/reader.md: a comic opens in the reader from its series page. Fixture Comic hints right to left; on a wide window the paged modes pair
 # pages into spreads (the cover and the wide scan alone, the earlier page on the right). Leave, Continue lands on the same screen;
 # past the last page the next chapter opens.
 size desktop

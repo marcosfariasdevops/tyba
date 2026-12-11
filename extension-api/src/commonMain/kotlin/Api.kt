@@ -44,11 +44,11 @@ public enum class Capability {
     @SerialName("timed-comments")
     TIMED_COMMENTS,
 
-    /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, ADR 0148). */
+    /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, docs/library.md). */
     @SerialName("progress")
     PROGRESS,
 
-    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0158). */
+    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0003). */
     @SerialName("webview")
     WEBVIEW,
 }
@@ -153,7 +153,7 @@ public object ContentRatingSerializer : KSerializer<ContentRating> {
  * - `server`: an http(s) URL with an optional port and path. Only with `userDomains`. `settings.get` returns it normalised.
  *   Its host is allowed for the extension's requests, exactly for an IP literal or a single-label name.
  * - `text`: one plain line.
- * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0086). It may not have a `default`.
+ * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0008). It may not have a `default`.
  */
 @Serializable
 public data class SettingSpec(
@@ -177,8 +177,8 @@ public const val SETTING_SECRET: String = "secret"
 
 /**
  * What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. [BOOK] (API 1.34.0,
- * serialized `book`) is a work of reflowable text (ADR 0124). [AUDIOBOOK] (API 1.35.0, serialized `audiobook`) is a book read aloud: its chapters are
- * the [Detail.parts], played as one continuous work (ADR 0148).
+ * serialized `book`) is a work of reflowable text (docs/reader.md). [AUDIOBOOK] (API 1.35.0, serialized `audiobook`) is a book read aloud: its chapters are
+ * the [Detail.parts], played as one continuous work (docs/library.md).
  */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
@@ -684,7 +684,7 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 }
 
 /**
- * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, ADR 0153): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
+ * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, docs/library.md): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
  * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
  */
 @Serializable
@@ -772,7 +772,7 @@ public data class Comment(
     val hearted: Boolean = false,
 )
 
-/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0158). */
+/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewRequest(
     val url: String,
@@ -783,7 +783,7 @@ public data class WebViewRequest(
     val timeoutMillis: Long? = null,
 )
 
-/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0158). */
+/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class InterceptedRequest(
     val url: String,
@@ -791,7 +791,7 @@ public data class InterceptedRequest(
     val headers: Map<String, String> = emptyMap(),
 )
 
-/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0158). */
+/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewCookie(
     val name: String,
@@ -803,7 +803,7 @@ public data class WebViewCookie(
     val httpOnly: Boolean = false,
 )
 
-/** Result returned by `webview.load` (API 1.39.0, ADR 0158). */
+/** Result returned by `webview.load` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewResult(
     val url: String,

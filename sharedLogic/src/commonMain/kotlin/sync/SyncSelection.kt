@@ -41,7 +41,7 @@ internal val RefetchFromPref: Pref<Map<String, Map<String, Long>>> = Pref(
 
 private val timeByType = MapSerializer(String.serializer(), Long.serializer())
 
-/** When each type was turned off on this device, by [SyncType.name]; read when it is turned back on (ADR 0113). */
+/** When each type was turned off on this device, by [SyncType.name]; read when it is turned back on (ADR 0007). */
 internal val SyncOffSincePref: Pref<Map<String, Long>> = Pref(
     "device.sync.offSince",
     PrefScope.DEVICE,
@@ -69,7 +69,7 @@ internal data class Selection(
 }
 
 /**
- * This device's sync switches (ADR 0031): which types it syncs, whether sync is paused, whether handoff runs, and which types
+ * This device's sync switches (ADR 0007): which types it syncs, whether sync is paused, whether handoff runs, and which types
  * each peer still owes in full because they were turned back on here. [SyncService] asks it what a session exchanges.
  */
 public class SyncSelection internal constructor(
@@ -83,9 +83,9 @@ public class SyncSelection internal constructor(
     /**
      * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection.
      * After a short time off, this device's log entries of them get new numbers, so what changed here while it was off goes out too.
-     * After longer than the tombstone lifetime, or with no recorded off time, its copy is distrusted instead (ADR 0113): its rows lose
+     * After longer than the tombstone lifetime, or with no recorded off time, its copy is distrusted instead (ADR 0007): its rows lose
      * to any peer's and are not sent; the first full pull removes those its peer wrote and no longer has, and the rest await the user's
-     * review, still unsent (ADR 0131). Its own deletions still go out.
+     * review, still unsent (docs/library.md). Its own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean) {
         val wasOn = library.prefValue(type.onPref)
@@ -157,7 +157,7 @@ public class SyncSelection internal constructor(
         /**
          * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
          * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them. Rows of those types still
-         * distrusted after the pull go when the peer wrote them, and await the user's review otherwise (ADR 0113, 0131). A later peer's
+         * distrusted after the pull go when the peer wrote them, and await the user's review otherwise (ADR 0007 and docs/library.md). A later peer's
          * catch-up removes the rows under review that it wrote and no longer has.
          */
         suspend fun caughtUp(peerTables: Set<String>) {

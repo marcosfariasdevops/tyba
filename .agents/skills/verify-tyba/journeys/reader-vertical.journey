@@ -1,4 +1,4 @@
-# ADR 0069: Fixture Webtoon has no mode hint, so it opens in the default (left to right); the settings sheet switches this work to
+# docs/reader.md: Fixture Webtoon has no mode hint, so it opens in the default (left to right); the settings sheet switches this work to
 # vertical, where the 800x12000 strips are sliced and the column is capped and centred, with no gap and then a small one.
 size desktop
 seed showcase
