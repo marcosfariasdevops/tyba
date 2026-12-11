@@ -337,4 +337,61 @@ class PlayerScreenStateTest {
         t.s.collapse()
         assertEquals(1, t.collapsed)
     }
+
+    @Test fun lockControlsIgnoresPlaybackTapAndUnlocksOnCollapse() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.s.lockControls()
+        assertTrue(t.s.controlsLocked)
+
+        val playingBefore = t.engine.state.value.playing
+        t.s.pointer(touch = false)
+        t.s.tap()
+        assertEquals(playingBefore, t.engine.state.value.playing)
+        assertNull(t.s.flash)
+
+        t.s.pointer(touch = true)
+        t.s.doubleTap(forward = true, seekGesture = true)
+        assertNull(t.s.seekBadge)
+
+        t.s.collapse()
+        assertFalse(t.s.controlsLocked)
+        assertEquals(0, t.collapsed)
+    }
+
+    @Test fun holdSpeedBoostsTemporarilyAndRestoresPreviousSpeed() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.controller.setSpeed(1.25f)
+        t.engine.play()
+
+        t.s.startHoldSpeed(enabled = true)
+        assertTrue(t.s.holdSpeedActive)
+        assertEquals(2f, t.s.holdSpeedTarget)
+        assertEquals(2f, t.engine.state.value.speed)
+
+        t.s.endHoldSpeed()
+        assertFalse(t.s.holdSpeedActive)
+        assertEquals(1.25f, t.engine.state.value.speed)
+
+        // When already >= 2x, hold jumps to 3x and restores
+        t.controller.setSpeed(2f)
+        t.s.startHoldSpeed(enabled = true)
+        assertEquals(3f, t.s.holdSpeedTarget)
+        assertEquals(3f, t.engine.state.value.speed)
+        t.s.endHoldSpeed()
+        assertEquals(2f, t.engine.state.value.speed)
+
+        // Ignored when disabled
+        t.s.startHoldSpeed(enabled = false)
+        assertFalse(t.s.holdSpeedActive)
+    }
+
+    @Test fun hudFeedbackClearsAfterTimeout() = runTest {
+        val t = screen()
+        t.s.showFeedback("Fill")
+        assertEquals("Fill", t.s.hudFeedback)
+        advanceTimeBy(1201)
+        assertNull(t.s.hudFeedback)
+    }
 }

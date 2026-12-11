@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,23 +19,28 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatEndsAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatRemainingTime
 import kotlinx.coroutines.flow.update
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
@@ -96,25 +102,30 @@ class PlayerHudTest {
     }
 
     @Test
-    fun formatRemainingTimeFormatsNegativeDuration() {
+    fun formatRemainingTimeAndEndsAtFormatCorrectly() {
         assertEquals("-8:30", formatRemainingTime(90_000L, 600_000L))
         assertEquals("-0:00", formatRemainingTime(600_000L, 600_000L))
         assertEquals("-0:00", formatRemainingTime(700_000L, 600_000L))
         assertEquals("-0:00", formatRemainingTime(10_000L, null))
         assertEquals("-1:05:00", formatRemainingTime(300_000L, 4_200_000L))
+
+        // 12:00:00 UTC + 10 min remaining at 1x -> 12:10; at 2x -> 12:05
+        val noonUtc = 12L * 3_600_000L
+        assertEquals("12:10", formatEndsAt(0L, 600_000L, 1f, nowWallClockMillis = noonUtc, offsetMillis = 0))
+        assertEquals("12:05", formatEndsAt(0L, 600_000L, 2f, nowWallClockMillis = noonUtc, offsetMillis = 0))
+        assertNull(formatEndsAt(0L, null, 1f, nowWallClockMillis = noonUtc, offsetMillis = 0))
     }
 
     @Test
-    fun floatingCapsulesAreInsetAndFlankSeekBarWithTimestamps() = openPlayer(1300, 900) {
+    fun edgeToEdgeScrimsSpanVideoAndFlankSeekBarWithTimestamps() = openPlayer(1300, 900) {
         val video = onNodeWithTag("player-video").fetchSemanticsNode().boundsInRoot
         val topHud = onNodeWithTag("player-hud-top").fetchSemanticsNode().boundsInRoot
         val bottomHud = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
 
-        assertTrue(topHud.left > video.left, "top HUD left ${topHud.left} should be inset from video left ${video.left}")
-        assertTrue(topHud.top > video.top, "top HUD top ${topHud.top} should be inset from video top ${video.top}")
-        assertTrue(bottomHud.left > video.left, "bottom HUD left ${bottomHud.left} should be inset from video left ${video.left}")
-        assertTrue(bottomHud.right < video.right, "bottom HUD right ${bottomHud.right} should be inset from video right ${video.right}")
-        assertTrue(bottomHud.bottom < video.bottom, "bottom HUD bottom ${bottomHud.bottom} should be inset from video bottom ${video.bottom}")
+        assertEquals(video.left, topHud.left, 1f)
+        assertEquals(video.right, topHud.right, 1f)
+        assertEquals(video.left, bottomHud.left, 1f)
+        assertEquals(video.right, bottomHud.right, 1f)
 
         val current = onNodeWithTag("hud-time-current").fetchSemanticsNode().boundsInRoot
         val seek = onNodeWithContentDescription("Seek bar").fetchSemanticsNode().boundsInRoot
@@ -127,11 +138,12 @@ class PlayerHudTest {
     }
 
     @Test
-    fun clickingEndTimestampTogglesRemainingTime() = openPlayer(1300, 900) {
+    fun clickingEndTimestampTogglesRemainingAndEndsAtTime() = openPlayer(1300, 900) {
         onNodeWithText("10:00").assertExists()
         onNodeWithTag("hud-time-end").performClick()
         waitForIdle()
-        onNodeWithText("-8:30").assertExists()
+        onNodeWithTag("hud-time-end").assertTextContains("-8:30", substring = true)
+        onNodeWithTag("hud-time-end").assertTextContains("Ends at", substring = true)
         onNodeWithText("10:00").assertDoesNotExist()
         onNodeWithTag("hud-time-end").performClick()
         waitForIdle()
@@ -139,7 +151,7 @@ class PlayerHudTest {
     }
 
     @Test
-    fun mediumAndExpandedBarsUseBalancedThreeZoneControlRow() = openPlayer(1300, 900) {
+    fun mediumAndExpandedBarsUseBalancedThreeZoneRowAndAspectCycle() = openPlayer(1300, 900) {
         val bottomHud = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
         val left = onNodeWithTag("hud-zone-left").fetchSemanticsNode().boundsInRoot
         val center = onNodeWithTag("hud-zone-center").fetchSemanticsNode().boundsInRoot
@@ -151,35 +163,84 @@ class PlayerHudTest {
         val hudMid = (bottomHud.left + bottomHud.right) / 2f
         val playMid = (play.left + play.right) / 2f
         assertTrue(abs(playMid - hudMid) <= 4f, "play button center $playMid expected near HUD center $hudMid")
+        onNodeWithTag("hud-skip-back").assertExists()
+        onNodeWithTag("hud-skip-forward").assertExists()
         onNodeWithTag("hud-chapter-pill").assertExists().assertTextEquals("Deep Dive")
+
+        onNodeWithTag("hud-aspect-ratio").performClick()
+        waitForIdle()
+        assertEquals(VideoScaleMode.CROP, ui.platform.engine.state.value.videoScaleMode)
+        onNodeWithTag("hud-feedback").assertExists().assertTextEquals("Fill")
     }
 
     @Test
-    fun compactWidthUsesCenterTransportAndCompactBottomPill() = openPlayer(400, 800) {
+    fun compactWidthUsesCenterTransportWithQuickSkipsAndTopBarPickers() = openPlayer(400, 800) {
         onNodeWithTag("player-hud-center-transport").assertExists()
+        onNodeWithTag("hud-skip-back").assertExists()
+        onNodeWithTag("hud-skip-forward").assertExists()
         onNodeWithTag("hud-zone-center").assertDoesNotExist()
         val topHud = onNodeWithTag("player-hud-top").fetchSemanticsNode().boundsInRoot
         val settings = onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
         val bottomHud = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
-        assertTrue(settings.bottom <= bottomHud.top, "Settings on compact width should sit in top chrome above bottom pill")
+        assertTrue(settings.bottom <= bottomHud.top, "Settings on compact width should sit in top bar above bottom bar")
         assertTrue(settings.top >= topHud.top - 4f && settings.bottom <= topHud.bottom + 4f)
     }
 
     @Test
-    fun fullscreenOpensTranslucentSideDrawerWithoutLeavingFullscreen() = openPlayer(1300, 900, fullscreen = true) {
+    fun fullscreenOpensAdaptiveM3SideSheetWithExpressiveControlsWithoutLeavingFullscreen() = openPlayer(1300, 900, fullscreen = true) {
         val video = onNodeWithTag("player-video").fetchSemanticsNode().boundsInRoot
         onNodeWithTag("player-hud-drawer").assertDoesNotExist()
 
         onNodeWithContentDescription("Settings").performClick()
         waitForIdle()
         val drawer = onNodeWithTag("player-hud-drawer").fetchSemanticsNode().boundsInRoot
-        assertTrue(ui.platform.windowMode.fullscreen.value, "opening drawer must stay in fullscreen")
-        assertTrue(drawer.left >= video.left + video.width / 2f, "drawer left ${drawer.left} should sit on the right half without covering video center")
+        assertTrue(ui.platform.windowMode.fullscreen.value, "opening side sheet must stay in fullscreen")
+        assertTrue(drawer.left >= video.left + video.width / 2f, "side sheet left ${drawer.left} should sit on the right half without covering video center")
         onNodeWithText("Quality").assertExists()
 
+        // Expressive Speed drill-in
+        onNodeWithText("Speed").performClick()
+        waitForIdle()
+        onNodeWithTag("speed-slider").assertExists()
+        onNodeWithTag("speed-chip-2×").performClick()
+        waitForIdle()
+        assertEquals(2f, ui.platform.engine.state.value.speed)
+        onNodeWithContentDescription("Back").performClick()
+        waitForIdle()
+
+        // Volume boost drill-in
+        onNodeWithText("Volume boost").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("boost-chip-150").performClick()
+        waitForIdle()
+        waitUntil { ui.platform.engine.state.value.volumeBoost == 1.5f }
+        onNodeWithContentDescription("Back").performClick()
+        waitForIdle()
+
+        // A-B loop drill-in
+        onNodeWithText("A–B loop").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("ab-set-a").performClick()
+        waitForIdle()
+        ui.platform.engine.seekTo(180_000L)
+        waitForIdle()
+        onNodeWithTag("ab-set-b").performClick()
+        waitForIdle()
+        assertEquals(AbLoop(90_000L, 180_000L), ui.controller.abLoop.value)
+        onNodeWithTag("hud-ab-loop").assertExists()
+        onNodeWithTag("ab-clear").performClick()
+        waitForIdle()
+        assertEquals(AbLoop(), ui.controller.abLoop.value)
+
+        // Subtitles tab + tuning
         onNodeWithTag("hud-drawer-tab-subtitles").performClick()
         waitForIdle()
         onNodeWithText("English").assertExists()
+        onNodeWithTag("sub-scale-150").performScrollTo().performClick()
+        onNodeWithTag("sub-bg-100").performScrollTo().performClick()
+        onNodeWithTag("sub-delay-plus").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(250L, ui.platform.engine.state.value.subtitleDelayMillis)
 
         onNodeWithTag("hud-drawer-tab-chapters").performClick()
         waitForIdle()
@@ -193,9 +254,9 @@ class PlayerHudTest {
         onNodeWithContentDescription("Close").performClick()
         waitForIdle()
         onNodeWithTag("player-hud-drawer").assertDoesNotExist()
-        assertTrue(ui.platform.windowMode.fullscreen.value, "closing drawer must stay in fullscreen")
+        assertTrue(ui.platform.windowMode.fullscreen.value, "closing side sheet must stay in fullscreen")
 
-        // Opening via chapter pill opens Chapters tab directly, and Escape closes drawer without exiting fullscreen
+        // Opening via chapter pill opens Chapters tab directly, and Escape closes sheet before exiting fullscreen
         onNodeWithTag("hud-chapter-pill").performClick()
         waitForIdle()
         onNodeWithTag("player-hud-drawer").assertExists()
@@ -204,11 +265,34 @@ class PlayerHudTest {
         onRoot().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
         onNodeWithTag("player-hud-drawer").assertDoesNotExist()
-        assertTrue(ui.platform.windowMode.fullscreen.value, "Escape should close drawer before leaving fullscreen")
+        assertTrue(ui.platform.windowMode.fullscreen.value, "Escape should close side sheet before leaving fullscreen")
     }
 
     @Test
-    fun theaterModeUsesOverlayDrawerAndRestoresSidePanelWhenTurnedOff() = openPlayer(1300, 900) {
+    fun compactFullscreenOpensModalBottomSheetWithConnectedTabs() = openPlayer(400, 800, fullscreen = true) {
+        onNodeWithContentDescription("Settings").performClick()
+        waitForIdle()
+        onNodeWithTag("player-hud-drawer").assertExists()
+        onNodeWithTag("hud-drawer-tab-subtitles").assertExists()
+        onNodeWithTag("hud-drawer-tab-chapters").performClick()
+        waitForIdle()
+        onNodeWithText("Intro").assertExists()
+    }
+
+    @Test
+    fun lockControlsHidesHudAndShowsUnlockButton() = openPlayer(1300, 900, fullscreen = true) {
+        onNodeWithTag("hud-lock").performClick()
+        waitForIdle()
+        onNodeWithTag("player-hud-top").assertDoesNotExist()
+        onNodeWithTag("player-hud-bottom").assertDoesNotExist()
+        onNodeWithTag("hud-unlock").assertExists().performClick()
+        waitForIdle()
+        onNodeWithTag("player-hud-top").assertExists()
+        onNodeWithTag("player-hud-bottom").assertExists()
+    }
+
+    @Test
+    fun theaterModeUsesOverlayPanelAndRestoresSidePanelWhenTurnedOff() = openPlayer(1300, 900) {
         onNodeWithTag("player-panel").assertExists()
         onNodeWithContentDescription("Settings").performClick()
         waitForIdle()
@@ -232,7 +316,7 @@ class PlayerHudTest {
     }
 
     @Test
-    fun seekFramePreviewStillRendersAboveFloatingHudCapsule() = openPlayer(1300, 900, withFrames = true) {
+    fun seekFramePreviewStillRendersAboveBottomScrim() = openPlayer(1300, 900, withFrames = true) {
         val seekNode = onNodeWithContentDescription("Seek bar").fetchSemanticsNode()
         val seekBounds = seekNode.boundsInRoot
         val bufferedX = seekBounds.width * 0.2f
@@ -242,6 +326,6 @@ class PlayerHudTest {
         waitUntil { runCatching { onNodeWithTag("seek-frame").assertExists() }.isSuccess }
         val frame = onNodeWithTag("seek-frame-image", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(frame.bottom <= seekBounds.top, "frame preview bottom ${frame.bottom} should float above seek bar top ${seekBounds.top}")
-        assertTrue(frame.height > 40f, "frame preview should not be clipped by bottom HUD capsule")
+        assertTrue(frame.height > 40f, "frame preview should not be clipped by bottom scrim")
     }
 }
