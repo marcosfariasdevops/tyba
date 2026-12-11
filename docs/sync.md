@@ -35,7 +35,7 @@ Settings > Devices > Check the connection lists, each marked working, warning or
 Any typed address can be tested too.
 
 ## What each device syncs
-- Each device chooses its own data types (these switches never travel; all are on by default): settings, subscriptions and groups, playlists and bookmarks, history and progress, the queue, extensions, the feed cache, and Handoff (now-playing and taking up a peer's item).
+- Each device chooses its own data types (these switches never travel; all are on by default): settings, subscriptions and groups, playlists and bookmarks (including book highlights), history and progress, the queue, extensions, the feed cache, and Handoff (now-playing and taking up a peer's item).
 - Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 - Changing a switch, or Sync now, restarts the connections, and they redial at once.

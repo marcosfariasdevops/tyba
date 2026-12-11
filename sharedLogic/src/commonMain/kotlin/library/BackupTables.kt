@@ -233,6 +233,11 @@ internal object BackupTables {
             list = { db.bookmarks().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.positionMillis) }, time = null, deleteAll = { db.bookmarks().deleteAll() }, write = { db.bookmarks().insertAll(it) },
         ),
+        rowTable(
+            "bookHighlights", BackupSection.PLAYLISTS, "book_highlights", BookHighlight.serializer(), MergeRule.UNION,
+            list = { db.bookHighlights().list() }, toWire = { it }, toEntity = { row, _ -> row },
+            key = { it.id }, time = null, deleteAll = { db.bookHighlights().deleteAll() }, write = { db.bookHighlights().insertAll(it) },
+        ),
         queue(), trust(), extensions(),
         settingsTable("settings", BackupSection.SETTINGS), settingsTable("personalization", BackupSection.PERSONALIZATION), settingsTable("network", BackupSection.NETWORK),
         secrets(),

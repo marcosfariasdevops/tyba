@@ -10,7 +10,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 |---|---|
 | Titles | subscriptions, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, Updates with their read marks, downloads (rows only; one without its file is MISSING) |
-| Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, the queue |
+| Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
 | App settings | synced settings |
 | Personalization | theme, palette, layout, language, list density, gestures, player panel, Library start section |
@@ -29,7 +29,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - A section the user unticks, or the file does not hold, is never touched.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:
   - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes);
-  - subscriptions, external ids, pending progress, watch sessions, bookmarks, Updates (read on either side stays read) and downloads take the union, with the local row kept on a match;
+  - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID), Updates (read on either side stays read) and downloads take the union, with the local row kept on a match;
   - groups, playlists, folders, media links and repos match by name, category or built-in and get the union of their children;
   - the queue gets the backup's missing items at its end and the local current item stays current;
   - settings, personalization, network and secrets: the backup's values win for the keys it holds.
