@@ -2,11 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMargins
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -21,8 +23,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_sp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+private val BOOK_SIZE_PRESETS = listOf(12, 14, 16, 18, 20, 22, 24, 28, 32, 36)
 
 // why: these are the defaults every work opens with until it gets its own value in the reader (ADR 0104).
 @Composable
@@ -56,11 +62,16 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
     }
     Section(SettingsSection.READER_BOOKS, shown) {
         ChoiceRow(Setting.bookFlow, library, labelled(BookFlow.entries) { it.label })
+        ChoiceRow(Setting.bookPagesPerScreen, library, labelled(PagesPerScreen.entries) { it.label })
         ChoiceRow(Setting.bookFont, library, labelled(BookFont.entries) { it.label })
-        ChoiceRow(Setting.bookSize, library, labelled(BookTextSize.entries) { it.label })
+        ChoiceRow(Setting.bookSize, library, BOOK_SIZE_PRESETS.map { it to stringResource(Res.string.book_size_sp, it) })
+        ChoiceRow(Setting.bookAlignment, library, labelled(BookAlignment.entries) { it.label })
         ChoiceRow(Setting.bookLineSpacing, library, labelled(BookLineSpacing.entries) { it.label })
+        ChoiceRow(Setting.bookParagraphSpacing, library, labelled(BookParagraphSpacing.entries) { it.label })
         ChoiceRow(Setting.bookMargins, library, labelled(BookMargins.entries) { it.label })
+        ChoiceRow(Setting.bookColumnWidth, library, labelled(BookColumnWidth.entries) { it.label })
         ChoiceRow(Setting.bookTheme, library, labelled(BookTheme.entries) { it.label })
+        SwitchRow(Setting.bookStatusBar, library)
     }
 }
 

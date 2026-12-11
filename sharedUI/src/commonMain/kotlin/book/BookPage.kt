@@ -3,12 +3,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+
+private const val SPINE_DIVIDER_ALPHA = 0.12f
 
 /** The lines of a block that a page shows: [first] up to, not including, [end]. */
 private class BlockLines(val index: Int, val first: Int, val end: Int)
@@ -60,18 +67,60 @@ internal fun BookPage(
     onLink: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val lines = remember(slice, measured) { linesOn(slice, measured) }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = style.maxColumn).fillMaxWidth().padding(horizontal = style.margin)) {
-            val columnWidth = maxWidth
-            Column {
-                for (part in lines) {
-                    val block = chapter.blocks[part.index]
-                    val gap = if (part.index == slice.from.block) 0.dp else density.toDpOf(measured[part.index].spaceBefore)
-                    PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, Modifier.padding(top = gap))
-                }
+            BookSliceColumn(book, chapter, measured, slice, style, onLink, maxWidth)
+        }
+    }
+}
+
+/**
+ * Two columns side by side for a dual-page spread (ADR 0162), separated by a [BookSpreadGutter] with a spine divider.
+ * Either [leftSlice] or [rightSlice] may be null on a trailing odd page.
+ */
+@Composable
+internal fun BookSpreadPage(
+    book: OpenedBook,
+    chapter: BookChapter,
+    measured: List<MeasuredBlock>,
+    leftSlice: BookPageSlice?,
+    rightSlice: BookPageSlice?,
+    style: BookStyle,
+    onLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.widthIn(max = style.maxColumn * 2 + BookSpreadGutter).fillMaxWidth().fillMaxHeight()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(horizontal = style.margin)) {
+                if (leftSlice != null) BookSliceColumn(book, chapter, measured, leftSlice, style, onLink, maxWidth)
             }
+            Box(Modifier.width(BookSpreadGutter).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                VerticalDivider(Modifier.fillMaxHeight(), thickness = 1.dp, color = style.content.copy(alpha = SPINE_DIVIDER_ALPHA))
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(horizontal = style.margin)) {
+                if (rightSlice != null) BookSliceColumn(book, chapter, measured, rightSlice, style, onLink, maxWidth)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookSliceColumn(
+    book: OpenedBook,
+    chapter: BookChapter,
+    measured: List<MeasuredBlock>,
+    slice: BookPageSlice,
+    style: BookStyle,
+    onLink: (String) -> Unit,
+    columnWidth: Dp,
+) {
+    val density = LocalDensity.current
+    val lines = remember(slice, measured) { linesOn(slice, measured) }
+    Column {
+        for (part in lines) {
+            val block = chapter.blocks[part.index]
+            val gap = if (part.index == slice.from.block) 0.dp else density.toDpOf(measured[part.index].spaceBefore)
+            PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, Modifier.padding(top = gap))
         }
     }
 }

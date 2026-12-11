@@ -82,7 +82,7 @@ internal fun Block.annotated(style: BookStyle, onLink: (String) -> Unit): Annota
 internal fun BookStyle.textStyleFor(block: Block): TextStyle = when (block) {
     is Block.Heading -> headings[(block.level - 1).coerceIn(0, headings.lastIndex)].withAlign(block.centered)
     is Block.Paragraph -> (if (block.caption) caption else body).withAlign(block.centered)
-    is Block.ListItem -> body
+    is Block.ListItem -> body.copy(textAlign = TextAlign.Start)
     is Block.Preformatted -> mono
     is Block.Image, Block.Rule -> body
 }
