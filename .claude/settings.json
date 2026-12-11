@@ -1,27 +1,51 @@
 {
+  "extraKnownMarketplaces": {
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true,
+    "caveman@caveman": true,
+    "ponytail@ponytail": true,
+    "mstack@m-stack": false
+  },
   "permissions": {
     "deny": [
-      "Read(./**/build/**)",
-      "Read(./**/.gradle/**)",
-      "Read(./**/.kotlin/**)",
-      "Read(./gradle/wrapper/gradle-wrapper.jar)",
-      "Read(./**/__pycache__/**)",
-      "Read(./**/*.pyc)",
-      "Read(./**/hs_err_pid*.log)",
-      "Read(./**/*.jfr)",
-      "Read(./**/*.hprof)",
-      "Read(./.cifuzz-corpus/**)",
-      "Read(./**/crash-*)",
       "Read(./androidApp/src/release/generated/**)",
-      "Read(./sharedUI/src/commonMain/composeResources/files/about/**)",
+      "Read(./**/build/**)",
+      "Read(./**/.cifuzz-corpus/**)",
+      "Read(./.claude/settings.local.json)",
       "Read(./.claude/worktrees/**)",
-      "Read(./local.properties)",
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/*.keystore)",
+      "Read(./**/crash-*)",
+      "Read(./**/.DS_Store)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/.gradle/**)",
+      "Read(./gradle/wrapper/gradle-wrapper.jar)",
+      "Read(./**/*.hprof)",
+      "Read(./**/hs_err_pid*.log)",
+      "Read(./**/.idea/**)",
+      "Read(./**/*.iml)",
+      "Read(./**/*.jfr)",
       "Read(./**/*.jks)",
+      "Read(./**/*.key)",
+      "Read(./**/*.keystore)",
+      "Read(./**/.kotlin/**)",
+      "Read(./**/local.properties)",
       "Read(./**/*.pem)",
-      "Read(./**/*.key)"
+      "Read(./**/*.pyc)",
+      "Read(./**/__pycache__/**)",
+      "Read(./sharedUI/src/commonMain/composeResources/files/about/**)"
     ]
   }
 }

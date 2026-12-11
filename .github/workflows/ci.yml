@@ -64,6 +64,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
+      - name: agents
+        run: sh scripts/check/agents.sh
       - name: affected-test
         env:
           BASE_REF: ${{ github.base_ref }}
