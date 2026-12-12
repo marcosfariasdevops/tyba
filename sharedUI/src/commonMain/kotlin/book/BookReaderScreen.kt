@@ -406,7 +406,7 @@ private fun BookReaderReady(
         savedInteraction
     } else {
         savedInteraction.copy(
-            highlights = savedInteraction.highlights + BookTextHighlight(sentence, prefs.style.content.copy(alpha = 0.18f)),
+            highlights = savedInteraction.highlights + BookTextHighlight(sentence, prefs.style.content.copy(alpha = SPEECH_SENTENCE_ALPHA)),
             followOffset = followOffset.takeIf { prefs.flow == BookFlow.SCROLL },
         )
     }
@@ -684,6 +684,9 @@ private fun BookReaderReady(
     }
 }
 
+/** Opacity of the sentence being read aloud, over the text color. */
+private const val SPEECH_SENTENCE_ALPHA = 0.18f
+
 // why: tests swap the clock so the pace can be driven without waiting in real time
 internal var bookReadingClock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } }
 
@@ -769,6 +772,7 @@ private fun BookPagedMode(
             val local = moves.local
             if (p.chapter == chapter && local != null) local(p) else jump(p)
         }
+        // why: reading aloud keeps the page of the spoken sentence, so a page turned by hand returns to it at the next sentence
         moves.follow = moves.goTo
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
