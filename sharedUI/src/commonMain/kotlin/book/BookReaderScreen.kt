@@ -854,9 +854,11 @@ private fun BookScrollMode(
                 else -> {
                     val chapter = starts.chapterOfItem(first.index)
                     val block = first.index - starts[chapter]
+                    val prefix = doc.chapters[chapter].blocks[block].prefixLength()
+                    // why: the drawn text of a list item starts with its marker; a position counts only the block's own text
                     val into = layouts[first.index]?.let { layout ->
                         val y = list.firstVisibleItemScrollOffset - topPadding(first.index, chapter, block)
-                        layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat()))
+                        (layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat())) - prefix).coerceAtLeast(0)
                     } ?: 0
                     doc.offsetOf(BookPosition(chapter, block, into))
                 }
@@ -874,11 +876,12 @@ private fun BookScrollMode(
             jumpJob = scope.launch {
                 val index = indexOf(p)
                 list.scrollToItem(index)
-                val block = doc.chapters.getOrNull(p.chapter)?.blocks?.getOrNull(p.block)
+                val chapter = p.chapter.coerceIn(0, doc.chapters.lastIndex)
+                val block = doc.chapters.getOrNull(chapter)?.blocks?.getOrNull(p.block)
                 if (p.char > 0 && index < total && block != null && block.length > 1) {
                     val layout = snapshotFlow { layouts[index] }.filterNotNull().first()
-                    val line = layout.getLineForOffset(p.char.coerceAtMost(layout.layoutInput.text.length))
-                    val y = layout.getLineTop(line).toInt() + topPadding(index, p.chapter, p.block)
+                    val line = layout.getLineForOffset((p.char + block.prefixLength()).coerceAtMost(layout.layoutInput.text.length))
+                    val y = layout.getLineTop(line).toInt() + topPadding(index, chapter, p.block)
                     list.scrollToItem(index, y)
                 }
             }
