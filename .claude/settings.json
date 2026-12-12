@@ -1,8 +1,4 @@
 {
-  "enabledPlugins": {
-    "mattpocock-skills@claude-plugins-official": true,
-    "mstack@m-stack": false
-  },
   "permissions": {
     "deny": [
       "Read(./androidApp/src/release/generated/**)",
