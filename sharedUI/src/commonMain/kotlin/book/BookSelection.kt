@@ -63,9 +63,6 @@ internal class BookSelection {
     /** The range a second tap or an accessibility action extends from; null until a selection has started. */
     val anchor: BookTextRange? get() = initial
 
-    /** Whether a tap at [at] belongs to the selection (it has an anchor) or to a saved highlight, and so is not a plain page or link tap. */
-    fun claims(at: Int, highlights: List<BookHighlight>): Boolean = initial != null || highlights.any { at >= it.startOffset && at < it.endOffset }
-
     fun start(at: BookTextRange) {
         initial = at
         range = at
@@ -109,7 +106,7 @@ internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selec
     }
     val targets = remember { BookTextTargets() }
     val anchor = selection.anchor
-    return BookTextInteraction(backgrounds, targets, anchor, selection::start, selection::extend, { selection.claims(it, rows) }) { selection.tap(it, rows) }
+    return BookTextInteraction(backgrounds, targets, anchor, selection::start, selection::extend) { selection.tap(it, rows) }
 }
 
 @Composable
