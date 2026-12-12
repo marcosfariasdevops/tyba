@@ -1,6 +1,7 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
-# - open: when it is ready and the latest review on its head says "Verdict: approve ... risk low" (AGENTS.md, Review), queues GitHub
+# - open: when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
+#   on its head says "Verdict: approve ... risk low", queues GitHub
 #   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in origin/dev, fast-forwards local dev
 #   (never switching a checkout) and closes any issue the pull request closes that is still open
@@ -12,6 +13,7 @@
 #        sh scripts/dev/finish.sh --sweep
 set -eu
 interval=${FINISH_INTERVAL:-30}
+timeout=${FINISH_TIMEOUT:-3600}
 pr=
 wait=
 sweep=
@@ -82,7 +84,7 @@ if [ -n "$sweep" ]; then
 fi
 
 view() {
-    gh pr view "$pr" --json number,state,isDraft,headRefName,headRefOid,reviews,closingIssuesReferences
+    gh pr view "$pr" --json number,state,isDraft,author,headRefName,headRefOid,reviews,statusCheckRollup,closingIssuesReferences
 }
 json=$(view)
 state=$(printf '%s' "$json" | jq -r .state)
@@ -92,7 +94,9 @@ if [ "$state" = OPEN ]; then
         echo "finish.sh: #$pr is a draft; mark it ready once the review findings are applied (gh pr ready $pr)" >&2
         exit 1
     fi
-    verdict=$(printf '%s' "$json" | jq -r '.headRefOid as $head | (.reviews | last) // {} | select(.commit.oid == $head) | .body | split("\n")[0]')
+    # why: only the author's account posts the reviewer's verdict; a review by anyone else must not open the merge
+    verdict=$(printf '%s' "$json" | jq -r '.headRefOid as $head | .author.login as $me | ([.reviews[] | select(.author.login == $me)] | last) // {}
+        | select(.commit.oid == $head) | .body | split("\n")[0]')
     case $verdict in
         "Verdict: approve"*"risk low"*) ;;
         "") echo "finish.sh: #$pr has no review of its head; run the reviewer first" >&2; exit 1 ;;
@@ -101,8 +105,16 @@ if [ "$state" = OPEN ]; then
     gh pr merge "$pr" --auto --merge
     echo "finish.sh: auto-merge queued for #$pr; GitHub merges it once the check passes"
     [ -n "$wait" ] || { echo "finish.sh: run sh scripts/dev/finish.sh $pr again once it merged, to clean up"; exit 0; }
+    waited=0
     while [ "$state" = OPEN ]; do
+        # why: auto-merge never fires on a failed check, so waiting on would never end
+        if printf '%s' "$json" | jq -e '[.statusCheckRollup[] | .conclusion // .state] | any(. == "FAILURE" or . == "CANCELLED" or . == "ERROR")' > /dev/null; then
+            echo "finish.sh: a check of #$pr failed, so it will not merge; see sh scripts/dev/ci.sh $pr" >&2
+            exit 1
+        fi
+        [ "$waited" -lt "$timeout" ] || { echo "finish.sh: #$pr did not merge within $timeout s; auto-merge stays queued" >&2; exit 1; }
         sleep "$interval"
+        waited=$((waited + interval))
         json=$(view)
         state=$(printf '%s' "$json" | jq -r .state)
     done
