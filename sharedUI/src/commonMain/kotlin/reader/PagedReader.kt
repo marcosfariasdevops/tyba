@@ -148,6 +148,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
             scrollBar = null,
             onTap = { onTap(it.x) },
         )
+        drawing.watch.ReportImage(WatchImage(page, region.half), loading, error)
         if (loading && error == null) PagePlaceholder(size?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO, Modifier.align(Alignment.Center))
         error?.let {
             PageError(it, image.url) {
@@ -199,6 +200,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
+                        drawing.watch.ReportImage(WatchImage(page, 0), loading, error)
                         if (loading && error == null) PagePlaceholder(ratios[i], Modifier.fillMaxSize())
                         error?.let {
                             PageError(it, pages.images[page].url) {
@@ -214,7 +216,12 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
 }
 
 /** How pages are drawn, apart from where they sit (docs/reader.md): the borders to trim, the colour filter, and where a request reports what it scanned. */
-internal class PageDrawing(val crop: CropAxes?, val colorFilter: ColorFilter?, val scanned: (Int, PageScan) -> Unit)
+internal class PageDrawing(
+    val crop: CropAxes?,
+    val colorFilter: ColorFilter?,
+    val watch: WatchReader? = null,
+    val scanned: (Int, PageScan) -> Unit,
+)
 
 // why: a portrait box with a LoadingIndicator keeps the shape of a pending single page or spread (#253).
 @Composable

@@ -30,6 +30,16 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - Next and previous visit entries, not items: releases of one entry (same section and number) are one stop. The release that opens is the first of: the language of the chapter being read, its group, the work's reading-language order, the source's order. Chapters the source cannot open are never a release. Hidden chapters (members-only switch, hidden words matched on the title, `Surface.READER`) are skipped; the series page still lists them and a chapter picked from a list always opens. "Skip read chapters" (off by default) passes over chapters already finished. Shorts, lives and hidden-channel rules do not apply to chapters.
 - Always on; the comic and book readers both use it. The player's next episode and Continue keep the source's order.
 
+### Watch together
+
+In a [Watch together](watch-together.md) session, everyone opens the same comic chapter and follows its shared page. Each device loads its own pages through its extension or from its own files. Reading direction, spreads, cropping and zoom stay local.
+
+A spread publishes its first page in reading order. If another reader turns to either page in the spread, the spread shows both. In vertical mode, the reader shares the page at the top of the viewport and how far into it the viewport begins, in thousandths of the page height. The position is sent about 300 ms after scrolling settles so it lines up across different screen widths.
+
+Page turns and the page slider move the session when the participant can control it. If a turn is refused, the reader returns to the session's position. The chapter stops and missing-chapter warnings still apply. Choosing the next or previous chapter opens it at its first page for everyone.
+
+The reader reports loading while it opens the chapter and loads the session page, and ready once it can show that page. Missing extensions, missing chapters or images, and other loading failures are reported to the session. Retry uses the existing reader controls.
+
 ### Tap zones
 
 `TapZones` (`reader.tapZones`): `EDGES` (the outer 30% each side), `INVERTED`, `OFF`, `L_SHAPED`, `KINDLE`, `LEFT_RIGHT`. In left to right, `L_SHAPED` goes back on the left third and the top third of the middle column and on on the right third and the bottom third of the middle column; `KINDLE` shows the bars on the top 15%, goes back on the left 20% below it and on elsewhere; `LEFT_RIGHT` goes back on the left 40%, on on the right 40% and shows the bars between. Right to left mirrors all of them. A column (vertical mode, a book in scrolled flow) scrolls on its top and bottom thirds (about three quarters of the viewport) for every layout but `OFF` and `INVERTED`. The geometry is one list of rectangles (`tapRegions`) that both the tap handler and the overlay use.
