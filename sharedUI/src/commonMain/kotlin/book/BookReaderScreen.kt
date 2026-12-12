@@ -411,12 +411,14 @@ private fun BookReaderReady(
         )
     }
     DisposableEffect(speech, doc) { onDispose { speech?.stop(doc) } }
-    LaunchedEffect(followOffset, prefs.flow) {
+    DisposableEffect(followOffset, prefs.flow) {
         if (followOffset != null) moves.follow(doc.positionOf(followOffset))
+        onDispose {}
     }
-    LaunchedEffect(speechState?.status) {
+    DisposableEffect(speechState?.status) {
         val status = speechState?.status
         if (status != BookSpeechStatus.STARTING && status?.message() != null) speechControlsOpen = true
+        onDispose {}
     }
     val uri = LocalUriHandler.current
     val zonesHint = rememberTapZonesHint(library, prefs.zones)
