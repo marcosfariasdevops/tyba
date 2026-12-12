@@ -1,0 +1,115 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ContentFilterTest {
+    private fun row(source: String, id: String, rating: ContentRating?) = FeedItem(source, id, "c", "Chan", ContentType.COMIC, id, "u", contentRating = rating)
+
+    @Test fun anUnratedItemFromANormalSourceIsSafe() {
+        assertEquals(ContentRating.SAFE, effectiveRating(null, adultSource = false))
+    }
+
+    @Test fun anUnratedItemFromAnAdultSourceIsErotica() {
+        assertEquals(ContentRating.EROTICA, effectiveRating(null, adultSource = true))
+    }
+
+    @Test fun anExplicitRatingWinsWhateverTheSource() {
+        assertEquals(ContentRating.SUGGESTIVE, effectiveRating(ContentRating.SUGGESTIVE, adultSource = true))
+        assertEquals(ContentRating.PORNOGRAPHIC, effectiveRating(ContentRating.PORNOGRAPHIC, adultSource = false))
+    }
+
+    @Test fun aRatingAboveTheLimitIsAlwaysHidden() {
+        for (sfw in listOf(false, true)) for (style in SfwStyle.entries) {
+            assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.EROTICA, ContentRating.SUGGESTIVE, sfw, style))
+            assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.PORNOGRAPHIC, ContentRating.EROTICA, sfw, style))
+        }
+    }
+
+    @Test fun withSfwOffEverythingUpToTheLimitShows() {
+        for (r in ContentRating.entries) for (style in SfwStyle.entries) {
+            assertEquals(ContentVisibility.SHOW, contentVisibility(r, ContentRating.PORNOGRAPHIC, false, style), "$r")
+        }
+    }
+
+    @Test fun sfwOnBlursEroticaAndPornographicInTheBlurStyle() {
+        assertEquals(ContentVisibility.BLUR, contentVisibility(ContentRating.EROTICA, ContentRating.PORNOGRAPHIC, true, SfwStyle.BLUR))
+        assertEquals(ContentVisibility.BLUR, contentVisibility(ContentRating.PORNOGRAPHIC, ContentRating.PORNOGRAPHIC, true, SfwStyle.BLUR))
+    }
+
+    @Test fun sfwOnHidesEroticaAndPornographicInTheHideStyle() {
+        assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.EROTICA, ContentRating.PORNOGRAPHIC, true, SfwStyle.HIDE))
+        assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.PORNOGRAPHIC, ContentRating.PORNOGRAPHIC, true, SfwStyle.HIDE))
+    }
+
+    @Test fun sfwOnStillShowsSafeAndSuggestive() {
+        for (style in SfwStyle.entries) {
+            assertEquals(ContentVisibility.SHOW, contentVisibility(ContentRating.SAFE, ContentRating.PORNOGRAPHIC, true, style))
+            assertEquals(ContentVisibility.SHOW, contentVisibility(ContentRating.SUGGESTIVE, ContentRating.PORNOGRAPHIC, true, style))
+        }
+    }
+
+    @Test fun sfwModeIsOfferedOnlyAboveSuggestive() {
+        assertFalse(sfwModeOffered(ContentRating.SAFE))
+        assertFalse(sfwModeOffered(ContentRating.SUGGESTIVE))
+        assertTrue(sfwModeOffered(ContentRating.EROTICA))
+        assertTrue(sfwModeOffered(ContentRating.PORNOGRAPHIC))
+    }
+
+    @Test fun sfwModeHidesAdultSourcesEvenWhenTheLimitAllowsThem() {
+        assertTrue(adultSourcesShown(ContentRating.EROTICA, sfwMode = false))
+        assertFalse(adultSourcesShown(ContentRating.EROTICA, sfwMode = true))
+        assertFalse(adultSourcesShown(ContentRating.SUGGESTIVE, sfwMode = false))
+    }
+
+    @Test fun theDefaultGateShowsEverything() {
+        val gate = ContentGate()
+        assertEquals(ContentVisibility.SHOW, gate.visibility("s", ContentRating.PORNOGRAPHIC))
+        assertEquals(ContentVisibility.SHOW, gate.visibility("s", null))
+    }
+
+    @Test fun anUnratedRowFromAnAdultSourceCountsAsErotica() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE, adultSources = setOf("adult"))
+        assertEquals(ContentVisibility.HIDE, gate.visibility("adult", null))
+        assertEquals(ContentVisibility.SHOW, gate.visibility("other", null))
+    }
+
+    @Test fun anExplicitRatingOnAnAdultSourceOverridesTheDefault() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE, adultSources = setOf("adult"))
+        assertEquals(ContentVisibility.SHOW, gate.visibility("adult", ContentRating.SAFE))
+    }
+
+    @Test fun aGateReadsTheRatingOfARow() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE)
+        assertEquals(ContentVisibility.HIDE, gate.visibility(row("s", "a", ContentRating.EROTICA)))
+        assertEquals(ContentVisibility.SHOW, gate.visibility(row("s", "b", ContentRating.SAFE)))
+    }
+
+    @Test fun visibleDropsHiddenRowsAndKeepsTheOrder() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
+        val rows = listOf(row("s", "a", ContentRating.SAFE), row("s", "b", ContentRating.EROTICA), row("s", "c", null), row("s", "d", ContentRating.SUGGESTIVE))
+        assertEquals(listOf("a", "c", "d"), gate.visible(rows).map { it.itemId })
+    }
+
+    @Test fun visibleKeepsBlurredRows() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        val rows = listOf(row("s", "a", ContentRating.SAFE), row("s", "b", ContentRating.EROTICA))
+        assertEquals(listOf("a", "b"), gate.visible(rows).map { it.itemId })
+    }
+
+    @Test fun sfwModeIsPerDeviceAndOffByDefault() {
+        assertEquals(PrefScope.DEVICE, SfwModePref.scope)
+        assertEquals(false, SfwModePref.default)
+    }
+
+    @Test fun sfwStyleIsSyncedAndBlursByDefault() {
+        assertEquals(PrefScope.SYNCED, SfwStylePref.scope)
+        assertEquals(SfwStyle.BLUR, SfwStylePref.default)
+    }
+}
