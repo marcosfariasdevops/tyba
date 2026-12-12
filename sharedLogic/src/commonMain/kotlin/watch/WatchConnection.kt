@@ -48,7 +48,8 @@ internal class WatchFailure(val reason: WatchEnd) : IOException(reason.name)
 internal fun watchFingerprint(certificate: X509Certificate): String = sha256(certificate.publicKey.encoded)
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-internal fun String.watchName(): String = trim().take(64)
+// why: a name is shown in the host's accept dialog; control and direction-override characters could disguise who asks
+internal fun String.watchName(): String = filterNot { Character.getType(it).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } }.trim().take(64)
 
 private const val GOODBYE_MILLIS = 500L
 

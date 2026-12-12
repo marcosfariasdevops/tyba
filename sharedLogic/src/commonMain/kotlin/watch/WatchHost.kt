@@ -214,6 +214,8 @@ public class WatchHost internal constructor(
         try {
             val peer = connection.deadline(timeouts.handshakeMillis, notifyPeer = true) {
                 val guest = greet(connection)
+                // why: past the single-use token the guest no longer competes for the unadmitted slots, so a tokenless flood cannot evict it mid-comparison
+                slots.release(slot)
                 val code = connection.listenerCode(identity.certificate)
                 val request = request(guest, code, connection)
                 connection.compareCode(request.answer, WatchEnd.DECLINED, WatchEnd.MISMATCH)
