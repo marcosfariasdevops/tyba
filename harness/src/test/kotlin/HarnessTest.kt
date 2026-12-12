@@ -32,8 +32,8 @@ import kotlin.io.encoding.Base64
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.SEARCH))
@@ -278,8 +278,7 @@ class HarnessTest {
         return parseIndex(text).extensions.single().audience to text
     }
 
-    private fun manifestJson(fields: String) =
-        """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":["search"]$fields}"""
+    private fun manifestJson(fields: String) = """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":["search"]$fields}"""
 
     @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")).first)
 

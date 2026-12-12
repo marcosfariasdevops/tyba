@@ -114,8 +114,7 @@ internal data class Available(val repoUrl: String, val entry: IndexEntry)
 internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
     previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
 
-internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> =
-    if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
+internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
 
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 

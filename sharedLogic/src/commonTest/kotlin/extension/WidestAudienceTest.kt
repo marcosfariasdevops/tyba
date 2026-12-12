@@ -6,8 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WidestAudienceTest {
-    private fun manifest(fields: String): Manifest =
-        lenientJson.decodeFromString("""{"id":"e","name":"E","version":"1.0.0","minApi":"1.40.0","domains":["a.example"],"capabilities":[]$fields}""")
+    private fun manifest(fields: String): Manifest = lenientJson.decodeFromString("""{"id":"e","name":"E","version":"1.0.0","minApi":"1.40.0","domains":["a.example"],"capabilities":[]$fields}""")
 
     @Test fun anExtensionWithoutSourcesHasItsOwnAudience() = assertEquals(Audience.MIXED, manifest(""","audience":"mixed"""").widestAudience())
 
