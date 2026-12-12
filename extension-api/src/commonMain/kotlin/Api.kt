@@ -152,6 +152,7 @@ public enum class Audience {
 public object AudienceSerializer : KSerializer<Audience> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("Audience", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: Audience): Unit = encoder.encodeString(value.name.lowercase())
+
     // why: an audience this host does not know must not slip past the user's limit
     override fun deserialize(decoder: Decoder): Audience = decoder.decodeString().let { s -> Audience.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: Audience.ADULT }
 }
