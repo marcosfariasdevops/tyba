@@ -60,7 +60,7 @@ class WatchPlaybackTest {
         follow(f)
         assertEquals(10_000L, f.engine.loaded.single().startMillis)
         assertFalse(f.engine.state.value.playing)
-        assertEquals(listOf(Readiness.Loading), f.session.reports)
+        assertEquals(listOf<Readiness>(Readiness.Loading), f.session.reports)
 
         f.engine.state.update { it.copy(prepared = true) }
         runCurrent()
@@ -84,7 +84,7 @@ class WatchPlaybackTest {
 
         f.controller.togglePlay()
         runCurrent()
-        assertEquals(listOf(Command.Pause), f.session.commands)
+        assertEquals(listOf<Command>(Command.Pause), f.session.commands)
     }
 
     @Test fun playingTicksKeepSpeedForSmallDriftNudgeMediumDriftAndSeekLargeDrift() = runTest {
@@ -127,7 +127,7 @@ class WatchPlaybackTest {
         val next = track.copy(itemId = "next")
         f.controller.prepare(next, 500)
         runCurrent()
-        assertEquals(listOf(Command.Open(next.toWire(), 500)), f.session.commands)
+        assertEquals(listOf<Command>(Command.Open(next.toWire(), 500)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
 
         f.session.state.update { it?.copy(item = next.toWire(), positionMillis = 500) }
@@ -144,7 +144,7 @@ class WatchPlaybackTest {
         f.engine.finish()
         runCurrent()
 
-        assertEquals(listOf(Command.Open(next.toWire(), 0)), f.session.commands)
+        assertEquals(listOf<Command>(Command.Open(next.toWire(), 0)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
     }
 
