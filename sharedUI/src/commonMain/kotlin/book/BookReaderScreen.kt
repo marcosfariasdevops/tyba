@@ -492,6 +492,7 @@ private fun BookReaderReady(
             val action = bookKeyAction(e.key, e.isCtrlPressed || e.isMetaPressed, e.isShiftPressed, e.isAltPressed, rtl) ?: return@onPreviewKeyEvent false
             when (action) {
                 BookKeyAction.NEXT_PAGE -> moves.turn(1)
+
                 BookKeyAction.PREV_PAGE -> moves.turn(-1)
 
                 BookKeyAction.FIRST_PAGE -> {
@@ -505,17 +506,29 @@ private fun BookReaderReady(
                 }
 
                 BookKeyAction.NEXT_CHAPTER -> nextChapterAction?.invoke()
+
                 BookKeyAction.PREV_CHAPTER -> prevChapterAction?.invoke()
+
                 BookKeyAction.FONT_INCREASE -> onZoom(BOOK_TEXT_SIZE_STEP)
+
                 BookKeyAction.FONT_DECREASE -> onZoom(-BOOK_TEXT_SIZE_STEP)
+
                 BookKeyAction.FONT_RESET -> prefs.fontSize.set(BOOK_TEXT_SIZE_DEFAULT)
+
                 BookKeyAction.TOGGLE_FULLSCREEN -> prefs.fullscreen.set(!prefs.fullscreen.value)
+
                 BookKeyAction.TOGGLE_TOC -> tocOpen = !tocOpen
+
                 BookKeyAction.TOGGLE_BOOKMARK -> marks.toggle(offsetNow)
+
                 BookKeyAction.TOGGLE_SETTINGS -> settingsOpen = !settingsOpen
+
                 BookKeyAction.CYCLE_SPREAD -> if (prefs.flow == BookFlow.PAGED) prefs.pagesPerScreen.set(cyclePagesPerScreen(prefs.pagesPerScreen.value))
+
                 BookKeyAction.TOGGLE_CHROME -> chrome = !chrome
+
                 BookKeyAction.JUMP_BACK -> jumpBack()
+
                 BookKeyAction.ESCAPE -> handleEscape()
             }
             true
