@@ -254,7 +254,7 @@ class BookReaderTest {
         try {
             mount(library)
             open(item("pace"))
-            waitForText("word", substring = true)
+            waitForText("word")
             onRoot().performKeyInput { pressKey(Key.M) }
             waitForText("Book · 20 min left")
             repeat(2) {
