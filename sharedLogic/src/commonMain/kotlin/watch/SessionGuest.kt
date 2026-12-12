@@ -76,7 +76,7 @@ public class SessionGuest(
         }
     }
 
-    private suspend fun receive(frame: JsonObject) {
+    private fun receive(frame: JsonObject) {
         val receivedAt = clock()
         when (val message = sessionMessageOf(frame)) {
             is SessionMessage.State -> {
