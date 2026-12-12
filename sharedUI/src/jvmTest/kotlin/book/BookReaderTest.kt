@@ -244,6 +244,32 @@ class BookReaderTest {
         onNodeWithText("Book · 0 min left").assertExists()
     }
 
+    @Test fun theReadingPaceFollowsTheTimeBetweenPageTurns() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        val words = List(4000) { "word" }.chunked(40).joinToString("") { "<p>${it.joinToString(" ")}</p>" }
+        writeBook(library, "pace", "c1.xhtml" to words)
+        var now = 0L
+        val saved = bookReadingClock
+        bookReadingClock = { now }
+        try {
+            mount(library)
+            open(item("pace"))
+            waitForText("word", substring = true)
+            onRoot().performKeyInput { pressKey(Key.M) }
+            waitForText("Book · 20 min left")
+            repeat(2) {
+                now += 60_000
+                tapRightEdge()
+                waitForIdle()
+            }
+            // why: a page of text per minute is far slower than the default pace, so the estimate must grow
+            val minutes = onNodeWithText("Book · ", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            assertTrue(minutes.substringAfter("Book · ").substringBefore(" min").toInt() > 20, minutes)
+        } finally {
+            bookReadingClock = saved
+        }
+    }
+
     @Test fun aBookWithDrmShowsWhyItWillNotOpen() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         writeBook(library, "h6", "c1.xhtml" to "<p>Locked</p>", drm = EpubDrm.RIGHTS)
