@@ -63,6 +63,7 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
     val updated = when (command) {
         is Command.Open -> {
             if (sender != hostId) return Outcome.Rejected(RejectReason.NOT_HOST)
+            if (command.positionMillis < 0 || command.reader?.isValid() == false) return Outcome.Rejected(RejectReason.INVALID)
             copy(
                 item = command.item,
                 positionMillis = command.positionMillis,
@@ -87,6 +88,8 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
     return Outcome.Applied(updated.copy(revision = revision + 1))
 }
 
+private fun ReaderPosition.isValid(): Boolean = section >= 0 && offset >= 0
+
 private fun SessionState.applyControl(command: Command, now: Long): SessionState? {
     val rebased = copy(positionMillis = positionAt(now), atMillis = now)
     return when (command) {
@@ -104,7 +107,7 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
         }
 
         is Command.Page -> {
-            if (command.position.section < 0 || command.position.offset < 0) return null
+            if (!command.position.isValid()) return null
             rebased.copy(reader = command.position)
         }
 

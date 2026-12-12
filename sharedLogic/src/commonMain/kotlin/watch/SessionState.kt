@@ -32,22 +32,22 @@ public data class Participant(val id: String, val name: String, val readiness: R
 public sealed interface Readiness {
     /** The participant is opening the item. */
     @Serializable
-    @SerialName("s-loading")
+    @SerialName("loading")
     public data object Loading : Readiness
 
     /** The participant can follow the session. */
     @Serializable
-    @SerialName("s-ready")
+    @SerialName("ready")
     public data object Ready : Readiness
 
     /** The participant is waiting for more media data. */
     @Serializable
-    @SerialName("s-buffering")
+    @SerialName("buffering")
     public data object Buffering : Readiness
 
     /** The participant could not load this item and waits out the item. */
     @Serializable
-    @SerialName("s-failed")
+    @SerialName("failed")
     public data class Failed(val reason: LoadFailure) : Readiness
 }
 
