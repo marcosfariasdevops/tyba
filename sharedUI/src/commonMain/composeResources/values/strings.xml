@@ -64,4 +64,19 @@
     <string name="feed_channel_all">All</string>
     <string name="feed_channel_filter">Show only this channel</string>
     <string name="feed_channel_open">Open channel</string>
+    <string name="book_speech_title">Read aloud</string>
+    <string name="book_speech_play">Play</string>
+    <string name="book_speech_pause">Pause</string>
+    <string name="book_speech_stop">Stop</string>
+    <string name="book_speech_speed">Playback speed</string>
+    <string name="book_speech_speed_value">%1$s×</string>
+    <string name="book_speech_timer">Sleep timer</string>
+    <string name="book_speech_timer_off">Off</string>
+    <string name="book_speech_timer_chapter">End of chapter</string>
+    <string name="book_speech_timer_minutes">%1$d min</string>
+    <string name="book_speech_starting">Starting read aloud…</string>
+    <string name="book_speech_unavailable">The text-to-speech engine is unavailable.</string>
+    <string name="book_speech_voice_unavailable">Install an offline voice for this book’s language in Android settings.</string>
+    <string name="book_speech_audio_unavailable">Audio playback is unavailable.</string>
+    <string name="book_speech_empty">There is no more text to read.</string>
 </resources>

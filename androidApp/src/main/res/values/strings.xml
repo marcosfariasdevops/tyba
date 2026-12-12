@@ -27,4 +27,8 @@
     <string name="webview_reload">Reload</string>
     <string name="webview_clear_cookies">Clear cookies</string>
     <string name="webview_blocked_domain">Blocked navigation outside extension domains: %1$s</string>
+    <string name="book_speech_title">Read aloud</string>
+    <string name="book_speech_play">Play</string>
+    <string name="book_speech_pause">Pause</string>
+    <string name="book_speech_stop">Stop</string>
 </resources>

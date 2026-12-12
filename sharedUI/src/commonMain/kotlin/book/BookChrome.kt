@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -61,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_speech_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_chapter_time
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_spread
@@ -92,6 +94,7 @@ internal fun BookTopBar(
     onJumpBack: () -> Unit = {},
     fullscreen: Boolean = false,
     onFullscreen: (() -> Unit)? = null,
+    onReadAloud: (() -> Unit)? = null,
     onFind: (() -> Unit)? = null,
     bookmarked: Boolean? = null,
     onBookmark: () -> Unit = {},
@@ -110,6 +113,9 @@ internal fun BookTopBar(
             },
             navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.reader_close), onClose) },
             actions = {
+                if (onReadAloud != null) {
+                    IconAction(Icons.Default.RecordVoiceOver, stringResource(Res.string.book_speech_title), onReadAloud, Modifier.testTag("book-read-aloud"))
+                }
                 if (onFind != null) {
                     IconAction(Icons.Default.Search, stringResource(Res.string.book_search_hint), onFind, Modifier.testTag("book-find"))
                 }

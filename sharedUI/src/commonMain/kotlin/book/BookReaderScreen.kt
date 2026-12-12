@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -333,6 +334,7 @@ private class BookReaderMoves {
     var first: () -> Unit = {}
     var last: () -> Unit = {}
     var goTo: (BookPosition) -> Unit = {}
+    var follow: (BookPosition) -> Unit = {}
 
     /** The open chapter's own jump inside it, while its pages are on screen. */
     var local: ((BookPosition) -> Unit)? = null
@@ -376,7 +378,7 @@ private fun BookReaderReady(
     val library = player.library
     val doc = book.document
     val selection = remember(item, doc) { BookSelection() }
-    val textInteraction = rememberBookTextInteraction(library, item, selection)
+    val savedInteraction = rememberBookTextInteraction(library, item, selection)
     val length = doc.length
     var offset by remember { mutableIntStateOf(startOffset.coerceIn(0, length)) }
     var atEnd by remember { mutableStateOf(false) }
@@ -393,6 +395,31 @@ private fun BookReaderReady(
     var pageProgress by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     val jumpHistory = remember { mutableStateListOf<Int>() }
     val moves = remember { BookReaderMoves() }
+    val speech = player.platform.bookReadAloud
+    val speechState = speech?.state?.collectAsState()?.value?.let { state ->
+        if (state.document === doc) state else state.copy(status = BookSpeechStatus.IDLE, sentence = null, followOffset = null)
+    }
+    var speechControlsOpen by remember { mutableStateOf(false) }
+    val sentence = speechState?.sentence
+    val followOffset = speechState?.followOffset
+    val textInteraction = if (sentence == null) {
+        savedInteraction
+    } else {
+        savedInteraction.copy(
+            highlights = savedInteraction.highlights + BookTextHighlight(sentence, prefs.style.content.copy(alpha = SPEECH_SENTENCE_ALPHA)),
+            followOffset = followOffset.takeIf { prefs.flow == BookFlow.SCROLL },
+        )
+    }
+    DisposableEffect(speech, doc) { onDispose { speech?.stop(doc) } }
+    DisposableEffect(followOffset, prefs.flow) {
+        if (followOffset != null) moves.follow(doc.positionOf(followOffset))
+        onDispose {}
+    }
+    DisposableEffect(speechState?.status) {
+        val status = speechState?.status
+        if (status != BookSpeechStatus.STARTING && status?.message() != null) speechControlsOpen = true
+        onDispose {}
+    }
     val uri = LocalUriHandler.current
     val zonesHint = rememberTapZonesHint(library, prefs.zones)
 
@@ -482,8 +509,8 @@ private fun BookReaderReady(
     val rtl = prefs.flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
     // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null) {
-        if (!settingsOpen && !tocOpen && !searchOpen && note == null) focus.requestFocus() else pace.reset()
+    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null, speechControlsOpen) {
+        if (!settingsOpen && !tocOpen && !searchOpen && note == null && !speechControlsOpen) focus.requestFocus() else pace.reset()
         onDispose {}
     }
     val tapMode = when {
@@ -596,6 +623,7 @@ private fun BookReaderReady(
                 onJumpBack = jumpBack,
                 fullscreen = prefs.fullscreen.value,
                 onFullscreen = { prefs.fullscreen.set(!prefs.fullscreen.value) },
+                onReadAloud = { speechControlsOpen = true }.takeIf { speech != null },
                 onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
@@ -630,6 +658,17 @@ private fun BookReaderReady(
             )
         }
     }
+    if (speechControlsOpen && speech != null && speechState != null) {
+        BookSpeechControls(
+            speechState,
+            onPlay = { speech.play(doc, item.entry?.seriesTitle ?: doc.title, offsetNow) },
+            onPause = speech::pause,
+            onStop = { speech.stop(doc) },
+            onSpeed = speech::setSpeed,
+            onTimer = speech::setTimer,
+            onClose = { speechControlsOpen = false },
+        )
+    }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) {
         val rows = bookBookmarkRows(doc, marks.marks.value, length)
@@ -646,6 +685,9 @@ private fun BookReaderReady(
         )
     }
 }
+
+/** Opacity of the sentence being read aloud, over the text color. */
+private const val SPEECH_SENTENCE_ALPHA = 0.18f
 
 // why: tests swap the clock so the pace can be driven without waiting in real time
 internal var bookReadingClock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } }
@@ -732,6 +774,8 @@ private fun BookPagedMode(
             val local = moves.local
             if (p.chapter == chapter && local != null) local(p) else jump(p)
         }
+        // why: reading aloud keeps the page of the spoken sentence, so a page turned by hand returns to it at the next sentence
+        moves.follow = moves.goTo
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = paneSizeClass(maxWidth).atLeastExpanded
@@ -837,7 +881,10 @@ private fun BookPager(
         moves.turn = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, count - 1)) } }
         moves.first = { scope.launch { pager.scrollToPage(lead) } }
         moves.last = { scope.launch { pager.scrollToPage(lead + screens.lastIndex.coerceAtLeast(0)) } }
-        moves.local = { p -> scope.launch { pager.scrollToPage(lead + screens.screenOfPage(pages.pageOf(layout.measured, p.block, p.char))) } }
+        moves.local = { p ->
+            val screen = lead + screens.screenOfPage(pages.pageOf(layout.measured, p.block, p.char))
+            if (screen != pager.settledPage || pager.isScrollInProgress) scope.launch { pager.scrollToPage(screen) }
+        }
     }
     DisposableEffect(pager) { onDispose { moves.local = null } }
     val pagePadding = Modifier.padding(top = layout.style.margin, bottom = layout.style.margin + statusReserve)
@@ -942,6 +989,10 @@ private fun BookScrollMode(
         moves.turn = { d -> scope.launch { list.animateScrollBy(list.layoutInfo.viewportSize.height * BOOK_SCROLL_STEP * d) } }
         moves.first = { scope.launch { list.scrollToItem(0) } }
         moves.last = { scope.launch { list.scrollToItem(total) } }
+        moves.follow = { p ->
+            val index = indexOf(p)
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) moves.goTo(p)
+        }
         moves.goTo = { p ->
             jumpJob?.cancel()
             jumpJob = scope.launch {

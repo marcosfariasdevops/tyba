@@ -53,4 +53,19 @@
     <string name="common_more_options">Mais opções</string>
     <string name="common_close">Fechar</string>
     <string name="type_audiobook">Audiolivro</string>
+    <string name="book_speech_title">Leitura em voz alta</string>
+    <string name="book_speech_play">Reproduzir</string>
+    <string name="book_speech_pause">Pausar</string>
+    <string name="book_speech_stop">Parar</string>
+    <string name="book_speech_speed">Velocidade de reprodução</string>
+    <string name="book_speech_speed_value">%1$s×</string>
+    <string name="book_speech_timer">Temporizador</string>
+    <string name="book_speech_timer_off">Desativado</string>
+    <string name="book_speech_timer_chapter">Fim do capítulo</string>
+    <string name="book_speech_timer_minutes">%1$d min</string>
+    <string name="book_speech_starting">Iniciando a leitura em voz alta…</string>
+    <string name="book_speech_unavailable">O mecanismo de síntese de voz está indisponível.</string>
+    <string name="book_speech_voice_unavailable">Instale uma voz offline para o idioma deste livro nas configurações do Android.</string>
+    <string name="book_speech_audio_unavailable">A reprodução de áudio está indisponível.</string>
+    <string name="book_speech_empty">Não há mais texto para ler.</string>
 </resources>
