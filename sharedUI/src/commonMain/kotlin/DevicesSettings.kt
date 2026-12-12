@@ -198,7 +198,10 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
         SyncReviewNotices(library)
         SyncDataChips(library)
     }
-    Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
+    Section(SettingsSection.CONNECTION, shown) {
+        ConnectionRows(library)
+        WatchJoinRow()
+    }
 }
 
 internal val SyncType.setting: Setting

@@ -226,7 +226,7 @@ public class SeriesShelf internal constructor(
         val v = state.value.volumes.firstOrNull { it.id == id } ?: return emptyList()
         val chapters = if (v.volume.kind == VolumeKind.SOURCE) {
             val s = series.sections.firstOrNull { it.id == id } ?: return emptyList()
-            SectionWalk(library, source, refOf(s)).toEnd().items
+            SectionWalk(library, source, refOf(s), series = series).toEnd().items
         } else {
             v.chapters
         }
@@ -279,10 +279,10 @@ public class SeriesShelf internal constructor(
         if (running != null && running.first == gen) return running.second
         running?.second?.cancel()
         val job = scope.launch {
-            val empty = SectionWalk(library, source, refOf(section))
+            val empty = SectionWalk(library, source, refOf(section), series = series)
             if (raw.value.pages[section.id] == null) {
-                library.cachedSectionEntries(source, series.id, section.id)?.let { c ->
-                    setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor), -1, null))
+                library.cachedSectionEntries(source, series.id, section.id, series)?.let { c ->
+                    setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor, series), -1, null))
                 }
             }
             setPage(

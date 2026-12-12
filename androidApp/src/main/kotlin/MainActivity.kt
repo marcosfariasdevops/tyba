@@ -46,8 +46,9 @@ import kotlinx.coroutines.launch
 
 private var player: PlayerUi? = null
 
-// why: per process, so a pairing link opened before the Activity is recreated is still shown
+// why: per process, so an invite opened before the Activity is recreated is still shown
 private val pairLink = MutableStateFlow<PairRequest?>(null)
+private val watchLink = MutableStateFlow<String?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0012)
 private var lock: AppLock? = null
@@ -61,9 +62,11 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (docs/sync.md)
+    // why: use the same inboxes as opened links so the dialogs wait for an unlock
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = PairRequest(it, scanned = true) }
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { link ->
+            if (link.startsWith("tyba://watch?")) watchLink.value = link else pairLink.value = PairRequest(link, scanned = true)
+        }
     }
 
     // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
@@ -113,6 +116,8 @@ class MainActivity : FragmentActivity() {
             object : QrScanner {
                 override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
 
+                override fun scanWatch() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java).putExtra(ScanActivity.EXTRA_MODE, ScanActivity.MODE_WATCH))
+
                 override fun scanWireGuard(onText: (String) -> Unit) {
                     pendingConfig = onText
                     scannedConfig.launch(Intent(this@MainActivity, ScanActivity::class.java).putExtra(ScanActivity.EXTRA_MODE, ScanActivity.MODE_WIREGUARD))
@@ -121,7 +126,7 @@ class MainActivity : FragmentActivity() {
         } else {
             null
         }
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false)) }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -129,7 +134,6 @@ class MainActivity : FragmentActivity() {
         openFrom(intent)
     }
 
-    /** A scanned pairing link: pair with that device. A new-upload notification was tapped: open that item in the player. */
     private fun openFrom(intent: Intent?) {
         intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
             lifecycleScope.launch { AndroidDownloads.library(applicationContext).trackerLogin.complete(uri.toString()) }
@@ -138,6 +142,11 @@ class MainActivity : FragmentActivity() {
         }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
             pairLink.value = PairRequest(uri.toString(), scanned = false)
+            intent.data = null
+            return
+        }
+        intent?.data?.takeIf { it.scheme == "tyba" && it.host == "watch" }?.let { uri ->
+            watchLink.value = uri.toString()
             intent.data = null
             return
         }

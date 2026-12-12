@@ -136,7 +136,7 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         contentLanguage = contentLanguageFor(titlesLanguagePick(prefValue(sourceTitlesLanguagePref(extensionId)), prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
         filter = ContentFilter(
             maxRating = prefValue(MaxContentRatingPref),
-            adultSource = verified.manifest.isAdult(sourceId ?: verified.manifest.defaultSource()),
+            audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
             readingLanguages = readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
         ),
         webView = webView,
