@@ -129,6 +129,7 @@
     <string name="watch_participants">Participants</string>
     <string name="watch_remove">Remove</string>
     <string name="watch_end">End session</string>
+    <string name="watch_end_and_quit">End session and quit</string>
     <string name="watch_leave">Leave</string>
     <string name="watch_host_only">Only I control playback</string>
     <string name="watch_host_role">Host</string>

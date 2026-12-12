@@ -289,6 +289,14 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     watchEnd.compareAndSet(request, null)
                 }
             }
+            LaunchedEffect(desktop?.watchQuit, desktop?.confirmWatchQuit) {
+                val inbox = desktop?.watchQuit ?: return@LaunchedEffect
+                val confirmQuit = desktop.confirmWatchQuit ?: return@LaunchedEffect
+                inbox.filterNotNull().collect { expected ->
+                    watchUi.requestEnd(expected, confirmQuit)
+                    inbox.compareAndSet(expected, null)
+                }
+            }
             val watchSession by watchUi.watch.session.collectAsState()
             val nowPlaying by player.controller.nowPlaying.collectAsState()
             val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)

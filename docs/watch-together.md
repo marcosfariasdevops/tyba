@@ -6,7 +6,7 @@ A watch session connects people following the same media. The creating device li
 
 1. Open a video, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
 2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
-3. Compare the six-digit code on both devices. The guest confirms that the codes match and the host accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
+3. Compare the six-digit code on both devices. The guest confirms that the codes match and the device that created the session accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
 4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness and marks the current host. When playback is held, the chip names a participant who is loading or buffering.
 5. The host can open a guest's menu to change their permissions, make them host or remove them. **Only I control playback** clears guest permissions. A guest can choose **Request control**. The host sees the request next to the guest's name and can grant playback control, make them host or decline from that guest's menu.
 6. Guests can leave from the sheet. The device that created the session can make new invites and end the session for everyone. The app asks for confirmation before ending the session on that device, including after it has handed over the host role. When the session ends, the current screen stays open.
@@ -38,5 +38,5 @@ The host can grant playback and seeking, adding to the session queue and changin
 ## Lifetime
 
 - Both ends send a keep-alive every 15 seconds and drop a connection after 45 seconds without a read. The host can remove a guest without ending the session.
-- The listener closes when the creator ends the session, quits the app or goes 30 minutes without an admitted guest. Ending the session tells connected guests that it has ended.
+- The listener closes when the creator ends the session, quits the app or goes 30 minutes without an admitted guest. On desktop, quitting on the creating device prompts for confirmation. Ending the session tells connected guests that it has ended.
 - On Android, a foreground service of type `connectedDevice` runs while a session is active, including during join. Its notification's **Leave** action opens the confirmation in the app on the creator and leaves directly on a guest device. Sessions expire with the process and do not restart.

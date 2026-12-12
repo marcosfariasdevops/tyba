@@ -370,7 +370,10 @@ public class PlayerController internal constructor(
             val start = (startMillis ?: 0).coerceAtLeast(0)
             return when (item.type) {
                 ContentType.COMIC -> proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
-                ContentType.BOOK -> proposeOpen(control, item, reader = ReaderPosition(0, start))
+
+                // why: library bookmarks hold an absolute text offset, while ReaderPosition is relative to a document chapter
+                ContentType.BOOK -> proposeOpen(control, item, start)
+
                 else -> if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
             }
         }

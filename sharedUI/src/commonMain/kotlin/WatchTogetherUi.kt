@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_copy_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_decline
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_declined
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end_and_quit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ended
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_everyone_leaves
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_expiry
@@ -194,7 +195,7 @@ internal class WatchUi(
     var working by mutableStateOf(false)
         private set
     var participants by mutableStateOf<SessionControl?>(null)
-    var ending by mutableStateOf<ActiveWatch.Hosting?>(null)
+    var ending by mutableStateOf<WatchEndRequest?>(null)
         private set
     var invitation by mutableStateOf<Pair<WatchHost, WatchInvite>?>(null)
         private set
@@ -231,10 +232,10 @@ internal class WatchUi(
         link = null
     }
 
-    fun requestEnd(expected: ActiveWatch) {
+    fun requestEnd(expected: ActiveWatch, quit: ((ActiveWatch.Hosting) -> Unit)? = null) {
         if (watch.active.value !== expected) return
         when (expected) {
-            is ActiveWatch.Hosting -> ending = expected
+            is ActiveWatch.Hosting -> ending = WatchEndRequest(expected, quit)
             is ActiveWatch.Guesting -> end(expected)
         }
     }
@@ -243,8 +244,15 @@ internal class WatchUi(
         ending = null
     }
 
-    fun end(expected: ActiveWatch) = act {
+    fun confirmEnd(request: WatchEndRequest) {
+        if (ending !== request) return
         ending = null
+        participants = null
+        val quit = request.quit
+        if (quit == null) end(request.active) else quit(request.active)
+    }
+
+    private fun end(expected: ActiveWatch) = act {
         participants = null
         watch.end(expected)
     }
@@ -265,6 +273,8 @@ internal class WatchUi(
 }
 
 internal data class WatchJoin(val invite: WatchInvite, val guest: WatchGuest)
+
+internal data class WatchEndRequest(val active: ActiveWatch.Hosting, val quit: ((ActiveWatch.Hosting) -> Unit)?)
 
 internal val LocalWatchUi = staticCompositionLocalOf<WatchUi?> { null }
 
@@ -288,13 +298,13 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
     DisposableEffect(active, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
-        if (ui.ending !== active) ui.cancelEnd()
+        if (ui.ending?.active !== active) ui.cancelEnd()
         onDispose {}
     }
 
     val link = ui.link
     val join = ui.joining
-    val ending = ui.ending?.takeIf { it === active }
+    val ending = ui.ending?.takeIf { it.active === active }
     when {
         ending != null -> WatchEndConfirmation(ui, ending)
 
@@ -613,13 +623,14 @@ private fun WatchSheetTitle(title: StringResource, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun WatchEndConfirmation(ui: WatchUi, active: ActiveWatch.Hosting) {
+private fun WatchEndConfirmation(ui: WatchUi, request: WatchEndRequest) {
+    val title = if (request.quit == null) Res.string.watch_end else Res.string.watch_end_and_quit
     AlertDialog(
         onDismissRequest = ui::cancelEnd,
-        title = { WatchDialogTitle(Res.string.watch_end) },
+        title = { WatchDialogTitle(title) },
         text = { Text(stringResource(Res.string.watch_everyone_leaves)) },
         confirmButton = {
-            TextButton({ ui.end(active) }, enabled = !ui.working) { Text(stringResource(Res.string.watch_end)) }
+            TextButton({ ui.confirmEnd(request) }, enabled = !ui.working) { Text(stringResource(title)) }
         },
         dismissButton = { TextButton(ui::cancelEnd) { Text(stringResource(Res.string.common_cancel)) } },
     )

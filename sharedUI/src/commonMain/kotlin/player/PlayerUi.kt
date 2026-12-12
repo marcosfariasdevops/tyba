@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 
 class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
@@ -53,10 +54,13 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             }
 
             Opening.Read, Opening.ReadBook -> {
-                if (library.watchTogether.session.value != null) {
-                    controller.open(item, startMillis)
-                } else {
-                    openReader(item, startMillis?.toInt())
+                val session = library.watchTogether.session.value
+                val snapshot = session?.state?.value
+                val current = snapshot?.item
+                when {
+                    session == null -> openReader(item, startMillis?.toInt())
+                    snapshot != null && current?.source == item.source && current.itemId == item.itemId && current.type == item.type -> openSessionReader(item, snapshot)
+                    else -> controller.open(item, startMillis)
                 }
             }
 
@@ -67,7 +71,12 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     }
 
     // why: watch navigation applies an authoritative item here without proposing another command
-    internal fun openReader(item: PlayItem, start: Int? = null, watchStart: ReaderPosition? = null) {
+    internal fun openSessionReader(item: PlayItem, state: SessionState) {
+        val start = if (item.type == ContentType.COMIC) state.reader?.section else state.positionMillis.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        openReader(item, start, state.reader)
+    }
+
+    private fun openReader(item: PlayItem, start: Int?, watchStart: ReaderPosition? = null) {
         expanded = false
         if (item.type == ContentType.COMIC) {
             readingBook = null

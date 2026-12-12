@@ -51,7 +51,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
 
             ContentType.COMIC -> {
                 if (player.expanded || shouldNavigateToWatchItem(item, player.reading)) {
-                    player.openReader(item.toPlayItem(), state.reader?.section)
+                    player.openSessionReader(item.toPlayItem(), state)
                 }
             }
 
@@ -64,7 +64,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
                     missingBook = true
                     session.ready(Readiness.Failed(LoadFailure.NOT_FOUND))
                 } else if (player.expanded || shouldNavigateToWatchItem(item, player.readingBook)) {
-                    player.openReader(item.toPlayItem(), watchStart = session.state.value?.reader)
+                    player.openSessionReader(item.toPlayItem(), state)
                 }
             }
 
