@@ -94,9 +94,8 @@ internal fun watchLoadFailure(error: Throwable): LoadFailure {
 internal fun rememberWatchReader(library: Library, chapter: PlayItem): WatchReader? {
     val session by library.watchTogether.session.collectAsState()
     val control = session ?: return null
-    val matching = remember(control, chapter.source, chapter.itemId) { control.state.map { it.isShowing(chapter) }.distinctUntilChanged() }
-    val showing by matching.collectAsState(control.state.value.isShowing(chapter))
-    if (!showing) return null
+    val state by control.state.collectAsState()
+    if (!state.isShowing(chapter)) return null
     return remember(control, chapter.source, chapter.itemId) { WatchReader(control, chapter) }
 }
 
