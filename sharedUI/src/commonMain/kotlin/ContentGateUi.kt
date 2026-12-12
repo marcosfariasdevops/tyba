@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -29,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -57,12 +57,8 @@ internal fun rememberContentGate(library: Library): ContentGate {
     val sfw = rememberPref(library, SfwModePref).value
     val style = rememberPref(library, SfwStylePref).value
     val installed = rememberInstalled(library)
-    val sources = remember(installed) {
-        installed.orEmpty().flatMap { it.browseSources() }.groupBy({ it.audience }, { it.key })
-    }
-    return remember(max, sfw, style, sources) {
-        ContentGate(max, sfw, style, adultSources = sources[Audience.ADULT].orEmpty().toSet(), mixedSources = sources[Audience.MIXED].orEmpty().toSet())
-    }
+    val sources = remember(installed) { installed.orEmpty().flatMap { it.browseSources() } }
+    return remember(max, sfw, style, sources) { contentGateOf(max, sfw, style, sources) }
 }
 
 /** What the gate does with [item]: show, blur or hide it. */

@@ -139,6 +139,15 @@ public data class ContentGate(
     public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating })
 }
 
+/** The gate for [max], [sfwMode] and [style] over the installed [sources], with the keys of the adult and mixed ones. */
+public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, sources: List<BrowseSource>): ContentGate = ContentGate(
+    max,
+    sfwMode,
+    style,
+    adultSources = sources.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
+    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
+)
+
 /** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */
 public enum class HiddenBy { SFW_MODE, AGE_LIMIT }
 
