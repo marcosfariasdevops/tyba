@@ -370,7 +370,7 @@ private fun BookReaderReady(
     var tocOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<BookNote?>(null) }
     val timeIndex by produceState<BookReadingTimeIndex?>(null, doc) {
-        value = withContext(Dispatchers.Default) { BookReadingTimeIndex(doc) }
+        value = withContext(library.ioDispatcher) { BookReadingTimeIndex(doc) }
     }
     val pace = remember(doc) { BookReadingPace() }
     val readingStart = remember(doc) { TimeSource.Monotonic.markNow() }

@@ -18,6 +18,7 @@ kotlin {
             implementation(libs.quickjs)
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
+            implementation(libs.markdown)
             implementation(libs.serialization.protobuf)
             implementation(libs.bouncycastle)
             implementation(libs.bouncycastle.pkix)

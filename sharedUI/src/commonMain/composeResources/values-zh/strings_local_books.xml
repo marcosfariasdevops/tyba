@@ -9,5 +9,5 @@
     <string name="local_remove_confirm">要从本设备移除“%1$s”的文件吗？它仍会留在你的书库中，阅读进度也会保留。</string>
     <string name="local_refused_drm">此书有 DRM 保护，无法打开</string>
     <string name="local_refused_fixed">此书为固定版式，暂不支持</string>
-    <string name="local_refused_broken">此文件不是可读取的 EPUB</string>
+    <string name="local_refused_broken">此文件不是可读取的书籍</string>
 </resources>
