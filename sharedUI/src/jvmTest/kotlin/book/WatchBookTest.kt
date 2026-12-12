@@ -10,8 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreadScreens
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.RejectReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState

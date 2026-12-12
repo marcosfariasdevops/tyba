@@ -33,8 +33,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +46,7 @@ import kotlin.math.abs
 private const val WATCH_BOOK_DEBOUNCE_MS = 300L
 private const val WATCH_BOOK_SWIPE_FRACTION = 0.15f
 
-internal fun BookDocument.watchPosition(position: BookPosition): ReaderPosition =
-    ReaderPosition(position.chapter, (offsetOf(position) - chapterStart(position.chapter)).toLong())
+internal fun BookDocument.watchPosition(position: BookPosition): ReaderPosition = ReaderPosition(position.chapter, (offsetOf(position) - chapterStart(position.chapter)).toLong())
 
 internal fun BookDocument.bookPosition(position: ReaderPosition): BookPosition? {
     val chapter = chapters.getOrNull(position.section) ?: return null
@@ -57,8 +56,7 @@ internal fun BookDocument.bookPosition(position: ReaderPosition): BookPosition? 
     return positionOf(chapterStart(position.section) + offset)
 }
 
-internal fun watchScreenOf(position: BookPosition, measured: List<MeasuredBlock>, pages: List<BookPageSlice>, screens: List<BookScreen>): Int =
-    screens.screenOfPage(pages.pageOf(measured, position.block, position.char))
+internal fun watchScreenOf(position: BookPosition, measured: List<MeasuredBlock>, pages: List<BookPageSlice>, screens: List<BookScreen>): Int = screens.screenOfPage(pages.pageOf(measured, position.block, position.char))
 
 internal fun watchScreenChange(
     position: BookPosition,
@@ -68,8 +66,7 @@ internal fun watchScreenChange(
     shown: Int,
 ): Int? = watchScreenOf(position, measured, pages, screens).takeUnless { it == shown }
 
-private fun SessionState?.isBook(source: String, itemId: String): Boolean =
-    this?.item?.let { it.type == ContentType.BOOK && it.source == source && it.itemId == itemId } == true
+private fun SessionState?.isBook(source: String, itemId: String): Boolean = this?.item?.let { it.type == ContentType.BOOK && it.source == source && it.itemId == itemId } == true
 
 internal class WatchBook(
     val control: SessionControl,
@@ -177,7 +174,11 @@ internal fun WatchBookPager(
         }
         moves.turn = { direction ->
             val screen = pager.settledPage - lead + direction
-            if (screen in screens.indices) request(screen) else if (screen >= 0 || lead > 0) onLeave(direction > 0)
+            if (screen in screens.indices) {
+                request(screen)
+            } else if (screen >= 0 || lead > 0) {
+                onLeave(direction > 0)
+            }
         }
         moves.first = { request(0) }
         moves.last = { request(screens.lastIndex) }
