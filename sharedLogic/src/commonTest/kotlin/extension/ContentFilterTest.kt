@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,6 +20,20 @@ class ContentFilterTest {
 
     @Test fun anUnratedItemFromAnAdultSourceIsErotica() {
         assertEquals(ContentRating.EROTICA, effectiveRating(null, adultSource = true))
+    }
+
+    @Test fun anUnratedItemFromAMixedSourceIsSuggestive() {
+        assertEquals(ContentRating.SUGGESTIVE, effectiveRating(null, Audience.MIXED))
+        assertEquals(ContentRating.SAFE, effectiveRating(ContentRating.SAFE, Audience.MIXED))
+    }
+
+    @Test fun aMixedSourceFilterKeepsUnratedItemsOnlyFromSuggestiveUp() {
+        val items = Json.parseToJsonElement(
+            """[{"id":"mixed","type":"comic","title":"Mixed","url":"u"}]""",
+        )
+        val safe = ContentFilter(maxRating = ContentRating.SAFE, audience = Audience.MIXED)
+        assertEquals(Json.parseToJsonElement("[]"), items.filteredBy(safe))
+        assertEquals(items, items.filteredBy(safe.copy(maxRating = ContentRating.SUGGESTIVE)))
     }
 
     @Test fun anExplicitRatingWinsWhateverTheSource() {
@@ -82,6 +98,16 @@ class ContentFilterTest {
         val gate = ContentGate(max = ContentRating.SUGGESTIVE, adultSources = setOf("adult"))
         assertEquals(ContentVisibility.HIDE, gate.visibility("adult", null))
         assertEquals(ContentVisibility.SHOW, gate.visibility("other", null))
+    }
+
+    @Test fun aMixedSourceUnratedRowCountsAsSuggestiveAndStaysClearInSfwMode() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE, mixedSources = setOf("mixed"))
+        val unrated = row("mixed", "a", null)
+        assertEquals(ContentVisibility.SHOW, gate.visibility(unrated))
+        assertEquals(ContentVisibility.HIDE, gate.copy(max = ContentRating.SAFE).visibility(unrated))
+        assertEquals(ContentVisibility.SHOW, gate.copy(sfwMode = true).visibility(unrated))
+        val erotica = row("mixed", "b", ContentRating.EROTICA)
+        assertEquals(ContentVisibility.BLUR, gate.copy(max = ContentRating.EROTICA, sfwMode = true).visibility(erotica))
     }
 
     @Test fun anExplicitRatingOnAnAdultSourceOverridesTheDefault() {
