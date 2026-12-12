@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenPlay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -337,7 +338,7 @@ private fun QueueList(modifier: Modifier) {
 }
 
 @Composable
-private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
+private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
 
 @Composable
 private fun About(n: NowPlaying) {

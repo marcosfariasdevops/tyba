@@ -124,12 +124,13 @@ internal fun SearchResults(
             }
 
             else -> {
-                val groups = groupBySource(list, keys)
+                val shown = list.withoutHiddenSourced()
+                val groups = groupBySource(shown, keys)
                 MediaGrid(layout, session.grid) {
                     item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
                         Column(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
                             Text(
-                                pluralStringResource(Res.plurals.browse_results_head, list.size, list.size, st.searched, where),
+                                pluralStringResource(Res.plurals.browse_results_head, shown.size, shown.size, st.searched, where),
                                 Modifier.padding(start = layout.inset, end = Spacing.sm),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

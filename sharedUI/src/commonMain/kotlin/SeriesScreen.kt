@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
@@ -514,6 +515,8 @@ internal class SeriesBody(
     val shelfState: ShelfState? = null,
     /** The page can act on picked chapters (a media link's series tab cannot). */
     val selectable: Boolean = false,
+    /** What [LocalContentGate] hides is dropped from the entries before they reach the lazy grid. */
+    val gate: ContentGate = ContentGate(),
 ) {
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic)
@@ -573,7 +576,7 @@ internal fun rememberSeriesBody(
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current)
 }
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
@@ -624,7 +627,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
         }
 
         else -> {
-            items(checkNotNull(page).items, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
                     play, { open(play) }, layout,

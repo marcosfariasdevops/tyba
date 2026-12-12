@@ -184,9 +184,12 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
-                else -> MediaGrid(layout, rememberLazyGridState()) {
-                    sourcedItems(st.items, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
-                    pagedTail(feed, more, end, st.items.size, layout, portrait = section?.type?.portraitArt == true)
+                else -> {
+                    val shown = st.items.withoutHiddenSourced()
+                    MediaGrid(layout, rememberLazyGridState()) {
+                        sourcedItems(shown, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
+                        pagedTail(feed, more, end, shown.size, layout, portrait = section?.type?.portraitArt == true)
+                    }
                 }
             }
         }
@@ -239,9 +242,12 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
 
                 list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
 
-                else -> MediaGrid(layout, rememberLazyGridState()) {
-                    sourcedItems(list, layout, env, showSource = false)
-                    pagedTail(search, more, end, list.size, layout)
+                else -> {
+                    val shown = list.withoutHiddenSourced()
+                    MediaGrid(layout, rememberLazyGridState()) {
+                        sourcedItems(shown, layout, env, showSource = false)
+                        pagedTail(search, more, end, shown.size, layout)
+                    }
                 }
             }
         }

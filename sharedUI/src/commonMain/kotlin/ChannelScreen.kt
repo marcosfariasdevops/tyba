@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
@@ -355,6 +356,8 @@ internal class ChannelBody(
     internal val local: List<ChannelItem>?,
     val end: ListEnd,
     val more: Boolean,
+    /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
+    val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
 ) {
     val uploads: ChannelUploads get() = info.uploads
@@ -384,7 +387,7 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
             library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
         }
     }.collectAsState(null)
-    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more) { t ->
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
         savedTab = t.name
         holder.select(t)
     }
@@ -454,7 +457,11 @@ internal fun LazyGridScope.channelBody(
             }
         }
     } else if (state != null) {
-        val page = state.page ?: TabPage()
+        val raw = state.page ?: TabPage()
+        val page = raw.copy(
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) },
+        )
         when (state.view(tab)) {
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
                 items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {

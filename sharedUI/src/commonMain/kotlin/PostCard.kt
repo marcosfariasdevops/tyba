@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
@@ -96,13 +97,15 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                 if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.channel_post_show_more)) }
             }
             val image = stringResource(Res.string.channel_post_image)
+            // why: a post carries no rating of its own, so its images follow the attached video's rating, or the source's default
+            val blurred = LocalContentGate.current.visibility(source, post.video?.contentRating) == ContentVisibility.BLUR
             when (post.images.size) {
                 0 -> {}
 
-                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
 
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection(), contentScale = ContentScale.Fit) }
+                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
                 }
             }
             post.video?.let { v ->
