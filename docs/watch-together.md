@@ -2,6 +2,13 @@
 
 A watch session connects people following the same media. The creating device listens for guests and routes session control frames. Each participant loads the media on their own device.
 
+## Using a session
+
+1. Open a video, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
+2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
+3. Compare the six-digit code on both devices. The guest confirms that the codes match and the host accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
+4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness. When playback is held, the chip names a participant who is loading or buffering. The host can remove guests, reserve playback control, make more invites or end the session. Guests can leave from the same sheet. When the session ends, the current screen stays open.
+
 ## Invites and reach
 
 - The host listens on its own TCP port, 47111 by default, or a free port if it is busy. A `tyba://watch` invite carries the host's name, the SHA-256 fingerprint of its session public key, a random 128-bit token, an expiry and the host's LAN and VPN addresses with that port.

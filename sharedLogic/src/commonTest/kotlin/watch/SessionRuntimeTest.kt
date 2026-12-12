@@ -40,7 +40,8 @@ class SessionRuntimeTest {
         first.command(Command.Play)
         assertFalse(assertNotNull(first.state.value).playing)
         runCurrent()
-        val playing = joined.copy(playing = true, revision = joined.revision + 1)
+        // why: everyone is still loading the item, so the play is held
+        val playing = joined.copy(playing = true, stalled = true, revision = joined.revision + 1)
         assertEquals(playing, host.state.value)
         assertEquals(playing, first.state.value)
         assertEquals(playing, second.state.value)

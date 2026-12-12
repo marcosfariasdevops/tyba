@@ -41,13 +41,13 @@ public class SessionHost(
     /** Updates the host's own readiness for the open item. */
     public suspend fun ready(r: Readiness): Unit = mutex.withLock {
         runtime.ensureActive()
-        publish(state.value.report(link.selfId, r))
+        publish(state.value.report(link.selfId, r, clock()))
     }
 
     private suspend fun receive(event: HostEvent, receivedAt: Long) {
         when (event) {
             is HostEvent.Joined -> publish(state.value.joined(event.peer, receivedAt))
-            is HostEvent.Left -> publish(state.value.left(event.id))
+            is HostEvent.Left -> publish(state.value.left(event.id, receivedAt))
             is HostEvent.Frame -> receiveFrame(event, receivedAt)
         }
     }
@@ -61,7 +61,7 @@ public class SessionHost(
                 }
             }
 
-            is SessionMessage.Ready -> publish(state.value.report(event.from, message.readiness))
+            is SessionMessage.Ready -> publish(state.value.report(event.from, message.readiness, receivedAt))
 
             is SessionMessage.ClockPing -> link.send(event.from, SessionMessage.ClockPong(message.t0, receivedAt, clock()).toFrame())
 

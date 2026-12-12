@@ -66,6 +66,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -120,6 +121,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -185,7 +187,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null, watchLink: MutableStateFlow<String?>? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -198,6 +200,8 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             val reduce = reduceMotion()
             val scope = rememberCoroutineScope()
             val notices = remember { Notices(SnackbarHostState(), scope) }
+            val watchUi = remember(library, scope, notices) { WatchUi(library, scope, notices) }
+            WatchNotices(watchUi)
             // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (docs/reader.md)
             LaunchedEffect(player.blocked) {
                 val item = player.blocked ?: return@LaunchedEffect
@@ -271,6 +275,14 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                 }
                 return@TybaTheme
             }
+            LaunchedEffect(watchLink) {
+                watchLink?.filterNotNull()?.collect { request ->
+                    watchUi.enteringLink = false
+                    watchUi.link = request
+                    watchLink.compareAndSet(request, null)
+                }
+            }
+            val watchSession by watchUi.watch.session.collectAsState()
             val nowPlaying by player.controller.nowPlaying.collectAsState()
             val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
             val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
@@ -434,7 +446,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     }
                 }
                 val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {
@@ -492,9 +504,16 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     if (player.expanded && nowPlaying != null) {
                         BackHandler(enabled = true) { player.expanded = false }
                         ExpandedPlayer(player, desktop?.window != null)
-                        // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
-                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                     }
+                    // why: media screens cover the app, including the snackbar host beneath them
+                    if (overlays.anyOpen) {
+                        val lift = if (player.expanded) 0.dp else 72.dp
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
+                            NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = lift))
+                        }
+                    }
+                    WatchNavigation(player, watchSession, notices)
+                    WatchTogetherUi(watchUi, watchSession)
                 }
             }
         }

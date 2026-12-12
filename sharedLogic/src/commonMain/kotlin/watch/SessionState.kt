@@ -12,6 +12,8 @@ public data class SessionState(
     val hostOnly: Boolean = false,
     val item: WireItem? = null,
     val playing: Boolean = false,
+    /** Playing, but held at [positionMillis] until every participant in [waitingFor] is ready (docs/watch-together.md). */
+    val stalled: Boolean = false,
     val positionMillis: Long = 0,
     val atMillis: Long = 0,
     val speed: Double = 1.0,
@@ -57,7 +59,7 @@ public enum class LoadFailure { EXTENSION_MISSING, NOT_FOUND, REGION_BLOCKED, OT
 
 /** Projects the playback anchor to [now] on the session clock, in milliseconds. */
 public fun SessionState.positionAt(now: Long): Long {
-    if (!playing) return positionMillis
+    if (!playing || stalled) return positionMillis
     // why: subtract in Double so clocks on opposite ends of the Long range still project monotonically
     return (positionMillis + (now.toDouble() - atMillis) * speed).toLong().coerceAtLeast(0)
 }
@@ -70,20 +72,33 @@ public val SessionState.waitingFor: List<Participant>
 public fun SessionState.joined(peer: WatchPeer, now: Long): SessionState {
     val readiness = if (item == null) Readiness.Ready else Readiness.Loading
     val participant = Participant(peer.id, peer.name, readiness)
-    return copy(revision = revision + 1, participants = participants.filterNot { it.id == peer.id } + participant)
+    return copy(revision = revision + 1, participants = participants.filterNot { it.id == peer.id } + participant).held(now)
 }
 
 /** Removes a departed guest. Only the transport can end the session by removing the host. */
-public fun SessionState.left(id: String): SessionState {
+public fun SessionState.left(id: String, now: Long): SessionState {
     if (id == hostId || participants.none { it.id == id }) return this
-    return copy(revision = revision + 1, participants = participants.filterNot { it.id == id })
+    return copy(revision = revision + 1, participants = participants.filterNot { it.id == id }).held(now)
 }
 
 /** Records [sender]'s readiness if they are still in the session. */
-public fun SessionState.report(sender: String, readiness: Readiness): SessionState {
+public fun SessionState.report(sender: String, readiness: Readiness, now: Long): SessionState {
     if (participants.none { it.id == sender && it.readiness != readiness }) return this
     return copy(
         revision = revision + 1,
         participants = participants.map { if (it.id == sender) it.copy(readiness = readiness) else it },
-    )
+    ).held(now)
+}
+
+/**
+ * Holds or releases playback after a change at [now]: while playing, anyone loading or buffering freezes the position for all, and
+ * once nobody is, playback goes on from where it froze.
+ */
+internal fun SessionState.held(now: Long): SessionState {
+    val hold = playing && waitingFor.isNotEmpty()
+    return when {
+        hold == stalled -> this
+        hold -> copy(positionMillis = positionAt(now), atMillis = now, stalled = true)
+        else -> copy(atMillis = now, stalled = false)
+    }
 }

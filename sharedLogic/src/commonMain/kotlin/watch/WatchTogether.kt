@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,9 +33,13 @@ public class WatchTogether internal constructor(
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private val current = MutableStateFlow<ActiveWatch?>(null)
+    private val control = MutableStateFlow<SessionControl?>(null)
 
     /** The open host or joining/admitted guest, if any. */
     public val active: StateFlow<ActiveWatch?> = current.asStateFlow()
+
+    /** The session this device takes part in: set once hosting, or once a guest is admitted; null otherwise. */
+    public val session: StateFlow<SessionControl?> = control.asStateFlow()
 
     /** Ends any previous session and opens a new host. */
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {
@@ -42,7 +47,9 @@ public class WatchTogether internal constructor(
             endActive()
             val host = WatchHost(name, clock = clock, ioDispatcher = ioDispatcher)
             host.open()
-            own(ActiveWatch.Hosting(host), host.closed)
+            val session = ActiveWatch.Hosting(host)
+            own(session, host.closed)
+            control.value = HostControl(SessionHost(host, name, clock, scope), host.selfId, clock)
             host
         }
     }
@@ -53,7 +60,13 @@ public class WatchTogether internal constructor(
             endActive()
             val guest = WatchGuest(ioDispatcher = ioDispatcher)
             guest.join(invite, name)
-            own(ActiveWatch.Guesting(guest), guest.closed)
+            val session = ActiveWatch.Guesting(guest)
+            own(session, guest.closed)
+            scope.launch {
+                val joined = guest.state.first { it is JoinState.Joined || it is JoinState.Ended } as? JoinState.Joined ?: return@launch
+                // why: the guest may have left, or another session started, while the join finished
+                if (current.value === session) control.value = GuestControl(SessionGuest(joined.link, clock, scope), joined.link.selfId)
+            }
             guest
         }
     }
@@ -70,13 +83,14 @@ public class WatchTogether internal constructor(
             null -> return
         }
         current.value = null
+        control.value = null
     }
 
     private fun own(session: ActiveWatch, closed: CompletableDeferred<Unit>) {
         current.value = session
         scope.launch {
             closed.await()
-            current.compareAndSet(session, null)
+            if (current.compareAndSet(session, null)) control.value = null
         }
     }
 }
