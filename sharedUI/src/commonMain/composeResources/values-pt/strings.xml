@@ -104,7 +104,7 @@
     <string name="watch_join_request">Solicitação de entrada</string>
     <string name="watch_accept">Aceitar</string>
     <string name="watch_decline">Recusar</string>
-    <string name="watch_host_count">%1$d na sessão</string>
+    <string name="watch_join_ends_current">Entrar encerra a sessão em que você está agora.</string>
     <string name="watch_guest_count">Assistindo com %1$d</string>
     <string name="watch_waiting_for_participant">Aguardando %1$s…</string>
     <string name="watch_invite">Convidar alguém</string>

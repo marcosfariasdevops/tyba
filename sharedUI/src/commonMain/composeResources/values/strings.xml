@@ -115,7 +115,7 @@
     <string name="watch_join_request">Request to join</string>
     <string name="watch_accept">Accept</string>
     <string name="watch_decline">Decline</string>
-    <string name="watch_host_count">%1$d watching</string>
+    <string name="watch_join_ends_current">Joining ends the watch session you are in now.</string>
     <string name="watch_guest_count">Watching with %1$d</string>
     <string name="watch_waiting_for_participant">Waiting for %1$s…</string>
     <string name="watch_invite">Invite someone</string>

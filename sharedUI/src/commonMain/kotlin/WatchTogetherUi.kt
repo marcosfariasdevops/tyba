@@ -26,12 +26,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -84,7 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_extension_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_guest_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_ended
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invalid_link
@@ -93,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_qr
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_join
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_join_ends_current
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_join_request
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_join_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_leave
@@ -136,7 +138,11 @@ internal fun parseWatchInvite(link: String): WatchInvite? = WatchInvite.parse(li
 
 internal data class WatchMessage(val resource: StringResource, val arguments: List<String> = emptyList()) {
     @Composable
-    fun text(): String = stringResource(resource, *arguments.toTypedArray())
+    fun text(): String = when (arguments.size) {
+        0 -> stringResource(resource)
+        1 -> stringResource(resource, arguments[0])
+        else -> stringResource(resource, arguments[0], arguments[1])
+    }
 }
 
 internal fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (state) {
@@ -262,9 +268,10 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
     val active by ui.watch.active.collectAsState()
     val host = (active as? ActiveWatch.Hosting)?.host
     val requests = host?.requests?.collectAsState()?.value.orEmpty()
-    LaunchedEffect(host, session) {
+    DisposableEffect(host, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
+        onDispose {}
     }
 
     val link = ui.link
@@ -343,6 +350,7 @@ private fun WatchLinkEntry(ui: WatchUi) {
 @Composable
 private fun WatchLinkConfirmation(ui: WatchUi, link: String) {
     val invite = remember(link) { parseWatchInvite(link) }
+    val inSession = ui.watch.active.collectAsState().value != null
     val close = { ui.link = null }
     AlertDialog(
         onDismissRequest = { if (!ui.working) close() },
@@ -353,6 +361,7 @@ private fun WatchLinkConfirmation(ui: WatchUi, link: String) {
                 Text(stringResource(Res.string.watch_ask, invite.hostName), Modifier.semantics { heading() })
             }
         },
+        text = if (invite != null && inSession) ({ Text(stringResource(Res.string.watch_join_ends_current)) }) else null,
         confirmButton = {
             if (invite == null) {
                 TextButton(close) { Text(stringResource(Res.string.common_close)) }
@@ -369,8 +378,12 @@ private fun WatchJoinDialog(join: WatchJoin, onDismiss: () -> Unit) {
     val state by join.guest.state.collectAsState()
     var hostName by remember { mutableStateOf(join.invite.hostName) }
     val message = watchJoinMessage(state, hostName)
+    val dismiss by rememberUpdatedState(onDismiss)
     if (message == null) {
-        LaunchedEffect(join) { onDismiss() }
+        DisposableEffect(join) {
+            dismiss()
+            onDispose {}
+        }
         return
     }
     val ui = LocalWatchUi.current ?: return
@@ -454,8 +467,8 @@ internal fun WatchSessionChip(modifier: Modifier = Modifier) {
     val label = if (waiting != null) {
         stringResource(Res.string.watch_waiting_for_participant, waiting.name)
     } else {
-        val count = if (snapshot.hostId == current.selfId) snapshot.participants.size else snapshot.participants.count { it.id != current.selfId }
-        stringResource(if (snapshot.hostId == current.selfId) Res.string.watch_host_count else Res.string.watch_guest_count, count)
+        // why: host and guests count the same way, everyone but themselves
+        stringResource(Res.string.watch_guest_count, snapshot.participants.count { it.id != current.selfId })
     }
     AssistChip(
         onClick = { ui.participants = current },
