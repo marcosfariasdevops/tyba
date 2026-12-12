@@ -1,0 +1,73 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class SessionMessageTest {
+    @Test
+    fun roundTripsSessionFramesAndUsesSessionDiscriminators() {
+        val position = ReaderPosition(1, 2)
+        val readiness = listOf(Readiness.Loading, Readiness.Ready, Readiness.Buffering, Readiness.Failed(LoadFailure.EXTENSION_MISSING))
+        val commands = listOf(
+            Command.Play,
+            Command.Pause,
+            Command.Seek(850),
+            Command.Speed(1.5),
+            Command.Page(position),
+            Command.Open(watchItem, 600, position),
+            Command.SetHostOnly(true),
+        )
+        val state = SessionState(
+            revision = 2,
+            hostId = "host",
+            hostOnly = true,
+            item = watchItem,
+            playing = true,
+            positionMillis = 300,
+            atMillis = 5_000,
+            speed = 1.5,
+            reader = position,
+            participants = listOf(Participant("host", "Host", Readiness.Ready)),
+        )
+        val messages = listOf(
+            "s-state" to SessionMessage.State(state),
+            "s-reject" to SessionMessage.Reject(RejectReason.HOST_ONLY, 2),
+            "s-clock-ping" to SessionMessage.ClockPing(10),
+            "s-clock-pong" to SessionMessage.ClockPong(10, 20, 21),
+        ) + commands.map { "s-command" to SessionMessage.Propose(it) } +
+            readiness.map { "s-ready" to SessionMessage.Ready(it) }
+        messages.forEach { (type, message) ->
+            val frame = parse(message.toFrame().toString())
+            assertEquals(JsonPrimitive(type), frame["type"])
+            assertEquals(message, sessionMessageOf(frame))
+        }
+    }
+
+    @Test
+    fun ignoresUnknownTypesAndMalformedFrames() {
+        listOf(
+            "{}",
+            """{"type":"s-unknown"}""",
+            """{"type":"pull"}""",
+            """{"type":[]}""",
+            """{"type":"s-state","state":{"revision":1}}""",
+            """{"type":"s-command","command":{"type":"s-seek","positionMillis":[]}}""",
+            """{"type":"s-ready","readiness":{"type":"s-future"}}""",
+        ).forEach { assertNull(sessionMessageOf(parse(it)), it) }
+    }
+
+    @Test
+    fun stateIgnoresExtraFieldsAndDefaultsOmittedFields() {
+        val message = SessionMessage.State(SessionState(revision = 2, hostId = "host"))
+        val frame = parse("""{"type":"s-state","extra":null,"state":{"revision":2,"hostId":"host","extra":[]}}""")
+        assertEquals(message, sessionMessageOf(frame))
+        assertEquals(JsonPrimitive(false), message.toFrame().getValue("state").jsonObject["playing"])
+    }
+
+    private fun parse(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+}
