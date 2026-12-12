@@ -57,6 +57,10 @@ public sealed interface InstallResult {
 
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 
+// why: an extension installed under API 1.x keeps a manifest without `audience` until it is updated; callers that only ask what it offers treat it as offering nothing
+/** The stored manifest, or null when it no longer decodes. */
+public fun InstalledExtension.manifestOrNull(): Manifest? = runCatching { parsedManifest() }.getOrNull()
+
 /** An installed extension that this app no longer loads (its manifest fails [requireLoadable] or its signature check); [reason] says why. */
 public class ExtensionUnloadable(public val extensionId: String, public val reason: String, cause: Throwable? = null) : ExtensionRejected("$extensionId cannot load: $reason", cause)
 

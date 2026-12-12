@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -76,7 +76,7 @@ internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<Strin
  * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
  */
 internal suspend fun Library.mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
-    val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.parsedManifest()?.idSpace ?: it }
+    val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.manifestOrNull()?.idSpace ?: it }
     val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
     val merged = dedupe(interleave(lists.map { it.second }), id)
     if (shown.isEmpty()) return merged
