@@ -180,7 +180,7 @@ private fun JsonObject.isItem(): Boolean = "id" in this && "type" in this && "ti
 
 private fun JsonObject.stringRating(): String? = (this["contentRating"] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** Gives unrated items in result lists the series rating before filtering and decoding. */
+/** Gives unrated items in result lists [rating] before filtering and decoding; meant for a `section` result, whose items are all entries of one series. */
 internal fun JsonElement.withRatingDefault(rating: ContentRating): JsonElement = when (this) {
     is JsonArray -> JsonArray(map { element ->
         val nested = element.withRatingDefault(rating)
