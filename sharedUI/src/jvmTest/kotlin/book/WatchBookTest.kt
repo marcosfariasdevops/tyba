@@ -48,6 +48,12 @@ class WatchBookTest {
         assertNull(document.bookPosition(ReaderPosition(3, 0)))
     }
 
+    @Test fun leavingAChapterLandsOnTheNearEdgeOfItsNeighbour() {
+        assertEquals(BookPosition(1, 0), document.chapters[1].edgePosition(1, forward = true))
+        assertEquals(BookPosition(1, 1, 10), document.chapters[1].edgePosition(1, forward = false))
+        assertEquals(BookPosition(2, 0, 0), document.chapters[2].edgePosition(2, forward = false))
+    }
+
     @Test fun differentlyPaginatedReadersFindThePageContainingTheSameOffset() {
         val measured = listOf(MeasuredBlock(listOf(10f, 20f, 30f, 40f), listOf(0, 3, 6, 9)))
         val target = BookPosition(0, 0, 7)
