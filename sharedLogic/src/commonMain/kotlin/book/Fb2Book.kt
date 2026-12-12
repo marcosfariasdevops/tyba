@@ -220,9 +220,11 @@ private fun read(bytes: ByteArray): Fb2Book {
     }
     val specs = specs(bodies)
     val chapterOf = HashMap<String, String>()
-    for (s in specs) for (el in s.source + s.lead) {
-        if (el.hasAttr("id")) chapterOf.putIfAbsent(el.attr("id"), s.href)
-        el.select("[id]").forEach { chapterOf.putIfAbsent(it.attr("id"), s.href) }
+    for (s in specs) {
+        for (el in s.source + s.lead) {
+            if (el.hasAttr("id")) chapterOf.putIfAbsent(el.attr("id"), s.href)
+            el.select("[id]").forEach { chapterOf.putIfAbsent(it.attr("id"), s.href) }
+        }
     }
     val resolve = { raw: String ->
         val t = raw.trim()
