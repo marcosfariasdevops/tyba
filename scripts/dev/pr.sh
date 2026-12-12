@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pushes the current branch and opens its pull request, so an agent runs one command (#695). A branch that has an open pull request
 # is only pushed. Otherwise it opens a draft into dev, titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
-# names one, with the body from --body-file and "Closes #n" first when the body names no closing issue. The body ends with the line
+# names one, with the body from --body-file and "Closes #n" first when the body does not already close or fix #n. The body ends with the line
 # that says which tool generated it (AGENTS.md); the script does not add it. Prints the pull request's url.
 # Usage: sh scripts/dev/pr.sh [--title <title>] [--body-file <file>]   (--body-file is needed for a new pull request)
 set -eu
