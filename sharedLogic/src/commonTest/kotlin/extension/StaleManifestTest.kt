@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasTimedComments
 import kotlinx.coroutines.runBlocking
@@ -24,6 +25,7 @@ class StaleManifestTest {
 
     @Test fun aStaleExtensionOffersNoChatOrTimedComments() = runBlocking {
         val lib = testLibrary()
+        lib.db.extensions().insertRepos(listOf(Repo(stale.repoUrl, "key")))
         lib.db.extensions().upsertInstalled(stale)
         assertFalse(lib.hasChat("old.ext"))
         assertFalse(lib.hasTimedComments("old.ext", null))
