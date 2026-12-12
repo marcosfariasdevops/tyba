@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -240,7 +241,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         when {
             rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
 
-            rows.isEmpty() -> EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty))
+            rows.isEmpty() -> GateOrEmpty(library, StoredList.Downloads) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
             else -> {
                 val filters = downloadFilters(rows)

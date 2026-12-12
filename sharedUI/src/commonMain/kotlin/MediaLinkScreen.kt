@@ -266,7 +266,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
 
                                 channel != null -> channelBody(channel, layout, mainWidth, library, { player.open(it) }, shell.nav::openPlaylist)
 
-                                series != null -> seriesBody(series, layout) { player.open(it) }
+                                series != null -> seriesBody(series, layout, library) { player.open(it) }
                             }
                         }
                     }

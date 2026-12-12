@@ -83,6 +83,7 @@ internal fun SearchResults(
         BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
     }
     val list = st.results?.let { if (hide.value) withoutSubscribed(it, env.subs) else it }
+    val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
     val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hide.value) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
@@ -112,6 +113,8 @@ internal fun SearchResults(
             )
 
             list == null -> {}
+
+            gateHid != null && channels.isEmpty() -> GateOrEmpty(library, gateHid) {}
 
             channelsOnly -> MediaGrid(layout) {
                 item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {

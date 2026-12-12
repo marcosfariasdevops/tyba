@@ -392,7 +392,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     )
                                 }
                             } else {
-                                seriesBody(body, layout, volumeActions) { player.open(it) }
+                                seriesBody(body, layout, library, volumeActions) { player.open(it) }
                             }
                         }
                     }
@@ -580,7 +580,7 @@ internal fun rememberSeriesBody(
 }
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library: Library, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
@@ -617,8 +617,14 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
             Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
         }
     }
+    // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
+    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating }) }
     when {
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
+
+        hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            GateOrEmpty(library, hiddenBy) {}
+        }
 
         section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {

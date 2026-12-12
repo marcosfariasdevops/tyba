@@ -42,4 +42,8 @@
     <string name="sfw_turn_on">Turn on SFW mode</string>
     <string name="sfw_turn_off">Turn off SFW mode</string>
     <string name="sfw_blurred">Adult content, blurred</string>
+    <string name="gate_empty_sfw">Everything here is hidden while SFW mode is on.</string>
+    <string name="gate_empty_sfw_off">Turn off SFW mode</string>
+    <string name="gate_empty_age">Everything here is above your age limit.</string>
+    <string name="gate_empty_age_open">Age rating settings</string>
 </resources>

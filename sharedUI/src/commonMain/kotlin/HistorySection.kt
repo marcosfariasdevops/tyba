@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
@@ -161,7 +162,9 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
         when {
             current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches))
+            current.isEmpty() && query.isBlank() -> GateOrEmpty(library, StoredList.History) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
+
+            current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(Res.string.history_no_matches))
 
             else -> {
                 val days = remember(current) {

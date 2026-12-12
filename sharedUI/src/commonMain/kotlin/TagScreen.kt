@@ -127,7 +127,9 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
 
                         list.isEmpty() -> if (loader.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                                }
                             }
                         }
 

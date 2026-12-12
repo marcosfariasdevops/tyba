@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
@@ -29,7 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_on
 import org.jetbrains.compose.resources.stringResource
@@ -84,6 +93,34 @@ internal fun String.masked(): String = map { if (it.isWhitespace()) it else '•
 @Composable
 @ReadOnlyComposable
 internal fun sfwScrim() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
+
+/** The empty state of a list the gate emptied (docs/ui.md): says which setting hides everything and offers the way out. */
+@Composable
+internal fun GateEmptyState(library: Library, hiddenBy: HiddenBy, onOpenRating: () -> Unit, modifier: Modifier = Modifier) {
+    val sfw = rememberPref(library, SfwModePref)
+    val bySfw = hiddenBy == HiddenBy.SFW_MODE
+    EmptyState(
+        Icons.Default.VisibilityOff,
+        stringResource(if (bySfw) Res.string.gate_empty_sfw else Res.string.gate_empty_age),
+        modifier.testTag("gate-empty"),
+        actionLabel = stringResource(if (bySfw) Res.string.gate_empty_sfw_off else Res.string.gate_empty_age_open),
+        onAction = if (bySfw) ({ sfw.set(false) }) else onOpenRating,
+    )
+}
+
+/** [hiddenBy] says the gate emptied the list: then [GateEmptyState], else the plain [empty] message. */
+@Composable
+internal fun GateOrEmpty(library: Library, hiddenBy: HiddenBy?, empty: @Composable () -> Unit) {
+    val nav = LocalShell.current.nav
+    if (hiddenBy == null) empty() else GateEmptyState(library, hiddenBy, { nav.openSettings(SettingsSection.RATING) })
+}
+
+/** [GateOrEmpty] for the stored rows of [list]: the gate's verdict on them, live. */
+@Composable
+internal fun GateOrEmpty(library: Library, list: StoredList, empty: @Composable () -> Unit) {
+    val hidden by remember(library, list) { library.hiddenBy(list) }.collectAsState(null)
+    GateOrEmpty(library, hidden, empty)
+}
 
 /** The quick SFW switch of the top bars (docs/ui.md): shown only while the age limit is above Suggestive. */
 @OptIn(ExperimentalMaterial3Api::class)

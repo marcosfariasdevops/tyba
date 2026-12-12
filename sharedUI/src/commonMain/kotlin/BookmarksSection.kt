@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
@@ -95,7 +96,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
 
-                groups.isEmpty() -> EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty))
+                groups.isEmpty() -> GateOrEmpty(library, StoredList.Bookmarks) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
 
                 byChannel -> {
                     val d = rememberDensity(library, LayoutScreen.PLAYLISTS)

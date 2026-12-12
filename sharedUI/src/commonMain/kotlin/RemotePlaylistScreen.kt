@@ -161,7 +161,9 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                             list == null -> loadingSkeletons(layout)
 
                             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                                }
                             }
 
                             else -> items(list, key = { it.id }, contentType = { "item" }) {

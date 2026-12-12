@@ -42,4 +42,8 @@
     <string name="sfw_turn_on">开启 SFW 模式</string>
     <string name="sfw_turn_off">关闭 SFW 模式</string>
     <string name="sfw_blurred">已模糊的成人内容</string>
+    <string name="gate_empty_sfw">开启 SFW 模式时，这里的内容全部被隐藏。</string>
+    <string name="gate_empty_sfw_off">关闭 SFW 模式</string>
+    <string name="gate_empty_age">这里的内容全部超出了你的年龄限制。</string>
+    <string name="gate_empty_age_open">年龄分级设置</string>
 </resources>

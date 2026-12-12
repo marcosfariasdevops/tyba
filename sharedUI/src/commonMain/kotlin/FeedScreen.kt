@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
@@ -320,6 +321,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
             RefreshBox(refreshing, ::refresh) {
                 val current = items
                 val layout = gridLayout(density, width)
+                val feedList = StoredList.Feed(filter.selection, pager.limit, searched)
                 when (feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
                     FeedView.LOADING ->
                         MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
@@ -327,17 +329,20 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                    FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty()) {
-                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
-                    } else {
-                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { scopeState.set(FeedFilter()) })
+                    FeedView.FILTERED_EMPTY -> GateOrEmpty(library, feedList) {
+                        if (searched.isNotEmpty()) {
+                            EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
+                        } else {
+                            EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { scopeState.set(FeedFilter()) })
+                        }
                     }
 
                     FeedView.ALL_WATCHED ->
                         EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
 
-                    FeedView.NO_ITEMS ->
+                    FeedView.NO_ITEMS -> GateOrEmpty(library, feedList) {
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                    }
 
                     FeedView.ITEMS -> if (current != null) {
                         val zone = remember { ZoneId.systemDefault() }

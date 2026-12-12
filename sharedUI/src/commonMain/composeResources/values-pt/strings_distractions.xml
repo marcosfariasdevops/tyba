@@ -42,4 +42,8 @@
     <string name="sfw_turn_on">Ativar o modo SFW</string>
     <string name="sfw_turn_off">Desativar o modo SFW</string>
     <string name="sfw_blurred">Conteúdo adulto desfocado</string>
+    <string name="gate_empty_sfw">Tudo aqui está oculto enquanto o modo SFW está ativado.</string>
+    <string name="gate_empty_sfw_off">Desativar o modo SFW</string>
+    <string name="gate_empty_age">Tudo aqui está acima do seu limite de idade.</string>
+    <string name="gate_empty_age_open">Configurações de classificação etária</string>
 </resources>
