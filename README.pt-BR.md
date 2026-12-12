@@ -3,7 +3,8 @@
   <h1>tyba</h1>
   <p>
     Um app de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros.<br />
-    Sem fontes embutidas, sem algoritmo de recomendação, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, Linux, Windows e macOS.
+    As fontes vêm de extensões assinadas, a começar por um repositório oficial de acervos em domínio público e dos seus próprios servidores de mídia.<br />
+    Sem algoritmo de recomendação, sem conta, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, Linux, Windows e macOS.
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
@@ -101,9 +102,15 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 ## Extensões
 
-O `tyba` não traz código de scraping nem fontes embutidas; todas as fontes vêm de extensões assinadas.
+Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz código de scraping. O [repositório oficial](https://github.com/marcosfariasdevops/tyba-official-extensions) já vem adicionado em **Configurações › Fontes › Repositórios**, então as extensões dele estão a um toque (nada é instalado até você escolher):
 
-O repositório oficial (seus próprios servidores e mídia em domínio público) já vem adicionado em **Configurações › Fontes › Repositórios**, onde você também pode adicionar outros repositórios. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
+| Tipo | Extensões |
+|---|---|
+| Seus próprios servidores | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), catálogos OPDS (Calibre-Web, Komga, Kavita), Owncast, uma instância PeerTube |
+| Mídia em domínio público ou com licença aberta | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
+| Feeds que você adiciona | Feeds de podcast pelo endereço, com capítulos e transcrições |
+
+O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou login. Em **Configurações › Fontes › Repositórios** você também pode adicionar outros repositórios; a impressão digital da chave aparece e é confirmada uma única vez. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
 
 > [!IMPORTANT]
 > Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0004](docs/adr/0004-extension-trust.md)).
