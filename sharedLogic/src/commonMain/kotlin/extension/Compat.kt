@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.ktor.http.Url
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
@@ -35,7 +36,7 @@ private fun requireApi(id: String, minApi: String, api: String) {
     val need = semver(minApi)
     val have = semver(api)
     if (need.first < have.first) throw ExtensionRejected("$id targets API $minApi; update the extension (this app speaks $api)")
-    if (need.first > have.first) throw ExtensionRejected("$id targets API $minApi; this app speaks $api")
+    if (need.first > have.first) throw ExtensionRejected("$id targets API $minApi; update the app (this app speaks $api)")
     if (need > have) throw ExtensionRejected("$id needs API $minApi; update the app (have $api)")
 }
 
@@ -45,7 +46,7 @@ internal fun requireApiOf(manifestJson: String, api: String = API_VERSION) {
     val minApi = (obj["minApi"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val id = (obj["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "extension"
     if (minApi != null) requireApi(id, minApi, api)
-    if ("audience" !in obj) throw ExtensionRejected("$id declares no audience; update the extension")
+    if (obj["audience"] == null || obj["audience"] is JsonNull) throw ExtensionRejected("$id declares no audience; update the extension")
 }
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
