@@ -70,6 +70,42 @@ class BookPrefsTest {
         assertEquals(18, l.workReaderSetting(BookTextSizePref, "s", "w").first())
     }
 
+    @Test fun aWorkCanDisableTheDefaultCustomFontAndResetToIt() = runBlocking {
+        val library = testLibrary()
+        val defaultFont = customFontRef("a".repeat(64))
+        val otherFont = customFontRef("b".repeat(64))
+        val workFont = workReaderPref(BookCustomFontPref, "s", "w")
+        library.set(BookCustomFontPref, defaultFont)
+        library.set(workReaderPref(BookCustomFontPref, "s", "other"), otherFont)
+
+        library.set(workFont, "")
+        assertTrue(library.workReaderOverridden("s", "w").first())
+        assertEquals("", library.workReaderSetting(BookCustomFontPref, "s", "w").first())
+        assertEquals(defaultFont, library.pref(BookCustomFontPref).first())
+
+        library.resetWorkReader("s", "w")
+        assertNull(library.pref(workFont).first())
+        assertFalse(library.workReaderOverridden("s", "w").first())
+        assertEquals(defaultFont, library.workReaderSetting(BookCustomFontPref, "s", "w").first())
+        assertEquals(otherFont, library.workReaderSetting(BookCustomFontPref, "s", "other").first())
+    }
+
+    @Test fun aWorkCanDisableHyphenationAndResetToTheDefault() = runBlocking {
+        val library = testLibrary()
+        val workHyphenation = workReaderPref(BookHyphenationPref, "s", "w")
+
+        library.set(workHyphenation, false)
+        assertTrue(library.workReaderOverridden("s", "w").first())
+        assertFalse(library.workReaderSetting(BookHyphenationPref, "s", "w").first())
+        assertTrue(library.workReaderSetting(BookHyphenationPref, "s", "other").first())
+        assertTrue(library.pref(BookHyphenationPref).first())
+
+        library.resetWorkReader("s", "w")
+        assertNull(library.pref(workHyphenation).first())
+        assertFalse(library.workReaderOverridden("s", "w").first())
+        assertTrue(library.workReaderSetting(BookHyphenationPref, "s", "w").first())
+    }
+
     @Test fun everyBookPrefIsSynced() {
         assertTrue(BookReaderPrefs.all { it.scope == PrefScope.SYNCED })
     }

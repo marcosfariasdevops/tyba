@@ -37,9 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPercent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
@@ -114,6 +118,10 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
     )
 }
 
-/** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter (docs/reader.md). */
+/** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter, how far into the book (docs/reader.md). */
 @Composable
-internal fun bookmarkSpot(b: Bookmark): String = if (b.type.readable) stringResource(Res.string.reader_page_n, b.positionMillis.toInt() + 1) else formatTime(b.positionMillis)
+internal fun bookmarkSpot(b: Bookmark): String = when {
+    b.type.opensIn == OpensIn.BOOK -> stringResource(Res.string.book_row_percent, b.bookPercent)
+    b.type.readable -> stringResource(Res.string.reader_page_n, b.positionMillis.toInt() + 1)
+    else -> formatTime(b.positionMillis)
+}

@@ -19,6 +19,8 @@ quickjs = "1.0.18"
 ktor = "3.6.1"
 serialization = "1.13.0"
 ksoup = "0.2.6"
+# why: #616, Markdown books go to HTML through JetBrains' parser (Apache-2.0, Kotlin Multiplatform) and then the same reader as an EPUB chapter; 0.7.18 is the newest release
+markdown = "0.7.18"
 bouncycastle = "1.87"
 konsist = "0.18.1"
 jazzer = "0.30.0"
@@ -102,6 +104,7 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "serialization" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
+markdown = { module = "org.jetbrains:markdown", version.ref = "markdown" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }

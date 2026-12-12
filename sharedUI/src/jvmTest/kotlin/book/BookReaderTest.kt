@@ -16,8 +16,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -157,6 +160,45 @@ class BookReaderTest {
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
     }
 
+    @Test fun findJumpsToAnotherChapterAndJumpBackRestoresTheOriginalPage() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "find", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to "<p>Destination needle</p>")
+        mount(library)
+        open(item("find"))
+        waitForText("Starting passage")
+
+        onNodeWithTag("book-find").performClick()
+        onNodeWithTag("book-search-input").performTextInput("needle")
+        waitForText("Destination needle")
+        onNodeWithText("Destination needle").performClick()
+
+        waitForText("Destination needle")
+        onNodeWithTag("book-jump-back").performClick()
+        waitForText("Starting passage")
+    }
+
+    @Test fun findReportsEmptyAndLimitedResultsAndEnterOpensTheFirstMatch() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        val destination = "<p>Destination " + "needle ".repeat(501) + "</p>"
+        writeBook(library, "find-many", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to destination)
+        mount(library)
+        open(item("find-many"))
+        waitForText("Starting passage")
+
+        onNodeWithTag("book-find").performClick()
+        val input = onNodeWithTag("book-search-input")
+        input.performTextInput("missing")
+        waitForText("No matches")
+        input.performTextClearance()
+        input.performTextInput("needle")
+        waitForText("Showing the first 500 matches")
+        input.performKeyInput { pressKey(Key.Enter) }
+
+        onAllNodesWithTag("book-search-input").assertCountEquals(0)
+        waitForText("Destination")
+        onNodeWithTag("book-jump-back").assertExists()
+    }
+
     @Test fun aFirstBookShowsTheTapZonesAndATapClosesThemWithoutTurningThePage() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         writeBook(library, "hz", "c1.xhtml" to paragraphs(60))
@@ -231,6 +273,45 @@ class BookReaderTest {
         onNodeWithText("End of the book").assertExists()
     }
 
+    @Test fun theFinalPageShowsTimeUntilTheReaderReachesTheEndScreen() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "last-time", "c1.xhtml" to "<p>Still reading</p>")
+        mount(library)
+        open(item("last-time"))
+        waitForText("Still reading")
+        onRoot().performKeyInput { pressKey(Key.M) }
+        waitForText("Book · 1 min left")
+        tapRightEdge()
+        waitForText("End of the book")
+        onNodeWithText("Book · 0 min left").assertExists()
+    }
+
+    @Test fun theReadingPaceFollowsTheTimeBetweenPageTurns() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        val words = List(4000) { "word" }.chunked(40).joinToString("") { "<p>${it.joinToString(" ")}</p>" }
+        writeBook(library, "pace", "c1.xhtml" to words)
+        var now = 0L
+        val saved = bookReadingClock
+        bookReadingClock = { now }
+        try {
+            mount(library)
+            open(item("pace"))
+            waitForText("word")
+            onRoot().performKeyInput { pressKey(Key.M) }
+            waitForText("Book · 20 min left")
+            repeat(2) {
+                now += 60_000
+                tapRightEdge()
+                waitForIdle()
+            }
+            // why: a page of text per minute is far slower than the default pace, so the estimate must grow
+            val minutes = onNodeWithText("Book · ", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            assertTrue(minutes.substringAfter("Book · ").substringBefore(" min").toInt() > 20, minutes)
+        } finally {
+            bookReadingClock = saved
+        }
+    }
+
     @Test fun aBookWithDrmShowsWhyItWillNotOpen() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         writeBook(library, "h6", "c1.xhtml" to "<p>Locked</p>", drm = EpubDrm.RIGHTS)
@@ -266,6 +347,26 @@ class BookReaderTest {
         runOnIdle { link.linkInteractionListener?.onClick(link) }
         waitForIdle()
         onNodeWithText("Second chapter text", substring = true).assertExists()
+    }
+
+    @Test fun aScrolledNoteReferenceUsesTheChapterOfTheClickedText() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        runBlocking { library.set(BookFlowPref, BookFlow.SCROLL) }
+        writeBook(
+            library,
+            "scroll-note",
+            "c1.xhtml" to "<p>Earlier chapter</p>",
+            "c2.xhtml" to """<p><a href="#n" role="doc-noteref">Open the note</a></p><aside id="n"><p>First part</p><p>Second part</p></aside>""",
+        )
+        mount(library)
+        open(item("scroll-note"))
+        waitForText("Open the note")
+        onNodeWithText("Earlier chapter", substring = true).assertExists()
+        val text = onNodeWithText("Open the note", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val link = text.getLinkAnnotations(0, text.length).single().item as LinkAnnotation.Clickable
+        runOnIdle { link.linkInteractionListener?.onClick(link) }
+        waitForIdle()
+        onNodeWithText("First part\n\nSecond part").assertExists()
     }
 
     @Test fun backClosesTheReader() = runDesktopComposeUiTest(400, 800) {

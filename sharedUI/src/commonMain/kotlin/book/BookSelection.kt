@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,7 +19,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +59,9 @@ internal class BookSelection {
         private set
 
     val active: Boolean get() = range != null || chosen != null
+
+    /** The range a second tap or an accessibility action extends from; null until a selection has started. */
+    val anchor: BookTextRange? get() = initial
 
     fun start(at: BookTextRange) {
         initial = at
@@ -102,7 +104,9 @@ internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selec
             if (current != null) add(BookTextHighlight(current, selected))
         }
     }
-    return BookTextInteraction(backgrounds, selection::start, selection::extend) { selection.tap(it, rows) }
+    val targets = remember { BookTextTargets() }
+    val anchor = selection.anchor
+    return BookTextInteraction(backgrounds, targets, anchor, selection::start, selection::extend) { selection.tap(it, rows) }
 }
 
 @Composable
@@ -111,7 +115,8 @@ internal fun BookSelectionActions(library: Library, item: PlayItem, document: Bo
     val range = selection.range
     val chosen = selection.chosen
     val quote = remember(document, range, chosen) { range?.let(document::selectedText) ?: chosen?.quote.orEmpty() }
-    val scope = rememberCoroutineScope()
+    // why: clearing the selection removes these actions from composition, which would cancel a scope they own; the library's scope outlives them
+    val scope = library.scope
     val copy = rememberTextCopier()
     Surface(modifier.testTag("book-selection-actions"), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         FlowRow(
@@ -130,8 +135,11 @@ internal fun BookSelectionActions(library: Library, item: PlayItem, document: Bo
             BookHighlightColorMenu(editing = chosen != null, enabled = quote.isNotBlank()) { color ->
                 selection.clear()
                 scope.launch {
-                    if (chosen != null) library.setBookHighlightColor(chosen.id, color)
-                    else if (range != null) library.addBookHighlight(item, range.start, range.end, quote, color)
+                    if (chosen != null) {
+                        library.setBookHighlightColor(chosen.id, color)
+                    } else if (range != null) {
+                        library.addBookHighlight(item, range.start, range.end, quote, color)
+                    }
                 }
             }
             if (chosen != null) {

@@ -3,7 +3,7 @@
     <string name="book_reader_not_on_device">此图书不在本设备上。在这里打开它的文件即可阅读。</string>
     <string name="book_reader_drm">此图书受 DRM 保护，Tyba 无法打开。</string>
     <string name="book_reader_fixed_layout">不支持固定版式图书。</string>
-    <string name="book_reader_broken">此文件不是可读的 EPUB。</string>
+    <string name="book_reader_broken">此文件不是可读的书籍。</string>
     <string name="book_reader_end">全书完</string>
     <string name="book_reader_next">下一章：%1$s</string>
     <string name="book_jump_back">返回跳转前</string>
@@ -20,4 +20,8 @@
     <string name="book_highlight_yellow">黄色</string>
     <string name="book_selection_start">选择段落</string>
     <string name="book_selection_extend">将选区扩展到此处</string>
+    <string name="book_note_title">脚注</string>
+    <string name="book_note_open">跳转到注释</string>
+    <string name="book_status_chapter_time">本章 · 剩余 %1$d 分钟</string>
+    <string name="book_status_total_time">全书 · 剩余 %1$d 分钟</string>
 </resources>
