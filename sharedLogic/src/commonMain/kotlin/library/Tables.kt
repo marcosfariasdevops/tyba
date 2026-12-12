@@ -187,7 +187,7 @@ internal object Tables {
         Table(
             "playlist_items",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode", "contentRating"),
                 mapOf("playlistId" to "re-linked to the restored playlist"),
             ),
             SyncRole.Synced(SyncType.PLAYLISTS),
@@ -202,7 +202,7 @@ internal object Tables {
         Table(
             "bookmarks",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "positionMillis", "note", "createdAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "positionMillis", "note", "createdAtMillis", "episode", "contentRating"),
                 mapOf("id" to NEW_IDS),
             ),
             SyncRole.Synced(SyncType.PLAYLISTS),
@@ -215,7 +215,7 @@ internal object Tables {
         ),
         Table(
             "history",
-            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
+            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode", "contentRating")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),
         ),
         Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
@@ -229,13 +229,13 @@ internal object Tables {
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
             "updates",
-            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode")),
+            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
         ),
         Table(
             "queue",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode", "contentRating"),
                 mapOf("id" to NEW_IDS, "position" to "the order of Backup.queue"),
             ),
             SyncRole.Synced(SyncType.QUEUE),
@@ -261,7 +261,7 @@ internal object Tables {
         Table(
             "downloads",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode", "contentRating"),
                 mapOf(
                     "status" to "derived on restore: DONE when the file exists, else MISSING",
                     "downloadedBytes" to "transfer progress",
