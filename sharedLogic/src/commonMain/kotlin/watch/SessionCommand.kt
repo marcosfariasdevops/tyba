@@ -28,10 +28,10 @@ public sealed interface Command {
     @SerialName("s-speed")
     public data class Speed(val rate: Double) : Command
 
-    /** Moves the reader to [position]. */
+    /** Moves the reader to [position]; with [item], to that chapter of the same work first (a turn past the end page). */
     @Serializable
     @SerialName("s-page")
-    public data class Page(val position: ReaderPosition) : Command
+    public data class Page(val position: ReaderPosition, val item: WireItem? = null) : Command
 
     /** Opens an item at the given playback or reader position. */
     @Serializable
@@ -85,7 +85,7 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
             applyControl(command, now) ?: return Outcome.Rejected(RejectReason.INVALID)
         }
     }
-    return Outcome.Applied(updated.copy(revision = revision + 1))
+    return Outcome.Applied(updated.held(now).copy(revision = revision + 1))
 }
 
 private fun ReaderPosition.isValid(): Boolean = section >= 0 && offset >= 0
@@ -110,9 +110,22 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
 
         is Command.Page -> {
             if (!command.position.isValid()) return null
-            rebased.copy(reader = command.position)
+            val target = command.item
+            when {
+                target == null || target.sameItemAs(item) -> rebased.copy(reader = command.position)
+                target.sameWorkAs(item) -> rebased.copy(item = target, reader = command.position, participants = participants.map { it.copy(readiness = Readiness.Loading) })
+                else -> null
+            }
         }
 
         is Command.Open, is Command.SetHostOnly -> null
     }
+}
+
+private fun WireItem.sameItemAs(other: WireItem?): Boolean = other != null && source == other.source && itemId == other.itemId
+
+// why: a reader's page turn may cross into the next chapter, which is another item; any other item stays the host's Open
+private fun WireItem.sameWorkAs(other: WireItem?): Boolean {
+    val series = entry?.seriesId ?: return false
+    return other != null && source == other.source && series == other.entry?.seriesId
 }
