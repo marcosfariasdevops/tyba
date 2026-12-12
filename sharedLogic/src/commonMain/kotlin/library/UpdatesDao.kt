@@ -13,6 +13,9 @@ public interface UpdatesDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertIgnore(entries: List<UpdateEntry>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun insertAll(entries: List<UpdateEntry>)
+
     @Upsert public suspend fun upsertAll(entries: List<UpdateEntry>)
 
     @Query("DELETE FROM updates")
