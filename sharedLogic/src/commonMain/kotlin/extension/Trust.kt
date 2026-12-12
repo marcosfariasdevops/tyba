@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
+import kotlinx.serialization.Serializable
 
 /**
  * Every Extension trust rule of ADR 0004 (repo key pinning), 0005 (user-granted domains) and 0009 (manual install):
@@ -136,9 +137,14 @@ internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, rep
     if (existing != null && repoUrl != LOCAL_REPO && semver(incoming.version) < semver(existing.version)) {
         throw ExtensionRejected("${incoming.id} ${incoming.version} is older than the installed ${existing.version}")
     }
-    val newDomains = domainsNeedingApproval(existing?.parsedManifest(), incoming)
+    // why: a previous API major may no longer decode as a Manifest, but its approved domains still apply.
+    val installedDomains = existing?.let { runCatching { lenientJson.decodeFromString<InstalledDomains>(it.manifest).domains }.getOrNull() }.orEmpty()
+    val newDomains = domainsNeedingApproval(installedDomains, incoming)
     return if (!approved.containsAll(newDomains)) InstallResult.NeedsApproval(newDomains) else null
 }
+
+@Serializable
+private data class InstalledDomains(val domains: List<String>)
 
 // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
 public suspend fun Library.uninstall(id: String) {
@@ -213,7 +219,9 @@ public fun requireGrantable(m: Manifest, domain: String) {
     requireDomain(domain)
 }
 
-public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> = update.domains.toSet() - installed?.domains.orEmpty().toSet()
+public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> = domainsNeedingApproval(installed?.domains.orEmpty(), update)
+
+private fun domainsNeedingApproval(installed: List<String>, update: Manifest): Set<String> = update.domains.toSet() - installed.toSet()
 
 /** True when [host] is one of [domains] or a subdomain of one; case and a trailing dot are ignored. */
 public fun hostAllowed(host: String, domains: List<String>): Boolean {

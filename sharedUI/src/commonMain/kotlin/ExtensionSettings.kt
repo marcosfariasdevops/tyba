@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
@@ -56,9 +55,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.extensionRepos
@@ -385,12 +386,7 @@ internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringRe
 @Composable
 internal fun installedExtensionMeta(ext: InstalledExtension): String {
     val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
-    val sources = remember(ext) { ext.browseSources() }
-    val audience = when {
-        sources.any { it.adult } -> Audience.ADULT
-        sources.any { it.audience == Audience.MIXED } -> Audience.MIXED
-        else -> null
-    }
+    val audience = remember(ext.manifest) { runCatching { ext.parsedManifest().widestAudience() }.getOrNull() }
     return audienceMeta(meta, audience)
 }
 

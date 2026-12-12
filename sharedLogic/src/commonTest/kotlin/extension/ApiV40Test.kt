@@ -7,23 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class ApiV40Test {
-    @Test fun audienceNeedsApiV40AtEitherLevel() {
-        val old = manifest(minApi = "1.39.0")
-        val manifests = listOf(
-            old.copy(audience = Audience.MIXED),
-            old.copy(sources = listOf(SourceSpec("mixed", "Mixed", audience = Audience.MIXED))),
-        )
-        for (m in manifests) {
-            val rejection = assertFailsWith<ExtensionRejected> { requireLoadable(m) }
-            assertEquals("${m.id} sets audience but targets API 1.39.0; audience needs 1.40.0", rejection.message)
-            requireLoadable(m.copy(minApi = "1.40.0"))
-        }
-    }
-
     @Test fun sourceAudienceOverridesTheManifestAndAnUnspecifiedSourceInheritsIt() {
         val m = manifest().copy(
             audience = Audience.MIXED,

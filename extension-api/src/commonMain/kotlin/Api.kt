@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.40.0"
+public const val API_VERSION: String = "2.0.0"
 
 @Serializable
 public enum class Capability {
@@ -57,11 +57,10 @@ public enum class Capability {
  * What an extension declares about itself. [commentSorts] (API 1.21.0) lists the orders `comments` accepts as [CommentSort.id] values,
  * the default first; empty means the source's own order only. A [SourceSpec.commentSorts] overrides it, and unknown ids are ignored by the host.
  * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
- * [nsfw] (API 1.28.0): the older form of [audience], with true for adult and false for general.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
  * [webViewUrl] (API 1.39.0): optional starting URL for interactive WebView sessions; defaults to the extension's first allowed domain when null.
- * [audience] (API 1.40.0): the default audience for the extension's sources. Null uses [nsfw].
+ * [audience]: the required default audience for the extension's sources.
  */
 @Serializable
 public data class Manifest(
@@ -83,12 +82,11 @@ public data class Manifest(
     val strings: Map<String, Map<String, String>> = emptyMap(),
     val sources: List<SourceSpec> = emptyList(),
     val languages: List<String> = emptyList(),
-    val nsfw: Boolean = false,
     val types: List<ContentType> = emptyList(),
     @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
     val webViewUrl: String? = null,
-    val audience: Audience? = null,
+    val audience: Audience,
 )
 
 /** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
@@ -119,9 +117,8 @@ public object LenientOriginSerializer : KSerializer<ExtensionOrigin?> {
  * [capabilities]: a subset of the manifest's; empty means all of them.
  * [commentSorts] (API 1.21.0): like [Manifest.commentSorts] for this source; null uses the manifest's.
  * [languages] (API 1.28.0): like [Manifest.languages] for this source; null uses the manifest's.
- * [nsfw] (API 1.28.0): the older form of [audience], with true for adult and false for general.
  * [types] (API 1.31.0): like [Manifest.types] for this source; null uses the manifest's.
- * [audience] (API 1.40.0): overrides this source's [nsfw]. When both are null, the source inherits the manifest's audience.
+ * [audience]: this source's audience. Null uses [Manifest.audience].
  */
 @Serializable
 public data class SourceSpec(
@@ -131,12 +128,11 @@ public data class SourceSpec(
     val capabilities: Set<Capability> = emptySet(),
     val commentSorts: List<String>? = null,
     val languages: List<String>? = null,
-    val nsfw: Boolean? = null,
     val types: List<ContentType>? = null,
     val audience: Audience? = null,
 )
 
-/** The audience of a source (API 1.40.0). Serialized lowercase (`general`, `mixed`, `adult`). */
+/** The audience of a source (required in manifests since API 2.0.0). Serialized lowercase (`general`, `mixed`, `adult`). */
 @Serializable(with = AudienceSerializer::class)
 public enum class Audience {
     /** The source hosts no adult works. */

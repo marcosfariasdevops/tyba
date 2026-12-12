@@ -13,11 +13,6 @@ class ApiV21Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    @Test fun commentSortsNeedApi121() {
-        requireLoadable(manifest().copy(commentSorts = listOf("top", "newest")))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.20.0").copy(commentSorts = listOf("top"))) }
-    }
-
     @Test fun aSourceListOverridesTheManifestsAndUnknownIdsAreDropped() {
         val m = manifest().copy(
             commentSorts = listOf("top", "newest", "spicy"),

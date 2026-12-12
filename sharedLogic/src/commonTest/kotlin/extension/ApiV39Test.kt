@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiV39Test {
-    private fun webViewManifest(minApi: String = "1.39.0", webViewUrl: String? = null) = manifest(minApi = minApi).copy(
+    private fun webViewManifest(webViewUrl: String? = null) = manifest().copy(
         capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW),
         webViewUrl = webViewUrl,
     )
@@ -29,7 +29,6 @@ class ApiV39Test {
     @Test fun minApiAndManifestValidation() {
         requireLoadable(webViewManifest())
         requireLoadable(webViewManifest(webViewUrl = "https://sub.example.org/login"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(minApi = "1.38.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest().copy(webViewUrl = "https://example.org")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(webViewUrl = "https://evil.org/login")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(webViewUrl = "file:///etc/passwd")) }

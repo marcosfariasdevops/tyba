@@ -154,18 +154,6 @@ class ManualTest {
         assertEquals(Audience.GENERAL, extension.manifest.audience)
     }
 
-    @Test fun nsfwNeedsApi128() {
-        val withNsfw = { api: String -> manifestJson(api).replace("}", ",\"nsfw\":true}") }
-        assertTrue("nsfw needs 1.28.0" in rejection(withNsfw("1.27.0")))
-        parseUnsignedExtension(withNsfw("1.28.0").encodeToByteArray(), CODE.encodeToByteArray())
-    }
-
-    @Test fun typesNeedApi131() {
-        val withTypes = { api: String -> manifestJson(api).replace("}", ",\"types\":[\"video\"]}") }
-        assertTrue("types needs 1.31.0" in rejection(withTypes("1.30.0")))
-        parseUnsignedExtension(withTypes("1.31.0").encodeToByteArray(), CODE.encodeToByteArray())
-    }
-
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
         val l = testLibrary()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())

@@ -32,7 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ChatTest {
-    private fun chatManifest(minApi: String = "1.9.0", domains: List<String> = listOf("chat.example.org"), userDomains: Boolean = false): Manifest = manifest(domains = domains, minApi = minApi, userDomains = userDomains).copy(capabilities = setOf(Capability.CHAT))
+    private fun chatManifest(domains: List<String> = listOf("chat.example.org"), userDomains: Boolean = false): Manifest = manifest(domains = domains, userDomains = userDomains).copy(capabilities = setOf(Capability.CHAT))
 
     private val code = """
     globalThis.extension = {
@@ -68,11 +68,10 @@ class ChatTest {
         5,
     )
 
-    @Test fun apiGate() {
+    @Test fun validatesChatManifest() {
         requireLoadable(manifest())
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
-        assertFailsWith<ExtensionRejected> { requireLoadable(chatManifest(minApi = "1.8.0")) }
-        requireLoadable(chatManifest(minApi = "1.9.0"))
+        requireLoadable(chatManifest())
         val m = lenientJson.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["chat"]}""")
         assertEquals(setOf(Capability.CHAT), m.capabilities)
     }

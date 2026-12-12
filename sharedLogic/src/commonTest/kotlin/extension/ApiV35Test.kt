@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultEntryTerm
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -17,9 +16,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiV35Test {
-    private fun progressManifest(minApi: String = "1.35.0") = manifest(minApi = minApi).copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS))
+    private fun progressManifest() = manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS))
 
-    private suspend fun rt(code: String, minApi: String = "1.35.0", store: MemoryStore = MemoryStore()) = ExtensionRuntime.load(VerifiedExtension(progressManifest(minApi), code), { error("no http") }, store)
+    private suspend fun rt(code: String, store: MemoryStore = MemoryStore()) = ExtensionRuntime.load(VerifiedExtension(progressManifest(), code), { error("no http") }, store)
 
     private val both = """
         globalThis.extension = {
@@ -38,23 +37,6 @@ class ApiV35Test {
     @Test fun audiobookSerializesAsAudiobook() {
         assertEquals("\"audiobook\"", lenientJson.encodeToString(ContentType.serializer(), ContentType.AUDIOBOOK))
         assertEquals(ContentType.AUDIOBOOK, lenientJson.decodeFromString(ContentType.serializer(), "\"audiobook\""))
-    }
-
-    @Test fun theAudiobookTypeNeedsApi135() {
-        val withType = manifest().copy(types = listOf(ContentType.AUDIOBOOK))
-        requireLoadable(withType)
-        assertFailsWith<ExtensionRejected> { requireLoadable(withType.copy(minApi = "1.34.0")) }
-    }
-
-    @Test fun aSourceTypeAudiobookNeedsApi135() {
-        val src = SourceSpec("a", "A", types = listOf(ContentType.AUDIOBOOK))
-        requireLoadable(manifest().copy(sources = listOf(src)))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.34.0").copy(sources = listOf(src))) }
-    }
-
-    @Test fun theProgressCapabilityNeedsApi135() {
-        requireLoadable(progressManifest())
-        assertFailsWith<ExtensionRejected> { requireLoadable(progressManifest(minApi = "1.34.0")) }
     }
 
     @Test fun anOlderHostSaysUpdateTheAppForAProgressManifest() {

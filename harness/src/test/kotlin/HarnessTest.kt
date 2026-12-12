@@ -33,7 +33,6 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH), audience = Audience.GENERAL)
@@ -267,7 +266,7 @@ class HarnessTest {
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
     }
 
-    private fun indexAudience(manifest: String): Pair<Audience?, String> {
+    private fun indexAudience(manifest: String): Audience? {
         val root = createTempDirectory().toFile()
         val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }
         File(dir, "manifest.json").writeText(manifest)
@@ -276,27 +275,19 @@ class HarnessTest {
         buildIndex(out, keygen().first, listOf(ExtensionDir(dir)))
         val text = File(out, "index.json").readText()
         root.deleteRecursively()
-        return parseIndex(text).extensions.single().audience to text
+        return parseIndex(text).extensions.single().audience
     }
 
     private fun manifestJson(fields: String) = """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"2.0.0","domains":["example.org"],"capabilities":["search"]$fields}"""
 
-    @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")).first)
+    @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")))
 
     @Test fun indexCarriesTheMostAdultSourceAudience() = assertEquals(
         Audience.ADULT,
-        indexAudience(manifestJson(""","audience":"general","sources":[{"id":"a","name":"A","audience":"mixed"},{"id":"b","name":"B","audience":"adult"}]""")).first,
+        indexAudience(manifestJson(""","audience":"general","sources":[{"id":"a","name":"A","audience":"mixed"},{"id":"b","name":"B","audience":"adult"}]""")),
     )
 
-    @Test fun indexWritesGeneralAudience() = assertEquals(Audience.GENERAL, indexAudience(manifestJson(""","audience":"general"""")).first)
-
-    @Test fun indexReadsTheOlderNsfwFlagAsAdult() = assertEquals(Audience.ADULT, indexAudience(manifestJson(""","nsfw":true""")).first)
-
-    @Test fun indexLeavesOutAnUndeclaredAudience() {
-        val (audience, text) = indexAudience(manifestJson(""))
-        assertEquals(null, audience)
-        assertFalse("audience" in text)
-    }
+    @Test fun indexWritesGeneralAudience() = assertEquals(Audience.GENERAL, indexAudience(manifestJson(""","audience":"general"""")))
 
     @Test fun indexIsSignedAndVerifiable() {
         val root = createTempDirectory().toFile()

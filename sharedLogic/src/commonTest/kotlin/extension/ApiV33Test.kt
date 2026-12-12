@@ -25,9 +25,8 @@ class ApiV33Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    @Test fun theNewTypesAreGated() {
+    @Test fun validatesSelfHostedSettings() {
         requireLoadable(selfHosted())
-        assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(minApi = "1.32.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(userDomains = false, domains = listOf("example.org"))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("password", "secret", "Password", default = "x")))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("user", "text")))) }
