@@ -131,6 +131,22 @@ class WatchTransportTest {
         }
     }
 
+    @Test fun endingAnOldSessionDoesNotCloseItsReplacement() = watchTest {
+        val watch = testLibrary().watchTogether
+        watch.host()
+        val previous = assertNotNull(watch.active.value)
+        val replacement = watch.host()
+        val current = assertNotNull(watch.active.value)
+        try {
+            watch.end(previous)
+            assertEquals(ActiveWatch.Hosting(replacement), watch.active.value)
+            watch.end(current)
+            assertNull(watch.active.value)
+        } finally {
+            watch.end()
+        }
+    }
+
     @Test fun deviceSyncAndWatchRejectEachOthersIdentities() = watchTest {
         val host = openHost()
         val library = testLibrary()

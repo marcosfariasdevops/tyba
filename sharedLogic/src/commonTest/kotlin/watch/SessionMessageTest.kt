@@ -21,10 +21,16 @@ class SessionMessageTest {
             Command.Page(position),
             Command.Open(watchItem, 600, position),
             Command.SetHostOnly(true),
+            Command.SetGuestPermissions("guest", GuestPermissions(playback = true, addToQueue = true)),
+            Command.TransferHost("guest"),
+            Command.RequestControl,
+            Command.ResolveControlRequest("host", ControlRequestResolution.DENY),
+            Command.RemoveGuest("host"),
         )
         val state = SessionState(
             revision = 2,
-            hostId = "host",
+            hostId = "guest",
+            creatorId = "host",
             hostOnly = true,
             item = watchItem,
             playing = true,
@@ -32,11 +38,16 @@ class SessionMessageTest {
             atMillis = 5_000,
             speed = 1.5,
             reader = position,
-            participants = listOf(Participant("host", "Host", Readiness.Ready)),
+            controlRequests = setOf("host"),
+            participants = listOf(
+                Participant("host", "Host", Readiness.Ready, GuestPermissions(changeItem = true)),
+                Participant("guest", "Guest", Readiness.Ready),
+            ),
         )
         val messages = listOf(
             "s-state" to SessionMessage.State(state),
             "s-reject" to SessionMessage.Reject(RejectReason.HOST_ONLY, 2),
+            "s-reject" to SessionMessage.Reject(RejectReason.PERMISSION_DENIED, 2),
             "s-clock-ping" to SessionMessage.ClockPing(10),
             "s-clock-pong" to SessionMessage.ClockPong(10, 20, 21),
         ) + commands.map { "s-command" to SessionMessage.Propose(it) } +
