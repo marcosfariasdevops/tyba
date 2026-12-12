@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
@@ -20,6 +21,18 @@ class ExtensionOffersTest {
         val (offers, mismatched) = offersFrom(listOf(good, bad))
         assertEquals(listOf(Available(good.url, entry("a"))), offers)
         assertEquals(listOf(bad.url), mismatched)
+    }
+
+    @Test fun onlyAdultOffersDependOnWhetherAdultSourcesAreShown() {
+        val url = "https://r/index.json"
+        val mixed = Available(url, entry("mixed").copy(audience = Audience.MIXED))
+        val general = Available(url, entry("general").copy(audience = Audience.GENERAL))
+        val unrated = Available(url, entry("unrated"))
+        val adult = Available(url, entry("adult").copy(audience = Audience.ADULT))
+        val offers = listOf(mixed, general, unrated, adult)
+
+        assertEquals(listOf(mixed, general, unrated), visibleOffers(offers, adultShown = false))
+        assertEquals(offers, visibleOffers(offers, adultShown = true))
     }
 
     @Test fun updatesOnlyWhenNewer() {

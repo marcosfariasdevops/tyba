@@ -92,6 +92,9 @@ public fun Manifest.audienceOf(sourceId: String?): Audience {
     return source?.audience ?: source?.nsfw?.toAudience() ?: audience ?: nsfw.toAudience()
 }
 
+/** The most adult audience among the extension's sources (its own when it lists none): what a label or index entry for the whole extension shows. */
+public fun Manifest.widestAudience(): Audience = if (sources.isEmpty()) audienceOf(null) else sources.maxOf { audienceOf(it.id) }
+
 private fun Boolean.toAudience(): Audience = if (this) Audience.ADULT else Audience.GENERAL
 
 /** The languages the source publishes in: its own list, else the manifest's. */

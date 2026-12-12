@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addOfficialRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
@@ -112,6 +113,8 @@ internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
 internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
     previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
 
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
@@ -195,7 +198,6 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
         }
     }
 
-    val available = offered.orEmpty().filter { a -> installed.none { it.id == a.entry.id } }
     val loaded = offered != null || repos.isEmpty()
     val updates = installed.count { updateFor(it, offered) != null }
     val status: @Composable () -> Unit = {
@@ -285,6 +287,10 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
 
             ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
                 Section(SettingsSection.AVAILABLE, null) {
+                    val gate = LocalContentGate.current
+                    val available = remember(offered, installed, gate) {
+                        visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
+                    }
                     status()
                     available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
@@ -380,22 +386,33 @@ internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringRe
 internal fun installedExtensionMeta(ext: InstalledExtension): String {
     val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
     val sources = remember(ext) { ext.browseSources() }
-    val label = when {
-        sources.any { it.adult } -> Res.string.ext_audience_adult
-        sources.any { it.audience == Audience.MIXED } -> Res.string.ext_audience_mixed
-        else -> return meta
+    val audience = when {
+        sources.any { it.adult } -> Audience.ADULT
+        sources.any { it.audience == Audience.MIXED } -> Audience.MIXED
+        else -> null
+    }
+    return audienceMeta(meta, audience)
+}
+
+@Composable
+private fun audienceMeta(meta: String, audience: Audience?): String {
+    val label = when (audience) {
+        Audience.ADULT -> Res.string.ext_audience_adult
+        Audience.MIXED -> Res.string.ext_audience_mixed
+        Audience.GENERAL, null -> return meta
     }
     return "$meta · ${stringResource(label)}"
 }
 
-/** One extension a repo offers: name, "version · host" (and "· From <origin>"), a link to the origin when it has one, and Install. */
+/** One extension a repo offers with its version, host, optional origin and audience, and Install. */
 @Composable
 internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
     val uri = LocalUriHandler.current
     val name = a.entry.origin.shownName()
     val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
     val url = a.entry.origin.webUrl()
-    SettingRow(a.entry.name, availableHint(stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), from), leading = { Avatar(a.entry.name) }) {
+    val meta = stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))
+    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name) }) {
         if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
     }
