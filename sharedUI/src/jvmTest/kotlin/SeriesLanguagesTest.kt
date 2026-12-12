@@ -44,7 +44,7 @@ globalThis.extension = {
 
     private fun library(languages: String): Library {
         val lib = testLibrary(db)
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking {
             lib.set(ReadingLanguagesPref, "en")
             lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code(languages).encodeToByteArray()), approved = setOf("c.test"))

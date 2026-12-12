@@ -45,7 +45,7 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 
 ## Live chat
 
-- Read-only chat (Twitch, Kick, Bilibili Live) for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`, `minApi` 1.9.0).
+- Read-only chat (Twitch, Kick, Bilibili Live) for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`).
 - The URL must be `wss` and its host must pass the `http` allowlist. Frames are batched (up to 100 or 250 ms); `reply` frames are sent back. `ChatEndpoint.binary` passes frames base64-encoded both ways.
 - An extension that needs a socket host other than its own lists it in `domains`, which the user approves on update.
 - Reconnect backoff 1, 2, 5, 10, 30 s, calling `chat` again each time; gives up after 8 failures in a row and stops when the player leaves the item. `{ unavailable }` shows its reason and opens no socket.

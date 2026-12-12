@@ -61,7 +61,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 - A work is a `Series` of type book; volumes are `Section`s; entries are `Item`s of type book with an `EntryRef`; an item with no entry is a whole book. An opened entry is a book document: title, authors, language, description, direction, chapters in reading order (blocks: heading, paragraph, list item, preformatted text, image, rule; text runs with bold, italic, underline, strike, code, superscript, subscript, small, and links) and a table of contents.
 - Tracking (statuses named Reading, own score scale), groups, smart playlists, backup and sync use the series paths. Books are not pushed to AniList or MyAnimeList. A book is read, not played: no queue, like, dislike, watch later or audio-only download. Browse has a Books type.
-- API 1.34.0: optional `book(itemId)` returns `BookContent` with exactly one of `epub` (http(s) URL of an EPUB holding the entry, split by its spine) or `html` (an HTML fragment, with `baseUrl` and image `headers`). Both or neither fails the call; without `book` the item shows "This source cannot open books". A manifest that names `book` needs `minApi` 1.34.0, and the host calls `book` only on such extensions.
+- API 1.34.0: optional `book(itemId)` returns `BookContent` with exactly one of `epub` (http(s) URL of an EPUB holding the entry, split by its spine) or `html` (an HTML fragment, with `baseUrl` and image `headers`). Both or neither fails the call; without `book` the item shows "This source cannot open books". The host calls `book` only on extensions whose manifest names it.
 
 ### EPUB parsing
 

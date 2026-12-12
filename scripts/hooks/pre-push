@@ -9,4 +9,7 @@ while read -r lref lsha _ _; do
     case $lref in refs/heads/*) [ "$lsha" = "$zero" ] || branch=1 ;; esac
 done
 [ -n "$branch" ] || exit 0
-exec sh "$(git rev-parse --show-toplevel)/scripts/check/fast.sh"
+# why: core.hooksPath names the main checkout's hooks, so a worktree on a branch older than fast.sh has the hook but not the script
+fast="$(git rev-parse --show-toplevel)/scripts/check/fast.sh"
+[ -f "$fast" ] || exit 0
+exec sh "$fast"
