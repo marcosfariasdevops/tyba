@@ -32,9 +32,10 @@ private fun isChapterLine(line: String): Boolean {
 public fun readPlainText(text: String): BookDocument {
     val chapters = ArrayList<BookChapter>()
     var title: String? = null
-    var blocks = ArrayList<Block>()
+    val blocks = ArrayList<Block>()
     fun close() {
-        if (blocks.isNotEmpty()) chapters += BookChapter("c${chapters.size}", title, blocks)
+        if (blocks.isNotEmpty()) chapters += BookChapter("c${chapters.size}", title, blocks.toList())
+        blocks.clear()
     }
     val lines = ArrayList<String>()
     fun paragraph() {
@@ -43,7 +44,7 @@ public fun readPlainText(text: String): BookDocument {
         if (lines.size == 1 && isChapterLine(joined)) {
             close()
             title = joined
-            blocks = arrayListOf(Block.Heading(1, listOf(Run(joined))))
+            blocks += Block.Heading(1, listOf(Run(joined)))
         } else {
             blocks += Block.Paragraph(listOf(Run(joined)))
         }
