@@ -29,7 +29,7 @@ import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +85,7 @@ internal fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) 
     val state = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val target = state.targetValue
     val dismissNow by rememberUpdatedState(onDismiss)
-    LaunchedEffect(target) { if (target == SearchBarValue.Collapsed) dismissNow() }
+    if (target == SearchBarValue.Collapsed) SideEffect { dismissNow() }
 
     var query by remember { mutableStateOf("") }
     val needle = query.trim()
