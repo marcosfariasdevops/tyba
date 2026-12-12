@@ -58,7 +58,7 @@ The player and both readers offer **Watch together** in their overflow menus. Th
 
 **Settings > Devices > Join a watch session** accepts a pasted or typed link and offers QR scanning on Android. The app asks whether to join the named host before connecting, then shows connection progress, the comparison code and any join error. After admission it opens the session's player or reader.
 
-The session chip in the media controls opens a participants sheet with readiness labels and session actions. While playback is held, the chip names a participant the session is waiting for. Command refusals and session end appear in snackbars over the current screen. See [Using a session](watch-together.md#using-a-session).
+The session chip in the media controls opens a participants sheet with readiness labels, the host role and pending control requests. The host manages permissions, transfers the role and responds to requests from each participant's menu. Ending the session from the creating device requires confirmation. While playback is held, the chip names a participant the session is waiting for. Command refusals and session end appear in snackbars over the current screen. See [Using a session](watch-together.md#using-a-session).
 
 ## Settings
 

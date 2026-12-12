@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
@@ -51,26 +52,32 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
                 expanded = true
             }
 
-            // why: docs/player.md, what plays keeps playing under the reader (a video as audio only, ReaderAudio) and its toolbar floats over the page
-            Opening.Read -> {
-                expanded = false
-                readingBook = null
-                readingStartPage = startMillis?.toInt()
-                reading = item
-            }
-
-            // why: the book reader covers the app like the comic reader, and only one reader is ever open
-            Opening.ReadBook -> {
-                expanded = false
-                reading = null
-                readingBookStart = startMillis?.toInt()
-                readingBookWatchStart = null
-                readingBook = item
+            Opening.Read, Opening.ReadBook -> {
+                if (library.watchTogether.session.value != null) {
+                    controller.open(item, startMillis)
+                } else {
+                    openReader(item, startMillis?.toInt())
+                }
             }
 
             is Opening.SeriesPage -> showSeries(opening)
 
             Opening.Unavailable -> blocked = item
+        }
+    }
+
+    // why: watch navigation applies an authoritative item here without proposing another command
+    internal fun openReader(item: PlayItem, start: Int? = null, watchStart: ReaderPosition? = null) {
+        expanded = false
+        if (item.type == ContentType.COMIC) {
+            readingBook = null
+            readingStartPage = start
+            reading = item
+        } else {
+            reading = null
+            readingBookStart = start
+            readingBookWatchStart = watchStart
+            readingBook = item
         }
     }
 

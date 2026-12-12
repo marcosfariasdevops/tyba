@@ -71,7 +71,10 @@ public class SessionHost(
 
     private suspend fun applyCommand(sender: String, command: Command): Outcome {
         val result = state.value.apply(sender, command, clock())
-        if (result is Outcome.Applied) publish(result.state)
+        if (result is Outcome.Applied) {
+            if (command is Command.RemoveGuest) link.remove(command.participantId)
+            publish(result.state)
+        }
         return result
     }
 

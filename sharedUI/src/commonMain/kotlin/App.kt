@@ -99,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
@@ -187,7 +188,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null, watchLink: MutableStateFlow<String?>? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -280,6 +281,12 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     watchUi.enteringLink = false
                     watchUi.link = request
                     watchLink.compareAndSet(request, null)
+                }
+            }
+            LaunchedEffect(watchEnd) {
+                watchEnd?.filterNotNull()?.collect { request ->
+                    watchUi.requestEnd(request)
+                    watchEnd.compareAndSet(request, null)
                 }
             }
             val watchSession by watchUi.watch.session.collectAsState()

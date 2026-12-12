@@ -150,7 +150,7 @@ public class WatchHost internal constructor(
     }
 
     /** Removes a guest and closes its link. */
-    public fun remove(id: String) {
+    override fun remove(id: String) {
         val connection = synchronized(lock) { admitted[id] } ?: return
         scope.launch { connection.finish("removed") }
     }
