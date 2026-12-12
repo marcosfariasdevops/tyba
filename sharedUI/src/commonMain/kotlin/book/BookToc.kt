@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_bookmarks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_notes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc_empty
@@ -57,9 +58,11 @@ internal fun BookTocSheet(
     at: BookPosition,
     onPick: (BookPosition) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     bookmarks: List<BookBookmarkRow> = emptyList(),
     onPickBookmark: (BookBookmarkRow) -> Unit = {},
     startOnBookmarks: Boolean = false,
+    notes: @Composable (close: (() -> Unit) -> Unit) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(if (startOnBookmarks) 1 else 0) }
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -68,7 +71,7 @@ internal fun BookTocSheet(
     val current = remember(toc, at) { currentTocEntry(toc, at) }
     // why: a long contents list opened at its top hides where the reader is; two rows above it stay visible for context
     val list = rememberLazyListState((current - 2).coerceAtLeast(0))
-    ModalBottomSheet(onDismiss, sheetState = sheet, modifier = Modifier.testTag("book-toc")) {
+    ModalBottomSheet(onDismiss, sheetState = sheet, modifier = modifier.testTag("book-toc")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.book_toc), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             IconAction(Icons.Default.Close, stringResource(Res.string.book_toc_close), { hide(onDismiss) })
@@ -76,8 +79,16 @@ internal fun BookTocSheet(
         PrimaryTabRow(tab) {
             Tab(tab == 0, { tab = 0 }, Modifier.testTag("book-toc-tab-contents"), text = { Text(stringResource(Res.string.book_toc)) })
             Tab(tab == 1, { tab = 1 }, Modifier.testTag("book-toc-tab-bookmarks"), text = { Text(stringResource(Res.string.book_bookmarks)) })
+            Tab(tab == 2, { tab = 2 }, Modifier.testTag("book-toc-tab-notes"), text = { Text(stringResource(Res.string.book_notes)) })
         }
-        if (tab == 1) {
+        if (tab == 2) {
+            notes { then ->
+                hide {
+                    onDismiss()
+                    then()
+                }
+            }
+        } else if (tab == 1) {
             BookBookmarksList(bookmarks) { row ->
                 onPickBookmark(row)
                 hide(onDismiss)

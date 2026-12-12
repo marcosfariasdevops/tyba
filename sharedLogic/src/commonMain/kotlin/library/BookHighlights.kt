@@ -21,6 +21,7 @@ public data class BookHighlight(
     val endOffset: Int,
     val quote: String,
     val color: BookHighlightColor,
+    val note: String? = null,
 )
 
 /** The names are stored in the database and in backups. */
@@ -35,6 +36,9 @@ public interface BookHighlightDao {
 
     @Query("UPDATE book_highlights SET color = :color WHERE id = :id")
     public suspend fun setColor(id: String, color: BookHighlightColor)
+
+    @Query("UPDATE book_highlights SET note = :note WHERE id = :id")
+    public suspend fun setNote(id: String, note: String?)
 
     @Query("DELETE FROM book_highlights WHERE id = :id")
     public suspend fun delete(id: String)
@@ -66,5 +70,8 @@ public suspend fun Library.addBookHighlight(
 }
 
 public suspend fun Library.setBookHighlightColor(id: String, color: BookHighlightColor): Unit = db.bookHighlights().setColor(id, color)
+
+/** Saves a margin note. Blank text removes the note while keeping its highlight. */
+public suspend fun Library.setBookHighlightNote(id: String, note: String?): Unit = db.bookHighlights().setNote(id, note?.trim()?.takeIf { it.isNotEmpty() })
 
 public suspend fun Library.deleteBookHighlight(id: String): Unit = db.bookHighlights().delete(id)

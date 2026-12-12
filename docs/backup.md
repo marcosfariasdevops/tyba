@@ -10,7 +10,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 |---|---|
 | Titles | subscriptions, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
 | History and progress | history, part progress, watch sessions, Updates with their read marks, downloads (rows only; one without its file is MISSING) |
-| Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights, the queue |
+| Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
 | App settings | synced settings |
 | Personalization | theme, palette, layout, language, list density, gestures, player panel, Library start section |

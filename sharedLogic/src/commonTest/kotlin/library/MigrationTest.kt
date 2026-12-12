@@ -37,6 +37,22 @@ private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
 }
 
 class MigrationTest {
+    @Test fun v47KeepsHighlightsAndLeavesExistingNotesEmpty() = runBlocking<Unit> {
+        val file = fileAt(47) {
+            execSQL("INSERT INTO book_highlights (id, source, itemId, startOffset, endOffset, quote, color) VALUES ('id', 'books', 'a', 1, 5, 'text', 'GREEN')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
+            assertEquals(listOf(row), db.bookHighlights().list())
+            db.bookHighlights().setNote(row.id, "A note")
+            assertEquals(listOf(row.copy(note = "A note")), db.bookHighlights().list())
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun v46AddsBookHighlightsAndKeepsReadingProgress() = runBlocking<Unit> {
         val file = fileAt(46) {
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('books', 'a', 'BOOK', 'A', 'u', 5, 2, 0)")

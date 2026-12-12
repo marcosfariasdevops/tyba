@@ -20,6 +20,14 @@
     <string name="book_highlight_yellow">Amarelo</string>
     <string name="book_selection_start">Selecionar parágrafo</string>
     <string name="book_selection_extend">Estender seleção até aqui</string>
+    <string name="book_notes">Notas</string>
+    <string name="book_note_add">Adicionar nota</string>
+    <string name="book_note_edit">Editar nota</string>
+    <string name="book_note_remove">Remover nota</string>
+    <string name="book_note_text">Nota</string>
+    <string name="book_notes_empty">Ainda não há destaques nem notas</string>
+    <string name="book_notes_export">Exportar anotações</string>
+    <string name="book_notes_export_saved">Anotações salvas</string>
     <string name="book_note_title">Nota de rodapé</string>
     <string name="book_note_open">Ir para a nota</string>
     <string name="book_status_chapter_time">Capítulo · %1$d min restantes</string>
