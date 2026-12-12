@@ -26,12 +26,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -136,7 +138,11 @@ internal fun parseWatchInvite(link: String): WatchInvite? = WatchInvite.parse(li
 
 internal data class WatchMessage(val resource: StringResource, val arguments: List<String> = emptyList()) {
     @Composable
-    fun text(): String = stringResource(resource, *arguments.toTypedArray())
+    fun text(): String = when (arguments.size) {
+        0 -> stringResource(resource)
+        1 -> stringResource(resource, arguments[0])
+        else -> stringResource(resource, arguments[0], arguments[1])
+    }
 }
 
 internal fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (state) {
@@ -262,9 +268,10 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
     val active by ui.watch.active.collectAsState()
     val host = (active as? ActiveWatch.Hosting)?.host
     val requests = host?.requests?.collectAsState()?.value.orEmpty()
-    LaunchedEffect(host, session) {
+    DisposableEffect(host, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
+        onDispose {}
     }
 
     val link = ui.link
@@ -371,8 +378,12 @@ private fun WatchJoinDialog(join: WatchJoin, onDismiss: () -> Unit) {
     val state by join.guest.state.collectAsState()
     var hostName by remember { mutableStateOf(join.invite.hostName) }
     val message = watchJoinMessage(state, hostName)
+    val dismiss by rememberUpdatedState(onDismiss)
     if (message == null) {
-        LaunchedEffect(join) { onDismiss() }
+        DisposableEffect(join) {
+            dismiss()
+            onDispose {}
+        }
         return
     }
     val ui = LocalWatchUi.current ?: return
