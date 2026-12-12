@@ -19,9 +19,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.customFontFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importCustomFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
 
 /** Whether the file loads as a font on this platform. */
 internal expect fun customFontLoads(file: File): Boolean
@@ -70,15 +70,17 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
             // why: the size is checked before the bytes are read, so a huge file never fills memory
             busy = true
             scope.launch {
+                // why: a platform font loader can throw anything on a file with valid magic bytes; any failure is "not a usable font", and busy always resets
                 val ref = try {
                     if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
                     library.importCustomFont(file.readBytes(), ::customFontLoads)
-                } catch (ignored: InvalidFont) {
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
                     null
-                } catch (ignored: IOException) {
-                    null
+                } finally {
+                    busy = false
                 }
-                busy = false
                 if (ref != null) notifyFontsChanged()
                 onDone(ref)
             }
