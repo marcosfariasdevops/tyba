@@ -120,7 +120,7 @@ new_repo
 echo CLEAN > "$FAKE_GH/merge-state"
 gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/merge-state)\" = CLEAN ]; then $(answer "$(pr_json OPEN false feat/9-x head "$approve" head)"); else $(answer "$(pr_json OPEN false feat/9-x head "$approve" head me '' DIRTY)"); fi"
 gh_rule 0 'pr merge *' "echo DIRTY > $FAKE_GH/merge-state"
-# why: FINISH_INTERVAL is 0, so without the conflict check this would poll on; timeout ends it as a failure
+# why: FINISH_INTERVAL is 0, so without the conflict check this would poll on; timeout then ends it with 124, which fails the exit-1 expectation
 err=$(timeout 20 sh "$finish" 9 --wait 2>&1 > /dev/null) && code=0 || code=$?
 expect "--wait exits 1 on a conflict" [ "$code" = 1 ]
 expect "--wait names the conflict" has "$err" "conflict"

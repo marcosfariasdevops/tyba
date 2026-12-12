@@ -1,6 +1,6 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
-# - open: when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
+# - open: a pull request in conflict with dev stops it with an error (auto-merge never merges one); otherwise, when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
 #   on its head says "Verdict: approve ... risk low", queues GitHub
 #   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in origin/dev, fast-forwards local dev
