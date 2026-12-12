@@ -67,7 +67,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 | Live | Live streams with read-only live chat |
 | Podcasts | Native RSS and OPML, no extension needed; background audio |
 | Comics, manga, webtoons | Chapters as page images; vertical, left-to-right and right-to-left reading, one page or a two-page spread, six tap-zone layouts |
-| Books | EPUB files and HTML chapters in a paged or scrolling reader with fonts, spacing and seven themes; open your own DRM-free EPUB from the device |
+| Books | EPUB files and HTML chapters in a paged or scrolling reader with fonts, spacing and seven themes; open your own DRM-free EPUB, FB2, Markdown or text file from the device |
 | Audiobooks | Chapters play as one work, with narrators, time left in the book and the place resumed per book |
 
 ### Features

@@ -3,7 +3,7 @@
     <string name="book_reader_not_on_device">Este livro não está neste dispositivo. Abra o arquivo aqui para lê-lo.</string>
     <string name="book_reader_drm">Este livro tem DRM, que o Tyba não abre.</string>
     <string name="book_reader_fixed_layout">Livros de layout fixo não são compatíveis.</string>
-    <string name="book_reader_broken">Este arquivo não é um EPUB legível.</string>
+    <string name="book_reader_broken">Este arquivo não é um livro legível.</string>
     <string name="book_reader_end">Fim do livro</string>
     <string name="book_reader_next">Próximo: %1$s</string>
     <string name="book_jump_back">Voltar ao ponto anterior</string>
@@ -28,4 +28,8 @@
     <string name="book_notes_empty">Ainda não há destaques nem notas</string>
     <string name="book_notes_export">Exportar anotações</string>
     <string name="book_notes_export_saved">Anotações salvas</string>
+    <string name="book_note_title">Nota de rodapé</string>
+    <string name="book_note_open">Ir para a nota</string>
+    <string name="book_status_chapter_time">Capítulo · %1$d min restantes</string>
+    <string name="book_status_total_time">Livro · %1$d min restantes</string>
 </resources>

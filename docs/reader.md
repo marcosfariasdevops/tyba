@@ -21,7 +21,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - **Zoom**: paged pages zoom with double-tap and wheel, pan, and hand the swipe to the pager at the image's edge; a spread zooms as one image. A page wider than the window once fitted opens at the reading side (automatic), left, centre or right. Vertical mode scales the column and pans horizontally; pages taller than about 2.5 times their width are cut into slices of at most 4096 px, each decoded at the column width.
 - **Page errors** show Retry and Open in browser. With the data saver blocking network images, nothing preloads beyond what is on screen. The next pages preload, and the next chapter's first pages near the end.
 - **Page actions**: right click (desktop) or long press (touch) opens Save, Share and Copy. The page is handed over as a PNG at its own size, never what is drawn. The desktop saves to ~/Pictures/tyba and copies to the clipboard, with no share sheet; Android saves to Pictures/tyba through MediaStore and shares and copies a content URI through the FileProvider.
-- **Bookmarks**: a top-bar button adds or removes a bookmark on the current page (`positionMillis` holds the page index, shown "Page 7"); opening it opens the chapter at that page. Books have no bookmarks.
+- **Bookmarks**: a top-bar button adds or removes a bookmark on the current page (`positionMillis` holds the page index, shown "Page 7"); opening it opens the chapter at that page. Books have their own, below.
 
 ### Moving between chapters
 
@@ -66,7 +66,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 ### EPUB parsing
 
 - Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
-- Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The parser has a fuzz target.
+- Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The EPUB parser and the FB2 parser have fuzz targets.
 
 ### Renderer
 
@@ -74,9 +74,12 @@ The zones overlay draws each region over a scrim with its action in words (previ
 - Internal links jump to the chapter and anchor; http(s) links open through the app's one way of opening web links; others are plain text. Images are decoded from the file (EPUB) or loaded through the image loader with proxy, DNS-over-HTTPS and the data saver (HTML chapters), scaled to the column and capped at the page height.
 - **Paged**: one chapter laid out at a time into window-sized pages; a line never splits, an image or line taller than a page gets its own page, a heading is never last on a page. Tap, swipe, arrows, Page Up/Down and the wheel (250 ms burst debounce) turn pages in the book's direction. **Scroll**: the entry is one continuous column. The text column is capped (narrow 560 dp, normal 680 dp, wide 820 dp).
 - **Spreads**: `reader.book.pagesPerScreen` (auto, one, two). Auto lays out two columns with a centre divider in paged flow when the window is expanded (840 dp and up) or landscape; scroll flow stays one column. RTL books put the earlier page on the right. Pagination runs at the per-slot width and keeps the character offset when the layout changes.
-- **Chrome**: a top bar (work, chapter, jump-back, fullscreen) and a bottom bar (slider over the entry, previous and next chapter mirrored for RTL, contents, settings). A tap in the middle toggles them. A status footer (`reader.book.statusBar`, on by default) shows the chapter title and "3 / 18 · 42%" ("3–4 / 18" in a spread, "42%" in scroll flow) while the bars are hidden.
-- **Jump-back**: a jump through the table of contents, an internal link, the slider or the chapter buttons pushes the old offset on a stack of up to 20; Backspace or the top-bar action returns.
-- **Keys**: arrows, PageUp/PageDown, Space and Shift+Space, j/k turn pages; `[` and `]` or Ctrl+Left/Right change chapter; Ctrl+= / Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel change the font size; f or F11 fullscreen; t contents; s settings; d cycles one, two, auto; m or Enter toggles bars; Esc closes the sheet, exits fullscreen, then closes the reader.
+- **Chrome**: a top bar (work, chapter, Find in book, bookmarks, jump-back, fullscreen) and a bottom bar (slider over the entry, previous and next chapter mirrored for RTL, contents, settings). A tap in the middle toggles them. A status footer (`reader.book.statusBar`, on by default) shows the chapter title and "3 / 18 · 42%" ("3–4 / 18" in a spread, "42%" in scroll flow) while the bars are hidden. It also shows estimated minutes left in the current chapter and open book, starting at 200 words per minute and adjusting to reading time between advances. For a standalone HTML entry both estimates cover that entry.
+- **Footnotes**: EPUB and HTML links marked as note references, or pointing to a marked footnote or endnote, open a preview sheet. Closing the sheet keeps the reader in place. Going to the note records the previous position for jump-back.
+- **Bookmarks**: a top-bar button (key `b`) adds or removes a bookmark on the page shown. It is a row of the synced `bookmarks` table whose `positionMillis` holds the text offset of the page's first character (never a page number, so it survives a font or window change) and whose `durationSeconds` keeps the book's length, for the percent. A bookmark within the next 1,000 characters counts as on the page. The contents sheet has two tabs, Contents and Bookmarks (the sheet opens on Bookmarks when the book has no contents); a bookmark row shows its chapter, how far into the book it is and its note, and a tap jumps there and pushes the jump-back stack. Library > Bookmarks lists a book's bookmarks as a percent and opens the book at that offset; notes are edited there.
+- **Jump-back**: a jump through the table of contents, a search result, a bookmark, an internal link, the slider or the chapter buttons pushes the old offset on a stack of up to 20; Backspace or the top-bar action returns.
+- **Find in book** searches all chapters of the open EPUB or the current HTML entry. It searches rendered text without downloading anything. Results appear in reading order with highlighted snippets grouped by chapter. Select a match to jump to it and use Jump back or Backspace to return. Refine the query if there are more than 500 matches.
+- **Keys**: arrows, PageUp/PageDown, Space and Shift+Space, j/k turn pages; `[` and `]` or Ctrl+Left/Right change chapter; Ctrl+= / Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel change the font size; f or F11 fullscreen; Ctrl+F (Cmd+F on macOS) finds text in the open document; t contents; b toggles the bookmark; s settings; d cycles one, two, auto; m or Enter toggles bars; Esc closes search or the sheet, exits fullscreen, then closes the reader.
 - Fullscreen, orientation and volume keys are the comic reader's per-work settings.
 
 ### Book settings
@@ -87,6 +90,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 |---|---|
 | `reader.book.flow` | paged, scroll |
 | font | serif, sans, or bundled Literata, Source Serif 4, Inter, Atkinson Hyperlegible Next, Lexend |
+| `reader.book.customFont` | an imported font, `custom:<sha-256>`, or empty; it wins over the font above |
+| `reader.book.hyphenation` | on (default), off; acts only with justified text, Android only |
 | `reader.book.size` | integer sp, 12 to 36, default 18 |
 | line spacing | tight, normal, loose |
 | `reader.book.alignment` | left (default), justified |
@@ -98,6 +103,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 - The legacy synced size names map to sp (XS 14, S 16, M 18, L 20, XL 24, XXL 28).
 - The five fonts are SIL OFL 1.1 static TrueType files in `sharedUI`; Settings > About lists them under Assets with their upstream links. Other scripts fall back to system fonts.
+- **Custom fonts**: "Import font" (Settings > Reading > Books, and the sheet's Text tab) takes a `.ttf` or `.otf` from the file picker. A file over 20 MB is refused before it is read. The bytes must start like a TrueType, OpenType or collection file and load as a font on the platform, else nothing is kept and the row says so. The file is copied to `custom-fonts/<sha-256>.font` beside the books folder, so importing the same file twice stores it once. The pref syncs, the file does not: a device without it shows Serif and says so in the sheet and Settings; importing the font there restores it. "Remove" (or the imported font's chip in the sheet, or picking a built-in font) clears the choice; importing the file again on a device that showed the missing-font note picks it up at once; the copy stays. One font covers regular, bold and italic (the platform synthesises bold and italic).
+- **Hyphenation**: with justified text the body is laid out with `Hyphens.Auto` and the book's language (the EPUB's `dc:language`), in the same `TextStyle` the page measurer uses, so pages and drawing agree. Headings, captions and left-aligned text are never hyphenated. Android honours it; Compose for desktop (Skia paragraph) ignores `Hyphens`, so the switch is hidden there and justified text there is not hyphenated. There is no hand-written hyphenator.
 
 ### Progress
 
@@ -112,13 +119,16 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 ### Books on this device
 
-- Library's "Open a book file" reads an EPUB the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
+- Library's "Open a book file" reads an EPUB, FB2, Markdown or text file the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
+- The format comes from the content, not the name: a zip is an EPUB, a FictionBook XML document is FB2, other text is Markdown when it has a heading line or a code fence and plain text otherwise (the picked file's name settles text against Markdown: `.md`, `.markdown`; `.txt`); data with a NUL byte, or more than 5% control characters other than tab, line breaks, form feed and escape, is refused. The copy keeps the format's extension (`.epub`, `.fb2`, `.md`, `.txt`) and reading and positions work as for an EPUB (text offsets, table of contents, links). A copy of a non-EPUB format is limited to 20 MB.
+- FB2: each top-level section of the main body is a chapter, nested sections are headings of the next levels, the notes body is the last chapter and note links go to it, pictures come from the `binary` elements, the declared encoding decodes the text. Markdown (GitHub flavour, JetBrains' parser, then the same conversion as an HTML chapter): chapters start at the shallowest heading level used at least twice, else it is one chapter; only http(s) links and images are kept, and the images of a local Markdown file are fetched from their URL when the book opens, as in an HTML chapter (intended). Plain text: blank lines split paragraphs, hard-wrapped lines are joined, and a line alone such as "Chapter 3", "Part II", "Prologue" or "第三章" starts a chapter. Text that is not UTF-8 is read as windows-1252 (UTF-16 with a byte order mark is also read). The title is the book's own (FB2 `book-title`, first Markdown heading), else the first line, else "Untitled". A zipped FB2 (`.fb2.zip`) is not supported.
 - The file is checked (DRM, fixed layout, parse), then copied into the app's data folder under the SHA-256 of its bytes; the app keeps no reference to the original path. The hash is the work id and the entry id; the work joins the library as a tracked work (Planned) with the book's title and no cover row (the cover is read from the copy).
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
 - Drag across text with a mouse or long-press a word on a touch screen to start a selection. Tap another passage to extend it, including after turning the page or scrolling. Use the selection actions to copy the passage or save it in one of four colors. Tap a saved highlight to change its color or remove it. Highlights sync with their document offsets across devices, independently of layout and font size.
 - Add or edit a note from a saved highlight. Clear its text and choose **Remove note** to keep the highlight and remove its note. The **Notes** tab in the contents sheet lists this document’s highlights and notes. Select a row to jump to its passage, or use **Export annotations** to save all rows as Markdown or JSON, with book, chapter, quote, note, color and reading percentage.
-- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, footnote pop-ups, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
+
+- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, text to speech, PDF, MOBI, AZW.
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions

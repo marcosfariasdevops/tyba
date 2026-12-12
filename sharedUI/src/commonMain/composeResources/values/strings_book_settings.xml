@@ -2,6 +2,9 @@
     <string name="book_toc_empty">This book has no table of contents.</string>
     <string name="book_toc">Contents</string>
     <string name="book_toc_close">Close contents</string>
+    <string name="book_toc_empty">This book has no table of contents.</string>
+    <string name="book_bookmarks">Bookmarks</string>
+    <string name="book_bookmarks_empty">Bookmarks you add with the bookmark button or the B key show here.</string>
     <string name="book_settings">Reading settings</string>
     <string name="book_tab_text">Text</string>
     <string name="book_flow">Page turning</string>
@@ -47,4 +50,22 @@
     <string name="book_status_bar_hint">Shows the chapter and progress while the bars are hidden</string>
     <string name="reader_section_books">Books</string>
     <string name="book_defaults_hint">Every book opens with these until you change a setting in its reader.</string>
+    <string name="book_search_hint">Find in book</string>
+    <string name="book_search_pending">Searching…</string>
+    <string name="book_search_empty">No matches</string>
+    <string name="book_search_limited">Showing the first 500 matches. Refine your search for more.</string>
+    <string name="book_search_chapter">Chapter %1$d</string>
+    <plurals name="book_search_results">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <string name="book_font_custom">Custom font</string>
+    <string name="book_font_import">Import font</string>
+    <string name="book_font_import_failed">That file is not a usable font. Choose a .ttf or .otf file.</string>
+    <string name="book_font_custom_missing">The custom font is not on this device, so the book shows Serif. Import it here to use it.</string>
+    <string name="book_font_remove">Remove</string>
+    <string name="book_font_custom_hint">Import a .ttf or .otf file to read in it</string>
+    <string name="book_font_custom_active">Using the imported font</string>
+    <string name="book_hyphenation">Hyphenation</string>
+    <string name="book_hyphenation_hint">Splits long words at line ends in the language of the book; only with justified text</string>
 </resources>
