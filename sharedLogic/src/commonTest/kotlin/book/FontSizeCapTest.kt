@@ -14,6 +14,6 @@ class FontSizeCapTest {
     @Test fun aFileOverTheCapIsRefusedBeforeItIsStored() = runBlocking {
         val lib = testLibrary()
         assertFailsWith<InvalidFont> { lib.importCustomFont(ttf(MAX_FONT_BYTES.toInt() + 1)) { true } }
-        assertEquals(0, lib.fontsDir.listFiles().orEmpty().count { it.name.endsWith(".font") && it.length() > MAX_FONT_BYTES })
+        assertEquals(emptyList(), lib.fontsDir.listFiles().orEmpty().map { it.name })
     }
 }
