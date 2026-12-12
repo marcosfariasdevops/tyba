@@ -364,19 +364,21 @@ public class PlayerController internal constructor(
     }
 
     private fun requestOpen(item: PlayItem, startMillis: Long?, autoplay: Boolean): Job? {
-        if (handedOver(item)) return null
         val control = watchControl
         if (control != null) {
             val start = (startMillis ?: 0).coerceAtLeast(0)
-            return when (item.type) {
-                ContentType.COMIC -> proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
+            when (Opening.of(item)) {
+                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
 
                 // why: library bookmarks hold an absolute text offset, while ReaderPosition is relative to a document chapter
-                ContentType.BOOK -> proposeOpen(control, item, start)
+                Opening.ReadBook -> return proposeOpen(control, item, start)
 
-                else -> if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
+                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
+
+                is Opening.SeriesPage, Opening.Unavailable -> Unit
             }
         }
+        if (handedOver(item)) return null
         return launchLoad { start(item, push = true, startMillis = startMillis, autoplay = autoplay) }
     }
 
