@@ -116,4 +116,46 @@ class ContentFilterTest {
         assertEquals(PrefScope.SYNCED, SfwStylePref.scope)
         assertEquals(SfwStyle.BLUR, SfwStylePref.default)
     }
+
+    private fun rows(vararg ratings: ContentRating?) = ratings.mapIndexed { i, r -> row("s", "i$i", r) }
+
+    @Test fun anEmptyListIsNotEmptiedByTheGate() {
+        assertEquals(null, ContentGate(max = ContentRating.SAFE).emptiedBy(emptyList()))
+    }
+
+    @Test fun aListWithAShownItemIsNotEmptiedByTheGate() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE)
+        assertEquals(null, gate.emptiedBy(rows(ContentRating.EROTICA, ContentRating.SAFE)))
+    }
+
+    @Test fun theBlurStyleNeverEmptiesAList() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        assertEquals(null, gate.emptiedBy(rows(ContentRating.EROTICA, ContentRating.PORNOGRAPHIC)))
+    }
+
+    @Test fun sfwModeInTheHideStyleEmptiesAListOfEroticaItems() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
+        assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(rows(ContentRating.EROTICA, ContentRating.EROTICA)))
+    }
+
+    @Test fun itemsAboveTheLimitEmptyAListByTheAgeLimit() {
+        val gate = ContentGate(max = ContentRating.SUGGESTIVE)
+        assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(rows(ContentRating.EROTICA, ContentRating.PORNOGRAPHIC)))
+    }
+
+    @Test fun aMixOfAboveLimitAndSfwHiddenItemsBlamesSfwMode() {
+        val gate = ContentGate(max = ContentRating.EROTICA, sfwMode = true, style = SfwStyle.HIDE)
+        assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(rows(ContentRating.PORNOGRAPHIC, ContentRating.EROTICA)))
+    }
+
+    @Test fun anUnratedItemOfAnAdultSourceCountsAsEroticaWhenBlamingSfwMode() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf("adult"))
+        assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(listOf("x"), source = { "adult" }, rating = { null }))
+    }
+
+    @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
+        val gate = ContentGate(max = ContentRating.SAFE)
+        assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))
+        assertEquals(null, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.SAFE }))
+    }
 }

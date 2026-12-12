@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -112,5 +113,72 @@ class ContentRatingRowsTest {
         l.set(SfwModePref, false)
         l.set(MaxContentRatingPref, ContentRating.SAFE)
         assertEquals(ContentVisibility.HIDE, l.contentGate().first().visibility("s", ContentRating.SUGGESTIVE))
+    }
+
+    private fun playItem(id: String, rating: ContentRating?) = PlayItem(RSS_SOURCE, id, ContentType.COMIC, id, "u", contentRating = rating)
+
+    private suspend fun Library.hideEroticaForSfw() {
+        set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        set(SfwStylePref, SfwStyle.HIDE)
+        set(SfwModePref, true)
+    }
+
+    @Test fun historyReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
+        val l = library("ero" to ContentRating.EROTICA)
+        l.hideEroticaForSfw()
+        assertEquals(HiddenBy.SFW_MODE, l.hiddenBy(StoredList.History).first())
+    }
+
+    @Test fun historyReportsNothingWhenARowShows() = runBlocking {
+        val l = library(*mixed)
+        l.hideEroticaForSfw()
+        assertEquals(null, l.hiddenBy(StoredList.History).first())
+    }
+
+    @Test fun historyReportsNothingWhenNothingIsStored() = runBlocking {
+        val l = testLibrary()
+        l.hideEroticaForSfw()
+        assertEquals(null, l.hiddenBy(StoredList.History).first())
+    }
+
+    @Test fun historyReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
+        val l = library("ero" to ContentRating.EROTICA)
+        l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        assertEquals(HiddenBy.AGE_LIMIT, l.hiddenBy(StoredList.History).first())
+    }
+
+    @Test fun turningSfwModeOffClearsTheHiddenByReason() = runBlocking {
+        val l = library("ero" to ContentRating.EROTICA)
+        l.hideEroticaForSfw()
+        assertEquals(HiddenBy.SFW_MODE, l.hiddenBy(StoredList.History).first())
+        l.set(SfwModePref, false)
+        assertEquals(null, l.hiddenBy(StoredList.History).first())
+    }
+
+    @Test fun theQueueReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
+        val l = testLibrary()
+        l.enqueue(playItem("ero", ContentRating.EROTICA))
+        l.hideEroticaForSfw()
+        assertEquals(HiddenBy.SFW_MODE, l.hiddenBy(StoredList.Queue).first())
+    }
+
+    @Test fun aPlaylistReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
+        val l = testLibrary()
+        val id = l.createPlaylist("Mix")
+        l.addToPlaylist(id, playItem("ero", ContentRating.EROTICA))
+        l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        assertEquals(HiddenBy.AGE_LIMIT, l.hiddenBy(StoredList.Playlist(id)).first())
+    }
+
+    @Test fun theFeedReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
+        val l = library("ero" to ContentRating.EROTICA)
+        l.hideEroticaForSfw()
+        assertEquals(HiddenBy.SFW_MODE, l.hiddenBy(StoredList.Feed(FeedFilter())).first())
+    }
+
+    @Test fun theFeedReportsNothingWhenARowShows() = runBlocking {
+        val l = library(*mixed)
+        l.hideEroticaForSfw()
+        assertEquals(null, l.hiddenBy(StoredList.Feed(FeedFilter())).first())
     }
 }

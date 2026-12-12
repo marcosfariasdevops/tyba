@@ -15,6 +15,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -113,5 +114,28 @@ class SfwModeTest {
         val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
         setContent { TestHost(library) { CompositionLocalProvider(LocalContentGate provides gate) { MediaCard(adult(), onClick = {}) } } }
         onAllNodesWithTag("card-thumb").assertCountEquals(0)
+    }
+
+    @Test
+    fun theSfwEmptyStateExplainsAndTurnsSfwModeOff() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.set(SfwModePref, true) }
+        setContent { TestHost(library) { GateEmptyState(library, HiddenBy.SFW_MODE, onOpenRating = {}) } }
+        onNodeWithTag("gate-empty").assertExists()
+        onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
+        onNodeWithText("Turn off SFW mode").performClick()
+        waitUntil(timeoutMillis = 5_000) { !runBlocking { library.prefValue(SfwModePref) } }
+    }
+
+    @Test
+    fun theAgeLimitEmptyStateExplainsAndOpensTheRatingSettings() = runComposeUiTest {
+        val library = testLibrary()
+        var opened = 0
+        setContent { TestHost(library) { GateEmptyState(library, HiddenBy.AGE_LIMIT, onOpenRating = { opened++ }) } }
+        onNodeWithTag("gate-empty").assertExists()
+        onNodeWithText("Everything here is above your age limit.").assertExists()
+        onAllNodesWithText("Turn off SFW mode").assertCountEquals(0)
+        onNodeWithText("Age rating settings").performClick()
+        waitUntil(timeoutMillis = 5_000) { opened == 1 }
     }
 }
