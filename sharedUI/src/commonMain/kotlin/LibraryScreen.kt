@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
@@ -374,12 +375,14 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     }
 }
 
+private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
+
 /** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
-/** Imports the EPUB in [input] (docs/reader.md); a refused book is a notice, not a failure. */
-internal suspend fun importBookFile(library: Library, input: InputStream): BookFileImport = try {
-    val book = library.importLocalBook(input)
+/** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
+internal suspend fun importBookFile(library: Library, input: InputStream, fileName: String? = null): BookFileImport = try {
+    val book = library.importLocalBook(input, fileName)
     BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
 } catch (e: BookRejected) {
     val reason = when (e.reason) {
@@ -391,7 +394,7 @@ internal suspend fun importBookFile(library: Library, input: InputStream): BookF
 }
 
 /**
- * Open a book file: a function that opens the file picker for an `.epub`, imports the pick, tells the user how it went and calls [onOpen]
+ * Open a book file: a function that opens the file picker for an `.epub`, `.fb2`, `.md` or `.txt` file, imports the pick, tells the user how it went and calls [onOpen]
  * with the work's id and title. The file is read once and its place forgotten (docs/reader.md).
  */
 @Composable
@@ -399,10 +402,10 @@ internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, tit
     val notices = LocalNotices.current
     val runner = rememberActionRunner()
     val open by rememberUpdatedState(onOpen)
-    val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("epub"))) { file ->
+    val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = BOOK_FILE_EXTENSIONS)) { file ->
         if (file != null) {
             runner.run {
-                val result = importBookFile(library, ByteArrayInputStream(file.readBytes()))
+                val result = importBookFile(library, ByteArrayInputStream(file.readBytes()), file.name)
                 notices.show(result.message)
                 result.hash?.let { open(it, result.title.orEmpty()) }
             }
