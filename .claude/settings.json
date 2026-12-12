@@ -27,5 +27,18 @@
       "Read(./**/__pycache__/**)",
       "Read(./sharedUI/src/commonMain/composeResources/files/about/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh\""
+          }
+        ]
+      }
+    ]
   }
 }

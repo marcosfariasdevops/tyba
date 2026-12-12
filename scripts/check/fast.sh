@@ -7,7 +7,8 @@
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
 #        sh scripts/check/fast.sh --pin   (CI: fails when the ktlint pin below is not the version in gradle/libs.versions.toml)
-# --fix lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
+# --fix first regenerates what a script owns (docs/adr/README.md from scripts/check/adr-index.sh, and scripts/check/agents.sh --write),
+# then lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -27,6 +28,13 @@ fix=
 ref=${1:-origin/dev}
 base=$(git merge-base "$ref" HEAD) || { echo "fast.sh: no merge base with $ref; run git fetch origin, or pass a base ref" >&2; exit 1; }
 failed=
+
+# why: these files are generated, so an agent should never type the commands that regenerate them
+if [ -n "$fix" ]; then
+    index=$(sh scripts/check/adr-index.sh)
+    [ "$index" = "$(cat docs/adr/README.md)" ] || { printf '%s\n' "$index" > docs/adr/README.md; echo "fast.sh: regenerated docs/adr/README.md"; }
+    sh scripts/check/agents.sh --write > /dev/null 2>&1 || true
+fi
 
 run() {
     name=$1
