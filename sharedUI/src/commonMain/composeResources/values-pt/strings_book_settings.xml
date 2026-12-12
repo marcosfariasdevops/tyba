@@ -49,6 +49,15 @@
     <string name="book_status_bar_hint">Mostra o capítulo e o progresso com as barras ocultas</string>
     <string name="reader_section_books">Livros</string>
     <string name="book_defaults_hint">Todo livro abre com estas opções até você mudar uma configuração no leitor dele.</string>
+    <string name="book_search_hint">Buscar no livro</string>
+    <string name="book_search_pending">Buscando…</string>
+    <string name="book_search_empty">Nenhuma correspondência</string>
+    <string name="book_search_limited">Mostrando as primeiras 500 correspondências. Refine a busca para encontrar mais.</string>
+    <string name="book_search_chapter">Capítulo %1$d</string>
+    <plurals name="book_search_results">
+        <item quantity="one">%1$d correspondência</item>
+        <item quantity="other">%1$d correspondências</item>
+    </plurals>
     <string name="book_font_custom">Fonte personalizada</string>
     <string name="book_font_import">Importar fonte</string>
     <string name="book_font_import_failed">Esse arquivo não é uma fonte utilizável. Escolha um arquivo .ttf ou .otf.</string>

@@ -130,10 +130,11 @@ internal fun BookInteractiveText(
     prefixLength: Int,
     modifier: Modifier = Modifier,
     lines: IntRange? = null,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val interaction = LocalBookTextInteraction.current
     if (interaction == null) {
-        BasicText(text, modifier, style)
+        BasicText(text, modifier, style, onTextLayout = onTextLayout)
         return
     }
     val current by rememberUpdatedState(interaction)
@@ -229,6 +230,9 @@ internal fun BookInteractiveText(
         text,
         modifier.then(actions).then(Modifier.onGloballyPositioned { coordinates = it }).then(draws).then(gestures),
         style,
-        onTextLayout = { layout = it },
+        onTextLayout = {
+            layout = it
+            onTextLayout(it)
+        },
     )
 }
