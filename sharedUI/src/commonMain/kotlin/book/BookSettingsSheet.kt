@@ -234,7 +234,13 @@ private enum class BookSettingsTab(val title: StringResource) {
 /** The book reader's settings (docs/reader.md, docs/reader.md): every change is saved for this work, and Use defaults drops them (docs/reader.md). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: () -> Unit, onDismiss: () -> Unit) {
+internal fun BookSettingsSheet(
+    library: Library,
+    item: PlayItem,
+    onShowZones: () -> Unit,
+    sessionPaged: Boolean = false,
+    onDismiss: () -> Unit,
+) {
     val seriesId = item.entry?.seriesId
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
@@ -266,8 +272,8 @@ internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: ()
                 }
 
                 BookSettingsTab.LAYOUT -> {
-                    WorkChoice(library, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
-                    if (flow == BookFlow.PAGED) {
+                    if (!sessionPaged) WorkChoice(library, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
+                    if (sessionPaged || flow == BookFlow.PAGED) {
                         WorkChoice(library, item, BookPagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
                     }
                     WorkChoice(library, item, BookMarginsPref, Res.string.book_margins, null, BookMargins.entries) { it.label }

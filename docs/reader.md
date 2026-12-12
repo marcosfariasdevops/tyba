@@ -88,6 +88,13 @@ Open **Read aloud** in the book toolbar to start at the current sentence, change
 
 Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
 
+### Watch together
+
+- The open reader follows a [Watch together](watch-together.md) session when the session names the same book source and item. Each device opens its own copy and uses paged view during the session. The saved reading flow returns when the session ends.
+- The shared position is the chapter's zero-based index in the book's spine and a chapter-relative text offset, using the same character counting as reading progress. Each device opens the page or spread containing that offset with its own window and text settings. If the session has no position yet, the reader starts at the beginning. An offset already visible on either page of a spread leaves the spread in place.
+- Page turns and jumps from the contents, slider and other reader controls request the first character of the destination page or spread after a 300 ms debounce. The host's state drives the reader on every device. If the host rejects a move, the reader stays at the session's position. A move to the next entry of the same work requests that entry from the session.
+- The reader reports loading until it shows a page, then reports ready. A missing local copy reports that the book was not found. Other load errors report a general failure. Read aloud can play on the device without moving the session's page.
+
 ### Book settings
 
 Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, **Layout**, **Reading**):
