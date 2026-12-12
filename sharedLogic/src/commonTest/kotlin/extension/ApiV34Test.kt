@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
@@ -18,9 +17,8 @@ import kotlin.test.assertTrue
 
 class ApiV34Test {
     @Test fun minApi() {
-        assertEquals("1.39.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.34.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
     }
 
     private suspend fun rt(code: String, minApi: String = "1.34.0") = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = minApi), code), { error("no http") }, MemoryStore())

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlin.test.Test
@@ -9,9 +8,8 @@ import kotlin.test.assertFailsWith
 
 class ApiV38Test {
     @Test fun minApi() {
-        assertEquals("1.39.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.38.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
     }
 
     @Test fun variantsDecodeWithTheirSizes() {

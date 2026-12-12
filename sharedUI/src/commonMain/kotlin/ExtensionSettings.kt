@@ -40,12 +40,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addOfficialRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
@@ -71,6 +73,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
@@ -234,7 +238,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                     installed.forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
                         val rejected = remember(ext.manifest) { ext.loadRejection() }
-                        val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
+                        val meta = installedExtensionMeta(ext)
                         NavRow(
                             ext.name,
                             rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
@@ -371,6 +375,18 @@ internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
 
 @Composable
 internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
+
+@Composable
+internal fun installedExtensionMeta(ext: InstalledExtension): String {
+    val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
+    val sources = remember(ext) { ext.browseSources() }
+    val label = when {
+        sources.any { it.adult } -> Res.string.ext_audience_adult
+        sources.any { it.audience == Audience.MIXED } -> Res.string.ext_audience_mixed
+        else -> return meta
+    }
+    return "$meta · ${stringResource(label)}"
+}
 
 /** One extension a repo offers: name, "version · host" (and "· From <origin>"), a link to the origin when it has one, and Install. */
 @Composable

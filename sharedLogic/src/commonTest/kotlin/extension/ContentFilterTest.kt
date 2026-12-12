@@ -15,11 +15,11 @@ class ContentFilterTest {
     private fun row(source: String, id: String, rating: ContentRating?) = FeedItem(source, id, "c", "Chan", ContentType.COMIC, id, "u", contentRating = rating)
 
     @Test fun anUnratedItemFromANormalSourceIsSafe() {
-        assertEquals(ContentRating.SAFE, effectiveRating(null, adultSource = false))
+        assertEquals(ContentRating.SAFE, effectiveRating(null, Audience.GENERAL))
     }
 
     @Test fun anUnratedItemFromAnAdultSourceIsErotica() {
-        assertEquals(ContentRating.EROTICA, effectiveRating(null, adultSource = true))
+        assertEquals(ContentRating.EROTICA, effectiveRating(null, Audience.ADULT))
     }
 
     @Test fun anUnratedItemFromAMixedSourceIsSuggestive() {
@@ -37,8 +37,8 @@ class ContentFilterTest {
     }
 
     @Test fun anExplicitRatingWinsWhateverTheSource() {
-        assertEquals(ContentRating.SUGGESTIVE, effectiveRating(ContentRating.SUGGESTIVE, adultSource = true))
-        assertEquals(ContentRating.PORNOGRAPHIC, effectiveRating(ContentRating.PORNOGRAPHIC, adultSource = false))
+        assertEquals(ContentRating.SUGGESTIVE, effectiveRating(ContentRating.SUGGESTIVE, Audience.ADULT))
+        assertEquals(ContentRating.PORNOGRAPHIC, effectiveRating(ContentRating.PORNOGRAPHIC, Audience.GENERAL))
     }
 
     @Test fun aRatingAboveTheLimitIsAlwaysHidden() {

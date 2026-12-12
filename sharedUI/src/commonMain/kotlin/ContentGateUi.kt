@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -47,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 internal val LocalContentGate = staticCompositionLocalOf { ContentGate() }
 
 /**
- * The [ContentGate] of [library]: the limit, SFW mode and its style, and the keys of the installed adult sources; [App] provides it as [LocalContentGate].
+ * The [ContentGate] of [library]: the limit, SFW mode and its style, and the keys of installed adult and mixed sources.
  * why: one gate at the root, so a card reads it without a collector of its own.
  */
 @Composable
@@ -56,8 +57,12 @@ internal fun rememberContentGate(library: Library): ContentGate {
     val sfw = rememberPref(library, SfwModePref).value
     val style = rememberPref(library, SfwStylePref).value
     val installed = rememberInstalled(library)
-    val adult = remember(installed) { installed.orEmpty().flatMap { it.browseSources() }.filter { it.adult }.mapTo(HashSet()) { it.key }.toSet() }
-    return remember(max, sfw, style, adult) { ContentGate(max, sfw, style, adult) }
+    val sources = remember(installed) {
+        installed.orEmpty().flatMap { it.browseSources() }.groupBy({ it.audience }, { it.key })
+    }
+    return remember(max, sfw, style, sources) {
+        ContentGate(max, sfw, style, adultSources = sources[Audience.ADULT].orEmpty().toSet(), mixedSources = sources[Audience.MIXED].orEmpty().toSet())
+    }
 }
 
 /** What the gate does with [item]: show, blur or hide it. */
