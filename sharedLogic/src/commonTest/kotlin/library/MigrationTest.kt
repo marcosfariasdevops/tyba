@@ -37,6 +37,22 @@ private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
 }
 
 class MigrationTest {
+    @Test fun v46AddsBookHighlightsAndKeepsReadingProgress() = runBlocking<Unit> {
+        val file = fileAt(46) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('books', 'a', 'BOOK', 'A', 'u', 5, 2, 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            assertEquals(5L, db.history().list().single().positionMillis)
+            val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
+            db.bookHighlights().insert(row)
+            assertEquals(listOf(row), db.bookHighlights().list())
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     // why: builds a real v1 file from the exported schema, so the auto-migrations run on existing users' data
     @Test fun v1To2KeepsData() = runBlocking<Unit> {
         val file = fileAt(1) {

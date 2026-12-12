@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -28,9 +27,11 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPageSlice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -117,11 +118,14 @@ private fun BookSliceColumn(
 ) {
     val density = LocalDensity.current
     val lines = remember(slice, measured) { linesOn(slice, measured) }
+    val doc = book.document
+    val chapterIndex = remember(doc, chapter) { doc.chapters.indexOfFirst { it === chapter } }
     Column {
         for (part in lines) {
             val block = chapter.blocks[part.index]
             val gap = if (part.index == slice.from.block) 0.dp else density.toDpOf(measured[part.index].spaceBefore)
-            PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, Modifier.padding(top = gap))
+            val start = doc.offsetOf(BookPosition(chapterIndex, part.index))
+            PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, start, Modifier.padding(top = gap))
         }
     }
 }
@@ -136,6 +140,7 @@ private fun PageBlock(
     onLink: (Run) -> Unit,
     columnWidth: Dp,
     density: Density,
+    blockStart: Int,
     modifier: Modifier,
 ) {
     val height = density.toDpOf(measured.lineBottoms.last())
@@ -149,7 +154,14 @@ private fun PageBlock(
             val top = if (part.first == 0) 0f else measured.lineBottoms[part.first - 1]
             val whole = part.first == 0 && part.end == measured.lineBottoms.size
             val cut = if (whole) Modifier else Modifier.cutTo(ceil(top).roundToInt(), ceil(measured.lineBottoms[part.end - 1] - top).roundToInt())
-            BasicText(text, modifier.fillMaxWidth().padding(start = style.indentOf(block)).then(cut), style = style.textStyleFor(block))
+            BookInteractiveText(
+                text,
+                style.textStyleFor(block),
+                blockStart,
+                block.prefixLength(),
+                modifier.fillMaxWidth().padding(start = style.indentOf(block)).then(cut),
+                lines = if (whole) null else part.first until part.end,
+            )
         }
     }
 }

@@ -209,6 +209,11 @@ internal object Tables {
             IdPolicy.Random,
         ),
         Table(
+            "book_highlights",
+            BackupRole.Mapped(setOf("id", "source", "itemId", "startOffset", "endOffset", "quote", "color")),
+            SyncRole.Synced(SyncType.PLAYLISTS),
+        ),
+        Table(
             "history",
             BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),

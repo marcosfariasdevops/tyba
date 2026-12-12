@@ -9,6 +9,17 @@
     <string name="book_jump_back">返回跳转前</string>
     <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
     <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
+    <string name="book_highlight_add">高亮</string>
+    <string name="book_highlight_blue">蓝色</string>
+    <string name="book_highlight_clear">完成</string>
+    <string name="book_highlight_color">更改颜色</string>
+    <string name="book_highlight_copy">复制</string>
+    <string name="book_highlight_delete">移除高亮</string>
+    <string name="book_highlight_green">绿色</string>
+    <string name="book_highlight_pink">粉色</string>
+    <string name="book_highlight_yellow">黄色</string>
+    <string name="book_selection_start">选择段落</string>
+    <string name="book_selection_extend">将选区扩展到此处</string>
     <string name="book_note_title">脚注</string>
     <string name="book_note_open">跳转到注释</string>
     <string name="book_status_chapter_time">本章 · 剩余 %1$d 分钟</string>

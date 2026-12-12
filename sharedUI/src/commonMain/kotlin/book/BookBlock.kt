@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,6 +27,7 @@ internal fun BookBlock(
     onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
     imageMaxHeight: Dp = 560.dp,
+    blockStart: Int = 0,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -39,7 +39,14 @@ internal fun BookBlock(
 
                 else -> {
                     val text = remember(block, style, onLink) { block.annotated(style, onLink) }
-                    BasicText(text, Modifier.fillMaxWidth().padding(start = style.indentOf(block)), style = style.textStyleFor(block), onTextLayout = onTextLayout)
+                    BookInteractiveText(
+                        text,
+                        style.textStyleFor(block),
+                        blockStart,
+                        block.prefixLength(),
+                        Modifier.fillMaxWidth().padding(start = style.indentOf(block)),
+                        onTextLayout = onTextLayout,
+                    )
                 }
             }
         }

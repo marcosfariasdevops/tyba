@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -374,6 +375,8 @@ private fun BookReaderReady(
 ) {
     val library = player.library
     val doc = book.document
+    val selection = remember(item, doc) { BookSelection() }
+    val textInteraction = rememberBookTextInteraction(library, item, selection)
     val length = doc.length
     var offset by remember { mutableIntStateOf(startOffset.coerceIn(0, length)) }
     var atEnd by remember { mutableStateOf(false) }
@@ -465,6 +468,7 @@ private fun BookReaderReady(
 
     val handleEscape = {
         when {
+            selection.active -> selection.clear()
             searchOpen -> searchOpen = false
             note != null -> note = null
             settingsOpen -> settingsOpen = false
@@ -562,15 +566,17 @@ private fun BookReaderReady(
                 }
             },
         ) {
-            if (prefs.flow == BookFlow.SCROLL) {
-                BookScrollMode(book, prefs.style, prefs.statusBar, offset, moves, onLink, onRead, endPage)
-            } else {
-                BookPagedMode(
-                    book, prefs.style, prefs.pagesPerScreen.value, prefs.statusBar, offset, rtl, moves, onLink, onRead,
-                    onPageProgress = { pageProgress = it },
-                    onZoom = onZoom,
-                    endPage = endPage,
-                )
+            CompositionLocalProvider(LocalBookTextInteraction provides textInteraction) {
+                if (prefs.flow == BookFlow.SCROLL) {
+                    BookScrollMode(book, prefs.style, prefs.statusBar, offset, moves, onLink, onRead, endPage)
+                } else {
+                    BookPagedMode(
+                        book, prefs.style, prefs.pagesPerScreen.value, prefs.statusBar, offset, rtl, moves, onLink, onRead,
+                        onPageProgress = { pageProgress = it },
+                        onZoom = onZoom,
+                        endPage = endPage,
+                    )
+                }
             }
         }
         val workTitle = item.entry?.seriesTitle ?: doc.title
@@ -581,7 +587,7 @@ private fun BookReaderReady(
             val remaining = timeIndex?.remaining(offset, pace.wordsPerMinute)
             BookStatusBar(chapterTitle, range, totalPages, bookPercent(offset, length), prefs.style.content, remaining)
         }
-        AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome && !selection.active, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             BookTopBar(
                 workTitle,
                 chapterTitle,
@@ -606,6 +612,9 @@ private fun BookReaderReady(
                 onPreviousChapter = prevChapterAction,
                 onNextChapter = nextChapterAction,
             )
+        }
+        if (selection.active) {
+            BookSelectionActions(library, item, doc, selection, Modifier.align(Alignment.TopCenter))
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
         ReaderPlayer(player, chrome)
@@ -971,6 +980,7 @@ private fun BookScrollMode(
                     style,
                     { run -> onLink(chapter, run) },
                     Modifier.padding(top = gap),
+                    blockStart = doc.offsetOf(BookPosition(chapter, block)),
                     onTextLayout = { layouts[i] = it },
                 )
             }
