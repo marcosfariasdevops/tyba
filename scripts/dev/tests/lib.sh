@@ -1,6 +1,7 @@
 #!/bin/sh
 # Shared by the scripts/dev tests (sourced): a throwaway repository with a bare origin, a fake gh that answers from rules, and
-# expect(). A rule's answer is shell code, so it can print JSON or change state (a file under $FAKE_GH) for the next call.
+# expect(). A rule's answer is shell code, run with gh's arguments, so it can print JSON, read a file gh was given, or change state
+# (a file under $FAKE_GH) for the next call.
 set -eu
 scripts=$(cd "$(dirname "$0")/../.." && pwd)
 failed=0
@@ -15,7 +16,7 @@ i=0
 while IFS= read -r line; do
     i=$((i + 1))
     # shellcheck disable=SC2254 # the rule is a glob on purpose
-    case "$*" in ${line#* }) sh "$FAKE_GH/answer.$i"; exit "${line%% *}" ;; esac
+    case "$*" in ${line#* }) sh "$FAKE_GH/answer.$i" "$@"; exit "${line%% *}" ;; esac
 done < "$FAKE_GH/rules"
 echo "fake gh: no rule for: $*" >&2
 exit 99
