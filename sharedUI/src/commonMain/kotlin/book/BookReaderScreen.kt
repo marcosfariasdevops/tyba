@@ -850,7 +850,7 @@ private fun BookPagedMode(
     val density = LocalDensity.current
     val measureOn = LocalBookMeasureDispatcher.current ?: measureDispatcher
     val session = watch?.control?.state?.collectAsState()?.value
-    val target = watch?.let { doc.bookPosition(session?.reader ?: ReaderPosition(0, 0)) }
+    val target = session?.let { doc.sessionBookPosition(it) }
     var localChapter by remember { mutableIntStateOf(doc.positionOf(offset).chapter) }
     var landing by remember { mutableStateOf<BookLanding>(doc.positionOf(offset).let { BookLanding.At(it.block, it.char) }) }
     val chapter = target?.chapter ?: localChapter
