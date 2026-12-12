@@ -1,7 +1,4 @@
 {
-  "enabledPlugins": {
-    "mstack@m-stack": false
-  },
   "permissions": {
     "deny": [
       "Read(./androidApp/src/release/generated/**)",
