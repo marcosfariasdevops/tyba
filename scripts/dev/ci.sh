@@ -23,6 +23,8 @@ while :; do
 done
 
 failed=$(printf '%s' "$checks" | jq -r '.[] | select(.bucket == "fail" or .bucket == "cancel") | "\(.name) \(.link)"')
+# why: the required check job only sums up the others, so its log says nothing when another job failed too
+[ "$(printf '%s\n' "$failed" | wc -l)" -gt 1 ] && aggregate=check || aggregate=
 if [ -z "$failed" ]; then
     echo "ci.sh: #$pr passed ($(printf '%s' "$checks" | jq -r '[.[] | select(.bucket == "pass") | .name] | join(", ")'))"
     exit 0
@@ -31,6 +33,8 @@ printf '%s\n' "$failed" | while read -r name link; do
     echo "FAIL $name $link"
     job=$(printf '%s' "$link" | sed -n 's|.*/job/\([0-9][0-9]*\).*|\1|p')
     # why: each log line starts with the job and step names, which repeat on every line
-    [ -z "$job" ] || gh run view --job "$job" --log-failed 2>&1 | cut -f 3- | tail -n "$lines" | sed 's/^/    /'
+    [ -n "$job" ] && [ "$name" != "$aggregate" ] || continue
+    esc=$(printf '\033')
+    gh run view --job "$job" --log-failed 2>&1 | cut -f 3- | sed "s/$esc\\[[0-9;]*m//g" | tail -n "$lines" | sed 's/^/    /'
 done
 exit 1
