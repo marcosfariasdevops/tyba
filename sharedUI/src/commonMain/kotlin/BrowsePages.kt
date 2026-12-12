@@ -177,6 +177,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
                 )
             }
             val layout = gridLayout(env.density, width)
+            val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating })
             when {
                 view.state.hidden -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
 
@@ -184,9 +185,14 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
-                else -> MediaGrid(layout, rememberLazyGridState()) {
-                    sourcedItems(st.items, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
-                    pagedTail(feed, more, end, st.items.size, layout, portrait = section?.type?.portraitArt == true)
+                gateHid != null -> GateOrEmpty(library, gateHid) {}
+
+                else -> {
+                    val shown = st.items.withoutHiddenSourced()
+                    MediaGrid(layout, rememberLazyGridState()) {
+                        sourcedItems(shown, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
+                        pagedTail(feed, more, end, shown.size, layout, portrait = section?.type?.portraitArt == true)
+                    }
                 }
             }
         }
@@ -234,14 +240,20 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
             }
             val layout = gridLayout(env.density, width)
             val list = st.results
+            val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
             when {
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
 
                 list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
 
-                else -> MediaGrid(layout, rememberLazyGridState()) {
-                    sourcedItems(list, layout, env, showSource = false)
-                    pagedTail(search, more, end, list.size, layout)
+                gateHid != null -> GateOrEmpty(library, gateHid) {}
+
+                else -> {
+                    val shown = list.withoutHiddenSourced()
+                    MediaGrid(layout, rememberLazyGridState()) {
+                        sourcedItems(shown, layout, env, showSource = false)
+                        pagedTail(search, more, end, shown.size, layout)
+                    }
                 }
             }
         }

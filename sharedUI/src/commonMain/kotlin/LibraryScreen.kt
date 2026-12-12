@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
@@ -165,6 +166,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifi
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(library) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
                     AppBar(stringResource(Res.string.nav_library)) {
+                        SfwAction(library)
                         OverflowAction { close ->
                             OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
                                 close()
@@ -273,7 +275,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            entries.isEmpty() && current == null -> EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty))
+            entries.isEmpty() && current == null -> GateOrEmpty(library, StoredList.Queue) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty)) }
 
             else -> {
                 val pointer = entries.pointerIndex()

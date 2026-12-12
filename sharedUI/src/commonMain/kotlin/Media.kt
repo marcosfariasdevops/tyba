@@ -149,6 +149,7 @@ import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -235,6 +236,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_moved_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
@@ -322,7 +324,8 @@ internal fun Thumbnail(
     series: Boolean = false,
     aspect: Float = 16f / 9f,
     pinned: ByteArray? = null,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned)
+    blurred: Boolean = false,
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -344,6 +347,8 @@ internal fun Thumbnail(
     itemSource: String? = null,
     decorative: Boolean = false,
     pinned: ByteArray? = null,
+    /** SFW mode's blur (docs/ui.md): the artwork blurred under a scrim and an 18+ badge. */
+    blurred: Boolean = false,
 ) {
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
     var loadKey by remember(candidates) { mutableIntStateOf(0) }
@@ -358,7 +363,7 @@ internal fun Thumbnail(
     val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
     val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
     Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
-        Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier).sfwBlur(blurred, 24.dp)) {
             val fallback = when {
                 type == ContentType.PODCAST -> Icons.Default.Mic
                 type == ContentType.MUSIC -> Icons.Default.MusicNote
@@ -451,6 +456,11 @@ internal fun Thumbnail(
                 }
             }
         }
+        // why: the scrim is dense enough to cover the art where Compose draws no blur (Android before 12), and the badge stays sharp above it
+        if (blurred) {
+            Box(Modifier.matchParentSize().background(sfwScrim()))
+            Box(Modifier.align(Alignment.Center)) { BadgeBox { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) } }
+        }
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
         if (broken) {
             Box(Modifier.align(Alignment.Center)) {
@@ -466,6 +476,9 @@ internal fun Thumbnail(
         }
     }
 }
+
+/** The badge over SFW mode's blur; the age mark is the same in every language. */
+internal const val SFW_BADGE = "18+"
 
 /** A screen's own entry in the item menu, listed above the shared ones. */
 internal class ItemAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
@@ -1004,6 +1017,10 @@ internal fun MediaCard(
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
 ) {
+    val visibility = rememberVisibility(item)
+    if (visibility == ContentVisibility.HIDE) return
+    val blurred = visibility == ContentVisibility.BLUR
+    val blurredLabel = stringResource(Res.string.sfw_blurred)
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
@@ -1016,7 +1033,7 @@ internal fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
@@ -1025,14 +1042,14 @@ internal fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menu, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: shown.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -1047,14 +1064,14 @@ internal fun MediaCard(
             }
         } else {
             Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
                     if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp)
                     Column(Modifier.weight(1f)) {
                         TitleRow(shown.title)
-                        if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1113,6 +1130,10 @@ internal fun MediaRow(
     pinned: ByteArray? = null,
     copies: List<FeedItem> = emptyList(),
 ) {
+    val visibility = rememberVisibility(item)
+    if (visibility == ContentVisibility.HIDE) return
+    val blurred = visibility == ContentVisibility.BLUR
+    val blurredLabel = stringResource(Res.string.sfw_blurred)
     val tap = onClick
     val shown = rememberBranded(item)
     val candidates = rememberThumbnailCandidates(item)
@@ -1124,9 +1145,9 @@ internal fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menu, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1137,7 +1158,7 @@ internal fun MediaRow(
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
         if (!large) {
             ListItem(
-                headlineContent = { Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                headlineContent = { Text(if (blurred) shown.title.masked() else shown.title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
                 supportingContent = if (meta == null && status == null) {
                     null
@@ -1145,7 +1166,7 @@ internal fun MediaRow(
                     (
                         {
                             Column {
-                                if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, openChannel), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                if (meta != null) MetaLine(metaLeading) { Text(if (blurred) meta.masked() else meta, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -1172,12 +1193,12 @@ internal fun MediaRow(
                 val avatarShown = creatorAvatar != null && creatorName != null
                 if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
-                    Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (blurred) shown.title.masked() else shown.title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
                         MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
                             Text(
-                                meta,
-                                Modifier.channelClick(item, openChannel),
+                                if (blurred) meta.masked() else meta,
+                                Modifier.channelClick(item, openChannel).sfwBlur(blurred),
                                 style = small,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

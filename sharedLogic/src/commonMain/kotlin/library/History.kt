@@ -56,7 +56,7 @@ private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, 
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails,
+        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
     )
     val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
     db.history().upsert(entry)
@@ -80,7 +80,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails,
+            part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
         ),
     )
     trackAfterHistory(item, done && part.index == part.count && !wasFinished)
@@ -108,7 +108,7 @@ public suspend fun Library.resumePosition(item: PlayItem): Long = (db.history().
 
 /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (docs/sync.md). */
 public fun Library.history(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>> {
-    val rows = db.history().observe().map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+    val rows = gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
     if (device == DeviceFilter.All) return rows
     return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
 }
@@ -181,7 +181,7 @@ public suspend fun Library.markWatched(item: PlayItem) {
     val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
     val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
     val (id, name) = thisDevice()
-    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails))
+    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating))
         .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)

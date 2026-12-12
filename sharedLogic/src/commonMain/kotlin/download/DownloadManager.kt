@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
@@ -109,7 +110,7 @@ public class DownloadManager(
     private var moving = false
     private val _busy = MutableStateFlow(false)
 
-    public fun downloads(): Flow<List<DownloadEntry>> = dao.observe()
+    public fun downloads(): Flow<List<DownloadEntry>> = library.gated(dao.observe())
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 

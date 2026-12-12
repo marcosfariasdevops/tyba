@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.navigationQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retreatQueue
@@ -41,7 +42,7 @@ internal interface NavigationSource {
 
 /** [NavigationSource] over the Library: its queue table and [SectionWalk]. */
 internal class LibraryNavigation(private val library: Library) : NavigationSource {
-    override val queue: Flow<List<QueueEntry>> = library.queue()
+    override val queue: Flow<List<QueueEntry>> = library.navigationQueue()
 
     override suspend fun advanceQueue(): PlayItem? = library.advanceQueue()
 

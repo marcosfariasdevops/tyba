@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_back5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_forward10
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_forward5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_speed_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_speed_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_stats
@@ -68,6 +69,7 @@ internal val Shortcut.label: StringResource get() = when (this) {
     Shortcut.CloseWindow -> Res.string.shortcuts_close_window
     Shortcut.OpenSettings -> Res.string.shortcuts_settings
     Shortcut.ShowShortcuts -> Res.string.shortcuts_help
+    Shortcut.ToggleSfw -> Res.string.shortcuts_sfw
     Shortcut.GoFeed -> Res.string.shortcuts_feed
     Shortcut.GoLibrary -> Res.string.shortcuts_library
     Shortcut.GoBrowse -> Res.string.shortcuts_browse

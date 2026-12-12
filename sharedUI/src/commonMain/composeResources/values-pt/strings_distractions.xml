@@ -33,4 +33,17 @@
     <string name="rating_suggestive">Sugestivo</string>
     <string name="rating_erotica">Erótico</string>
     <string name="rating_pornographic">Pornográfico</string>
+    <string name="sfw_mode">Modo SFW</string>
+    <string name="sfw_mode_hint">Esconde por um tempo o que tem classificação acima de Sugestivo e as fontes adultas, sem mudar o limite. Também fica na barra superior das telas principais. Vale só para este dispositivo.</string>
+    <string name="sfw_style">Com o modo SFW ativo</string>
+    <string name="sfw_style_hint">Desfocar mantém o item na lista, com desfoque e um selo 18+. Ocultar tira o item de todas as listas.</string>
+    <string name="sfw_style_blur">Desfocar</string>
+    <string name="sfw_style_hide">Ocultar</string>
+    <string name="sfw_turn_on">Ativar o modo SFW</string>
+    <string name="sfw_turn_off">Desativar o modo SFW</string>
+    <string name="sfw_blurred">Conteúdo adulto desfocado</string>
+    <string name="gate_empty_sfw">Tudo aqui está oculto enquanto o modo SFW está ativado.</string>
+    <string name="gate_empty_sfw_off">Desativar o modo SFW</string>
+    <string name="gate_empty_age">Tudo aqui está acima do seu limite de idade.</string>
+    <string name="gate_empty_age_open">Configurações de classificação etária</string>
 </resources>

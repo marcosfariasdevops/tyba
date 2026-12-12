@@ -3,12 +3,19 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /** Played entries kept above the pointer; the oldest are trimmed when advancing. */
 public const val MAX_PLAYED: Int = 50
 
-public fun Library.queue(): Flow<List<QueueEntry>> = db.queue().observe()
+public fun Library.queue(): Flow<List<QueueEntry>> = gated(db.queue().observe())
+
+/** [queue] for the player: the pointer row stays even when the gate hides it, so [pointerIndex] keeps its place and up next holds only visible rows. */
+internal fun Library.navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), contentGate()) { list, gate ->
+    val shown = gate.visible(list).mapTo(HashSet()) { it.id }
+    list.filter { it.current || it.id in shown }
+}
 
 /** Index of the pointer row, or -1 when nothing has been played from the queue yet. */
 public fun List<QueueEntry>.pointerIndex(): Int = indexOfFirst { it.current }
@@ -117,15 +124,20 @@ public suspend fun Library.clearPlayed() {
 }
 
 /** Moves the pointer to the first row after it and returns that item, or null at the end (the pointer stays). */
-public suspend fun Library.advanceQueue(): PlayItem? = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        val dao = db.queue()
-        val q = dao.list()
-        val next = q.getOrNull(q.pointerIndex() + 1) ?: return@immediateTransaction null
-        dao.setCurrent(next.id)
-        val surplus = q.indexOf(next) - MAX_PLAYED
-        q.take(surplus.coerceAtLeast(0)).forEach { dao.delete(it.id) }
-        next.toPlayItem()
+public suspend fun Library.advanceQueue(): PlayItem? {
+    val gate = contentGateNow()
+    return db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val dao = db.queue()
+            val q = dao.list()
+            // why: the pointer index is taken on the whole table; rows the gate hides are skipped, never played
+            val shown = gate.visible(q).mapTo(HashSet()) { it.id }
+            val next = q.drop(q.pointerIndex() + 1).firstOrNull { it.id in shown } ?: return@immediateTransaction null
+            dao.setCurrent(next.id)
+            val surplus = q.indexOf(next) - MAX_PLAYED
+            q.take(surplus.coerceAtLeast(0)).forEach { dao.delete(it.id) }
+            next.toPlayItem()
+        }
     }
 }
 
@@ -133,15 +145,19 @@ public suspend fun Library.advanceQueue(): PlayItem? = db.useWriterConnection { 
  * Previous for a queue-driven item: when [playing] is the pointer row, moves the pointer one row back and returns
  * that item. On the first row the pointer is cleared (the row is up next again) and null is returned.
  */
-public suspend fun Library.retreatQueue(playing: PlayItem): PlayItem? = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        val dao = db.queue()
-        val q = dao.list()
-        val at = q.pointerIndex()
-        if (at < 0 || !q[at].matches(playing)) return@immediateTransaction null
-        val prev = q.getOrNull(at - 1)
-        dao.setCurrent(prev?.id)
-        prev?.toPlayItem()
+public suspend fun Library.retreatQueue(playing: PlayItem): PlayItem? {
+    val gate = contentGateNow()
+    return db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val dao = db.queue()
+            val q = dao.list()
+            val at = q.pointerIndex()
+            if (at < 0 || !q[at].matches(playing)) return@immediateTransaction null
+            val shown = gate.visible(q).mapTo(HashSet()) { it.id }
+            val prev = q.take(at).lastOrNull { it.id in shown }
+            dao.setCurrent(prev?.id)
+            prev?.toPlayItem()
+        }
     }
 }
 

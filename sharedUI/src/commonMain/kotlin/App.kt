@@ -74,6 +74,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.deArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -82,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
@@ -119,6 +122,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -285,6 +289,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             var showHelp by remember { mutableStateOf(false) }
             var typing by remember { mutableStateOf(false) }
             val keymap = rememberPref(library, ShortcutsPref).value
+            val gate = rememberContentGate(library)
             if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
             if (pairFromTray) PairDialog(library) { pairFromTray = false }
@@ -340,6 +345,8 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                         }
 
                         AppShortcut.ShowShortcuts -> showHelp = true
+
+                        AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.set(SfwModePref, !gate.sfwMode) }
 
                         else -> return@onPreviewKeyEvent false
                     }
@@ -427,7 +434,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     }
                 }
                 val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {

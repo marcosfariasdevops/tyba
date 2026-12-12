@@ -33,4 +33,17 @@
     <string name="rating_suggestive">Suggestive</string>
     <string name="rating_erotica">Erotica</string>
     <string name="rating_pornographic">Pornographic</string>
+    <string name="sfw_mode">SFW mode</string>
+    <string name="sfw_mode_hint">Hides what is rated above Suggestive, and adult sources, for a while without changing the limit. Also on the top bar of the main screens. On this device only.</string>
+    <string name="sfw_style">When SFW mode is on</string>
+    <string name="sfw_style_hint">Blur keeps the item in its list under a blur and an 18+ badge. Hide removes it from every list.</string>
+    <string name="sfw_style_blur">Blur</string>
+    <string name="sfw_style_hide">Hide</string>
+    <string name="sfw_turn_on">Turn on SFW mode</string>
+    <string name="sfw_turn_off">Turn off SFW mode</string>
+    <string name="sfw_blurred">Adult content, blurred</string>
+    <string name="gate_empty_sfw">Everything here is hidden while SFW mode is on.</string>
+    <string name="gate_empty_sfw_off">Turn off SFW mode</string>
+    <string name="gate_empty_age">Everything here is above your age limit.</string>
+    <string name="gate_empty_age_open">Age rating settings</string>
 </resources>

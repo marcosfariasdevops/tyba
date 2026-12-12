@@ -55,4 +55,5 @@
     <string name="shortcuts_taken_fixed">%1$s 属于“%2$s”,无法更改。</string>
     <string name="shortcuts_needs_modifier">应用快捷键需要 Ctrl 或 Alt,或功能键。</string>
     <string name="shortcuts_fixed">固定</string>
+    <string name="shortcuts_sfw">切换 SFW 模式</string>
 </resources>

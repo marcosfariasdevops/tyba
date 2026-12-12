@@ -117,4 +117,4 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
 
 public suspend fun Library.channelUploads(source: String, creatorId: String, cursor: String? = null): Page<Item> = callSource(source) { it.uploads(creatorId, cursor) }
 
-public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = db.feed().observeByCreator(source, creatorId)
+public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = gated(db.feed().observeByCreator(source, creatorId))

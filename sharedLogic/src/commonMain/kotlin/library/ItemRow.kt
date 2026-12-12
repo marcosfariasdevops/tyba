@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -35,10 +36,13 @@ public interface ItemRow {
 
     /** The distinct thumbnail variants of the item (API 1.38.0); empty for rows that carry only [thumbnails]. */
     public val thumbnailVariants: List<ThumbnailVariant> get() = emptyList()
+
+    /** The item's age rating when the source gave one; null for rows that do not store it (docs/library.md). */
+    public val contentRating: ContentRating? get() = null
 }
 
 /** The one conversion from a stored row to what the player and the cards take. */
-public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants)
+public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating)
 
 /** The playlist row for this item at [position]. */
-public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)
+public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails, contentRating)
