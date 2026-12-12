@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.kotest.property.Arb
@@ -9,6 +10,7 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -117,25 +119,65 @@ class SessionStateTest {
         assertEquals(empty.copy(revision = 8, participants = listOf(host, guest, Participant(peer.id, peer.name, Readiness.Ready))), ready)
         val joined = opened.joined(peer, now = 400)
         assertEquals(opened.copy(revision = 8, participants = listOf(host, guest, Participant(peer.id, peer.name, Readiness.Loading))), joined)
-        val failed = joined.report(guest.id, Readiness.Failed(LoadFailure.REGION_BLOCKED))
+        val failed = joined.report(guest.id, Readiness.Failed(LoadFailure.REGION_BLOCKED), now = 400)
         assertEquals(9L, failed.revision)
         assertEquals(
             listOf(host, guest.copy(readiness = Readiness.Failed(LoadFailure.REGION_BLOCKED)), joined.participants.last()),
             failed.participants,
         )
         assertEquals(listOf(joined.participants.last()), failed.waitingFor)
-        assertEquals(failed, failed.report(guest.id, Readiness.Failed(LoadFailure.REGION_BLOCKED)))
-        assertEquals(failed, failed.report("unknown", Readiness.Ready))
+        assertEquals(failed, failed.report(guest.id, Readiness.Failed(LoadFailure.REGION_BLOCKED), now = 400))
+        assertEquals(failed, failed.report("unknown", Readiness.Ready, now = 400))
         assertEquals(listOf(guest, joined.participants.last()), joined.waitingFor)
         val replacement = failed.joined(peer.copy(name = "Renamed"), now = 500)
         assertEquals(
             failed.copy(revision = 10, participants = failed.participants.dropLast(1) + Participant(peer.id, "Renamed", Readiness.Loading)),
             replacement,
         )
-        assertEquals(replacement.copy(revision = 11, participants = replacement.participants.dropLast(1)), replacement.left(peer.id))
-        assertEquals(replacement, replacement.left(host.id))
-        assertEquals(replacement, replacement.left("unknown"))
-        assertEquals(replacement, replacement.report("unknown", Readiness.Ready))
+        assertEquals(replacement.copy(revision = 11, participants = replacement.participants.dropLast(1)), replacement.left(peer.id, now = 500))
+        assertEquals(replacement, replacement.left(host.id, now = 500))
+        assertEquals(replacement, replacement.left("unknown", now = 500))
+        assertEquals(replacement, replacement.report("unknown", Readiness.Ready, now = 500))
+    }
+
+    @Test
+    fun playbackHoldsWhileSomeoneIsNotReadyAndResumesFromTheSamePosition() {
+        val playing = opened.copy(playing = true, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val held = playing.report(guest.id, Readiness.Buffering, now = 300)
+        assertTrue(held.stalled)
+        assertEquals(1_200L, held.positionAt(300))
+        assertEquals(1_200L, held.positionAt(5_000))
+        val resumed = held.report(guest.id, Readiness.Ready, now = 5_000)
+        assertFalse(resumed.stalled)
+        assertEquals(1_200L, resumed.positionAt(5_000))
+        assertEquals(1_300L, resumed.positionAt(5_100))
+        assertFalse(playing.report(guest.id, Readiness.Failed(LoadFailure.NOT_FOUND), now = 300).stalled)
+        val lateJoiner = playing.joined(WatchPeer("late", "Late"), now = 300)
+        assertTrue(lateJoiner.stalled)
+        assertFalse(lateJoiner.left("late", now = 400).stalled)
+        val loading = opened.copy(participants = listOf(host, guest.copy(readiness = Readiness.Loading)))
+        val started = applied(loading, Command.Play)
+        assertTrue(started.playing)
+        assertTrue(started.stalled)
+        assertEquals(1_200L, started.positionAt(9_000))
+    }
+
+    @Test
+    fun aPageTurnMovesEveryoneToAnotherChapterOfTheSameWorkOnly() {
+        val series = EntryRef("series", "Series")
+        val first = watchItem.copy(itemId = "chapter-1", entry = series)
+        val second = watchItem.copy(itemId = "chapter-2", entry = series)
+        val reading = opened.copy(item = first, reader = ReaderPosition(0, 30))
+        val turned = assertIs<Outcome.Applied>(reading.apply(guest.id, Command.Page(ReaderPosition(0, 0), second), 300)).state
+        assertEquals(second, turned.item)
+        assertEquals(ReaderPosition(0, 0), turned.reader)
+        assertTrue(turned.participants.all { it.readiness == Readiness.Loading })
+        val otherWork = watchItem.copy(itemId = "other", entry = EntryRef("elsewhere", "Elsewhere"))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), reading.apply(guest.id, Command.Page(ReaderPosition(0, 0), otherWork), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), reading.apply(host.id, Command.Page(ReaderPosition(0, 0), watchItem.copy(itemId = "loose")), 300))
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), reading.copy(hostOnly = true).apply(guest.id, Command.Page(ReaderPosition(0, 0), second), 300))
+        val samePage = assertIs<Outcome.Applied>(reading.apply(guest.id, Command.Page(ReaderPosition(0, 31), first), 300)).state
+        assertEquals(reading.participants, samePage.participants)
     }
 
     @Test
