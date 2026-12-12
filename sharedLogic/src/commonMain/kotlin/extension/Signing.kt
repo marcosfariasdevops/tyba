@@ -1,10 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.AudienceSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ExtensionOrigin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LenientOriginSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonPrimitive
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.security.MessageDigest
 import kotlin.io.encoding.Base64
@@ -23,7 +32,24 @@ public data class IndexEntry(
     /** Shown in the repo browser only; the signed manifest's origin is what the installed page shows. Never used for install or trust. */
     @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
+    /** Informative repo browser metadata only; the signed manifest is the source of truth for installation and trust. */
+    @Serializable(with = LenientIndexAudienceSerializer::class)
+    val audience: Audience? = null,
 )
+
+private object LenientIndexAudienceSerializer : KSerializer<Audience?> {
+    private val inner = AudienceSerializer.nullable
+    override val descriptor: SerialDescriptor = inner.descriptor
+
+    override fun deserialize(decoder: Decoder): Audience? {
+        val json = decoder as? JsonDecoder ?: return inner.deserialize(decoder)
+        // why: the API serializer handles unknown strings, while other JSON values should count as absent
+        val value = json.decodeJsonElement() as? JsonPrimitive ?: return null
+        return if (value.isString) json.json.decodeFromJsonElement(AudienceSerializer, value) else null
+    }
+
+    override fun serialize(encoder: Encoder, value: Audience?): Unit = inner.serialize(encoder, value)
+}
 
 public class VerifiedExtension(public val manifest: Manifest, public val code: String)
 
