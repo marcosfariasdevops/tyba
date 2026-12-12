@@ -891,7 +891,7 @@ private fun BookScrollMode(
     val doc = book.document
     val starts = remember(doc) { doc.blockStarts() }
     val total = starts.last()
-    fun indexOf(p: BookPosition): Int = if (doc.chapters.isEmpty()) 0 else (starts[p.chapter.coerceIn(0, doc.chapters.lastIndex)] + p.block).coerceIn(0, total)
+    fun indexOf(p: BookPosition): Int = if (doc.chapters.isEmpty()) 0 else (starts[doc.clampedChapter(p.chapter)] + p.block).coerceIn(0, total)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = remember { indexOf(doc.positionOf(offset)) })
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -915,11 +915,11 @@ private fun BookScrollMode(
                 else -> {
                     val chapter = starts.chapterOfItem(first.index)
                     val block = first.index - starts[chapter]
-                    val prefix = doc.chapters[chapter].blocks[block].prefixLength()
+                    val item = doc.chapters[chapter].blocks[block]
                     // why: the drawn text of a list item starts with its marker; a position counts only the block's own text
                     val into = layouts[first.index]?.let { layout ->
                         val y = list.firstVisibleItemScrollOffset - topPadding(first.index, chapter, block)
-                        (layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat())) - prefix).coerceAtLeast(0)
+                        item.canonicalOffset(layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat())))
                     } ?: 0
                     doc.offsetOf(BookPosition(chapter, block, into))
                 }
@@ -937,11 +937,11 @@ private fun BookScrollMode(
             jumpJob = scope.launch {
                 val index = indexOf(p)
                 list.scrollToItem(index)
-                val chapter = p.chapter.coerceIn(0, doc.chapters.lastIndex)
+                val chapter = doc.clampedChapter(p.chapter)
                 val block = doc.chapters.getOrNull(chapter)?.blocks?.getOrNull(p.block)
                 if (p.char > 0 && index < total && block != null && block.length > 1) {
                     val layout = snapshotFlow { layouts[index] }.filterNotNull().first()
-                    val line = layout.getLineForOffset((p.char + block.prefixLength()).coerceAtMost(layout.layoutInput.text.length))
+                    val line = layout.getLineForOffset(block.drawnOffset(p.char).coerceAtMost(layout.layoutInput.text.length))
                     val y = layout.getLineTop(line).toInt() + topPadding(index, chapter, p.block)
                     list.scrollToItem(index, y)
                 }
