@@ -72,8 +72,7 @@ class BookHighlightsTest {
         return book
     }
 
-    private fun SkikoComposeUiTest.labelsOf(text: String): List<String> =
-        onAllNodesWithText(text, substring = true).fetchSemanticsNodes().first().config[SemanticsActions.CustomActions].map { it.label }
+    private fun SkikoComposeUiTest.labelsOf(text: String): List<String> = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().first().config[SemanticsActions.CustomActions].map { it.label }
 
     private fun SkikoComposeUiTest.act(text: String, label: String) {
         val action = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().first().config[SemanticsActions.CustomActions].first { it.label == label }
@@ -131,8 +130,8 @@ class BookHighlightsTest {
         onRoot().performMouseInput {
             moveTo(from)
             press()
-            moveTo(Offset((from.x + to.x) / 2, (from.y + to.y) / 2))
-            moveTo(to)
+            // why: a real drag passes through the paragraph between the two, so the pointer moves in steps and not in one jump
+            for (step in 1..8) moveTo(Offset(from.x + (to.x - from.x) * step / 8, from.y + (to.y - from.y) * step / 8))
             release()
         }
         waitForIdle()
