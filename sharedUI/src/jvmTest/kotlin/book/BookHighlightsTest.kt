@@ -126,7 +126,7 @@ class BookHighlightsTest {
         val library = testLibrary()
         val book = openBook(library, "hl3", "P001", "c1.xhtml" to paragraphs(20))
         val from = pointIn("P001")
-        val to = pointIn("P003", dx = 40f)
+        val to = pointIn("P003", dx = 120f)
         onRoot().performMouseInput {
             moveTo(from)
             press()
