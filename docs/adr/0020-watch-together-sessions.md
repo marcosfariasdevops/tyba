@@ -3,15 +3,15 @@
 Status: accepted
 
 ## Context
-Watch together lets people who are not one user's devices follow the same video, comic or book in step. Device sync ([ADR 0007](0007-device-sync.md)) trusts only the user's own devices: pairing joins the whole group, which then receives settings, extensions, history and may use the stream relay. Reusing it for another person would hand all of that over.
+Watch together lets different people follow the same video, comic or book in step. Device sync ([ADR 0007](0007-device-sync.md)) trusts only the user's own devices: pairing joins the whole group, which then receives settings, extensions, history and may use the stream relay. Reusing it for another person would hand all of that over.
 
 ## Decision
 - A session is ephemeral trust. A guest joins with a one-time invite (a QR code or `tyba://watch` link with the host's certificate fingerprint, its addresses, a single-use token and a short expiry), then both people compare the same 6-digit code as in pairing. Each side uses a key made for the session, not its sync identity; nothing is written to `sync_devices`.
 - Sessions use their own protocol and listener, open only while a session is, with their own hello and version. Its message set holds only session messages; a guest can never reach a pull, changes, Handoff, pairing or the relay tunnel.
-- No content travels. Devices exchange only the media reference, position, play state, readiness and clock pings. Each participant loads the media from their own extensions or files; one who cannot load an item waits out that item. Media, files, books, history and library data never pass between people.
-- The device that creates the session routes and checks every message (star topology: guests connect to it alone). The host picks the item and the next one, applies skips and decides who may control playback. The host role can be handed to a participant, who then decides while connections stay on the creating device; when the creating device leaves, the session ends for everyone.
+- No content travels. Devices exchange only the media reference, position, play state, readiness and clock pings. Each participant loads the media from their own extensions or files; one who cannot load an item waits out that item. Media, files, history and library data never pass between people.
+- The device that creates the session routes and checks every message (star topology: guests connect to it alone). The host picks the item and the next one, applies skips, decides who may control playback and can end the session. The host role can be handed to a participant, who then decides while connections stay on the creating device; when the creating device leaves, the session ends for everyone.
 - Any number of participants, up to the host's cap. No chat or reactions.
-- Reach is the local network or a typed or VPN address, as in ADR 0007. No relay, server or NAT traversal.
+- Reach is the local network (mDNS) or a typed or VPN address such as a Tailscale MagicDNS name, as in ADR 0007. No relay or NAT traversal.
 
 ## Alternatives
 - **Reusing sync pairing:** joins the guest to the whole group, with the library, settings, extensions and relay.
