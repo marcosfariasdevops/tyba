@@ -71,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instance_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_domains_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_auto
@@ -122,7 +121,13 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         PageBack(onBack, ext.name)
         Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
-            Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                installedExtensionMeta(ext),
+                Modifier.padding(top = Spacing.sm),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             OriginBadge(m?.origin)
             if (m != null && m.sources.isNotEmpty()) {
                 val texts = LocalExtensionTexts.current

@@ -23,3 +23,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0017](0017-github-forge.md) | GitHub is the only forge | Accepted |
 | [0018](0018-dependency-floors.md) | Transitive dependencies with advisories get a version floor | Accepted |
 | [0019](0019-every-work-is-a-shelf.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
+| [0020](0020-watch-together-sessions.md) | Watch together sessions are ephemeral, outside the sync group, and carry no content | Accepted |

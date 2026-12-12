@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -169,7 +170,8 @@ private suspend fun Library.fetchSeries(member: MediaLinkMember): Fetched {
     if (info.error == null) refreshMember(member, series.title, series.poster)
     val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
     val page = read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
-        ?: sectionEntries(member.source, member.refId, section.id)
+        ?.withCachedSeriesRating(series.contentRating, prefValue(MaxContentRatingPref))
+        ?: sectionEntries(member.source, member.refId, section.id, series = series)
     val title = series.title.ifBlank { member.name }
     val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
     val now = clock()

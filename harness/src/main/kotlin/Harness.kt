@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -393,12 +394,14 @@ fun buildIndex(out: File, secret: ByteArray, extensions: List<ExtensionDir>): Re
         val manifest = ext.manifestFile.readBytes()
         val bundle = ext.bundleFile.readBytes()
         val signature = sign(secret, manifest, bundle)
-        val verified = verifyExtension(public, manifest, bundle, signature)
-        val id = verified.manifest.id
+        val verifiedManifest = verifyExtension(public, manifest, bundle, signature).manifest
+        val id = verifiedManifest.id
         File(out, id).mkdirs()
         File(out, "$id/manifest.json").writeBytes(manifest)
         File(out, "$id/index.js").writeBytes(bundle)
-        IndexEntry(id, verified.manifest.name, verified.manifest.version, "$id/manifest.json", "$id/index.js", signature)
+        val declared = verifiedManifest.audience != null || verifiedManifest.nsfw || verifiedManifest.sources.any { it.audience != null || it.nsfw != null }
+        val audience = verifiedManifest.widestAudience().takeIf { declared }
+        IndexEntry(id, verifiedManifest.name, verifiedManifest.version, "$id/manifest.json", "$id/index.js", signature, audience = audience)
     }
     return RepoIndex(Base64.encode(public), entries).also { File(out, "index.json").writeText(json.encodeToString(it)) }
 }

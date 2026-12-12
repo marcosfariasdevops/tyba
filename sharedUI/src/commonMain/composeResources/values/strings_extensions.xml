@@ -25,6 +25,8 @@
     <string name="ext_remove_instance">Remove instance</string>
     <string name="ext_available_title">Available</string>
     <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_audience_mixed">Mixed content</string>
+    <string name="ext_audience_adult">Adult</string>
     <string name="ext_rejected">Rejected: %1$s</string>
     <string name="ext_no_repos">No repos yet. Add the URL of a repo you trust to install its extensions.</string>
     <string name="ext_none_installed">No extensions installed yet</string>
