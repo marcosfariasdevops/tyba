@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -135,9 +136,11 @@ public data class WireItem(
     override val durationSeconds: Long? = null,
     @SerialName("episode") override val entry: EntryRef? = null,
     override val thumbnails: List<SizedImage> = emptyList(),
+    // why: optional, so a peer that does not send it still parses
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails, contentRating)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the clock of the device that holds it (the sender's when sent, the receiver's once received, see [Message.Now]). */
 @Serializable

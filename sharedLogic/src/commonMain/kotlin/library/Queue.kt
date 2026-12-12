@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.first
 /** Played entries kept above the pointer; the oldest are trimmed when advancing. */
 public const val MAX_PLAYED: Int = 50
 
-public fun Library.queue(): Flow<List<QueueEntry>> = db.queue().observe()
+public fun Library.queue(): Flow<List<QueueEntry>> = gated(db.queue().observe())
 
 /** Index of the pointer row, or -1 when nothing has been played from the queue yet. */
 public fun List<QueueEntry>.pointerIndex(): Int = indexOfFirst { it.current }

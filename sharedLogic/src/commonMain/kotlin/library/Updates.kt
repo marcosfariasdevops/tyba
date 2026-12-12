@@ -15,7 +15,7 @@ public data class UpdateRound(val atMillis: Long, val entries: List<UpdateEntry>
 public fun groupRounds(entries: List<UpdateEntry>): List<UpdateRound> = entries.groupBy { it.roundAtMillis }.toList().sortedByDescending { it.first }
     .map { (at, list) -> UpdateRound(at, list.sortedWith(compareByDescending<UpdateEntry> { it.publishedAtMillis ?: 0 }.thenBy { it.itemId })) }
 
-public fun Library.updateRounds(): Flow<List<UpdateRound>> = db.updates().observe().map(::groupRounds)
+public fun Library.updateRounds(): Flow<List<UpdateRound>> = gated(db.updates().observe()).map(::groupRounds)
 
 /** How many updates are unread; the Library destination's badge. */
 public fun Library.unreadUpdates(): Flow<Int> = db.updates().observeUnread()
@@ -30,7 +30,7 @@ internal suspend fun Library.recordUpdates(items: List<FeedItem>, roundAt: Long)
     if (items.isEmpty()) return
     db.updates().insertIgnore(
         items.map {
-            UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails)
+            UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating)
         },
     )
 }

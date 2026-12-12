@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -144,6 +145,8 @@ public data class FeedItem(
     @ColumnInfo(defaultValue = "[]") override val creators: List<CreatorRef> = emptyList(),
     /** Every distinct thumbnail variant (API 1.38.0), beside the resolutions of the single [thumbnail]. */
     @ColumnInfo(defaultValue = "[]") override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 /**
@@ -167,6 +170,8 @@ public data class UpdateEntry(
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -235,6 +240,8 @@ public data class HistoryEntry(
     /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow {
     /** For a comic chapter (API 1.26.0, docs/reader.md): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
@@ -281,6 +288,8 @@ public data class QueueEntry(
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
@@ -358,6 +367,8 @@ public data class PlaylistEntry(
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
@@ -402,6 +413,8 @@ public data class DownloadEntry(
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 public class Converters {
@@ -422,6 +435,11 @@ public class Converters {
 
     // why: a field this version does not know (written by a newer one) is dropped, not a crash
     @TypeConverter public fun toFields(v: String): Set<RuleField> = v.split(',').mapNotNull { n -> RuleField.entries.firstOrNull { it.name == n } }.toSet()
+
+    @TypeConverter public fun fromRating(v: ContentRating?): String? = v?.name?.lowercase()
+
+    // why: a rating this version does not know reads as the strictest, as in the extension API
+    @TypeConverter public fun toRating(v: String?): ContentRating? = v?.let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
 
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
 

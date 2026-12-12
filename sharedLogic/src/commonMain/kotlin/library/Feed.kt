@@ -47,8 +47,10 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String
         }
     }
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
-    return combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-        .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
+    return gated(
+        combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+            .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) },
+    )
 }
 
 /** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */

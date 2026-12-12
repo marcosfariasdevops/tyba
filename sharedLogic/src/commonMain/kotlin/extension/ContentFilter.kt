@@ -2,8 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import kotlinx.serialization.json.JsonArray
@@ -14,6 +16,30 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** The highest age rating the user allows (docs/library.md). Adult sources show only from [ContentRating.EROTICA] up. */
 public val MaxContentRatingPref: Pref<ContentRating> = enumPref("content.maxRating", PrefScope.SYNCED, ContentRating.SUGGESTIVE)
+
+/** The quick, temporary SFW switch (docs/library.md): content above Suggestive is blurred or hidden while it is on. Per device. */
+public val SfwModePref: Pref<Boolean> = boolPref("device.content.sfwMode", PrefScope.DEVICE, false)
+
+/** How SFW mode treats content above Suggestive. */
+public enum class SfwStyle { BLUR, HIDE }
+
+public val SfwStylePref: Pref<SfwStyle> = enumPref("content.sfwStyle", PrefScope.SYNCED, SfwStyle.BLUR)
+
+/** What a list does with one item. */
+public enum class ContentVisibility { SHOW, BLUR, HIDE }
+
+/** The rating an item counts as: its own, else [ContentRating.EROTICA] in an adult source, else [ContentRating.SAFE]. */
+public fun effectiveRating(rating: ContentRating?, adultSource: Boolean): ContentRating = rating ?: if (adultSource) ContentRating.EROTICA else ContentRating.SAFE
+
+/** Above [max] is always hidden; with [sfwMode] on, above Suggestive is blurred or hidden by [style]. */
+public fun contentVisibility(rating: ContentRating, max: ContentRating, sfwMode: Boolean, style: SfwStyle): ContentVisibility = when {
+    rating > max -> ContentVisibility.HIDE
+    sfwMode && rating > ContentRating.SUGGESTIVE -> if (style == SfwStyle.BLUR) ContentVisibility.BLUR else ContentVisibility.HIDE
+    else -> ContentVisibility.SHOW
+}
+
+/** Whether the SFW switch is worth offering: with [max] at Suggestive or below it would change nothing. */
+public fun sfwModeOffered(max: ContentRating): Boolean = max > ContentRating.SUGGESTIVE
 
 /** The languages the user reads, as comma-separated tags in their order (docs/library.md); empty: the app's language, then English. */
 public val ReadingLanguagesPref: Pref<String> = stringPref("content.readingLanguages", PrefScope.SYNCED)
@@ -63,6 +89,28 @@ public fun Manifest.languagesOf(sourceId: String?): List<String> = sources.first
 
 /** Whether an adult source shows under [max]. */
 public fun adultSourcesShown(max: ContentRating): Boolean = max >= ContentRating.EROTICA
+
+/** Whether an adult source shows under [max] with SFW mode [sfwMode]: SFW mode hides them all. */
+public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = adultSourcesShown(max) && !sfwMode
+
+/**
+ * What every list applies to stored and listed rows (docs/library.md): the limit, SFW mode and its [style]. [adultSources] are the keys
+ * rows carry in [ItemRow.source] for installed adult sources, whose unrated rows count as erotica.
+ */
+public data class ContentGate(
+    val max: ContentRating = ContentRating.PORNOGRAPHIC,
+    val sfwMode: Boolean = false,
+    val style: SfwStyle = SfwStyle.BLUR,
+    val adultSources: Set<String> = emptySet(),
+) {
+    public fun visibility(source: String, rating: ContentRating?): ContentVisibility =
+        contentVisibility(effectiveRating(rating, source in adultSources), max, sfwMode, style)
+
+    public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating)
+
+    /** [rows] without the ones to hide, in order; blurred ones stay for the UI to blur. */
+    public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
+}
 
 /**
  * What the host keeps of what a source lists (docs/library.md). [maxRating]: items rated above it are dropped. [adultSource]: an unrated item

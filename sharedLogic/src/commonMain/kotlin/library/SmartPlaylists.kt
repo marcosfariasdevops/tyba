@@ -111,7 +111,7 @@ internal fun flagUnmatched(rules: SmartRules?, entries: List<PlaylistEntry>): Li
 }
 
 /** Entries in playlist order, flagged against the playlist's current rules. */
-public fun Library.playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(db.playlists().observeEntries(id), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
+public fun Library.playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
 
 public suspend fun Library.removeUnmatched(id: Long) {
     db.useWriterConnection { tx ->
