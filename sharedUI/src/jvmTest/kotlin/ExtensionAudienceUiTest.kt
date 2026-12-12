@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
@@ -13,11 +15,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class ExtensionAudienceUiTest {
+    @Test fun mixedContentIsLabeledInTheAvailableRow() {
+        checkAvailableLabel(Audience.MIXED, Res.string.ext_audience_mixed)
+    }
+
+    @Test fun adultContentIsLabeledInTheAvailableRow() {
+        checkAvailableLabel(Audience.ADULT, Res.string.ext_audience_adult)
+    }
+
+    private fun checkAvailableLabel(audience: Audience, label: StringResource) = runDesktopComposeUiTest {
+        val entry = IndexEntry("test.ext", "Test extension", "1.0.0", "m.json", "b.js", "sig", audience = audience)
+        val offer = Available("https://r.example/index.json", entry)
+        val text = runBlocking { getString(label) }
+        setContent { TestHost(testLibrary()) { AvailableRow(offer, false) { } } }
+        onNodeWithText("1.0.0 · r.example · $text").assertIsDisplayed()
+    }
+
     @Test fun mixedContentIsLabeledInTheInstalledRowAndOnThePage() {
         checkLabels(adultAudience = "general")
     }
