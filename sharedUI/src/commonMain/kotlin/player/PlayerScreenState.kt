@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shownVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -83,6 +84,7 @@ internal class PlayerScreenState(
         private set
 
     private var speedBeforeHold: Float? = null
+    private var holdSession: SessionControl? = null
 
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
@@ -166,20 +168,23 @@ internal class PlayerScreenState(
 
     fun startHoldSpeed(enabled: Boolean) {
         if (!enabled || controlsLocked || holdSpeedActive || controller.nowPlaying.value?.live == true || !engine.state.value.playing) return
-        val cur = engine.state.value.speed
+        val session = player.library.watchTogether.session.value
+        val cur = session?.state?.value?.speed?.toFloat() ?: engine.state.value.speed
         val target = if (cur < 2f) 2f else 3f
         speedBeforeHold = cur
+        holdSession = session
         holdSpeedTarget = target
         holdSpeedActive = true
-        engine.setSpeed(target)
+        controller.setTemporarySpeed(target)
     }
 
     fun endHoldSpeed() {
         if (!holdSpeedActive) return
         val restore = speedBeforeHold ?: 1f
+        if (holdSession === player.library.watchTogether.session.value) controller.setTemporarySpeed(restore)
+        holdSession = null
         speedBeforeHold = null
         holdSpeedActive = false
-        engine.setSpeed(restore)
     }
 
     fun showFeedback(message: String) {

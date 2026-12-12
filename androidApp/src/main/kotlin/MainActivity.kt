@@ -84,6 +84,7 @@ class MainActivity : FragmentActivity() {
         val p = player ?: run {
             val downloads = AndroidDownloads.get(applicationContext)
             val controller = PlayerController(lib, platform.engine, MainScope())
+            platform.media3.watchController = { controller.takeIf { lib.watchTogether.session.value != null } }
             downloads.watchPlayback(controller, MainScope(), lib.clock)
             Diagnostics.watchPlayback(controller.nowPlaying, MainScope())
             PlayerUi(lib, controller, platform, downloads)

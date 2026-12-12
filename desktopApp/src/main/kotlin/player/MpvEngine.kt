@@ -309,7 +309,10 @@ class MpvEngine internal constructor(
         val openAt = if (src.live) openAt() else 0
         val posMs = openAt + (rawPos ?: 0L)
         // why: mpv reports pause=no from the moment a file is asked to play; core-idle=no is when frames actually advance
-        val running = rawPos != null && prop("core-idle") == "no" && prop("seeking") != "yes"
+        val seeking = prop("seeking") == "yes"
+        val running = rawPos != null && prop("core-idle") == "no" && !seeking
+        val pausedForCache = prop("paused-for-cache") == "yes"
+        val prepared = rawPos != null && !seeking && !pausedForCache
         val durMs = secs("duration")
         val eof = prop("eof-reached") == "yes"
         val duration = when {
@@ -348,17 +351,18 @@ class MpvEngine internal constructor(
                 Diagnostics.fact("mpv video", "hwdec=$hwdec, frames drawn by the CPU (libmpv software render)")
                 Diagnostics.mark("first frame ${stats.width}x${stats.height} ${stats.videoCodec.orEmpty()} hwdec=$hwdec")
             }
+            val position = if (started || prepared) posMs else pendingMillis
             _state.value = EngineState(
                 loaded = true,
                 started = started,
                 rendered = rendered,
-                positionMillis = if (started) posMs else pendingMillis,
+                positionMillis = position,
                 durationMillis = duration,
                 // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
-                bufferedMillis = (if (started) posMs else pendingMillis) + (cacheAhead ?: 0),
+                bufferedMillis = position + (cacheAhead ?: 0),
                 playing = prop("pause") == "no" && !eof,
                 // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
-                buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||
+                buffering = pausedForCache || seeking ||
                     (prop("pause") == "no" && prop("core-idle") == "yes" && !eof),
                 ended = eof && !src.live,
                 speed = prop("speed")?.toFloatOrNull() ?: 1f,
@@ -377,6 +381,7 @@ class MpvEngine internal constructor(
                 videoScaleMode = videoScaleMode,
                 volumeBoost = volumeBoost,
                 subtitleDelayMillis = subtitleDelayMillis,
+                prepared = prepared,
             )
         }
         // why: a live stream has no end, so EOF means the connection dropped; reopen once per load instead of freezing
