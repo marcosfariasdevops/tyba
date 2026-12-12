@@ -102,7 +102,8 @@ if [ "$state" = OPEN ]; then
         "") echo "finish.sh: #$pr has no review of its head; run the reviewer first" >&2; exit 1 ;;
         *) echo "finish.sh: #$pr waits for a person: $verdict" >&2; exit 1 ;;
     esac
-    gh pr merge "$pr" --auto --merge
+    # why: auto-merge stays queued across pushes; tying it to the reviewed head keeps a later, unreviewed push from merging
+    gh pr merge "$pr" --auto --merge --match-head-commit "$(printf '%s' "$json" | jq -r .headRefOid)"
     echo "finish.sh: auto-merge queued for #$pr; GitHub merges it once the check passes"
     [ -n "$wait" ] || { echo "finish.sh: run sh scripts/dev/finish.sh $pr again once it merged, to clean up"; exit 0; }
     waited=0
