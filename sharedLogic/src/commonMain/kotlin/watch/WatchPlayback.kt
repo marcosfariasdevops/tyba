@@ -182,8 +182,7 @@ internal class WatchPlayback(
 
 internal val ContentType.isWatchPlayback: Boolean get() = this == ContentType.VIDEO || this == ContentType.MUSIC
 
-internal fun sameItem(a: ItemRow?, b: ItemRow?): Boolean =
-    if (a == null || b == null) a == b else a.source == b.source && a.itemId == b.itemId && a.type == b.type
+internal fun sameItem(a: ItemRow?, b: ItemRow?): Boolean = if (a == null || b == null) a == b else a.source == b.source && a.itemId == b.itemId && a.type == b.type
 
 private val EngineState.wantsPlayback: Boolean get() = playWhenReady ?: playing
 

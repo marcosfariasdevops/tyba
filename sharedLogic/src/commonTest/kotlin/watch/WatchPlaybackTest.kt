@@ -201,8 +201,14 @@ class WatchPlaybackTest {
         val session = FakeSessionControl(if (host) "host" else "guest", clock)
         val active = MutableStateFlow<SessionControl?>(session)
         val controller = PlayerController(
-            library, engine, backgroundScope, { "en" }, library.cacheDir, LibraryNavigation(library),
-            watchSessions = active, watchDispatcher = StandardTestDispatcher(testScheduler),
+            library,
+            engine,
+            backgroundScope,
+            { "en" },
+            library.cacheDir,
+            LibraryNavigation(library),
+            watchSessions = active,
+            watchDispatcher = StandardTestDispatcher(testScheduler),
         )
         return Fixture(library, controller, engine, session, active)
     }
