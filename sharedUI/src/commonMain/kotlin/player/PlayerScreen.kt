@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
@@ -204,6 +205,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -255,6 +257,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_val
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -800,6 +803,8 @@ private fun Controls(
             val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
             val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
             val insertedInLoop = insertAfterQuality || insertBeforeId != null
+            val watchStart = rememberWatchStart(n.item, position = { controller.engine.state.value.positionMillis })
+            val watchLabel = stringResource(Res.string.watch_together)
             val optionRows = buildList {
                 options.forEach { row ->
                     if (row.id == insertBeforeId) addAll(displayExtras)
@@ -890,6 +895,7 @@ private fun Controls(
                 if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(Res.string.bookmarks_add), onBookmark))
                 if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot), onShoot))
                 add(OptRow.Act(Icons.Default.Info, stringResource(Res.string.player_stats), onStats))
+                watchStart?.takeUnless { c.live }?.let { add(OptRow.Act(Icons.Default.Group, watchLabel, it)) }
             }
             HudTopChrome(
                 n = n,

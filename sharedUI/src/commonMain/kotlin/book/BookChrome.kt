@@ -56,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
@@ -98,6 +100,7 @@ internal fun BookTopBar(
     onFind: (() -> Unit)? = null,
     bookmarked: Boolean? = null,
     onBookmark: () -> Unit = {},
+    onWatch: (() -> Unit)? = null,
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(modifier.fillMaxWidth().background(bar).testTag("book-top-bar")) {
@@ -138,10 +141,12 @@ internal fun BookTopBar(
                         Modifier.testTag("book-fullscreen"),
                     )
                 }
+                onWatch?.let { WatchStartOverflow(it) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         )
+        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

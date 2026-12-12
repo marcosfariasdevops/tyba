@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.TybaHighContrast
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.corrected
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
@@ -226,41 +227,45 @@ internal fun HudTopChrome(
     pickers: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .background(topScrimBrush())
             .testTag("player-hud-top")
             .pointerHoverIcon(PointerIcon.Default)
-            .pointerInput(Unit) { detectTapGestures {} }
-            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+            .pointerInput(Unit) { detectTapGestures {} },
     ) {
-        Tip(stringResource(if (fullscreen) Res.string.player_collapse else Res.string.nav_back)) {
-            IconButton(onCollapse) {
-                if (fullscreen) {
-                    Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
-                } else {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Tip(stringResource(if (fullscreen) Res.string.player_collapse else Res.string.nav_back)) {
+                IconButton(onCollapse) {
+                    if (fullscreen) {
+                        Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
+                    } else {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+                    }
                 }
             }
-        }
-        Text(
-            rememberBranded(n.item).title,
-            Modifier.weight(1f).padding(end = Spacing.sm).semantics { heading() },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (!failed && (fullscreen || showLock)) {
-            Tip(stringResource(Res.string.player_lock)) {
-                IconButton(onLock, Modifier.testTag("hud-lock")) {
-                    Icon(Icons.Default.Lock, stringResource(Res.string.player_lock))
+            Text(
+                rememberBranded(n.item).title,
+                Modifier.weight(1f).padding(end = Spacing.sm).semantics { heading() },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (!failed && (fullscreen || showLock)) {
+                Tip(stringResource(Res.string.player_lock)) {
+                    IconButton(onLock, Modifier.testTag("hud-lock")) {
+                        Icon(Icons.Default.Lock, stringResource(Res.string.player_lock))
+                    }
                 }
             }
+            if (fullscreen && !narrow) PlayerActions(n, compact = true)
+            if (narrow && !failed) pickers()
         }
-        if (fullscreen && !narrow) PlayerActions(n, compact = true)
-        if (narrow && !failed) pickers()
+        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

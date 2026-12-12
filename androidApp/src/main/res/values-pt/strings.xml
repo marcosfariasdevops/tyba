@@ -3,6 +3,7 @@
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
+    <string name="scan_hint_watch">Aponte a câmera para o QR code do convite da sessão</string>
     <string name="scan_hint_wireguard">Aponte a câmera para o QR code da configuração WireGuard</string>
     <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
     <string name="reachable_channel">Disponível para seus dispositivos</string>

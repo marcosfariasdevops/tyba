@@ -147,12 +147,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -161,6 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_remove
@@ -667,6 +671,7 @@ private fun Pages(
                 onBookmark = { scope.launch { library.toggleChapterBookmark(chapter, page) } },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
+                onWatch = rememberWatchStart(chapter, reader = { ReaderPosition(page, 0L) }),
             )
         }
         menu?.let { target ->
@@ -735,6 +740,7 @@ internal fun TopBar(
     onBookmark: () -> Unit = {},
     fullscreen: Boolean? = null,
     onFullscreen: () -> Unit = {},
+    onWatch: (() -> Unit)? = null,
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(Modifier.fillMaxWidth().background(bar).testTag("reader-top-bar")) {
@@ -764,10 +770,12 @@ internal fun TopBar(
                         Modifier.testTag("reader-fullscreen"),
                     )
                 }
+                onWatch?.let { WatchStartOverflow(it) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         )
+        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
