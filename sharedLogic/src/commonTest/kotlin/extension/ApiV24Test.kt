@@ -14,8 +14,8 @@ import kotlin.test.assertTrue
 
 class ApiV24Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.25.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     private val code = """
@@ -34,7 +34,7 @@ class ApiV24Test {
     };
     """
 
-    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.24.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun readsASeriesAndItsSections() = runTest {
         rt().use { r ->

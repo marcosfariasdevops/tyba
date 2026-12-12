@@ -14,20 +14,19 @@ class ApiV33Test {
         SettingSpec("user", "text", "User"),
         SettingSpec("password", "secret", "Password"),
     )
-    private fun selfHosted() = manifest(minApi = "1.33.0", userDomains = true).copy(domains = emptyList(), settings = specs)
+    private fun selfHosted() = manifest(userDomains = true).copy(domains = emptyList(), settings = specs)
     private val readBundle = """globalThis.extension = { async search(q) { return { items: [{ id: String(settings.get(q)), type: "video", title: "t", url: "https://example.org/" }] }; } };"""
     private val none = HttpFetcher { error("no network") }
 
     private suspend fun read(key: String, settings: Map<String, String>) = ExtensionRuntime.load(VerifiedExtension(selfHosted(), readBundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
 
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.33.0", userDomains = true))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest(userDomains = true))
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    @Test fun theNewTypesAreGated() {
+    @Test fun validatesSelfHostedSettings() {
         requireLoadable(selfHosted())
-        assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(minApi = "1.32.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(userDomains = false, domains = listOf("example.org"))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("password", "secret", "Password", default = "x")))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("user", "text")))) }

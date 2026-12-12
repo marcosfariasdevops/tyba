@@ -63,7 +63,7 @@ public suspend fun Library.openInteractiveWebView(extensionId: String, url: Stri
     val ext = dao.installed(extensionId) ?: throw notInstalled(extensionId)
     val verified = verifyInstalledExtension(dao, ext)
     val manifest = verified.manifest
-    if (Capability.WEBVIEW !in manifest.capabilities || semver(manifest.minApi) < semver("1.39.0")) {
+    if (Capability.WEBVIEW !in manifest.capabilities) {
         throw ExtensionRejected("$extensionId does not declare webview capability")
     }
     val backend = webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")

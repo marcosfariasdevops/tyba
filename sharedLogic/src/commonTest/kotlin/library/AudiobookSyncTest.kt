@@ -27,7 +27,7 @@ class AudiobookSyncTest {
     private val parts = listOf(Part("c1", "One", 600), Part("c2", "Two", 1_200), Part("c3", "Three", 300))
     private val server = FakeProgressServer()
     private val lib = testLibrary(extensionHttp = server.http)
-    private val m = manifest(minApi = "1.35.0")
+    private val m = manifest()
     private val book = PlayItem(m.id, "b", ContentType.AUDIOBOOK, "Book", "https://example.org/b")
 
     private fun install(code: String = BOTH, capabilities: Set<Capability> = setOf(Capability.SEARCH, Capability.PROGRESS)) = runBlocking {

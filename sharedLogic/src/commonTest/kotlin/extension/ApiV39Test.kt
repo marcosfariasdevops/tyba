@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiV39Test {
-    private fun webViewManifest(minApi: String = "1.39.0", webViewUrl: String? = null) = manifest(minApi = minApi).copy(
+    private fun webViewManifest(webViewUrl: String? = null) = manifest().copy(
         capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW),
         webViewUrl = webViewUrl,
     )
@@ -29,20 +29,19 @@ class ApiV39Test {
     @Test fun minApiAndManifestValidation() {
         requireLoadable(webViewManifest())
         requireLoadable(webViewManifest(webViewUrl = "https://sub.example.org/login"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(minApi = "1.38.0")) }
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.39.0").copy(webViewUrl = "https://example.org")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest().copy(webViewUrl = "https://example.org")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(webViewUrl = "https://evil.org/login")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(webViewUrl = "file:///etc/passwd")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(webViewUrl = "https://user:pass@example.org/")) }
 
-        val json = lenientJson.encodeToString(webViewManifest())
-        val e = assertFailsWith<ExtensionRejected> { requireApiOf(json, api = "1.38.0") }
+        val json = lenientJson.encodeToString(webViewManifest().copy(minApi = "2.1.0"))
+        val e = assertFailsWith<ExtensionRejected> { requireApiOf(json, api = "2.0.0") }
         assertTrue("update the app" in e.message.orEmpty())
     }
 
     @Test fun webViewGlobalOnlyExposedWhenCapabilityDeclared() = runTest {
         val code = """globalThis.extension = { async search() { return { items: [{ id: typeof webview, type: "video", title: "t", url: "https://example.org/1" }] }; } };"""
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.39.0"), code), { error("unused") }, MemoryStore()).use { rt ->
+        ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("unused") }, MemoryStore()).use { rt ->
             assertEquals("undefined", rt.search("q").items.single().id)
         }
         ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->

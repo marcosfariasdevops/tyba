@@ -15,36 +15,45 @@ import kotlin.test.assertTrue
 /** #435: an installed extension that a newer app no longer loads fails its own calls with the reason, and never crashes a caller. */
 class RejectedExtensionTest {
     private val code = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
-    private val loadable = """{"id":"old.ext","name":"Old","version":"1.0.0","minApi":"1.26.0","domains":["example.org"],"capabilities":["search","chat"]}"""
+    private val loadable = """{"id":"old.ext","name":"Old","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search","chat"]}"""
 
-    // why: installed under an older app, then the app gated `languages` on 1.28.0, as with MangaDex 1.3.0
+    // why: an extension installed before the API major changed remains in the database
     private suspend fun rejectedLibrary(): Library = testLibrary().also { l ->
         l.installUnsigned(parseUnsignedExtension(loadable.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org"))
         val dao = l.db.extensions()
-        dao.upsertInstalled(dao.installed("old.ext")!!.copy(manifest = loadable.replace("\"capabilities\"", "\"languages\":[\"en\"],\"capabilities\"")))
+        dao.upsertInstalled(dao.installed("old.ext")!!.copy(manifest = loadable.replace("\"2.0.0\"", "\"1.40.0\"").replace(""","audience":"general"""", "")))
     }
 
     @Test fun openRuntimeThrowsOneUnloadableWithTheReason() = runBlocking<Unit> {
         val e = assertFailsWith<ExtensionUnloadable> { rejectedLibrary().openRuntime("old.ext") }
         assertEquals("old.ext", e.extensionId)
-        assertTrue("languages needs 1.28.0" in e.reason, e.reason)
+        assertTrue("update the extension" in e.reason, e.reason)
     }
 
     @Test fun callersReportTheRejectionInsteadOfThrowingIt() = runBlocking<Unit> {
         val l = rejectedLibrary()
-        assertTrue("languages needs 1.28.0" in assertFailsWith<ExtensionUnloadable> { l.callSource("old.ext") { it.search("q") } }.errorText())
+        assertTrue("update the extension" in assertFailsWith<ExtensionUnloadable> { l.callSource("old.ext") { it.search("q") } }.errorText())
         assertNull(l.callSourceOrNull("old.ext") { it.search("q") })
         assertFalse(l.browsesTags("old.ext"))
         val failed = l.chat("old.ext", "item").toList().single()
-        assertTrue(failed is ChatEvent.Failed && "1.28.0" in failed.reason, failed.toString())
+        assertTrue(failed is ChatEvent.Failed && "update the extension" in failed.reason, failed.toString())
         val outcomes = mutableListOf<CallOutcome>()
         l.forEachOfSource("old.ext", listOf(1, 2), { _, o -> outcomes += o }) { _, _ -> }
-        assertTrue(outcomes.size == 2 && outcomes.all { it is CallOutcome.Failed && "1.28.0" in it.error }, outcomes.toString())
+        assertTrue(outcomes.size == 2 && outcomes.all { it is CallOutcome.Failed && "update the extension" in it.error }, outcomes.toString())
+    }
+
+    @Test fun updatingAnOlderExtensionKeepsExistingDomainApproval() = runBlocking<Unit> {
+        val library = rejectedLibrary()
+        val widened = loadable.replace("example.org", """example.org","new.example.org""")
+        val update = parseUnsignedExtension(widened.encodeToByteArray(), code.encodeToByteArray())
+        assertEquals(InstallResult.NeedsApproval(setOf("new.example.org")), library.installUnsigned(update))
+        assertEquals(InstallResult.Installed, library.installUnsigned(update, approved = setOf("new.example.org")))
+        assertNull(library.db.extensions().installed("old.ext")!!.loadRejection())
     }
 
     @Test fun theInstalledRowSaysWhyItIsRejected() = runBlocking<Unit> {
         val l = rejectedLibrary()
-        assertTrue(l.db.extensions().installed("old.ext")!!.loadRejection()!!.contains("languages needs 1.28.0"))
+        assertTrue(l.db.extensions().installed("old.ext")!!.loadRejection()!!.contains("update the extension"))
         val fresh = testLibrary()
         fresh.installUnsigned(parseUnsignedExtension(loadable.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org"))
         assertNull(fresh.db.extensions().installed("old.ext")!!.loadRejection())

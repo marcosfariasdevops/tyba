@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
@@ -23,7 +23,7 @@ public val CommentsModePref: Pref<CommentsMode> =
     Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
 /** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
-public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
+public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
 
 /**
  * The comments of one video (an item or a part), loaded in the windows the extension returns.

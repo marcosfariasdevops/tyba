@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 
 class AudienceApiTest {
     @Test fun apiVersion() {
-        assertEquals("1.40.0", API_VERSION)
+        assertEquals("2.0.0", API_VERSION)
     }
 
     @Test fun audiencesRoundTripAsLowercase() {
@@ -21,11 +21,11 @@ class AudienceApiTest {
         }
     }
 
-    @Test fun manifestDecodesAudienceAtBothLevelsAndDefaultsToNull() {
+    @Test fun manifestDecodesAudienceAtBothLevelsAndDefaultsOnlyTheSourceToNull() {
         val manifest = Json.decodeFromString<Manifest>(
             """
             {
-              "id": "test.ext", "name": "Test", "version": "1.0.0", "minApi": "1.40.0", "domains": ["example.org"], "capabilities": [],
+              "id": "test.ext", "name": "Test", "version": "1.0.0", "minApi": "2.0.0", "domains": ["example.org"], "capabilities": [],
               "audience": "mixed",
               "sources": [{"id": "future", "name": "Future", "audience": "future-value"}, {"id": "plain", "name": "Plain"}]
             }
@@ -34,17 +34,20 @@ class AudienceApiTest {
         assertEquals(Audience.MIXED, manifest.audience)
         assertEquals(Audience.ADULT, manifest.sources.first().audience)
         assertNull(manifest.sources.last().audience)
-        assertNull(
+    }
+
+    @Test fun aManifestMustDeclareAnAudience() {
+        assertFailsWith<SerializationException> {
             Json.decodeFromString<Manifest>(
-                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.28.0","domains":["example.org"],"capabilities":[]}""",
-            ).audience,
-        )
+                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"2.0.0","domains":["example.org"],"capabilities":[]}""",
+            )
+        }
     }
 
     @Test fun aNonStringAudienceRejectsTheManifest() {
         assertFailsWith<SerializationException> {
             Json.decodeFromString<Manifest>(
-                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":[],"audience":true}""",
+                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"2.0.0","domains":["example.org"],"capabilities":[],"audience":true}""",
             )
         }
     }
