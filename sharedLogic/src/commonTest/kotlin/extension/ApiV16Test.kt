@@ -15,9 +15,8 @@ class ApiV16Test {
     private val sizes = sz(listOf(120, 320, 480, 640, 1280))
 
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.16.0"))
-        requireLoadable(manifest(minApi = "1.15.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     @Test fun pick() {
@@ -43,7 +42,7 @@ class ApiV16Test {
     };
     """
 
-    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.16.0"), code), { error("no http") }, MemoryStore(), images = p)
+    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore(), images = p)
 
     @Test fun runtimePicks() = runTest {
         rt().use { r ->

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -73,7 +74,7 @@ class SyncedPlaylistsTest {
         val repo = "https://repo.test/index.json"
         l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
         for ((id, code) in listOf("a.old" to OLD_BUNDLE, "p.ext" to PLAYLIST_BUNDLE)) {
-            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.CREATOR)))
+            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.CREATOR), audience = Audience.GENERAL))
             l.db.extensions().upsertInstalled(InstalledExtension(id, repo, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
         }
         return l

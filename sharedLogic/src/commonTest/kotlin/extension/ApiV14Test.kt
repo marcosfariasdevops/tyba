@@ -89,7 +89,7 @@ class ApiV14Test {
         assertEquals(PartsKind.PARTS, j.decodeFromString<Detail>("""{"item":{"id":"i","type":"video","title":"t","url":"u"},"partsKind":"future"}""").partsKind)
         assertEquals("bcc", j.decodeFromString<Subtitle>("""{"url":"u","language":"zh","format":"bcc"}""").format)
         assertTrue(j.decodeFromString<ChatEndpoint>("""{"url":"wss://a","binary":true}""").binary)
-        assertTrue(j.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"1.14.0","domains":[],"capabilities":["timed-comments"],"sources":[{"id":"x","name":"X"}]}""").sources.single().capabilities.isEmpty())
+        assertTrue(j.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["timed-comments"],"sources":[{"id":"x","name":"X"}]}""").sources.single().capabilities.isEmpty())
     }
 
     @Test fun manifestValidation() {

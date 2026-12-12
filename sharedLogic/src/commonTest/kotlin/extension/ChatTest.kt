@@ -69,11 +69,11 @@ class ChatTest {
     )
 
     @Test fun apiGate() {
-        requireLoadable(manifest(minApi = "1.9.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
         assertFailsWith<ExtensionRejected> { requireLoadable(chatManifest(minApi = "1.8.0")) }
         requireLoadable(chatManifest(minApi = "1.9.0"))
-        val m = lenientJson.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"1.9.0","domains":[],"capabilities":["chat"]}""")
+        val m = lenientJson.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["chat"]}""")
         assertEquals(setOf(Capability.CHAT), m.capabilities)
     }
 

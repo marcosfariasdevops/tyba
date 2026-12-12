@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -47,7 +48,7 @@ class ChannelTest {
         val l = testLibrary(clock = clock)
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
         suspend fun install(id: String, caps: Set<Capability>, code: String) {
-            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), caps))
+            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "2.0.0", listOf("example.org"), caps, audience = Audience.GENERAL))
             l.db.extensions().upsertInstalled(InstalledExtension(id, REPO, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
         }
         install("c.ext", setOf(Capability.CREATOR), CREATOR_BUNDLE)

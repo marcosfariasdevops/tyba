@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FeedsApiTest {
-    private suspend fun load(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.5.0"), code), { error("no http") }, MemoryStore())
+    private suspend fun load(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun sectionsAndSectionArgument() = runTest {
         val code = """

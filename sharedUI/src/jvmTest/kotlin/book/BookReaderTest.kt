@@ -73,7 +73,7 @@ private const val HTML_BOOK_BUNDLE = """globalThis.extension = { async book(id) 
 
 private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { return { items: [] }; } };"""
 
-private val BOOK_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"1.34.0","domains":["example.org"],"capabilities":["search"]}"""
+private val BOOK_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
 
 // why: the library checks a bundle against its repo's key; the JDK signs the same Ed25519 the app verifies
 private fun installSource(db: TybaDatabase, bundle: String) {

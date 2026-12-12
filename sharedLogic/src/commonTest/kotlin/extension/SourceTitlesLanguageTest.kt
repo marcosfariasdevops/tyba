@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 class SourceTitlesLanguageTest {
     private val code = """globalThis.extension = { async search(q) { return { items: [{ id: contentLanguage, type: "video", title: "t", url: "https://example.org/" }] }; } };"""
 
-    private fun manifest(id: String) = """{"id":"$id","name":"$id","version":"1.0.0","minApi":"1.0.0","domains":["example.org"],"capabilities":["search"]}"""
+    private fun manifest(id: String) = """{"id":"$id","name":"$id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
 
     @Test fun eachSourceRunsWithItsOwnPickOrTheGlobalOne() = runBlocking<Unit> {
         val lib = testLibrary()

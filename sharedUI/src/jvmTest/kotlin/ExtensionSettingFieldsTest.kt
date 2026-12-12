@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 /** ADR 0003: the extension page's server, text and secret fields. */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionSettingFieldsTest {
-    private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"1.33.0","domains":[],"userDomains":true,"capabilities":[],"settings":[{"key":"server","type":"server","title":"Server"},{"key":"user","type":"text","title":"User name"},{"key":"password","type":"secret","title":"Password"}]}"""
+    private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":[],"userDomains":true,"capabilities":[],"settings":[{"key":"server","type":"server","title":"Server"},{"key":"user","type":"text","title":"User name"},{"key":"password","type":"secret","title":"Password"}]}"""
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 

@@ -29,7 +29,7 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
 
     private fun library(code: String): Library {
         val lib = testLibrary()
-        val mb = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"1.30.0","domains":["t.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test")) }
         return lib
     }

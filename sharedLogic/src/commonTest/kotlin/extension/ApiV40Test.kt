@@ -24,29 +24,24 @@ class ApiV40Test {
         }
     }
 
-    @Test fun audienceTakesPrecedenceWithinEachLevelAndSourcesTakePrecedenceOverTheManifest() {
-        val m = manifest(minApi = "1.40.0").copy(
+    @Test fun sourceAudienceOverridesTheManifestAndAnUnspecifiedSourceInheritsIt() {
+        val m = manifest().copy(
             audience = Audience.MIXED,
-            nsfw = true,
             sources = listOf(
-                SourceSpec("declared", "Declared", nsfw = false, audience = Audience.ADULT),
-                SourceSpec("general", "General", nsfw = false),
-                SourceSpec("adult", "Adult", nsfw = true),
+                SourceSpec("general", "General", audience = Audience.GENERAL),
+                SourceSpec("adult", "Adult", audience = Audience.ADULT),
                 SourceSpec("inherited", "Inherited"),
             ),
         )
-        assertEquals(Audience.ADULT, m.audienceOf("declared"))
         assertEquals(Audience.GENERAL, m.audienceOf("general"))
         assertEquals(Audience.ADULT, m.audienceOf("adult"))
         assertEquals(Audience.MIXED, m.audienceOf("inherited"))
         assertEquals(Audience.MIXED, m.audienceOf(null))
         assertEquals(Audience.MIXED, m.audienceOf("missing"))
-        assertEquals(Audience.ADULT, m.copy(audience = null).audienceOf("inherited"))
-        assertEquals(Audience.GENERAL, m.copy(audience = null, nsfw = false).audienceOf(null))
     }
 
     @Test fun browseSourcesCarryMixedAudienceForWholeExtensionsAndDeclaredSources() {
-        val m = manifest(minApi = "1.40.0")
+        val m = manifest()
         val whole = installed(m.copy(audience = Audience.MIXED)).browseSources().single()
         val source = installed(m.copy(sources = listOf(SourceSpec("mixed", "Mixed", audience = Audience.MIXED)))).browseSources().single()
         for (entry in listOf(whole, source)) {

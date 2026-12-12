@@ -32,7 +32,7 @@ class ExtensionOriginBadgeTest {
         }
     }
 
-    private fun manifest(origin: String?) = """{"id":"e","name":"Ext","version":"1","minApi":"1.0.0","domains":["a.example"],"capabilities":[]${origin?.let { ""","origin":$it""" } ?: ""}}"""
+    private fun manifest(origin: String?) = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[]${origin?.let { ""","origin":$it""" } ?: ""}}"""
 
     @Test fun aLinkedOriginOpensItsUrl() = runDesktopComposeUiTest {
         val uri = Recorder()

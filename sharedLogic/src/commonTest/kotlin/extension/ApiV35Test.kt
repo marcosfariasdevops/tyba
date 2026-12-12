@@ -31,8 +31,8 @@ class ApiV35Test {
     """
 
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.35.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     @Test fun audiobookSerializesAsAudiobook() {
@@ -41,14 +41,14 @@ class ApiV35Test {
     }
 
     @Test fun theAudiobookTypeNeedsApi135() {
-        val withType = manifest(minApi = "1.35.0").copy(types = listOf(ContentType.AUDIOBOOK))
+        val withType = manifest().copy(types = listOf(ContentType.AUDIOBOOK))
         requireLoadable(withType)
         assertFailsWith<ExtensionRejected> { requireLoadable(withType.copy(minApi = "1.34.0")) }
     }
 
     @Test fun aSourceTypeAudiobookNeedsApi135() {
         val src = SourceSpec("a", "A", types = listOf(ContentType.AUDIOBOOK))
-        requireLoadable(manifest(minApi = "1.35.0").copy(sources = listOf(src)))
+        requireLoadable(manifest().copy(sources = listOf(src)))
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.34.0").copy(sources = listOf(src))) }
     }
 
@@ -58,8 +58,8 @@ class ApiV35Test {
     }
 
     @Test fun anOlderHostSaysUpdateTheAppForAProgressManifest() {
-        val json = lenientJson.encodeToString(progressManifest())
-        val e = assertFailsWith<ExtensionRejected> { requireApiOf(json, api = "1.34.0") }
+        val json = lenientJson.encodeToString(progressManifest().copy(minApi = "2.1.0"))
+        val e = assertFailsWith<ExtensionRejected> { requireApiOf(json, api = "2.0.0") }
         assertTrue("update the app" in e.message.orEmpty())
     }
 
@@ -90,7 +90,7 @@ class ApiV35Test {
     }
 
     @Test fun hasProgressNeedsTheCapability() = runTest {
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.35.0"), both), { error("no http") }, MemoryStore()).use { assertFalse(it.hasProgress()) }
+        ExtensionRuntime.load(VerifiedExtension(manifest(), both), { error("no http") }, MemoryStore()).use { assertFalse(it.hasProgress()) }
     }
 
     @Test fun hasProgressNeedsBothCalls() = runTest {

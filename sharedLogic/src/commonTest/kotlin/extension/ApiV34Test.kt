@@ -17,8 +17,8 @@ import kotlin.test.assertTrue
 
 class ApiV34Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.34.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     private suspend fun rt(code: String, minApi: String = "1.34.0") = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = minApi), code), { error("no http") }, MemoryStore())
@@ -29,7 +29,7 @@ class ApiV34Test {
     }
 
     @Test fun theBookTypeNeedsApi134() {
-        val withType = manifest(minApi = "1.34.0").copy(types = listOf(ContentType.BOOK))
+        val withType = manifest().copy(types = listOf(ContentType.BOOK))
         requireLoadable(withType)
         assertFailsWith<ExtensionRejected> { requireLoadable(withType.copy(minApi = "1.33.0")) }
     }
