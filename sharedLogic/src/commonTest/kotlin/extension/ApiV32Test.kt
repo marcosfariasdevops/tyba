@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
@@ -11,9 +10,8 @@ import kotlin.test.assertFailsWith
 
 class ApiV32Test {
     @Test fun minApi() {
-        assertEquals("1.39.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.32.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
     }
 
     @Test fun aRecapSegmentDecodes() = runTest {

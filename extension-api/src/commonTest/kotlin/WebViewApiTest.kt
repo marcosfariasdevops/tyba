@@ -9,8 +9,7 @@ import kotlin.test.assertNull
 class WebViewApiTest {
     private val json = Json { ignoreUnknownKeys = true }
 
-    @Test fun apiVersionAndCapabilityRoundTrip() {
-        assertEquals("1.39.0", API_VERSION)
+    @Test fun webViewCapabilityRoundTrip() {
         assertEquals("\"webview\"", json.encodeToString(Capability.serializer(), Capability.WEBVIEW))
         val m = json.decodeFromString(
             Manifest.serializer(),

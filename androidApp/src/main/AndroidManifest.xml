@@ -57,6 +57,12 @@
                 <data android:scheme="tyba" />
                 <data android:host="pair" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tyba" android:host="watch" />
+            </intent-filter>
             <!-- why: ADR 0005, AniList and MyAnimeList send the browser back to tyba://anilist-auth and tyba://mal-auth after the sign-in -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

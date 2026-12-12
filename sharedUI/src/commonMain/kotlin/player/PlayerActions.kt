@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ThumbDown
@@ -61,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.SaveToPlaylistDialog
@@ -73,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download
@@ -92,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_dislikes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -222,6 +226,9 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val save = offered.firstOrNull { it is ItemOffer.SaveToPlaylist }
     val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
     var more by remember { mutableStateOf(false) }
+    val engine = LocalPlayerActions.current.player.controller.engine
+    val watchStart = rememberWatchStart(n.item, position = { engine.state.value.positionMillis })
+    val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(Res.string.watch_together), Icons.Default.Group, onClick = it) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED
         // why: M3 keeps a few actions in the bar and the rest in the overflow; Watch later is in the item menu already, so it leaves the bar below expanded width
@@ -312,7 +319,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
             }
             Box {
                 Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
-                ItemMenu(more, { more = false }, n.item, creatorLink = false)
+                ItemMenu(more, { more = false }, n.item, extra = listOfNotNull(watchAction), creatorLink = false)
             }
         }
     }

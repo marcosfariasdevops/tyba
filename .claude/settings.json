@@ -1,24 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "caveman": {
-      "source": {
-        "source": "github",
-        "repo": "JuliusBrussee/caveman"
-      }
-    },
-    "ponytail": {
-      "source": {
-        "source": "github",
-        "repo": "DietrichGebert/ponytail"
-      }
-    }
-  },
-  "enabledPlugins": {
-    "mattpocock-skills@claude-plugins-official": true,
-    "caveman@caveman": true,
-    "ponytail@ponytail": true,
-    "mstack@m-stack": false
-  },
   "permissions": {
     "deny": [
       "Read(./androidApp/src/release/generated/**)",

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -32,6 +33,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.SEARCH))
@@ -262,6 +264,35 @@ class HarnessTest {
         val cases = dir.resolve("tests").listFiles { f -> f.extension == "json" }.orEmpty()
         assertTrue(cases.size >= 2, "only ${cases.size} recordings")
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
+    }
+
+    private fun indexAudience(manifest: String): Pair<Audience?, String> {
+        val root = createTempDirectory().toFile()
+        val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }
+        File(dir, "manifest.json").writeText(manifest)
+        File(dir, "dist/index.js").writeText(BUNDLE)
+        val out = File(root, "public")
+        buildIndex(out, keygen().first, listOf(ExtensionDir(dir)))
+        val text = File(out, "index.json").readText()
+        root.deleteRecursively()
+        return parseIndex(text).extensions.single().audience to text
+    }
+
+    private fun manifestJson(fields: String) = """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":["search"]$fields}"""
+
+    @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")).first)
+
+    @Test fun indexCarriesTheMostAdultSourceAudience() = assertEquals(
+        Audience.ADULT,
+        indexAudience(manifestJson(""","sources":[{"id":"a","name":"A","audience":"mixed"},{"id":"b","name":"B","audience":"adult"}]""")).first,
+    )
+
+    @Test fun indexReadsTheOlderNsfwFlagAsAdult() = assertEquals(Audience.ADULT, indexAudience(manifestJson(""","nsfw":true""")).first)
+
+    @Test fun indexLeavesOutAnUndeclaredAudience() {
+        val (audience, text) = indexAudience(manifestJson(""))
+        assertEquals(null, audience)
+        assertFalse("audience" in text)
     }
 
     @Test fun indexIsSignedAndVerifiable() {

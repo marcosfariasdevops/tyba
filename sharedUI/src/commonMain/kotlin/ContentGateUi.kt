@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -47,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 internal val LocalContentGate = staticCompositionLocalOf { ContentGate() }
 
 /**
- * The [ContentGate] of [library]: the limit, SFW mode and its style, and the keys of the installed adult sources; [App] provides it as [LocalContentGate].
+ * The [ContentGate] of [library]: the limit, SFW mode and its style, and the keys of installed adult and mixed sources.
  * why: one gate at the root, so a card reads it without a collector of its own.
  */
 @Composable
@@ -56,8 +57,8 @@ internal fun rememberContentGate(library: Library): ContentGate {
     val sfw = rememberPref(library, SfwModePref).value
     val style = rememberPref(library, SfwStylePref).value
     val installed = rememberInstalled(library)
-    val adult = remember(installed) { installed.orEmpty().flatMap { it.browseSources() }.filter { it.adult }.mapTo(HashSet()) { it.key }.toSet() }
-    return remember(max, sfw, style, adult) { ContentGate(max, sfw, style, adult) }
+    val sources = remember(installed) { installed.orEmpty().flatMap { it.browseSources() } }
+    return remember(max, sfw, style, sources) { contentGateOf(max, sfw, style, sources) }
 }
 
 /** What the gate does with [item]: show, blur or hide it. */

@@ -106,6 +106,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreadScreens
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.chapterStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cyclePagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.length
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.notePreview
@@ -160,6 +161,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.tapZoneActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_broken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_drm
@@ -278,9 +280,10 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
     }
     var attempt by remember { mutableIntStateOf(0) }
     val start = remember(item) { player.readingBookStart }
+    val watchStart = remember(item) { player.readingBookWatchStart }
     val load by produceState<BookReaderLoad>(BookReaderLoad.Loading, attempt) {
         value = BookReaderLoad.Loading
-        val result = openForReading(library, item, start)
+        val result = openForReading(library, item, start, watchStart)
         value = result
         awaitDispose { (result as? BookReaderLoad.Ready)?.book?.close() }
     }
@@ -321,9 +324,15 @@ private fun BookRejection.message() = when (this) {
     BookRejection.TOO_LARGE, BookRejection.BROKEN, BookRejection.NOT_EPUB -> Res.string.book_reader_broken
 }
 
-private suspend fun openForReading(library: Library, item: PlayItem, start: Int?): BookReaderLoad = try {
+private suspend fun openForReading(library: Library, item: PlayItem, start: Int?, watchStart: ReaderPosition?): BookReaderLoad = try {
     val book = library.openBook(item.source, item.itemId, title = item.title)
-    BookReaderLoad.Ready(book, start ?: library.resumeOffset(item))
+    val sessionOffset = watchStart?.let { position ->
+        val doc = book.document
+        val chapter = position.section.coerceIn(0, doc.chapters.lastIndex.coerceAtLeast(0))
+        val length = doc.chapterStart(chapter + 1) - doc.chapterStart(chapter)
+        doc.chapterStart(chapter) + position.offset.coerceIn(0L, length.toLong()).toInt()
+    }
+    BookReaderLoad.Ready(book, sessionOffset ?: start ?: library.resumeOffset(item))
 } catch (e: CancellationException) {
     throw e
 } catch (ignored: BookUnsupported) {
@@ -495,6 +504,7 @@ private fun BookReaderReady(
         next?.let {
             if (watch == null) {
                 player.readingBookStart = null
+                player.readingBookWatchStart = null
                 player.readingBook = it
             } else {
                 watch.request { Command.Page(ReaderPosition(0, 0), it.toWire()) }
@@ -664,6 +674,10 @@ private fun BookReaderReady(
                 onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
+                onWatch = rememberWatchStart(item, reader = {
+                    val section = doc.positionOf(offsetNow).chapter
+                    ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
+                }),
             )
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
