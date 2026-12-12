@@ -59,8 +59,8 @@ private fun Block.runs(): List<Run> = when (this) {
 /** Characters the drawn text has before the block's own text: a list item's marker and a space. */
 internal fun Block.prefixLength(): Int = if (this is Block.ListItem) marker.length + 1 else 0
 
-/** The block's text with its marks and links; the text is the block's own, after [prefixLength] characters. Links call [onLink] with their stored target. */
-internal fun Block.annotated(style: BookStyle, onLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+/** The block's text with its marks and links; the text is the block's own, after [prefixLength] characters. Links pass their run to [onLink]. */
+internal fun Block.annotated(style: BookStyle, onLink: (Run) -> Unit): AnnotatedString = buildAnnotatedString {
     if (this@annotated is Block.ListItem) append("$marker ")
     if (this@annotated is Block.Preformatted) append(text)
     for (run in runs()) {
@@ -71,7 +71,7 @@ internal fun Block.annotated(style: BookStyle, onLink: (String) -> Unit): Annota
         } else {
             val styles = TextLinkStyles(SpanStyle(color = style.link, textDecoration = TextDecoration.Underline))
             // why: a Url annotation makes Compose open the address itself; the app opens links through openWeb only
-            withLink(LinkAnnotation.Clickable(tag = link, styles = styles) { onLink(link) }) {
+            withLink(LinkAnnotation.Clickable(tag = link, styles = styles) { onLink(run) }) {
                 withStyle(run.spanStyle()) { append(run.text) }
             }
         }

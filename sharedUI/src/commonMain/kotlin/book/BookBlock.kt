@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 
 /** The text, image or rule of one whole [block] as the scroll column shows it: the page's styles, indents and gaps, with the gap above. */
 @Composable
@@ -22,7 +23,7 @@ internal fun BookBlock(
     book: OpenedBook,
     block: Block,
     style: BookStyle,
-    onLink: (String) -> Unit,
+    onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
     imageMaxHeight: Dp = 560.dp,
     blockStart: Int = 0,

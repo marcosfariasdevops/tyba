@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPageSlice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -65,7 +66,7 @@ internal fun BookPage(
     measured: List<MeasuredBlock>,
     slice: BookPageSlice,
     style: BookStyle,
-    onLink: (String) -> Unit,
+    onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -87,7 +88,7 @@ internal fun BookSpreadPage(
     leftSlice: BookPageSlice?,
     rightSlice: BookPageSlice?,
     style: BookStyle,
-    onLink: (String) -> Unit,
+    onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -112,7 +113,7 @@ private fun BookSliceColumn(
     measured: List<MeasuredBlock>,
     slice: BookPageSlice,
     style: BookStyle,
-    onLink: (String) -> Unit,
+    onLink: (Run) -> Unit,
     columnWidth: Dp,
 ) {
     val density = LocalDensity.current
@@ -136,7 +137,7 @@ private fun PageBlock(
     measured: MeasuredBlock,
     part: BlockLines,
     style: BookStyle,
-    onLink: (String) -> Unit,
+    onLink: (Run) -> Unit,
     columnWidth: Dp,
     density: Density,
     blockStart: Int,

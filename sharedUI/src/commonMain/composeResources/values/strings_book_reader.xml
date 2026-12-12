@@ -20,4 +20,8 @@
     <string name="book_highlight_yellow">Yellow</string>
     <string name="book_selection_start">Select paragraph</string>
     <string name="book_selection_extend">Extend selection here</string>
+    <string name="book_note_title">Footnote</string>
+    <string name="book_note_open">Go to note</string>
+    <string name="book_status_chapter_time">Chapter · %1$d min left</string>
+    <string name="book_status_total_time">Book · %1$d min left</string>
 </resources>

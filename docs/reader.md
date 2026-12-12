@@ -74,7 +74,8 @@ The zones overlay draws each region over a scrim with its action in words (previ
 - Internal links jump to the chapter and anchor; http(s) links open through the app's one way of opening web links; others are plain text. Images are decoded from the file (EPUB) or loaded through the image loader with proxy, DNS-over-HTTPS and the data saver (HTML chapters), scaled to the column and capped at the page height.
 - **Paged**: one chapter laid out at a time into window-sized pages; a line never splits, an image or line taller than a page gets its own page, a heading is never last on a page. Tap, swipe, arrows, Page Up/Down and the wheel (250 ms burst debounce) turn pages in the book's direction. **Scroll**: the entry is one continuous column. The text column is capped (narrow 560 dp, normal 680 dp, wide 820 dp).
 - **Spreads**: `reader.book.pagesPerScreen` (auto, one, two). Auto lays out two columns with a centre divider in paged flow when the window is expanded (840 dp and up) or landscape; scroll flow stays one column. RTL books put the earlier page on the right. Pagination runs at the per-slot width and keeps the character offset when the layout changes.
-- **Chrome**: a top bar (work, chapter, jump-back, fullscreen) and a bottom bar (slider over the entry, previous and next chapter mirrored for RTL, contents, settings). A tap in the middle toggles them. A status footer (`reader.book.statusBar`, on by default) shows the chapter title and "3 / 18 · 42%" ("3–4 / 18" in a spread, "42%" in scroll flow) while the bars are hidden.
+- **Chrome**: a top bar (work, chapter, jump-back, fullscreen) and a bottom bar (slider over the entry, previous and next chapter mirrored for RTL, contents, settings). A tap in the middle toggles them. A status footer (`reader.book.statusBar`, on by default) shows the chapter title and "3 / 18 · 42%" ("3–4 / 18" in a spread, "42%" in scroll flow) while the bars are hidden. It also shows estimated minutes left in the current chapter and open book, starting at 200 words per minute and adjusting to reading time between advances. For a standalone HTML entry both estimates cover that entry.
+- **Footnotes**: EPUB and HTML links marked as note references, or pointing to a marked footnote or endnote, open a preview sheet. Closing the sheet keeps the reader in place. Going to the note records the previous position for jump-back.
 - **Bookmarks**: a top-bar button (key `b`) adds or removes a bookmark on the page shown. It is a row of the synced `bookmarks` table whose `positionMillis` holds the text offset of the page's first character (never a page number, so it survives a font or window change) and whose `durationSeconds` keeps the book's length, for the percent. A bookmark within the next 1,000 characters counts as on the page. The contents sheet has two tabs, Contents and Bookmarks (the sheet opens on Bookmarks when the book has no contents); a bookmark row shows its chapter, how far into the book it is and its note, and a tap jumps there and pushes the jump-back stack. Library > Bookmarks lists a book's bookmarks as a percent and opens the book at that offset; notes are edited there.
 - **Jump-back**: a jump through the table of contents, an internal link, the slider or the chapter buttons pushes the old offset on a stack of up to 20; Backspace or the top-bar action returns.
 - **Keys**: arrows, PageUp/PageDown, Space and Shift+Space, j/k turn pages; `[` and `]` or Ctrl+Left/Right change chapter; Ctrl+= / Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel change the font size; f or F11 fullscreen; t contents; s settings; d cycles one, two, auto; m or Enter toggles bars; Esc closes the sheet, exits fullscreen, then closes the reader.
@@ -88,6 +89,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 |---|---|
 | `reader.book.flow` | paged, scroll |
 | font | serif, sans, or bundled Literata, Source Serif 4, Inter, Atkinson Hyperlegible Next, Lexend |
+| `reader.book.customFont` | an imported font, `custom:<sha-256>`, or empty; it wins over the font above |
+| `reader.book.hyphenation` | on (default), off; acts only with justified text, Android only |
 | `reader.book.size` | integer sp, 12 to 36, default 18 |
 | line spacing | tight, normal, loose |
 | `reader.book.alignment` | left (default), justified |
@@ -99,6 +102,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 - The legacy synced size names map to sp (XS 14, S 16, M 18, L 20, XL 24, XXL 28).
 - The five fonts are SIL OFL 1.1 static TrueType files in `sharedUI`; Settings > About lists them under Assets with their upstream links. Other scripts fall back to system fonts.
+- **Custom fonts**: "Import font" (Settings > Reading > Books, and the sheet's Text tab) takes a `.ttf` or `.otf` from the file picker. A file over 20 MB is refused before it is read. The bytes must start like a TrueType, OpenType or collection file and load as a font on the platform, else nothing is kept and the row says so. The file is copied to `custom-fonts/<sha-256>.font` beside the books folder, so importing the same file twice stores it once. The pref syncs, the file does not: a device without it shows Serif and says so in the sheet and Settings; importing the font there restores it. "Remove" (or the imported font's chip in the sheet, or picking a built-in font) clears the choice; importing the file again on a device that showed the missing-font note picks it up at once; the copy stays. One font covers regular, bold and italic (the platform synthesises bold and italic).
+- **Hyphenation**: with justified text the body is laid out with `Hyphens.Auto` and the book's language (the EPUB's `dc:language`), in the same `TextStyle` the page measurer uses, so pages and drawing agree. Headings, captions and left-aligned text are never hyphenated. Android honours it; Compose for desktop (Skia paragraph) ignores `Hyphens`, so the switch is hidden there and justified text there is not hyphenated. There is no hand-written hyphenator.
 
 ### Progress
 
@@ -120,7 +125,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
 - Drag across text with a mouse or long-press a word on a touch screen to start a selection. Tap another passage to extend it, including after turning the page or scrolling. Use the selection actions to copy the passage or save it in one of four colors. Tap a saved highlight to change its color or remove it. Highlights sync with their document offsets across devices, independently of layout and font size.
-- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, footnote pop-ups, notes on a passage, search in a book, text to speech, PDF, MOBI, AZW.
+- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, reader-authored annotations on a passage, search in a book, text to speech, PDF, MOBI, AZW.
+
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions

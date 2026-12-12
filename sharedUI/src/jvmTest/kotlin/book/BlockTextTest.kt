@@ -54,8 +54,8 @@ class BlockTextTest {
     }
 
     @Test fun aLinkIsAClickableOverItsRangeThatCallsBack() {
-        val opened = mutableListOf<String>()
-        val text = paragraph(Run("go "), Run("there", link = "c2.xhtml#a"), Run(" now")).annotated(style) { opened += it }
+        val opened = mutableListOf<Run>()
+        val text = paragraph(Run("go "), Run("there", link = "c2.xhtml#a", noteReference = true), Run(" now")).annotated(style) { opened += it }
         val link = text.getLinkAnnotations(0, text.length).single()
         assertEquals(3, link.start)
         assertEquals(8, link.end)
@@ -63,7 +63,7 @@ class BlockTextTest {
         assertEquals("c2.xhtml#a", clickable.tag)
         assertEquals(linkColor, clickable.styles?.style?.color)
         clickable.linkInteractionListener?.onClick(clickable)
-        assertEquals(listOf("c2.xhtml#a"), opened)
+        assertEquals(listOf(Run("there", link = "c2.xhtml#a", noteReference = true)), opened)
     }
 
     @Test fun theTextIsTheBlocksTextAfterTheMarkerPrefix() {

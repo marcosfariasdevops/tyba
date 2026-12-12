@@ -20,4 +20,8 @@
     <string name="book_highlight_yellow">Amarelo</string>
     <string name="book_selection_start">Selecionar parágrafo</string>
     <string name="book_selection_extend">Estender seleção até aqui</string>
+    <string name="book_note_title">Nota de rodapé</string>
+    <string name="book_note_open">Ir para a nota</string>
+    <string name="book_status_chapter_time">Capítulo · %1$d min restantes</string>
+    <string name="book_status_total_time">Livro · %1$d min restantes</string>
 </resources>
