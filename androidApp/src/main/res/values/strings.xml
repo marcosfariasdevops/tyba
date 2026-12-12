@@ -11,6 +11,10 @@
     <string name="reachable_text">tyba stays in sync with your other devices</string>
     <string name="reachable_paused">Paused: not on an allowed network or battery saver is on</string>
     <string name="reachable_stop">Stop</string>
+    <string name="watch_session_channel">Watch together sessions</string>
+    <string name="watch_session_title">Watch together</string>
+    <string name="watch_session_text">A watch session is open</string>
+    <string name="watch_session_leave">Leave</string>
     <plurals name="download_notification_title">
         <item quantity="one">Downloading %1$d item</item>
         <item quantity="other">Downloading %1$d items</item>

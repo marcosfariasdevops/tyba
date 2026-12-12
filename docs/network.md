@@ -8,6 +8,8 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 - Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on. It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
 - Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor uses relays.
 
+[Watch together](watch-together.md) uses direct LAN or VPN connections on its own listener.
+
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
