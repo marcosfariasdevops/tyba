@@ -3,8 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookHyphenationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
@@ -154,6 +156,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_width
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_defaults_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_paragraph_spacing
@@ -565,8 +571,10 @@ internal class Setting private constructor(
         val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
         val bookPagesPerScreen = add(SettingsSection.READER_BOOKS, Res.string.reader_per_screen, pref = BookPagesPerScreenPref)
         val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)
+        val bookCustomFont = add(SettingsSection.READER_BOOKS, Res.string.book_font_custom, Res.string.book_font_custom_hint, pref = BookCustomFontPref)
         val bookSize = add(SettingsSection.READER_BOOKS, Res.string.book_size, pref = BookTextSizePref)
         val bookAlignment = add(SettingsSection.READER_BOOKS, Res.string.book_alignment, pref = BookAlignmentPref)
+        val bookHyphenation = add(SettingsSection.READER_BOOKS, Res.string.book_hyphenation, Res.string.book_hyphenation_hint, pref = BookHyphenationPref, androidOnly = true)
         val bookLineSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_line_spacing, pref = BookLineSpacingPref)
         val bookParagraphSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_paragraph_spacing, pref = BookParagraphSpacingPref)
         val bookMargins = add(SettingsSection.READER_BOOKS, Res.string.book_margins, pref = BookMarginsPref)

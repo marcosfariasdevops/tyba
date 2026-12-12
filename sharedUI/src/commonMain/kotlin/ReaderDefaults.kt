@@ -21,6 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.CustomFontSetting
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.HyphenationSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -64,8 +66,10 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.bookFlow, library, labelled(BookFlow.entries) { it.label })
         ChoiceRow(Setting.bookPagesPerScreen, library, labelled(PagesPerScreen.entries) { it.label })
         ChoiceRow(Setting.bookFont, library, labelled(BookFont.entries) { it.label })
+        CustomFontSetting(library)
         ChoiceRow(Setting.bookSize, library, BOOK_SIZE_PRESETS.map { it to stringResource(Res.string.book_size_sp, it) })
         ChoiceRow(Setting.bookAlignment, library, labelled(BookAlignment.entries) { it.label })
+        HyphenationSetting(library)
         ChoiceRow(Setting.bookLineSpacing, library, labelled(BookLineSpacing.entries) { it.label })
         ChoiceRow(Setting.bookParagraphSpacing, library, labelled(BookParagraphSpacing.entries) { it.label })
         ChoiceRow(Setting.bookMargins, library, labelled(BookMargins.entries) { it.label })
