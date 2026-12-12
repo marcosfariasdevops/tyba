@@ -3,6 +3,7 @@
     <string name="download_notification_one">正在下载 %1$s</string>
     <string name="uploads_channel">新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>
+    <string name="scan_hint_watch">将相机对准观看会话邀请二维码</string>
     <string name="scan_hint_wireguard">将相机对准 WireGuard 配置二维码</string>
     <string name="scan_permission_denied">扫描二维码需要相机权限</string>
     <string name="reachable_channel">可供你的设备连接</string>

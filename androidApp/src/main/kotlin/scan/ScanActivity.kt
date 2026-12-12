@@ -35,9 +35,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val PAIR_LINK_PREFIX = "tyba://pair?"
+private const val WATCH_LINK_PREFIX = "tyba://watch?"
 
 /**
- * Reads a pairing QR code (or, in [MODE_WIREGUARD], a WireGuard config QR code, #224) with the camera (docs/sync.md) and returns its text in [EXTRA_TEXT].
+ * Reads a pairing, watch invitation or WireGuard config QR code with the camera and returns its text in [EXTRA_TEXT].
  * The camera permission is asked here, so only a user who taps Scan QR is ever asked.
  */
 class ScanActivity : ComponentActivity() {
@@ -52,7 +53,7 @@ class ScanActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var analysis: ExecutorService
     private val done = AtomicBoolean(false)
-    private val wireGuard get() = intent.getStringExtra(EXTRA_MODE) == MODE_WIREGUARD
+    private val mode get() = intent.getStringExtra(EXTRA_MODE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +62,13 @@ class ScanActivity : ComponentActivity() {
         preview = PreviewView(this).apply { contentDescription = getString(R.string.scan_preview_description) }
         val pad = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
         val hint = TextView(this).apply {
-            setText(if (wireGuard) R.string.scan_hint_wireguard else R.string.scan_hint)
+            setText(
+                when (mode) {
+                    MODE_WIREGUARD -> R.string.scan_hint_wireguard
+                    MODE_WATCH -> R.string.scan_hint_watch
+                    else -> R.string.scan_hint
+                },
+            )
             setTextColor(Color.WHITE)
             setBackgroundColor(0x99000000.toInt())
             setPadding(pad, pad, pad, pad)
@@ -108,13 +115,19 @@ class ScanActivity : ComponentActivity() {
             val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(data, plane.rowStride, rows, 0, 0, minOf(it.width, plane.rowStride), rows, false)))
             val text = runCatching { reader.decodeWithState(bitmap).text }.getOrNull()
             reader.reset()
-            if (text != null && (if (wireGuard) looksLikeWireGuardConfig(text) else text.startsWith(PAIR_LINK_PREFIX)) && done.compareAndSet(false, true)) {
+            if (text != null && accepts(text) && done.compareAndSet(false, true)) {
                 runOnUiThread {
                     setResult(RESULT_OK, Intent().putExtra(EXTRA_TEXT, text))
                     finish()
                 }
             }
         }
+    }
+
+    private fun accepts(text: String): Boolean = when (mode) {
+        MODE_WIREGUARD -> looksLikeWireGuardConfig(text)
+        MODE_WATCH -> text.startsWith(WATCH_LINK_PREFIX)
+        else -> text.startsWith(PAIR_LINK_PREFIX)
     }
 
     private val reader = MultiFormatReader().apply {
@@ -124,9 +137,10 @@ class ScanActivity : ComponentActivity() {
     companion object {
         const val EXTRA_TEXT = "text"
 
-        /** The kind of code to accept: [MODE_PAIR] (default) or [MODE_WIREGUARD]. */
+        /** The kind of code to accept: [MODE_PAIR] (default), [MODE_WATCH] or [MODE_WIREGUARD]. */
         const val EXTRA_MODE = "mode"
         const val MODE_PAIR = "pair"
+        const val MODE_WATCH = "watch"
         const val MODE_WIREGUARD = "wireguard"
     }
 }

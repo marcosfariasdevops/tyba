@@ -52,6 +52,14 @@ The app's layout and navigation: destinations, bars, panes, dialogs, Settings an
 - **`AdaptiveDialog`** (`sharedUI/src/commonMain/kotlin/AdaptiveDialog.kt`): a dialog from medium, a bottom sheet on compact (Manage shelves keeps its own split). At most 560 dp tall (`DialogMaxHeight`), the body scrolls, title and actions pinned; a titled form with a pinned header and trailing buttons, and a custom-content form 560 dp wide. Every list and choice dialog uses it; none sets its own height. Material has no list dialog with a pinned header and body, so the app has exactly this one and `LanguagePicker`. The save-to-playlist dialog is a `BasicAlertDialog` (a three-column grid with its own title and search).
 - **`LanguagePicker`**, single or multiple choice, on `AdaptiveDialog`: each entry has the flag, the name in the app's language and the native name; a search field appears past 12 entries (name, native name without accents, or tag); picked languages first, then 20 common ones, then the rest by name; non-language choices (Auto, Off, Original, a source's default) above. Content pickers (audio, captions, titles global and per source, reading languages, a work's languages) offer every ISO 639-1 language plus pt-BR, pt-PT, es-419, zh-Hans and zh-Hant (`languageCovers`; es-la counts as es-419). Reading languages are one row opening a multiple-choice picker with the priority order (grip, Move up and Move down; the order rests while searching). App language lists only shipped translations. The player's machine-translation targets use the picker; its audio and subtitle track menus stay in the options surface.
 
+## Watch together
+
+The player and both readers offer **Watch together** in their overflow menus. The host's invite sheet shows a QR code, a link to copy, the expiry time and **New invite**. Join requests appear one at a time in a dialog with the guest's name and the comparison code.
+
+**Settings > Devices > Join a watch session** accepts a pasted or typed link and offers QR scanning on Android. The app asks whether to join the named host before connecting, then shows connection progress, the comparison code and any join error. After admission it opens the session's player or reader.
+
+The session chip in the media controls opens a participants sheet with readiness labels and session actions. While playback is held, the chip names a participant the session is waiting for. Command refusals and session end appear in snackbars over the current screen. See [Using a session](watch-together.md#using-a-session).
+
 ## Settings
 
 Ten categories, one per intent, in four rounded groups with no titles (content: 1 to 4; the app's data: 5 to 7; the app: 8 and 9; About):
