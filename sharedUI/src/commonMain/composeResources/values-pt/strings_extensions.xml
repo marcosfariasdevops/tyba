@@ -25,6 +25,8 @@
     <string name="ext_remove_instance">Remover instância</string>
     <string name="ext_available_title">Disponíveis</string>
     <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_audience_mixed">Conteúdo misto</string>
+    <string name="ext_audience_adult">Adulto</string>
     <string name="ext_rejected">Recusada: %1$s</string>
     <string name="ext_no_repos">Nenhum repositório ainda. Adicione a URL de um repositório em que você confia para instalar suas extensões.</string>
     <string name="ext_none_installed">Nenhuma extensão instalada ainda</string>

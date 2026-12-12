@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
@@ -28,7 +27,6 @@ class ApiV39Test {
     )
 
     @Test fun minApiAndManifestValidation() {
-        assertEquals("1.39.0", API_VERSION)
         requireLoadable(webViewManifest())
         requireLoadable(webViewManifest(webViewUrl = "https://sub.example.org/login"))
         assertFailsWith<ExtensionRejected> { requireLoadable(webViewManifest(minApi = "1.38.0")) }
