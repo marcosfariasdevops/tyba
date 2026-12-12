@@ -373,7 +373,6 @@ private fun BookReaderReady(
         value = withContext(library.ioDispatcher) { BookReadingTimeIndex(doc) }
     }
     val pace = remember(doc) { BookReadingPace() }
-    val readingStart = remember(doc) { TimeSource.Monotonic.markNow() }
     val marks = rememberBookBookmarks(library, item, length)
     var pageProgress by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     val jumpHistory = remember { mutableStateListOf<Int>() }
@@ -429,7 +428,7 @@ private fun BookReaderReady(
     val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
         if (!settingsOpen && !tocOpen && note == null) {
-            timeIndex?.let { pace.advance(it, at, readingStart.elapsedNow().inWholeMilliseconds) }
+            timeIndex?.let { pace.advance(it, at, bookReadingClock()) }
         }
         offset = at
         atEnd = end
@@ -609,6 +608,9 @@ private fun BookReaderReady(
         )
     }
 }
+
+// why: tests swap the clock so the pace can be driven without waiting in real time
+internal var bookReadingClock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } }
 
 /**
  * Where a link's [target] leads in [doc]: the chapter whose href is the part before `#` (the chapter [current] when that is empty) and the block
