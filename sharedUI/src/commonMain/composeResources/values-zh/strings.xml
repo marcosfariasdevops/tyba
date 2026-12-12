@@ -104,7 +104,7 @@
     <string name="watch_join_request">加入请求</string>
     <string name="watch_accept">接受</string>
     <string name="watch_decline">拒绝</string>
-    <string name="watch_host_count">%1$d 人正在观看</string>
+    <string name="watch_join_ends_current">加入后会结束你当前所在的观看会话。</string>
     <string name="watch_guest_count">正在与 %1$d 人一起观看</string>
     <string name="watch_waiting_for_participant">正在等待 %1$s…</string>
     <string name="watch_invite">邀请他人</string>

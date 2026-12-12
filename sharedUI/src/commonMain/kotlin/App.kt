@@ -121,6 +121,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -274,12 +275,11 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                 }
                 return@TybaTheme
             }
-            val watchRequest = watchLink?.collectAsState()?.value
-            LaunchedEffect(watchLink, watchRequest) {
-                if (watchLink != null && watchRequest != null) {
+            LaunchedEffect(watchLink) {
+                watchLink?.filterNotNull()?.collect { request ->
                     watchUi.enteringLink = false
-                    watchUi.link = watchRequest
-                    watchLink.compareAndSet(watchRequest, null)
+                    watchUi.link = request
+                    watchLink.compareAndSet(request, null)
                 }
             }
             val watchSession by watchUi.watch.session.collectAsState()
