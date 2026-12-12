@@ -4,14 +4,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.LibraryNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -38,6 +41,78 @@ class WatchPlaybackTest {
         assertEquals(listOf(Command.Play, Command.Seek(11_000), Command.Speed(1.5)), f.session.commands)
         assertEquals(before, f.engine.state.value)
         assertTrue(f.engine.seeks.isEmpty())
+    }
+
+    @Test fun partLoopLiveAndSleepControlsAreIgnoredDuringASession() = runTest {
+        val f = fixture()
+        follow(f)
+        f.controller.playPart(0)
+        f.controller.setLoop(true)
+        f.controller.setLoopStart(1_000)
+        f.controller.setLoopEnd(2_000)
+        f.controller.goLive()
+        f.controller.perform(PlayerCommand.SleepIn(10))
+        f.controller.perform(PlayerCommand.SleepAtEnd)
+        f.controller.perform(PlayerCommand.SleepExtend(5))
+        runCurrent()
+
+        assertFalse(f.controller.loop.value)
+        assertEquals(AbLoop(), f.controller.abLoop.value)
+        assertEquals(SleepState.Off, f.controller.sleepTimer.state.value)
+        assertFalse(f.engine.state.value.atLiveEdge)
+        assertTrue(f.engine.seeks.isEmpty())
+        assertEquals(1, f.engine.loaded.size)
+        assertTrue(f.session.commands.isEmpty())
+    }
+
+    @Test fun settingPlayStateSendsCommandsWithoutChangingTheEngine() = runTest {
+        val f = fixture()
+        follow(f)
+        val paused = f.engine.state.value
+        f.controller.setPlaying(true)
+        assertEquals(paused, f.engine.state.value)
+        runCurrent()
+        assertEquals(listOf<Command>(Command.Play), f.session.commands)
+
+        f.session.state.update { it?.copy(playing = true) }
+        runCurrent()
+        val playing = f.engine.state.value
+        assertTrue(playing.playing)
+        f.controller.setPlaying(false)
+        assertEquals(playing, f.engine.state.value)
+        runCurrent()
+        assertEquals(listOf<Command>(Command.Play, Command.Pause), f.session.commands)
+    }
+
+    @Test fun temporarySpeedSendsACommandAndSpeedStepsUseTheSessionRate() = runTest {
+        val f = fixture()
+        f.session.clockAvailable = false
+        follow(f)
+        f.session.state.update { it?.copy(speed = 1.5) }
+        runCurrent()
+        assertEquals(1f, f.engine.state.value.speed)
+
+        f.controller.setTemporarySpeed(2f)
+        f.controller.stepSpeed(up = true)
+        runCurrent()
+
+        assertEquals(listOf<Command>(Command.Speed(2.0), Command.Speed(1.75)), f.session.commands)
+        assertEquals(1f, f.engine.state.value.speed)
+    }
+
+    @Test fun frameSteppingRequiresBothTheSessionAndTheEngineToBePaused() = runTest {
+        val f = fixture()
+        follow(f)
+        f.session.state.update { it?.copy(playing = true, stalled = true) }
+        runCurrent()
+        assertFalse(f.engine.state.value.playing)
+        f.controller.frameStep(forward = true)
+        assertTrue(f.engine.frameSteps.isEmpty())
+
+        f.session.state.update { it?.copy(playing = false, stalled = false) }
+        runCurrent()
+        f.controller.frameStep(forward = false)
+        assertEquals(listOf(false), f.engine.frameSteps)
     }
 
     @Test fun guestsCannotAdvanceTheQueueFromControlsOrEngineEvents() = runTest {
@@ -136,6 +211,32 @@ class WatchPlaybackTest {
         assertEquals(500L, f.engine.loaded.last().startMillis)
     }
 
+    @Test fun openingAPodcastDuringASessionSendsNoCommandAndLoadsNothing() = runTest {
+        val f = fixture(host = true)
+        follow(f)
+        f.controller.open(track.copy(itemId = "podcast", type = ContentType.PODCAST))
+        runCurrent()
+
+        assertTrue(f.session.commands.isEmpty())
+        assertEquals(1, f.engine.loaded.size)
+    }
+
+    @Test fun hostPreviousProposesThePreviousQueuedItem() = runTest {
+        val f = fixture(host = true)
+        val previous = track.copy(itemId = "previous")
+        f.library.enqueue(previous)
+        f.library.enqueue(track)
+        f.library.advanceQueue()
+        f.library.advanceQueue()
+        follow(f)
+
+        f.controller.previous()
+
+        assertEquals(listOf<Command>(Command.Open(previous.toWire(), 0)), f.session.commands)
+        assertEquals(1, f.engine.loaded.size)
+        assertTrue(f.engine.seeks.isEmpty())
+    }
+
     @Test fun hostEndOfItemProposesTheNextQueuedVideo() = runTest {
         val f = fixture(host = true)
         val next = track.copy(itemId = "video", type = ContentType.VIDEO)
@@ -146,6 +247,35 @@ class WatchPlaybackTest {
 
         assertEquals(listOf<Command>(Command.Open(next.toWire(), 0)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
+    }
+
+    @Test fun endingAStaleItemIsIgnoredAndEndingTheSessionItemDoesNotLoop() = runTest {
+        val f = fixture(host = true)
+        f.active.value = null
+        f.controller.setLoop(true)
+        assertTrue(f.controller.loop.value)
+        val next = track.copy(itemId = "next")
+        f.library.enqueue(next)
+        f.active.value = f.session
+        follow(f)
+        assertFalse(f.controller.loop.value)
+
+        // why: a reader item leaves the old media loaded when the engine reports its end
+        val comic = track.copy(itemId = "comic", type = ContentType.COMIC)
+        f.session.state.update { it?.copy(item = comic.toWire()) }
+        runCurrent()
+        f.engine.events.emit(EngineEvent.Ended)
+        runCurrent()
+        assertTrue(f.session.commands.isEmpty())
+        assertEquals(1, f.engine.loaded.size)
+        assertTrue(f.engine.seeks.isEmpty())
+
+        follow(f, playing = true)
+        f.engine.finish()
+        runCurrent()
+        assertEquals(listOf<Command>(Command.Open(next.toWire(), 0)), f.session.commands)
+        assertEquals(1, f.engine.loaded.size)
+        assertTrue(f.engine.seeks.isEmpty())
     }
 
     @Test fun openingBeforeTheGuestClockSampleWaitsToApplyPlayState() = runTest {
@@ -184,9 +314,11 @@ class WatchPlaybackTest {
         f.active.value = null
         runCurrent()
         assertEquals(1f, f.engine.state.value.speed)
+        assertFalse(f.engine.state.value.playing)
         f.controller.togglePlay()
         f.controller.seekTo(5_000)
         f.controller.setSpeed(1.5f)
+        runCurrent()
 
         assertTrue(f.engine.state.value.playing)
         assertEquals(listOf(5_000L), f.engine.seeks)
