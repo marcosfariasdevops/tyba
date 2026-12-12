@@ -166,7 +166,7 @@ public class DownloadManager(
         val series = library.seriesInfo(source, seriesId).series
         val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
         val items = series.sections.flatMap { section ->
-            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number)).toEnd().items
+            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number), series = series).toEnd().items
         }
         return items.filter { it.openable }.distinctBy { it.id }.map {
             SeriesChapter(it.toPlayItem(source), it.id in finished, dao.get(source, it.id) != null)
