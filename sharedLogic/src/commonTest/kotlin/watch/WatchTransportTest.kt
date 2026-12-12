@@ -1,0 +1,390 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
+
+import app.cash.turbine.test
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BYE_NOT_PAIRED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Change
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Message
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.writeMessage
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLSocket
+import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WatchTransportTest {
+    private val hosts = mutableListOf<WatchHost>()
+    private val guests = mutableListOf<WatchGuest>()
+
+    @AfterTest fun closeSessions() = runBlocking {
+        guests.forEach { it.leave() }
+        hosts.forEach { it.end() }
+    }
+
+    @Test fun comparesCodesAndCarriesOnlySessionFramesInBothDirections() = watchTest {
+        val host = openHost()
+        val guest = dial(host.loopbackInvite(), "  " + "G".repeat(80))
+        host.events.test {
+            val request = compare(host, guest)
+            guest.confirm(true)
+            guest.state.filterIsInstance<JoinState.Waiting>().first()
+            host.accept(request.id)
+            val joined = assertIs<HostEvent.Joined>(awaitItem())
+            val frame = frame("s-play")
+            host.broadcast(frame)
+            val link = guest.state.filterIsInstance<JoinState.Joined>().first().link
+            assertEquals("G".repeat(64), request.name)
+            assertEquals(host.selfId, link.hostId)
+            assertEquals(joined.peer, WatchPeer(link.selfId, request.name))
+            link.frames.test { assertEquals(frame, awaitItem()) }
+            link.send(frame)
+            assertEquals(HostEvent.Frame(link.selfId, frame), awaitItem())
+            host.end()
+            assertEquals(WatchEnd.HOST_ENDED, ended(guest))
+            assertEquals(HostEvent.Left(link.selfId), awaitItem())
+            awaitComplete()
+        }
+    }
+
+    @Test fun tokenlessConnectionsDoNotEvictAGuestComparingCodes() = watchTest {
+        val host = openHost()
+        val guest = dial(host.loopbackInvite())
+        val request = compare(host, guest)
+        val flood = List(20) { raw(host) }
+        try {
+            admit(host, guest, request)
+        } finally {
+            flood.forEach { it.close() }
+        }
+    }
+
+    @Test fun stripsControlAndDirectionCharactersFromGuestNames() = watchTest {
+        val host = openHost()
+        val guest = dial(host.loopbackInvite(), "Ev\u202Eil\u0007 \u200Bguest")
+        assertEquals("Evil guest", compare(host, guest).name)
+    }
+
+    @Test fun ignoresUnknownFramesFromAnAdmittedPeer() = watchTest {
+        val host = openHost()
+        raw(host).use { peer ->
+            host.events.test {
+                val request = admitRaw(host, peer)
+                assertIs<HostEvent.Joined>(awaitItem())
+                peer.write(frame("x-foo"))
+                peer.write(frame("w-foo"))
+                peer.write(frame("s-ready"))
+                assertEquals(HostEvent.Frame(request.id, frame("s-ready")), awaitItem())
+            }
+        }
+    }
+
+    @Test fun syncFramesCloseBeforeAndAfterAdmissionWithoutChangingSyncRows() = watchTest {
+        val library = testLibrary()
+        val host = library.watchTogether.host()
+        try {
+            val before = syncRows(library)
+            for (message in syncMessages) {
+                raw(host).use { peer ->
+                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.assertClosed()
+                }
+                raw(host).use { peer ->
+                    admitRaw(host, peer)
+                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.assertClosed()
+                    host.participants.first { it.isEmpty() }
+                }
+            }
+            assertEquals(before, syncRows(library))
+            assertTrue(library.db.sync().devices().isEmpty())
+        } finally {
+            library.watchTogether.end()
+        }
+    }
+
+    @Test fun deviceSyncAndWatchRejectEachOthersIdentities() = watchTest {
+        val host = openHost()
+        val library = testLibrary()
+        val sync = library.deviceSync
+        sync.start()
+        try {
+            raw(host, sync.identity()).use { peer ->
+                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Sync", DB_VERSION))
+                peer.assertClosed()
+            }
+            val watchIdentity = DeviceIdentity.generate()
+            raw(host, watchIdentity).use { admitRaw(host, it) }
+            assertTrue(library.db.sync().devices().none { it.id == watchIdentity.id })
+            val syncPort = assertNotNull(sync.boundPort.value)
+            raw(syncPort, watchIdentity).use { peer ->
+                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Watch", DB_VERSION))
+                val input = DataInputStream(peer.socket.inputStream)
+                assertIs<Message.Hello>(input.readMessage(MAX_GREETING_FRAME_BYTES))
+                assertEquals(Message.Bye(BYE_NOT_PAIRED), input.readMessage(MAX_GREETING_FRAME_BYTES))
+            }
+        } finally {
+            sync.stop()
+        }
+    }
+
+    @Test fun validatesFingerprintAndConsumesAnInviteEvenWhenDeclined() = watchTest {
+        val host = openHost()
+        val invite = host.loopbackInvite()
+        assertNotEquals(invite.token, host.loopbackInvite().token)
+        assertEquals(WatchEnd.WRONG_HOST, ended(dial(invite.copy(fingerprint = "00".repeat(32)))))
+        assertEquals(WatchEnd.INVITE_REFUSED, ended(dial(invite.copy(token = "AAAAAAAAAAAAAAAAAAAAAA"))))
+        val guest = dial(invite)
+        host.decline(compare(host, guest).id)
+        assertEquals(WatchEnd.DECLINED, ended(guest))
+        assertEquals(WatchEnd.INVITE_REFUSED, ended(dial(invite)))
+    }
+
+    @Test fun hostClockDeterminesInviteExpiry() = watchTest {
+        val now = AtomicLong(100L)
+        val host = openHost(clock = now::get)
+        val invite = host.loopbackInvite()
+        assertEquals(now.get() + INVITE_TTL_MILLIS, invite.expiresAtMillis)
+        now.set(invite.expiresAtMillis)
+        assertEquals(WatchEnd.INVITE_REFUSED, ended(dial(invite)))
+    }
+
+    @Test fun codeMismatchAndUnansweredComparisonEndTheJoin() = watchTest {
+        val host = openHost(timeouts = WatchTimeouts(handshakeMillis = 2_000))
+        val guest = dial(host.loopbackInvite())
+        compare(host, guest)
+        guest.confirm(false)
+        assertEquals(WatchEnd.MISMATCH, ended(guest))
+        val waiting = dial(host.loopbackInvite())
+        compare(host, waiting)
+        assertEquals(WatchEnd.TIMEOUT, ended(waiting))
+        host.requests.first { it.isEmpty() }
+    }
+
+    @Test fun rejectsAnOversizedGreetingWithoutWaitingForItsBody() = watchTest {
+        val host = openHost()
+        raw(host).use { peer ->
+            DataOutputStream(peer.socket.outputStream).apply {
+                writeInt(MAX_GREETING_FRAME_BYTES + 1)
+                flush()
+            }
+            peer.assertClosed()
+        }
+    }
+
+    @Test fun endAndIdleTimeoutCloseTheListener() = watchTest {
+        val host = openHost()
+        val port = assertNotNull(host.port.value)
+        val guest = dial(host.loopbackInvite())
+        admit(host, guest, compare(host, guest))
+        host.end()
+        assertEquals(WatchEnd.HOST_ENDED, ended(guest))
+        assertClosedPort(port)
+
+        val idle = openHost(timeouts = WatchTimeouts(idleMillis = 200))
+        val idlePort = assertNotNull(idle.port.value)
+        idle.port.first { it == null }
+        assertClosedPort(idlePort)
+    }
+
+    @Test fun removalAndReadTimeoutEachEmitLeft() = watchTest {
+        val host = openHost(timeouts = WatchTimeouts(readMillis = 1_000))
+        val guest = dial(host.loopbackInvite())
+        host.events.test {
+            val request = compare(host, guest)
+            admit(host, guest, request)
+            assertIs<HostEvent.Joined>(awaitItem())
+            host.remove(request.id)
+            assertEquals(WatchEnd.REMOVED, ended(guest))
+            assertEquals(HostEvent.Left(request.id), awaitItem())
+            raw(host).use { peer ->
+                val silent = admitRaw(host, peer)
+                assertIs<HostEvent.Joined>(awaitItem())
+                assertEquals(HostEvent.Left(silent.id), awaitItem())
+                peer.assertClosed()
+            }
+        }
+    }
+
+    @Test fun reportsWhichPeerNeedsAnUpdate() = watchTest {
+        val host = openHost()
+        val invite = host.loopbackInvite()
+        assertEquals(WatchEnd.TOO_OLD_HERE, ended(dial(invite, protocol = 0)))
+        assertEquals(WatchEnd.TOO_OLD_THERE, host.versionFailure.first { it != null })
+        assertEquals(WatchEnd.INVITE_REFUSED, ended(dial(invite)))
+        val oldHost = openHost(protocol = 0)
+        assertEquals(WatchEnd.TOO_OLD_THERE, ended(dial(oldHost.loopbackInvite())))
+        assertEquals(WatchEnd.TOO_OLD_HERE, oldHost.versionFailure.first { it != null })
+    }
+
+    @Test fun holderReleasesAClosedSessionAndCapRefusesAnExtraGuest() = watchTest {
+        val library = testLibrary()
+        val holder = library.watchTogether
+        val first = holder.host()
+        assertEquals(ActiveWatch.Hosting(first), holder.active.value)
+        first.end()
+        holder.active.first { it == null }
+        val host = openHost(maxGuests = 1)
+        val guest = holder.join(host.loopbackInvite(), "G")
+        admit(host, guest, compare(host, guest))
+        assertEquals(WatchEnd.FULL, ended(dial(host.loopbackInvite())))
+        host.end()
+        holder.active.first { it == null }
+    }
+
+    private fun watchTest(block: suspend () -> Unit) = runBlocking { withTimeout(15_000) { block() } }
+
+    private suspend fun openHost(
+        clock: () -> Long = System::currentTimeMillis,
+        timeouts: WatchTimeouts = WatchTimeouts(),
+        protocol: Int = WATCH_PROTOCOL,
+        maxGuests: Int? = null,
+    ): WatchHost = WatchHost("Host", preferredPort = 0, maxGuests = maxGuests, clock = clock, timeouts = timeouts, protocol = protocol).also {
+        hosts += it
+        it.open()
+    }
+
+    private suspend fun dial(invite: WatchInvite, name: String = "Guest", protocol: Int = WATCH_PROTOCOL): WatchGuest = WatchGuest(protocol = protocol).also {
+        guests += it
+        it.join(invite, name)
+    }
+
+    private suspend fun WatchHost.loopbackInvite() = invite().copy(addresses = listOf("127.0.0.1:${port.value}"))
+
+    private suspend fun compare(host: WatchHost, guest: WatchGuest): JoinRequest {
+        val comparison = guest.state.filterIsInstance<JoinState.Compare>().first()
+        val request = host.requests.first { it.isNotEmpty() }.single()
+        assertEquals("Host", comparison.hostName)
+        assertEquals(request.code, comparison.code)
+        assertTrue(comparison.code.matches(Regex("[0-9]{6}")))
+        return request
+    }
+
+    private suspend fun admit(host: WatchHost, guest: WatchGuest, request: JoinRequest): GuestLink {
+        guest.confirm(true)
+        guest.state.filterIsInstance<JoinState.Waiting>().first()
+        host.accept(request.id)
+        return guest.state.filterIsInstance<JoinState.Joined>().first().link
+    }
+
+    private suspend fun ended(guest: WatchGuest): WatchEnd = guest.state.filterIsInstance<JoinState.Ended>().first().reason
+
+    private suspend fun admitRaw(host: WatchHost, peer: RawWatchPeer): JoinRequest {
+        val invite = host.loopbackInvite()
+        peer.write(
+            buildJsonObject {
+                put("type", "w-hello")
+                put("protocol", WATCH_PROTOCOL)
+                put("name", "Raw guest")
+                put("token", invite.token)
+            },
+        )
+        assertEquals("w-hello", peer.type())
+        val nonce = newNonce()
+        peer.write(frame("w-commit", "hash", commitment(nonce)))
+        assertEquals("w-nonce", peer.type())
+        peer.write(frame("w-reveal", "nonce", Base64.encode(nonce)))
+        val request = host.requests.first { requests -> requests.any { it.id == peer.id } }.first { it.id == peer.id }
+        host.accept(request.id)
+        peer.write(
+            buildJsonObject {
+                put("type", "w-confirm")
+                put("accepted", true)
+            },
+        )
+        assertEquals("w-confirm", peer.type())
+        assertEquals("w-admitted", peer.type())
+        return request
+    }
+
+    private suspend fun syncRows(library: Library) = library.db.sync().let { dao ->
+        listOf(dao.devices(), dao.observePeers().first(), dao.state(), dao.lastSeq())
+    }
+
+    private fun assertClosedPort(port: Int) {
+        assertFailsWith<IOException> { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 1_000) } }
+    }
+
+    private fun raw(host: WatchHost, identity: DeviceIdentity = DeviceIdentity.generate()) = raw(assertNotNull(host.port.value), identity)
+
+    private fun raw(port: Int, identity: DeviceIdentity): RawWatchPeer = RawWatchPeer(
+        syncTls(identity).syncSocket().apply {
+            soTimeout = 5_000
+            connect(InetSocketAddress("127.0.0.1", port), 1_000)
+            startHandshake()
+        },
+        identity.id,
+    )
+
+    private companion object {
+        val syncMessages = listOf(
+            Message.Hello("Sync", DB_VERSION),
+            Message.Pull(0, listOf("settings")),
+            Message.Changes(listOf(Change("settings", "[]", 1, "sync", deleted = true)), more = false, upTo = 1),
+            Message.Now(null),
+            Message.Commit("commitment"),
+            Message.Nonce("nonce"),
+            Message.Reveal("reveal"),
+            Message.Confirm(true),
+            Message.Pace(30_000),
+            Message.Ping,
+            Message.Tunnel("example.test", 443),
+            Message.TunnelOpen,
+            Message.Offer(false),
+            Message.Bye("left"),
+        )
+    }
+}
+
+private fun frame(type: String, field: String = "data", value: String = "value"): JsonObject = buildJsonObject {
+    put("type", type)
+    put(field, value)
+}
+
+private class RawWatchPeer(val socket: SSLSocket, val id: String) : AutoCloseable {
+    private val input = DataInputStream(socket.inputStream)
+    private val output = DataOutputStream(socket.outputStream)
+
+    fun write(frame: JsonObject) {
+        val bytes = frame.toString().encodeToByteArray()
+        output.writeInt(bytes.size)
+        output.write(bytes)
+        output.flush()
+    }
+
+    fun type(): String = Json.decodeFromString<JsonObject>(ByteArray(input.readInt()).also { input.readFully(it) }.decodeToString()).getValue("type").toString().trim('"')
+
+    fun assertClosed() {
+        assertNull(input.read().takeUnless { it == -1 })
+    }
+
+    override fun close() = socket.close()
+}

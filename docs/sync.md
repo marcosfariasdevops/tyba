@@ -2,6 +2,8 @@
 
 Peer-to-peer sync between a user's own devices: pairing, what each device shares, battery behaviour, the device list and how history is attributed. No server, relay or account is involved.
 
+For sessions with other people, see [Watch together](watch-together.md).
+
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.

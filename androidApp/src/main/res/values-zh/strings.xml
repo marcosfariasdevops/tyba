@@ -10,6 +10,10 @@
     <string name="reachable_text">tyba 与你的其他设备保持同步</string>
     <string name="reachable_paused">已暂停：不在允许的网络上，或已开启省电模式</string>
     <string name="reachable_stop">停止</string>
+    <string name="watch_session_channel">一起观看会话</string>
+    <string name="watch_session_title">一起观看</string>
+    <string name="watch_session_text">观看会话正在进行</string>
+    <string name="watch_session_leave">离开</string>
     <plurals name="download_notification_title">
         <item quantity="other">正在下载 %1$d 项</item>
     </plurals>
