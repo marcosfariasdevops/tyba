@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
@@ -31,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable

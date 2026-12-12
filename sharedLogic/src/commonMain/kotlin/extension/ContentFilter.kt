@@ -103,8 +103,7 @@ public data class ContentGate(
     val style: SfwStyle = SfwStyle.BLUR,
     val adultSources: Set<String> = emptySet(),
 ) {
-    public fun visibility(source: String, rating: ContentRating?): ContentVisibility =
-        contentVisibility(effectiveRating(rating, source in adultSources), max, sfwMode, style)
+    public fun visibility(source: String, rating: ContentRating?): ContentVisibility = contentVisibility(effectiveRating(rating, source in adultSources), max, sfwMode, style)
 
     public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating)
 
