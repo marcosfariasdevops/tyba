@@ -117,6 +117,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_no_item
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_participant
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_permission_denied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_removed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_single_use
