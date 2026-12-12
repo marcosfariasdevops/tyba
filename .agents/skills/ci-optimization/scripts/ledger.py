@@ -8,16 +8,18 @@
   ledger.py note ID TEXT                              a lesson learned from the entry
   ledger.py list [--all]                              this repository's entries (--all: every repository)
   ledger.py stats [--json]                            per rule: verdicts and the seconds actually saved
+  ledger.py import PATH                               this repository's entries from another ledger file
 
-The ledger is a JSON-lines file outside any repository (CI_OPT_LEDGER, default ~/.local/state/ci-optimization/ledger.jsonl):
-its entries name repositories, pull requests and jobs, so it never goes into git. --repo and --forge work as in
-timings.py and default to the origin remote.
+The ledger is a JSON-lines file in the repository it measures (.ci-optimization/ledger.jsonl at the top level of the
+checkout; CI_OPT_LEDGER overrides it), committed, so everyone who clones the repository has its fixes and verdicts.
+--repo and --forge work as in timings.py and default to the origin remote.
 """
 
 import argparse
 import json
 import os
 import statistics
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -32,9 +34,14 @@ FETCH_LIMIT = 50
 LEVELS = ("step", "job", "wall")
 
 
+LEDGER = os.path.join(".ci-optimization", "ledger.jsonl")
+
+
 def ledger_path():
-    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
-    return os.environ.get("CI_OPT_LEDGER") or os.path.join(state_home, "ci-optimization", "ledger.jsonl")
+    if os.environ.get("CI_OPT_LEDGER"):
+        return os.environ["CI_OPT_LEDGER"]
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return os.path.join(top.stdout.strip() if top.returncode == 0 else os.getcwd(), LEDGER)
 
 
 def load():
@@ -251,6 +258,27 @@ def cmd_stats(a, api, entries):
     return 0
 
 
+def same(a, b):
+    return all(a.get(k) == b.get(k) for k in ("repo", "rule", "workflow", "job", "step", "recorded"))
+
+
+def cmd_import(a, api, entries):
+    repo = resolve(a)[0]
+    with open(a.path, encoding="utf-8") as f:
+        theirs = [json.loads(line) for line in f if line.strip()]
+    added = 0
+    for e in theirs:
+        if e.get("repo") != repo or any(same(e, mine) for mine in entries):
+            continue
+        # why: ids are only unique within one ledger
+        entries.append(dict(e, id=max((m["id"] for m in entries), default=0) + 1))
+        added += 1
+    if added:
+        save(entries)
+    print(f"imported {added} of {sum(e.get('repo') == repo for e in theirs)} entries for {repo} into {ledger_path()}")
+    return 0
+
+
 def main(argv=None, api=timings.api_runner):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -287,10 +315,12 @@ def main(argv=None, api=timings.api_runner):
     li.add_argument("--all", action="store_true")
     s = sub.add_parser("stats")
     s.add_argument("--json", action="store_true")
+    im = common(sub.add_parser("import"))
+    im.add_argument("path")
     a = p.parse_args(argv)
     if a.cmd == "record" and a.step and not a.job:
         p.error("--step needs --job")
-    handler = {"record": cmd_record, "link": cmd_link, "verify": cmd_verify, "note": cmd_note, "list": cmd_list, "stats": cmd_stats}
+    handler = {"record": cmd_record, "link": cmd_link, "verify": cmd_verify, "note": cmd_note, "list": cmd_list, "stats": cmd_stats, "import": cmd_import}
     return handler[a.cmd](a, api, load())
 
 
