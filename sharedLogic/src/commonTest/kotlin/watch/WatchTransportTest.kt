@@ -382,8 +382,17 @@ private class RawWatchPeer(val socket: SSLSocket, val id: String) : AutoCloseabl
 
     fun type(): String = Json.decodeFromString<JsonObject>(ByteArray(input.readInt()).also { input.readFully(it) }.decodeToString()).getValue("type").toString().trim('"')
 
+    // why: an admitted peer may already have session frames on the way (the holder's session sends its state on Joined); skip them until the end
     fun assertClosed() {
-        assertNull(input.read().takeUnless { it == -1 })
+        while (true) {
+            // why: the close can also cut a session frame short
+            val frame = try {
+                ByteArray(input.readInt()).also { input.readFully(it) }.decodeToString()
+            } catch (_: java.io.EOFException) {
+                return
+            }
+            assertTrue(frame.contains("\"type\":\"s-"), "Expected only session frames before the close, got $frame")
+        }
     }
 
     override fun close() = socket.close()
