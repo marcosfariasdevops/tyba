@@ -14,11 +14,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class ApiV36Test {
-    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.17.0"), code), { error("no http") }, MemoryStore())
+    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.38.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     @Test fun resolveHandleReturnsTargetOrNullWithoutMinApiBump() = runTest {
@@ -35,7 +35,7 @@ class ApiV36Test {
     @Test fun linkResolverResolvesHandleAgainstContextSourceOnly() = runTest {
         val lib = testLibrary()
         val code = """globalThis.extension = { async resolveHandle(h) { return h === "@alice" ? { kind: "creator", id: "UC1" } : null; } };"""
-        val mb = """{"id":"a.ext","name":"A","version":"1.0.0","minApi":"1.17.0","domains":["a.test"],"capabilities":["creator"]}"""
+        val mb = """{"id":"a.ext","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.test"],"capabilities":["creator"]}"""
         lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
         val resolver = LinkResolver(lib)
         assertEquals(LinkResolution.Claimed(LinkClaim("a.ext", null, UrlTarget(UrlKind.CREATOR, "UC1"))), resolver.resolveHandle("@alice", LinkContext("a.ext")))

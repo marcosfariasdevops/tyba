@@ -34,8 +34,8 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class ExtensionWebViewUiTest {
-    private val withoutWebView = """{"id":"plain","name":"Plain","version":"1.0.0","minApi":"1.38.0","domains":["example.org"],"capabilities":["search"]}"""
-    private val withWebView = """{"id":"wv","name":"WebExt","version":"1.0.0","minApi":"1.39.0","domains":["example.org"],"capabilities":["search","webview"]}"""
+    private val withoutWebView = """{"id":"plain","name":"Plain","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
+    private val withWebView = """{"id":"wv","name":"WebExt","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search","webview"]}"""
 
     private fun s(r: StringResource) = runBlocking { getString(r) }
     private fun p(r: PluralStringResource, n: Int) = runBlocking { getPluralString(r, n, n) }

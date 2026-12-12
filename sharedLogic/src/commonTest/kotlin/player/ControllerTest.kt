@@ -1091,7 +1091,7 @@ class ControllerTest {
             val keys = Keys()
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
             val mb = lenientJson.encodeToString(
-                manifest(minApi = "1.14.0").copy(id = "pt.ext", capabilities = setOf(Capability.DETAIL, Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+                manifest().copy(id = "pt.ext", capabilities = setOf(Capability.DETAIL, Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
             )
             l.db.extensions().upsertInstalled(
                 InstalledExtension("pt.ext", "https://repo.test/index.json", "P", "1.0.0", mb, PARTS_BUNDLE, keys.sign(mb.encodeToByteArray(), PARTS_BUNDLE.encodeToByteArray())),
@@ -1157,7 +1157,7 @@ class ControllerTest {
             val keys = Keys()
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
             val mb = lenientJson.encodeToString(
-                manifest(minApi = "1.24.0").copy(id = "se.ext", capabilities = setOf(Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
+                manifest().copy(id = "se.ext", capabilities = setOf(Capability.STREAMS), sources = listOf(SourceSpec("vid", "Videos"))),
             )
             l.db.extensions().upsertInstalled(
                 InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),

@@ -85,7 +85,7 @@ private class LoadEnv(bundle: String? = null, private val epub: ByteArray = test
 
     init {
         if (bundle != null) {
-            val mb = lenientJson.encodeToString(manifest(minApi = "1.34.0"))
+            val mb = lenientJson.encodeToString(manifest())
             runBlocking {
                 lib.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
                 lib.db.extensions().upsertInstalled(

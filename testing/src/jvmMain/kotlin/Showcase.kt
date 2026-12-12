@@ -302,7 +302,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         // why: Library installs only what it fetches from a repo
         f.db.extensions().insertRepos(listOf(Repo(repo, Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * HOUR)))
         listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
-            val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"1.0.0","domains":["$id.example.com"],${if (id == "fake-live") "\"userDomains\":true," else ""}"capabilities":["search","feed","streams","detail"]}"""
+            val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"2.0.0","audience":"general","domains":["$id.example.com"],${if (id == "fake-live") "\"userDomains\":true," else ""}"capabilities":["search","feed","streams","detail"]}"""
             f.db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * HOUR))
             f.db.extensions().addGrants(listOf(Grant(id, "$id.example.com")))
             if (id == "fake-live") f.db.extensions().addGrants(listOf(Grant(id, "mirror-one.example.net"), Grant(id, "mirror-two.example.net")))

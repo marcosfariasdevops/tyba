@@ -11,22 +11,22 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class CompatTest {
-    @Test fun acceptsSameMajorOlderMinor() = requireLoadable(manifest(minApi = "1.0.0"), api = "1.3.0")
+    @Test fun acceptsSameMajorOlderMinor() = requireLoadable(manifest(), api = "2.3.0")
 
     @Test fun refusesNewerMinApi() {
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.4.0"), api = "1.3.0") }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.4.0"), api = "2.3.0") }
     }
 
     @Test fun refusesOtherMajor() {
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.0.0"), api = "2.0.0") }
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0"), api = "1.0.0") }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     @Test fun refusesBadDomainsAndVersions() {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = emptyList())) }
         requireLoadable(manifest(domains = emptyList(), userDomains = true))
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(domains = listOf("*.example.org"))) }
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0")) }
     }
 
     @Test fun newDomainsNeedApproval() {

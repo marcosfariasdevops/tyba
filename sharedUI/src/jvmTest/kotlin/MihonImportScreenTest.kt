@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
@@ -47,7 +48,7 @@ private fun ComposeUiTest.assertIdle(condition: () -> Boolean) {
 @OptIn(ExperimentalTestApi::class)
 class MihonImportScreenTest {
     // why: the fake extension MihonImportTest installs, as a local one so it needs no signing key
-    private val manifest = Json.encodeToString(Manifest("ms.ext", "Manga Site", "1.0.0", "1.0.0", listOf("mangasite.test"), setOf(Capability.DETAIL)))
+    private val manifest = Json.encodeToString(Manifest("ms.ext", "Manga Site", "1.0.0", "2.0.0", listOf("mangasite.test"), setOf(Capability.DETAIL), audience = Audience.GENERAL))
     private lateinit var db: TybaDatabase
 
     private fun library(): Library {

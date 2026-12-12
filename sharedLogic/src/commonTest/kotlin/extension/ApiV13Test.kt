@@ -26,11 +26,8 @@ class ApiV13Test {
     """
 
     @Test fun apiVersionGate() {
-        requireLoadable(manifest(minApi = "1.4.0"))
-        requireLoadable(manifest(minApi = "1.3.0"))
-        requireLoadable(manifest(minApi = "1.2.0"))
-        requireLoadable(manifest(minApi = "1.0.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.99.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.99.0")) }
     }
 
     @Test fun iconBytes() {
@@ -47,13 +44,13 @@ class ApiV13Test {
     }
 
     @Test fun manifestJson() {
-        val base = """{"id":"a","name":"A","version":"1","minApi":"1.3.0","domains":[],"capabilities":[]"""
+        val base = """{"id":"a","name":"A","version":"1","minApi":"2.0.0","audience":"general","domains":[],"capabilities":[]"""
         assertEquals(fixtureIcon, lenientJson.decodeFromString<io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest>(base + ""","icon":"$fixtureIcon"}""").icon)
         assertNull(lenientJson.decodeFromString<io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest>("$base}").icon)
     }
 
     @Test fun detailRelated() = runTest {
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.3.0"), code), { error("no http") }, MemoryStore()).use {
+        ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use {
             assertEquals(listOf("r1", "r2"), it.detail("x").related.map { r -> r.id })
             assertEquals(emptyList(), it.detail("none").related)
             assertEquals(42, it.detail("x").likes)

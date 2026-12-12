@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 /** docs/library.md: the extension page's "Titles language" row picks one source's language. */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionTitlesLanguageTest {
-    private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"1.0.0","domains":["a.example"],"capabilities":[],"languages":["ja"]}"""
+    private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[],"languages":["ja"]}"""
 
     private fun page(block: androidx.compose.ui.test.ComposeUiTest.(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) -> Unit) = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()

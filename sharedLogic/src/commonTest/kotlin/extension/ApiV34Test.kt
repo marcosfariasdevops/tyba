@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
 import kotlinx.coroutines.test.runTest
@@ -17,27 +16,15 @@ import kotlin.test.assertTrue
 
 class ApiV34Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.34.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String, minApi: String = "1.34.0") = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = minApi), code), { error("no http") }, MemoryStore())
+    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun bookSerializesAsBook() {
         assertEquals("\"book\"", lenientJson.encodeToString(ContentType.serializer(), ContentType.BOOK))
         assertEquals(ContentType.BOOK, lenientJson.decodeFromString(ContentType.serializer(), "\"book\""))
-    }
-
-    @Test fun theBookTypeNeedsApi134() {
-        val withType = manifest(minApi = "1.34.0").copy(types = listOf(ContentType.BOOK))
-        requireLoadable(withType)
-        assertFailsWith<ExtensionRejected> { requireLoadable(withType.copy(minApi = "1.33.0")) }
-    }
-
-    @Test fun aSourceTypeBookNeedsApi134() {
-        val src = SourceSpec("a", "A", types = listOf(ContentType.BOOK))
-        requireLoadable(manifest(minApi = "1.34.0").copy(sources = listOf(src)))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.33.0").copy(sources = listOf(src))) }
     }
 
     @Test fun anEpubUrlDecodes() = runTest {
@@ -63,10 +50,6 @@ class ApiV34Test {
 
     @Test fun hasBookIsFalseWithoutTheFunction() = runTest {
         rt("""globalThis.extension = { search: () => ({ items: [] }) };""").use { assertFalse(it.hasBook()) }
-    }
-
-    @Test fun hasBookIsFalseUnderAnOlderManifest() = runTest {
-        rt("""globalThis.extension = { book: () => ({ html: "<p/>" }) };""", minApi = "1.33.0").use { assertFalse(it.hasBook()) }
     }
 
     @Test fun bookTermsDefaultToVolumeAndChapter() {

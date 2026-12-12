@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
@@ -20,9 +21,10 @@ class SettingsArgsTest {
         "test.secret",
         "Secret",
         "1.0.0",
-        "1.33.0",
+        "2.0.0",
         listOf("example.org"),
         setOf(Capability.SEARCH),
+        audience = Audience.GENERAL,
         settings = listOf(SettingSpec("password", "secret", "Password")),
     )
     private val bundle = """globalThis.extension = { async search(q) { const r = await http.get("https://example.org/s?pw=" + encodeURIComponent(settings.get("password"))); return { items: [{ id: r.body, type: "video", title: q, url: "https://example.org/v" }] }; } };"""

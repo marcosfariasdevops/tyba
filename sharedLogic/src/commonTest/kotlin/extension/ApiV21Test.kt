@@ -9,17 +9,12 @@ import kotlin.test.assertFailsWith
 
 class ApiV21Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.21.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
-    }
-
-    @Test fun commentSortsNeedApi121() {
-        requireLoadable(manifest(minApi = "1.21.0").copy(commentSorts = listOf("top", "newest")))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.20.0").copy(commentSorts = listOf("top"))) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     @Test fun aSourceListOverridesTheManifestsAndUnknownIdsAreDropped() {
-        val m = manifest(minApi = "1.21.0").copy(
+        val m = manifest().copy(
             commentSorts = listOf("top", "newest", "spicy"),
             sources = listOf(SourceSpec("a", "A"), SourceSpec("b", "B", commentSorts = listOf("newest")), SourceSpec("c", "C", commentSorts = emptyList())),
         )
@@ -32,7 +27,7 @@ class ApiV21Test {
     private val oldCode = "globalThis.extension = { comments: (id, cursor, source) => ({ items: [{ id: \"c\", text: id + \"|\" + cursor + \"|\" + source }] }) };"
 
     private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) = ExtensionRuntime.load(
-        VerifiedExtension(manifest(minApi = "1.21.0").copy(commentSorts = sorts, sources = sources), c),
+        VerifiedExtension(manifest().copy(commentSorts = sorts, sources = sources), c),
         { error("no http") },
         MemoryStore(),
         sourceId = sourceId,

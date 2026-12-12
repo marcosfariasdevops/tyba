@@ -33,10 +33,9 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.SEARCH))
+private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH), audience = Audience.GENERAL)
 
 private val BUNDLE = """
 globalThis.extension = {
@@ -69,9 +68,10 @@ class HarnessTest {
         "test.self",
         "Self",
         "1.0.0",
-        "1.33.0",
+        "2.0.0",
         emptyList(),
         setOf(Capability.SEARCH),
+        audience = Audience.GENERAL,
         userDomains = true,
         settings = listOf(SettingSpec("server", "server", "Server"), SettingSpec("password", "secret", "Password")),
     )
@@ -107,7 +107,7 @@ class HarnessTest {
 
     @Test fun segmentsFixtureRecordsAndReplays() = runTest {
         val seg = VerifiedExtension(
-            Manifest("test.segments", "Segments", "1.0.0", "1.1.0", listOf("example.org"), setOf(Capability.SEGMENTS), segmentSources = listOf("youtube")),
+            Manifest("test.segments", "Segments", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEGMENTS), audience = Audience.GENERAL, segmentSources = listOf("youtube")),
             """globalThis.extension = { async segments(source, itemId, url) {
                 const r = await http.get("https://example.org/segments/" + itemId);
                 return JSON.parse(r.body);
@@ -121,7 +121,7 @@ class HarnessTest {
 
     @Test fun bookRecordsAndReplays() = runTest {
         val book = VerifiedExtension(
-            Manifest("test.book", "Book", "1.0.0", "1.34.0", listOf("example.org"), setOf(Capability.SEARCH)),
+            Manifest("test.book", "Book", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH), audience = Audience.GENERAL),
             """globalThis.extension = { async book(id) {
                 const r = await http.get("https://example.org/book/" + id);
                 return { epub: r.body };
@@ -134,7 +134,7 @@ class HarnessTest {
 
     @Test fun progressRecordsAndReplays() = runTest {
         val ab = VerifiedExtension(
-            Manifest("test.audiobook", "Audiobook", "1.0.0", "1.35.0", listOf("example.org"), setOf(Capability.SEARCH, Capability.PROGRESS)),
+            Manifest("test.audiobook", "Audiobook", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH, Capability.PROGRESS), audience = Audience.GENERAL),
             """globalThis.extension = {
                 async progress(id) {
                     const r = await http.get("https://example.org/progress/" + id);
@@ -189,7 +189,7 @@ class HarnessTest {
 
     @Test fun chatUnavailableRecordsNoFramesAndReplays() = runTest {
         val off = VerifiedExtension(
-            Manifest("test.off", "Off", "1.0.0", "1.9.0", listOf("example.org"), setOf(Capability.CHAT)),
+            Manifest("test.off", "Off", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.CHAT), audience = Audience.GENERAL),
             """globalThis.extension = { chat(id) { return { unavailable: "dead key" }; }, chatParse() { throw new Error("no"); } };""",
         )
         val rec = recordChatFrames(off, "lv0", listOf(listOf("x")), live)
@@ -206,7 +206,7 @@ class HarnessTest {
     }
 
     @Test fun sourceIdReachesCallsAndReplays() = runTest {
-        val m = Manifest("test.src", "Src", "1.0.0", "1.14.0", listOf("example.org"), setOf(Capability.SEARCH), sources = listOf(SourceSpec("a", "A"), SourceSpec("b", "B")))
+        val m = Manifest("test.src", "Src", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH), audience = Audience.GENERAL, sources = listOf(SourceSpec("a", "A"), SourceSpec("b", "B")))
         val src = VerifiedExtension(
             m,
             """
@@ -266,7 +266,7 @@ class HarnessTest {
         cases.forEach { replay(ext, json.decodeFromString(it.readText())) }
     }
 
-    private fun indexAudience(manifest: String): Pair<Audience?, String> {
+    private fun indexAudience(manifest: String): Audience? {
         val root = createTempDirectory().toFile()
         val dir = File(root, "ext").apply { File(this, "dist").mkdirs() }
         File(dir, "manifest.json").writeText(manifest)
@@ -275,25 +275,19 @@ class HarnessTest {
         buildIndex(out, keygen().first, listOf(ExtensionDir(dir)))
         val text = File(out, "index.json").readText()
         root.deleteRecursively()
-        return parseIndex(text).extensions.single().audience to text
+        return parseIndex(text).extensions.single().audience
     }
 
-    private fun manifestJson(fields: String) = """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":["search"]$fields}"""
+    private fun manifestJson(fields: String) = """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"2.0.0","domains":["example.org"],"capabilities":["search"]$fields}"""
 
-    @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")).first)
+    @Test fun indexCarriesADeclaredAudience() = assertEquals(Audience.MIXED, indexAudience(manifestJson(""","audience":"mixed"""")))
 
     @Test fun indexCarriesTheMostAdultSourceAudience() = assertEquals(
         Audience.ADULT,
-        indexAudience(manifestJson(""","sources":[{"id":"a","name":"A","audience":"mixed"},{"id":"b","name":"B","audience":"adult"}]""")).first,
+        indexAudience(manifestJson(""","audience":"general","sources":[{"id":"a","name":"A","audience":"mixed"},{"id":"b","name":"B","audience":"adult"}]""")),
     )
 
-    @Test fun indexReadsTheOlderNsfwFlagAsAdult() = assertEquals(Audience.ADULT, indexAudience(manifestJson(""","nsfw":true""")).first)
-
-    @Test fun indexLeavesOutAnUndeclaredAudience() {
-        val (audience, text) = indexAudience(manifestJson(""))
-        assertEquals(null, audience)
-        assertFalse("audience" in text)
-    }
+    @Test fun indexWritesGeneralAudience() = assertEquals(Audience.GENERAL, indexAudience(manifestJson(""","audience":"general"""")))
 
     @Test fun indexIsSignedAndVerifiable() {
         val root = createTempDirectory().toFile()
@@ -331,9 +325,10 @@ class HarnessTest {
             "test.wv",
             "WebView",
             "1.0.0",
-            "1.39.0",
+            "2.0.0",
             listOf("example.org"),
             setOf(Capability.STREAMS, Capability.WEBVIEW),
+            audience = Audience.GENERAL,
             settings = listOf(SettingSpec("token", "secret", "Token")),
         )
         val code = """

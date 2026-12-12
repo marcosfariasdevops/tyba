@@ -78,7 +78,7 @@ class AudiobooksTest {
         assertTrue(lib.db.partProgress().get("rss", "b", "c1")!!.finished)
     }
 
-    private suspend fun source(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.35.0").copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
+    private suspend fun source(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
 
     @Test fun thePullAdoptsTheSourcesPlace() = runTest {
         val lib = testLibrary()

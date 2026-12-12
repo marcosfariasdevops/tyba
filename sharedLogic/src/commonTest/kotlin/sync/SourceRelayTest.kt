@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -54,7 +55,7 @@ class SourceRelayTest {
         )
         val keys = Keys()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
-        val mb = lenientJson.encodeToString(Manifest(EXT, EXT, "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.CREATOR)))
+        val mb = lenientJson.encodeToString(Manifest(EXT, EXT, "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.CREATOR), audience = Audience.GENERAL))
         l.db.extensions().upsertInstalled(InstalledExtension(EXT, "https://repo.test/index.json", EXT, "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())))
         return l
     }

@@ -50,7 +50,7 @@ class ExtensionAudienceUiTest {
         val library = testLibrary(db)
         val manifest = """
             {
-              "id": "test.ext", "name": "Test extension", "version": "1.0.0", "minApi": "1.40.0", "domains": ["example.org"], "capabilities": [],
+              "id": "test.ext", "name": "Test extension", "version": "1.0.0", "minApi": "2.0.0", "audience": "general", "domains": ["example.org"], "capabilities": [],
               "sources": [{"id": "a", "name": "Source A", "audience": "mixed"}, {"id": "b", "name": "Source B", "audience": "$adultAudience"}]
             }
         """
