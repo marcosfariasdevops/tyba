@@ -162,8 +162,7 @@ public data class ContentFilter(
     val readingLanguages: List<String> = emptyList(),
 ) {
     internal fun ratingOf(item: JsonObject): ContentRating {
-        val raw = (item["contentRating"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-            ?: return effectiveRating(null, audience)
+        val raw = item.stringRating() ?: return effectiveRating(null, audience)
         return ContentRating.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC
     }
 
@@ -178,6 +177,26 @@ public data class ContentFilter(
 
 // why: an item is the only listed object with all of id, type, title and url; sections, comments and streams lack one of them
 private fun JsonObject.isItem(): Boolean = "id" in this && "type" in this && "title" in this && "url" in this
+
+private fun JsonObject.stringRating(): String? = (this["contentRating"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** Gives unrated items in result lists [rating] before filtering and decoding; meant for a `section` result, whose items are all entries of one series. */
+internal fun JsonElement.withRatingDefault(rating: ContentRating): JsonElement = when (this) {
+    is JsonArray -> JsonArray(
+        map { element ->
+            val nested = element.withRatingDefault(rating)
+            if (nested is JsonObject && nested.isItem() && nested.stringRating() == null) {
+                JsonObject(nested + ("contentRating" to JsonPrimitive(rating.name.lowercase())))
+            } else {
+                nested
+            }
+        },
+    )
+
+    is JsonObject -> JsonObject(mapValues { (_, value) -> value.withRatingDefault(rating) })
+
+    else -> this
+}
 
 /** Drops, from every list in the result, the items [filter] does not keep. A single item (a detail, a series) is left alone: it was asked for. */
 internal fun JsonElement.filteredBy(filter: ContentFilter): JsonElement = when (this) {

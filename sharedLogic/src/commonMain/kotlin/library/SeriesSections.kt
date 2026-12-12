@@ -154,7 +154,7 @@ public class SeriesSections internal constructor(
         inFlight[section.id]?.let { return it }
         val generation = generation
         val run = own.async(start = CoroutineStart.LAZY) {
-            val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number))
+            val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number), series = series)
             if (mutable.value.pages[section.id] == null) cached(empty.ref)?.let { putPage(section.id, SectionPage(it)) }
             val page = try {
                 SectionPage(load(empty), generation)

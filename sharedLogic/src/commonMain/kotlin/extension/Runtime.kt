@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -223,7 +224,22 @@ public class ExtensionRuntime private constructor(
 
     /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
     public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> = call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
+
+    /** [seriesRating] supplies the rating for unrated entries in the section. */
+    public suspend fun section(
+        seriesId: String,
+        sectionId: String,
+        cursor: String? = null,
+        languages: List<String>? = null,
+        seriesRating: ContentRating? = null,
+    ): Page<Item> = call(
+        if (implements("section")) "section" else "season",
+        JsonPrimitive(seriesId),
+        JsonPrimitive(sectionId),
+        cursor.js(),
+        languages = languages,
+        seriesRating = seriesRating,
+    )
 
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
@@ -280,7 +296,7 @@ public class ExtensionRuntime private constructor(
 
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
-    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null): T {
+    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null, seriesRating: ContentRating? = null): T {
         // why: with sources the source id is the last argument of every call, after the call's own (optional ones as null)
         val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
@@ -303,8 +319,12 @@ public class ExtensionRuntime private constructor(
                 null
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
-        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(if (languages == null) filter else filter.copy(readingLanguages = languages))) }
-            .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
+        return runCatching {
+            val result = lenientJson.parseToJsonElement(out).withPickedImages(images)
+            val rated = if (seriesRating == null) result else result.withRatingDefault(seriesRating)
+            val contentFilter = if (languages == null) filter else filter.copy(readingLanguages = languages)
+            lenientJson.decodeFromJsonElement<T>(rated.filteredBy(contentFilter))
+        }.getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
 
     private suspend fun replaceContext() {

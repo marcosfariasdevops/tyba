@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -9,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -49,16 +51,39 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
 }
 
 /** The cached first page of a section's entries, translations of a chapter in the reading-language order, or null. */
-public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = if (source == LOCAL_SOURCE) localEntries(seriesId) else read(CacheEntry.section(source, seriesId, sectionId))?.value?.let { it.copy(items = it.items.inLanguageOrder(languageOrder(source, seriesId))) }
+public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series? = null): Page<Item>? {
+    if (source == LOCAL_SOURCE) return localEntries(seriesId)
+    val page = read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
+    val work = series ?: read(CacheEntry.series(source, seriesId))?.value
+    val rated = page.withCachedSeriesRating(work?.contentRating, prefValue(MaxContentRatingPref))
+    return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
+}
+
+// why: cached section pages written before inheritance can still hold unrated entries
+internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: ContentRating): Page<Item> {
+    if (rating == null) return this
+    return copy(
+        items = items.mapNotNull {
+            if (it.contentRating != null) {
+                it
+            } else if (rating <= max) {
+                it.copy(contentRating = rating)
+            } else {
+                null
+            }
+        },
+    )
+}
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
-public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
+public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null, series: Series? = null): Page<Item> {
     if (source == LOCAL_SOURCE) return localEntries(seriesId)
-    val languages = workLanguages(source, seriesId)
-    val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages) }
+    val work = series ?: read(CacheEntry.series(source, seriesId))?.value
+    val languages = workLanguages(source, seriesId, work?.languages.orEmpty())
+    val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages, seriesRating = work?.contentRating) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
     applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
-    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId)))
+    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages.orEmpty())))
 }
 
 private suspend fun Library.localEntries(hash: String): Page<Item> = Page(if (hasLocalCopy(hash)) listOf(localBookEntry(hash)) else emptyList())
@@ -95,7 +120,7 @@ internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription,
     val series = known ?: rt.series(sub.creatorId, workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
     // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-    val page = rt.section(series.id, section.id, languages = workLanguages(sub.source, series.id, series.languages))
+    val page = rt.section(series.id, section.id, languages = workLanguages(sub.source, series.id, series.languages), seriesRating = series.contentRating)
     applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
     return page.items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)

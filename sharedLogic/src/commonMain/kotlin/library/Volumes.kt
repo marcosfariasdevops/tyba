@@ -173,4 +173,6 @@ public suspend fun Library.deleteCustomVolume(source: String, seriesId: String, 
 public suspend fun Library.clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
 
 /** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
-public suspend fun Library.allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s -> SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number)).toEnd().items }
+public suspend fun Library.allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s ->
+    SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
+}
