@@ -59,8 +59,9 @@ class ContentRatingRowsTest {
         assertEquals(ContentRating.SUGGESTIVE, l.db.updates().list().single().contentRating)
     }
 
-    @Test fun theFeedAndHistoryShowEverythingByDefault() = runBlocking {
+    @Test fun theFeedAndHistoryShowEverythingUnderTheTopLimit() = runBlocking {
         val l = library(*mixed)
+        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(listOf("ero", "safe"), l.feedIds())
         assertEquals(listOf("ero", "safe"), l.historyIds())
     }
@@ -92,6 +93,7 @@ class ContentRatingRowsTest {
 
     @Test fun turningSfwModeOffBringsHiddenRowsBack() = runBlocking {
         val l = library(*mixed)
+        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         l.set(SfwStylePref, SfwStyle.HIDE)
         l.set(SfwModePref, true)
         assertEquals(listOf("safe"), l.feedIds())
@@ -101,6 +103,7 @@ class ContentRatingRowsTest {
 
     @Test fun theLibraryGateFollowsThePrefs() = runBlocking {
         val l = testLibrary()
+        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(ContentVisibility.SHOW, l.contentGate().first().visibility("s", ContentRating.PORNOGRAPHIC))
         l.set(SfwModePref, true)
         assertEquals(ContentVisibility.BLUR, l.contentGate().first().visibility("s", ContentRating.EROTICA))
