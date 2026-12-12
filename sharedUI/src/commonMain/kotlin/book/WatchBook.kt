@@ -92,6 +92,7 @@ internal class WatchBook(
             if (!stillAt(before?.reader)) return@launch
             // why: a later gesture may replace an unsent turn, but must not cancel a command already being written
             pending = null
+            // why: a turn away and back within the debounce lands where the session already is, so there is nothing to send
             if (page.item != null || page.position != before?.reader) control.command(page)
         }
     }
