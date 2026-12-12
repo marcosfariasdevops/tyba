@@ -134,7 +134,7 @@ class ManualTest {
 
     @Test fun aNewerManifestReadsAsNeedingAnAppUpdate() {
         assertTrue("needs API 2.99.0; update the app" in rejection(manifestJson("2.99.0", ",\"teleport\"")))
-        assertTrue("targets API" in rejection(manifestJson("3.0.0", ",\"teleport\"")))
+        assertTrue("targets API 3.0.0; update the app" in rejection(manifestJson("3.0.0", ",\"teleport\"")))
         assertTrue("bad manifest" in rejection(manifestJson("2.0.0", ",\"teleport\"")))
     }
 
@@ -146,6 +146,11 @@ class ManualTest {
     @Test fun aMissingAudienceHasAnUpdateMessage() {
         val undeclared = manifestJson().replace(""","audience":"general"""", "")
         assertEquals("test.ext declares no audience; update the extension", rejection(undeclared))
+    }
+
+    @Test fun aNullAudienceReadsAsUndeclared() {
+        val unset = manifestJson().replace(""""audience":"general"""", """"audience":null""")
+        assertEquals("test.ext declares no audience; update the extension", rejection(unset))
     }
 
     @Test fun ignoresNsfwInTheManifest() {
