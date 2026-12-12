@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 private const val DEFAULT_WORDS_PER_MINUTE = 200
 
+// why: a reference to a whole section would fill the sheet with the chapter, so a note preview stops after a few blocks.
+private const val MAX_NOTE_BLOCKS = 6
+
 public data class BookNote(val position: BookPosition, val text: String)
 
 /** Previews semantic EPUB/HTML notes. Ordinary internal links keep their existing navigation. */
@@ -13,7 +16,7 @@ public fun BookDocument.notePreview(currentChapter: Int, target: String, noteRef
     val chapter = chapters.getOrNull(index) ?: return null
     val block = chapter.anchors[fragment] ?: return null
     if (!noteReference && fragment !in chapter.noteAnchors) return null
-    val end = chapter.anchorEnds[fragment] ?: (block + 1)
+    val end = minOf(chapter.anchorEnds[fragment] ?: (block + 1), block + MAX_NOTE_BLOCKS)
     val text = chapter.blocks.subList(block, end).asSequence().map { it.text }.filter { it.isNotBlank() }.joinToString("\n\n")
     return text.takeIf { it.isNotBlank() }?.let { BookNote(BookPosition(index, block), it) }
 }
