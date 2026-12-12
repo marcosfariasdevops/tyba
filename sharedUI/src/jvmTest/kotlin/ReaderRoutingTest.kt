@@ -44,7 +44,7 @@ class ReaderRoutingTest {
         assertEquals(book, ui.readingBook)
         assertNull(ui.reading)
         assertFalse(ui.expanded)
-        assertTrue(engine.state.value.playing, "ADR 0145: what plays keeps playing under the book reader")
+        assertTrue(engine.state.value.playing, "docs/player.md: what plays keeps playing under the book reader")
         assertNull(ui.controller.nowPlaying.value, "nothing was handed to the player")
     }
 
@@ -53,7 +53,7 @@ class ReaderRoutingTest {
         val engine = ui.controller.engine as FakeEngine
         engine.begin()
         ui.open(chapter)
-        assertTrue(engine.state.value.playing, "ADR 0145: music read to keeps playing under the reader")
+        assertTrue(engine.state.value.playing, "docs/player.md: music read to keeps playing under the reader")
     }
 
     @Test fun theReaderAndThePlayerAreOneOverlayAnswer() {

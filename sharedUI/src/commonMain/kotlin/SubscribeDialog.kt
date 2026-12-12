@@ -53,7 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0066); it gets the ticked group ids and the new group names. */
+/** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0019); it gets the ticked group ids and the new group names. */
 @Composable
 internal fun SubscribeDialog(
     library: Library,
@@ -67,7 +67,7 @@ internal fun SubscribeDialog(
     val model by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
     val groups = model?.userGroups.orEmpty()
     fun matches(g: Group) = model?.ruleTakesNew(g, source, ChannelFacts(listOf(creator.name))) == true
-    // why: null until the groups load, then the groups whose rule takes the channel start ticked, less the ones it leaves out (ADR 0042); unticking one bans it (ADR 0033)
+    // why: null until the groups load, then the groups whose rule takes the channel start ticked, less the ones it leaves out (docs/library.md); unticking one bans it (docs/library.md)
     var picked by remember { mutableStateOf<Set<Long>?>(null) }
     if (picked == null && groups.isNotEmpty()) picked = groups.filter { !it.allChannels && matches(it) }.map { it.id }.toSet()
     val ticked = picked.orEmpty()
@@ -134,7 +134,7 @@ internal fun SubscribeDialog(
 }
 
 /**
- * A group in a Groups dialog (ADR 0033): ticking adds the channel or lifts its ban, unticking drops the add or bans a match.
+ * A group in a Groups dialog (docs/library.md): ticking adds the channel or lifts its ban, unticking drops the add or bans a match.
  * The second line says why it is in ([matched] by the rule, or added); an all-channels group cannot be ticked.
  */
 @Composable

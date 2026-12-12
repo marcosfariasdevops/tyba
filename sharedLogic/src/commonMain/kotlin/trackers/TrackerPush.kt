@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** What was last sent per work to [service]: LocalKeys.tracked key to TrackerEntry.fingerprint(). Device-only (ADR 0097). */
+/** What was last sent per work to [service]: LocalKeys.tracked key to TrackerEntry.fingerprint(). Device-only (ADR 0005). */
 public fun trackerPushedPref(service: TrackerService): Pref<Map<String, String>> = Pref(
     "device.trackers.${service.scheme}.pushed",
     PrefScope.DEVICE,

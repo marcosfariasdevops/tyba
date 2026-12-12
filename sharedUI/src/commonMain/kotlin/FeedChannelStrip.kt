@@ -42,7 +42,7 @@ internal fun stripChannels(items: List<FeedItem>, avatars: Map<Pair<String, Stri
     .sortedByDescending { it.newest }
 
 /**
- * A compact Feed's row of channel avatars (ADR 0157), ordered by each channel's newest item: a tap filters the feed inline to
+ * A compact Feed's row of channel avatars (docs/ui.md), ordered by each channel's newest item: a tap filters the feed inline to
  * that channel, a second tap clears it, and a long press opens the channel. The all tile at the end opens Subscriptions.
  */
 @Composable

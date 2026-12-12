@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
-/** How a source's requests travel on this device (ADR 0037). */
+/** How a source's requests travel on this device (ADR 0007). */
 public sealed interface RelayRoute {
     /** Always direct. */
     public data object Off : RelayRoute
@@ -113,7 +113,7 @@ public class RelayContext(public val proxy: RelayProxy?) : AbstractCoroutineCont
 }
 
 /**
- * Which sources go through a peer now, on this device (ADR 0037): the route of each source ([relayRoutePref]), the peers the
+ * Which sources go through a peer now, on this device (ADR 0007): the route of each source ([relayRoutePref]), the peers the
  * automatic route moved a source to this run, and the block detection that moves it.
  */
 public class SourceRelay(private val library: Library, private val peers: RelayPeers) {
@@ -180,7 +180,7 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
         w.peer?.let { lastWorked[w.source] = it }
     }
 
-    // why: a peer's requests leave from its own address, around the proxy or WireGuard tunnel set here (ADR 0024, 0092); only a route the user picked goes through one then
+    // why: a peer's requests leave from its own address, around the proxy or WireGuard tunnel set here (ADR 0009); only a route the user picked goes through one then
     private suspend fun proxySet(): Boolean = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
 
     private fun forget(source: String, peer: String) {

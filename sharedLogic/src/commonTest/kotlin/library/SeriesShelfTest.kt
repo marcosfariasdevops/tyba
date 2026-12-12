@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** A series' shelf (ADR 0080, 0088, 0103), over fake sources that are JS bundles. */
+/** A series' shelf (docs/library.md), over fake sources that are JS bundles. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeriesShelfTest {
     private val threads = TestThreads()
@@ -78,7 +78,7 @@ globalThis.extension = {
 
     private fun library(code: String): Library {
         val lib = testLibrary(db = db)
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }

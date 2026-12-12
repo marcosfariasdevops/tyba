@@ -3,10 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 public enum class TextMark { BOLD, ITALIC, UNDERLINE, STRIKE, CODE, SUPERSCRIPT, SUBSCRIPT, SMALL }
 
 /** A stretch of text with the same marks; [link] is a resolved target (an http(s) URL, or "<chapterHref>#<id>" inside the book). */
-public data class Run(val text: String, val marks: Set<TextMark> = emptySet(), val link: String? = null)
+public data class Run(
+    val text: String,
+    val marks: Set<TextMark> = emptySet(),
+    val link: String? = null,
+    val noteReference: Boolean = false,
+)
 
 public sealed interface Block {
-    /** Characters this block counts in a text offset (ADR 0124): its text length; 1 for an image or a rule. */
+    /** Characters this block counts in a text offset (docs/reader.md): its text length; 1 for an image or a rule. */
     public val length: Int
 
     public data class Heading(val level: Int, val runs: List<Run>, val centered: Boolean = false) : Block {
@@ -48,7 +53,14 @@ public val Block.text: String
         is Block.Image, Block.Rule -> ""
     }
 
-public data class BookChapter(val href: String, val title: String?, val blocks: List<Block>, val anchors: Map<String, Int> = emptyMap()) {
+public data class BookChapter(
+    val href: String,
+    val title: String?,
+    val blocks: List<Block>,
+    val anchors: Map<String, Int> = emptyMap(),
+    val anchorEnds: Map<String, Int> = emptyMap(),
+    val noteAnchors: Set<String> = emptySet(),
+) {
     /** Offset of each block's first character, plus the chapter length last (cached, see Offsets.kt). */
     internal val blockStarts: IntArray by lazy { cumulative(blocks.map { it.length + 1 }) }
 }
@@ -72,4 +84,10 @@ public data class BookDocument(
 public data class BookPosition(val chapter: Int, val block: Int, val char: Int = 0)
 
 /** The result of converting one chapter's markup: blocks, anchor ids to block index, and a title guess. */
-public data class ChapterBlocks(val blocks: List<Block>, val anchors: Map<String, Int>, val title: String?)
+public data class ChapterBlocks(
+    val blocks: List<Block>,
+    val anchors: Map<String, Int>,
+    val title: String?,
+    val anchorEnds: Map<String, Int> = emptyMap(),
+    val noteAnchors: Set<String> = emptySet(),
+)

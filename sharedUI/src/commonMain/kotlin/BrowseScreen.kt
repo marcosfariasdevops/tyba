@@ -306,6 +306,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
         title = stringResource(Res.string.nav_browse),
         actions = { width ->
+            SfwAction(library)
             if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
             ViewAction(library, LayoutScreen.BROWSE, density, width)
         },

@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>T</book-title></title-info></description><body><section id="a"><title><p>One</p></title><p>x<a l:href="#a">y</a><image l:href="#b"/></p></section></body><binary id="b" content-type="image/png">AQID</binary></FictionBook>

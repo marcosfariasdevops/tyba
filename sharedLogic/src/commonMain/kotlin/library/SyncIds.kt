@@ -7,7 +7,7 @@ private const val FLOOR: Long = 1L shl 32
 private val random = SecureRandom()
 
 /**
- * A fresh id for a row with a numeric key, unique across the devices of a sync group (ADR 0028).
+ * A fresh id for a row with a numeric key, unique across the devices of a sync group (ADR 0007).
  * Never below 2^32, so it cannot meet the fixed ids of built-in rows or the small ids from before device sync.
  */
 public fun newRowId(): Long = (random.nextLong() and Long.MAX_VALUE) or FLOOR

@@ -8,7 +8,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * One entry of Settings › Distractions › Hidden words (ADR 0026). A plain [text] matches whole words, ignoring case and diacritics;
+ * One entry of Settings › Distractions › Hidden words (docs/library.md). A plain [text] matches whole words, ignoring case and diacritics;
  * a [regex] is searched in the text as written, ignoring case. The title is always matched; the channel name too when [inChannel].
  */
 @Serializable

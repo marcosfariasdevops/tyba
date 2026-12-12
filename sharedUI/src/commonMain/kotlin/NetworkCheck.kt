@@ -112,7 +112,7 @@ internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifi
     }
 }
 
-/** Settings › Devices › Check the connection (ADR 0030): what works between this device and its group, and what does not. */
+/** Settings › Devices › Check the connection (docs/sync.md): what works between this device and its group, and what does not. */
 @Composable
 internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val sync = library.deviceSync

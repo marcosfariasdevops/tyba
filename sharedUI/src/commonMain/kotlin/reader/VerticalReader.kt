@@ -49,7 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
-/** The widest the vertical column grows on a wide window: a readable strip, centred (ADR 0069). */
+/** The widest the vertical column grows on a wide window: a readable strip, centred (docs/reader.md). */
 internal val ReadableColumn = 720.dp
 
 internal val PageGap.dp: Dp get() = when (this) {
@@ -176,7 +176,7 @@ internal fun VerticalReader(
 private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnPx: Int, loader: ImageLoader, context: coil3.PlatformContext, drawing: PageDrawing, onSize: (Int, PageSize) -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember(attempt) { mutableStateOf(true) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
     val model = remember(image, item, columnPx, attempt, drawing.crop) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt) { drawing.scanned(item.page, it) } }
@@ -200,6 +200,7 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
             },
             modifier = Modifier.fillMaxSize(),
         )
+        drawing.watch.ReportImage(WatchImage(item.page, item.slice, column = true), loading, error)
         if (loading && error == null) LoadingIndicator()
         error?.let {
             PageError(it, image.url) {

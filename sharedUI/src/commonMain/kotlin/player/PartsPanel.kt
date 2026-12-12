@@ -68,7 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 /** (1-based index, count) of the playing part when the item has 2+ parts, else null. */
 internal fun partPosition(n: NowPlaying): Pair<Int, Int>? = n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
 
-/** "Part 3 of 12" / "Episode 3 of 12" / "Chapter 3 of 12" (an audiobook, ADR 0148). */
+/** "Part 3 of 12" / "Episode 3 of 12" / "Chapter 3 of 12" (an audiobook, docs/library.md). */
 @Composable
 internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) ->
     val res = when {
@@ -79,7 +79,7 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
     stringResource(res, i, c)
 }
 
-/** An audiobook's place in the whole book, above its chapters (ADR 0148): a bar over the sum of the chapters and the time left. Nothing when a chapter has no length. */
+/** An audiobook's place in the whole book, above its chapters (docs/library.md): a bar over the sum of the chapters and the time left. Nothing when a chapter has no length. */
 @Composable
 internal fun BookProgress(n: NowPlaying, positionMillis: Long, modifier: Modifier = Modifier) {
     val place = n.partIndex?.let { bookPlace(n.parts, it, positionMillis) } ?: return
@@ -210,7 +210,7 @@ internal fun PartsList(
     }
 }
 
-/** Marks a chapter heard or not heard (ADR 0148): a filled check while heard. */
+/** Marks a chapter heard or not heard (docs/library.md): a filled check while heard. */
 @Composable
 private fun HeardToggle(heard: Boolean, onChange: (Boolean) -> Unit) {
     val label = stringResource(if (heard) Res.string.audiobook_mark_unheard else Res.string.audiobook_mark_heard)

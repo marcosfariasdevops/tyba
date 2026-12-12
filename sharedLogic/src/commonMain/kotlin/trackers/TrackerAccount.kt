@@ -20,7 +20,7 @@ public data class TrackerAccount(
     override fun toString(): String = "TrackerAccount(userName=$userName, clientId=$clientId, needsLogin=$needsLogin)"
 }
 
-/** The account of [service]; null (the default) deletes the row. Device-only: no backup or sync carries a token (ADR 0097). */
+/** The account of [service]; null (the default) deletes the row. Device-only: no backup or sync carries a token (ADR 0005). */
 public fun trackerAccountPref(service: TrackerService): Pref<TrackerAccount?> = Pref(
     "device.trackers.${service.scheme}.account",
     PrefScope.DEVICE,

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-// Each block takes its length plus one break after it; the counting rule is a sync format (ADR 0124).
+// Each block takes its length plus one break after it; the counting rule is a sync format (docs/reader.md).
 
 internal fun cumulative(sizes: List<Int>): IntArray {
     val starts = IntArray(sizes.size + 1)

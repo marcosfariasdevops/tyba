@@ -37,6 +37,38 @@ private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
 }
 
 class MigrationTest {
+    @Test fun v47KeepsHighlightsAndLeavesExistingNotesEmpty() = runBlocking<Unit> {
+        val file = fileAt(47) {
+            execSQL("INSERT INTO book_highlights (id, source, itemId, startOffset, endOffset, quote, color) VALUES ('id', 'books', 'a', 1, 5, 'text', 'GREEN')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
+            assertEquals(listOf(row), db.bookHighlights().list())
+            db.bookHighlights().setNote(row.id, "A note")
+            assertEquals(listOf(row.copy(note = "A note")), db.bookHighlights().list())
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
+    @Test fun v46AddsBookHighlightsAndKeepsReadingProgress() = runBlocking<Unit> {
+        val file = fileAt(46) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('books', 'a', 'BOOK', 'A', 'u', 5, 2, 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            assertEquals(5L, db.history().list().single().positionMillis)
+            val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
+            db.bookHighlights().insert(row)
+            assertEquals(listOf(row), db.bookHighlights().list())
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     // why: builds a real v1 file from the exported schema, so the auto-migrations run on existing users' data
     @Test fun v1To2KeepsData() = runBlocking<Unit> {
         val file = fileAt(1) {
@@ -121,7 +153,7 @@ class MigrationTest {
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
-        // why: database 20 moves ids (ADR 0028); a synced playlist's id comes from its source and remote id
+        // why: database 20 moves ids (ADR 0007); a synced playlist's id comes from its source and remote id
         val p = db.playlists().get(remotePlaylistId("yt", "PL1"))!!
         assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
         assertEquals(1, db.playlists().entries(p.id).size)

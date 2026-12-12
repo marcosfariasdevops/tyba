@@ -58,7 +58,7 @@ internal sealed interface FlagMark {
     data class Letters(val text: String) : FlagMark
 }
 
-/** The mark of [tag] (ADR 0115): `-ro` marks a romanized tag and resolves as its base; then a table for tags whose region is not a country, the tag's own region when its flag is bundled, the language's usual country; else the letters. */
+/** The mark of [tag] (docs/library.md): `-ro` marks a romanized tag and resolves as its base; then a table for tags whose region is not a country, the tag's own region when its flag is bundled, the language's usual country; else the letters. */
 internal fun flagMark(tag: String): FlagMark {
     val t = tag.replace('_', '-').lowercase()
     val romanized = t.endsWith(ROMANIZED_SUFFIX)
@@ -69,7 +69,7 @@ internal fun flagMark(tag: String): FlagMark {
     return if (country != null && country in FLAGS) FlagMark.Country(country, romanized) else FlagMark.Letters(parts[0].take(MAX_LETTERS).uppercase())
 }
 
-/** The country whose flag stands for [tag] (ADR 0089); null when the tag gets letters instead. */
+/** The country whose flag stands for [tag] (docs/library.md); null when the tag gets letters instead. */
 internal fun flagCountry(tag: String): String? = (flagMark(tag) as? FlagMark.Country)?.code
 
 /** [tag]'s name in the app's language, with its region or script ("Portuguese (Brazil)"); the tag itself when Java does not know it. */

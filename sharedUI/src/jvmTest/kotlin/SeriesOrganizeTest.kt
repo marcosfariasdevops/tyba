@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** ADR 0114: a work's own "Organize in…" on its page, over the global per-group setting and, when asked, over the source's volumes. */
+/** ADR 0019: a work's own "Organize in…" on its page, over the global per-group setting and, when asked, over the source's volumes. */
 @OptIn(ExperimentalTestApi::class)
 class SeriesOrganizeTest {
     private val db = testDatabase()
@@ -58,7 +58,7 @@ globalThis.extension = {
 
     private fun library(code: String): Library {
         val lib = testLibrary(db)
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }

@@ -6,7 +6,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** How a work groups its chapters or episodes, set on its page (ADR 0114); no row means the global per-group setting. */
+/** How a work groups its chapters or episodes, set on its page (ADR 0019); no row means the global per-group setting. */
 @Entity(tableName = "series_grouping", primaryKeys = ["source", "seriesId"])
 public data class SeriesGrouping(
     val source: String,

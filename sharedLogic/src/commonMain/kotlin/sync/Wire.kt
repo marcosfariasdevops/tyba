@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -12,7 +13,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0102). */
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0007). 3: tunnels and relay offers (ADR 0007). 4: pace (docs/sync.md). */
 public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
 
@@ -96,7 +97,7 @@ public sealed interface Message {
     public data object Ping : Message
 
     /**
-     * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0037). The peer answers
+     * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0007). The peer answers
      * [TunnelOpen], after which the socket carries raw bytes, or [Bye].
      */
     @Serializable
@@ -135,9 +136,11 @@ public data class WireItem(
     override val durationSeconds: Long? = null,
     @SerialName("episode") override val entry: EntryRef? = null,
     override val thumbnails: List<SizedImage> = emptyList(),
+    // why: optional, so a peer that does not send it still parses
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails, contentRating)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the clock of the device that holds it (the sender's when sent, the receiver's once received, see [Message.Now]). */
 @Serializable

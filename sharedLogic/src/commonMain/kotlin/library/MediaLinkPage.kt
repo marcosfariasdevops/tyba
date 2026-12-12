@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,10 +21,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A media link's page (ADR 0071 "The page"): its header, a Continue per series member, the merged Recent list and each member's state. */
+/** A media link's page (ADR 0006 "The page"): its header, a Continue per series member, the merged Recent list and each member's state. */
 public data class MediaLinkPage(
     val link: MediaLinkView,
-    /** One per series member, followed or not, that has history in its series ([seriesContinue], ADR 0067), in member order. */
+    /** One per series member, followed or not, that has history in its series ([seriesContinue], docs/library.md), in member order. */
     val continues: List<MemberContinue>,
     /** Every member's items newest first, each copy group once from its preferred copy. */
     val recent: List<RecentItem>,
@@ -47,7 +48,7 @@ private class Fetched(val items: List<FeedItem>, val error: String?)
 
 /**
  * Media link [id]'s page; null when the link does not exist. Each unfollowed, non-reference member is fetched once per collection (ADR
- * 0071 "An unfollowed member lives on the page only"), through the source cache (ADR 0062), and its cached name and avatar refreshed.
+ * 0071 "An unfollowed member lives on the page only"), through the source cache (docs/network.md), and its cached name and avatar refreshed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun Library.mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
@@ -169,7 +170,8 @@ private suspend fun Library.fetchSeries(member: MediaLinkMember): Fetched {
     if (info.error == null) refreshMember(member, series.title, series.poster)
     val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
     val page = read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
-        ?: sectionEntries(member.source, member.refId, section.id)
+        ?.withCachedSeriesRating(series.contentRating, prefValue(MaxContentRatingPref))
+        ?: sectionEntries(member.source, member.refId, section.id, series = series)
     val title = series.title.ifBlank { member.name }
     val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
     val now = clock()
@@ -210,7 +212,7 @@ public suspend fun Library.followMember(id: Long, key: MemberKey) {
     }
 }
 
-/** Unfollows member [key]: removes its subscription; it stays in media link [id] as an unfollowed member (ADR 0071). */
+/** Unfollows member [key]: removes its subscription; it stays in media link [id] as an unfollowed member (ADR 0006). */
 public suspend fun Library.unfollowMember(id: Long, key: MemberKey) {
     if (key.isReference) return
     if (db.subscriptions().get(key.source, key.refId)?.kind != key.kind) return

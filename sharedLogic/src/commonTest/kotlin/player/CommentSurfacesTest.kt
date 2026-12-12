@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -32,7 +33,7 @@ class CommentSurfacesTest {
         val keys = Keys()
         val repo = "https://repo.test/index.json"
         l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
-        val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.18.0", listOf("example.org"), caps))
+        val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "2.0.0", listOf("example.org"), caps, audience = Audience.GENERAL))
         l.db.extensions().upsertInstalled(InstalledExtension(id, repo, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray()), installedAtMillis = 10L))
         return l
     }

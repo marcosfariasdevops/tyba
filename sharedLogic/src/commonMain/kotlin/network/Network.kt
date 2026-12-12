@@ -168,7 +168,7 @@ public data class NetworkSettings(
     val proxy: ProxySetting? = null,
     val doh: DohProvider = DohProvider.OFF,
     val dohUrl: String = "",
-    /** Where the WireGuard tunnel's SOCKS5 port is; while set it replaces [proxy] (ADR 0092). */
+    /** Where the WireGuard tunnel's SOCKS5 port is; while set it replaces [proxy] (ADR 0009). */
     val tunnel: TunnelRoute? = null,
 ) {
     /** True when requests do not leave through the system as they are: a proxy, a resolver or a tunnel. */
@@ -267,7 +267,7 @@ public object AppNetwork {
         .build()
 
     /**
-     * For the few requests that must not use the WireGuard tunnel: adding a provider and its first server list (ADR 0094).
+     * For the few requests that must not use the WireGuard tunnel: adding a provider and its first server list (ADR 0009).
      * The proxy and DoH still apply.
      */
     public val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
@@ -365,7 +365,7 @@ public fun appHttpClient(block: HttpClientConfig<OkHttpConfig>.() -> Unit = {}):
     block()
 }
 
-/** A Ktor client on [AppNetwork.outsideTunnel], with a 30 s request timeout; never through the tunnel (ADR 0094). */
+/** A Ktor client on [AppNetwork.outsideTunnel], with a 30 s request timeout; never through the tunnel (ADR 0009). */
 public val outsideTunnelHttp: HttpClient by lazy {
     HttpClient(OkHttp) {
         engine { preconfigured = AppNetwork.outsideTunnel }

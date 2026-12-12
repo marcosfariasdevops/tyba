@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** ADR 0103: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
+/** docs/library.md: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
 @OptIn(ExperimentalTestApi::class)
 class SeasonShelfTest {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
@@ -44,7 +44,7 @@ globalThis.extension = {
 
     private fun library(code: String = this.code): Library {
         val lib = testLibrary(db)
-        val mb = """{"id":"v.ext","name":"V","version":"1.0.0","minApi":"1.26.0","domains":["v.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"v.ext","name":"V","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["v.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("v.test")) }
         return lib
     }

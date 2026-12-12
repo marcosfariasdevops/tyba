@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.languageCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 
-/** The tags calls for this work ask for (ADR 0089); null when the work has no pick and lists no languages, so the runtime's global list applies. [seriesLanguages]: the work's languages when the caller has the series, else read from the cached series. */
+/** The tags calls for this work ask for (docs/library.md); null when the work has no pick and lists no languages, so the runtime's global list applies. [seriesLanguages]: the work's languages when the caller has the series, else read from the cached series. */
 public suspend fun Library.workLanguages(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String>? {
     val pick = prefValue(workLanguagesPref(source, seriesId))
     val listed = seriesLanguages ?: read(CacheEntry.series(source, seriesId))?.value?.languages.orEmpty()
@@ -22,7 +22,7 @@ public suspend fun Library.pickWorkLanguages(source: String, seriesId: String, t
     db.channelCache().deleteSections(source, seriesId)
 }
 
-/** The languages a work's calls are ordered by (ADR 0116): its effective list, else the global one. */
+/** The languages a work's calls are ordered by (docs/library.md): its effective list, else the global one. */
 internal suspend fun Library.languageOrder(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
 
 /** The place of [language] in [languages]: the index of the first tag covering it; [languages]`.size` for a null language or one not listed. */

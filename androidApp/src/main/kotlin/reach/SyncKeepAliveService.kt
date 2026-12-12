@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Keeps device sync (and relaying, ADR 0037) alive with the app off screen while "Keep this device reachable" is on (ADR 0038).
+ * Keeps device sync (and relaying, ADR 0007) alive with the app off screen while "Keep this device reachable" is on (ADR 0007).
  * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change (no Wi-Fi lock: it does nothing in the background since Android 10); the sync service itself runs in the process as before.
  */
 class SyncKeepAliveService : Service() {

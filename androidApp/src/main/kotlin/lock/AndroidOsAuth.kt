@@ -16,7 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
 // why: androidx.biometric refuses BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 29, the minimum (AuthenticatorUtils.isSupportedCombination)
 internal fun authenticators(sdk: Int): Int = if (sdk == Build.VERSION_CODES.Q) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
-// ADR 0017: the device credential
+// ADR 0012: the device credential
 internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
     private val keyguard = activity.getSystemService(KeyguardManager::class.java)
     private var pending: CompletableDeferred<Boolean>? = null

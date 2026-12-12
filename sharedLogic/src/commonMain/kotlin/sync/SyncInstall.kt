@@ -54,7 +54,7 @@ private suspend fun SyncSql.columns(table: String): Columns = prepared("PRAGMA t
 private val logJson = Json { ignoreUnknownKeys = true }
 
 /**
- * Gives every synced table current triggers (ADR 0028, 0113). A table whose triggers were missing or stale (a migration rebuilt it
+ * Gives every synced table current triggers (ADR 0007). A table whose triggers were missing or stale (a migration rebuilt it
  * or changed its columns, or the trigger format changed) has its log reconciled with its rows first; then rows with no entry are seeded.
  * Needs the row of `sync_state`; the caller holds a write transaction.
  */

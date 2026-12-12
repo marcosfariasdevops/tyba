@@ -143,7 +143,7 @@ private fun trimUrl(s: String): String {
 private const val SPINNER = "link-spinner"
 
 /**
- * [text] with its links tappable (ADR 0016): a link an extension claims opens in the app (a video: the item menu at the tap, with Play on top),
+ * [text] with its links tappable (ADR 0003): a link an extension claims opens in the app (a video: the item menu at the tap, with Play on top),
  * others open in the browser after a confirmation, unless their domain is trusted. With [onSeek], timestamps seek [current],
  * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim.
  */

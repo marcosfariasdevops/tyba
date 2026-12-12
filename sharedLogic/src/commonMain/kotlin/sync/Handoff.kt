@@ -46,7 +46,7 @@ private const val STORE_EVERY_MILLIS = 15_000L
 private const val CATCH_UP_MILLIS = 3_000L
 
 /**
- * Handoff (ADR 0028): tells the other devices what this one plays, takes up a peer's item paused when nothing plays here,
+ * Handoff (ADR 0007): tells the other devices what this one plays, takes up a peer's item paused when nothing plays here,
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
  * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
@@ -72,6 +72,7 @@ public class Handoff(
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
             sync.pauseRequests.drop(1).collect {
+                if (library.watchTogether.session.value != null) return@collect
                 if (!controller.engine.state.value.playing) return@collect
                 controller.engine.pause()
                 val who = sync.remote.value.values.filter { it.playing }.maxByOrNull { it.atMillis }?.deviceName ?: return@collect
@@ -92,7 +93,9 @@ public class Handoff(
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
-            if (np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) controller.seekTo(there)
+            if (library.watchTogether.session.value == null && np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) {
+                controller.seekTo(there)
+            }
         }
         if (prepared != null) return
         if (np == null || np.loading || np.error != null) return publish(null)
@@ -117,6 +120,7 @@ public class Handoff(
 
     /** Loads the newest recent peer playback when nothing plays here; returns the peer's name when it did. */
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
+        if (library.watchTogether.session.value != null) return null
         val me = sync.identity().id
         val now = library.clock()
         // why: a stored playback is dated on its writer's clock, which may be ahead of this one; a date ahead counts as now
@@ -147,7 +151,7 @@ public class Handoff(
 }
 
 /**
- * What the take-up looks at (ADR 0028): the peers' live playbacks and the stored last one, while [on]. The stored one was read on
+ * What the take-up looks at (ADR 0007): the peers' live playbacks and the stored last one, while [on]. The stored one was read on
  * another clock and may be hours old, so it never counts as still playing, and a live playback of the same device replaces it.
  */
 internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: Flow<RemotePlayback?>, on: Flow<Boolean>): Flow<List<RemotePlayback>> = combine(live, stored, on) { l, s, handoff ->

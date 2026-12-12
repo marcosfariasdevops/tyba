@@ -83,6 +83,7 @@ internal fun SearchResults(
         BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
     }
     val list = st.results?.let { if (hide.value) withoutSubscribed(it, env.subs) else it }
+    val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
     val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hide.value) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
@@ -113,6 +114,8 @@ internal fun SearchResults(
 
             list == null -> {}
 
+            gateHid != null && channels.isEmpty() -> GateOrEmpty(library, gateHid) {}
+
             channelsOnly -> MediaGrid(layout) {
                 item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -124,12 +127,13 @@ internal fun SearchResults(
             }
 
             else -> {
-                val groups = groupBySource(list, keys)
+                val shown = list.withoutHiddenSourced()
+                val groups = groupBySource(shown, keys)
                 MediaGrid(layout, session.grid) {
                     item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
                         Column(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
                             Text(
-                                pluralStringResource(Res.plurals.browse_results_head, list.size, list.size, st.searched, where),
+                                pluralStringResource(Res.plurals.browse_results_head, shown.size, shown.size, st.searched, where),
                                 Modifier.padding(start = layout.inset, end = Spacing.sm),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

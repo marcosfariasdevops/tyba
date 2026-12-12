@@ -69,7 +69,7 @@ internal class SocketChannel(private val socket: SSLSocket, private val ioDispat
 
 /**
  * How the hellos went: [Ready] to pair or sync, or [Mismatch] when the versions differ, after which this side has said [Message.Bye].
- * [Tunnel]: the peer asked for a tunnel instead of saying hello (ADR 0037).
+ * [Tunnel]: the peer asked for a tunnel instead of saying hello (ADR 0007).
  */
 internal sealed interface Greeting {
     data class Ready(val hello: Message.Hello) : Greeting
@@ -107,7 +107,7 @@ internal const val IDLE_FLUSH_EVERY_MILLIS = 120_000L
 internal fun readTimeoutFor(pingEveryMillis: Long): Int = (pingEveryMillis * 2 + 30_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /**
- * The sync protocol between two paired devices once their hellos match (ADR 0028, 0031). Each side asks for the peer's changes after its
+ * The sync protocol between two paired devices once their hellos match (ADR 0007). Each side asks for the peer's changes after its
  * stored cursor, of the tables it takes, sends its own changes of the tables both sides take in pages as they happen, applies each page of
  * the peer's changes as it arrives and stores the cursor after it, so a dropped connection resumes from the last stored page. It also carries what each device plays, when
  * handoff is on, and keeps the connection alive with pings.
@@ -293,7 +293,7 @@ internal class SyncSession(
                     val later = store.count(0, EVERY_DEVICE, order.drop(i + 1).toSet())
                     var left = store.count(from, EVERY_DEVICE, setOf(table))
                     while (true) {
-                        // why: a full pull replaces the receiver's copy of a type (ADR 0113), so it also carries the rows the receiver wrote itself
+                        // why: a full pull replaces the receiver's copy of a type (ADR 0007), so it also carries the rows the receiver wrote itself
                         val page = store.after(from, EVERY_DEVICE, pageSize, setOf(table))
                         if (page.isEmpty()) break
                         from = page.last().seq

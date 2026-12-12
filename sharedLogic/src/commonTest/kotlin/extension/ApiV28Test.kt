@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
@@ -16,12 +16,11 @@ import kotlin.test.assertTrue
 
 class ApiV28Test {
     @Test fun minApi() {
-        assertEquals("1.39.0", API_VERSION)
-        requireLoadable(manifest(minApi = "1.28.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest(minApi = "1.28.0")) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
+    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest()) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
 
     private fun item(id: String, extra: String = "") = "{ id: \"$id\", type: \"comic\", title: \"$id\", url: \"https://example.org/$id\"$extra }"
 
@@ -77,8 +76,8 @@ class ApiV28Test {
 
     @Test fun anUnratedItemOfAnAdultSourceCountsAsErotica() = runTest {
         val code = "globalThis.extension = { search: () => ({ items: [${item("unrated")}, ${item("safe", ", contentRating: \"safe\"")}] }) };"
-        rt(code, ContentFilter(maxRating = ContentRating.SUGGESTIVE, adultSource = true)).use { r -> assertEquals(listOf("safe"), r.search("q").items.map { it.id }) }
-        rt(code, ContentFilter(maxRating = ContentRating.EROTICA, adultSource = true)).use { r -> assertEquals(2, r.search("q").items.size) }
+        rt(code, ContentFilter(maxRating = ContentRating.SUGGESTIVE, audience = Audience.ADULT)).use { r -> assertEquals(listOf("safe"), r.search("q").items.map { it.id }) }
+        rt(code, ContentFilter(maxRating = ContentRating.EROTICA, audience = Audience.ADULT)).use { r -> assertEquals(2, r.search("q").items.size) }
     }
 
     @Test fun relatedItemsAreFilteredButTheAskedDetailIsNot() = runTest {
@@ -144,21 +143,21 @@ class ApiV28Test {
         assertTrue(adultSourcesShown(ContentRating.EROTICA))
     }
 
-    @Test fun aSourceFlagOverridesTheManifest() {
-        val m = manifest(minApi = "1.28.0").copy(
-            nsfw = true,
+    @Test fun sourceMetadataOverridesTheManifest() {
+        val m = manifest().copy(
+            audience = Audience.ADULT,
             languages = listOf("en"),
-            sources = listOf(SourceSpec("sfw", "Safe", nsfw = false, languages = listOf("ja")), SourceSpec("rest", "Rest")),
+            sources = listOf(SourceSpec("sfw", "Safe", audience = Audience.GENERAL, languages = listOf("ja")), SourceSpec("rest", "Rest")),
         )
-        assertFalse(m.isAdult("sfw"))
-        assertTrue(m.isAdult("rest"))
-        assertTrue(m.isAdult(null))
+        assertEquals(Audience.GENERAL, m.audienceOf("sfw"))
+        assertEquals(Audience.ADULT, m.audienceOf("rest"))
+        assertEquals(Audience.ADULT, m.audienceOf(null))
         assertEquals(listOf("ja"), m.languagesOf("sfw"))
         assertEquals(listOf("en"), m.languagesOf("rest"))
     }
 
-    @Test fun browseSourcesCarryTheAdultFlag() {
-        val m = manifest(minApi = "1.28.0").copy(sources = listOf(SourceSpec("a", "A", nsfw = true), SourceSpec("b", "B")))
+    @Test fun browseSourcesIdentifyAdultSources() {
+        val m = manifest().copy(sources = listOf(SourceSpec("a", "A", audience = Audience.ADULT), SourceSpec("b", "B")))
         val ext = InstalledExtension(id = "test.ext", name = "Test", version = "1.0.0", repoUrl = "", manifest = lenientJson.encodeToString(m), code = "", signature = "")
         assertEquals(listOf(true, false), ext.browseSources().map { it.adult })
     }

@@ -38,7 +38,7 @@ private const val PAIR_LINK_PREFIX = "tyba://pair?"
 
 /**
  * What a pairing QR code carries: the device's id (its certificate fingerprint), name and addresses.
- * The device that scans it dials those addresses and pairs only with the device of that id (ADR 0030).
+ * The device that scans it dials those addresses and pairs only with the device of that id (docs/sync.md).
  */
 public data class PairLink(val deviceId: String, val name: String, val addresses: List<String>) {
     public fun encode(): String = PAIR_LINK_PREFIX + (listOf("id" to deviceId, "n" to name) + addresses.map { "a" to it }).joinToString("&") { (k, v) -> "$k=${enc(v)}" }

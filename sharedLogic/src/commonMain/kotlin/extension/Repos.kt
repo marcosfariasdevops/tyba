@@ -43,7 +43,7 @@ public suspend fun Library.previewRepo(input: String): RepoPreview {
     val url = normalizeRepoUrl(input)
     val index = parseIndex(http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
     val presented = decodeKey(index.publicKey)
-    // why: ADR 0120: the official repo's key ships with the app, so it never asks for trust on first use
+    // why: ADR 0004: the official repo's key ships with the app, so it never asks for trust on first use
     val pinned = (db.extensions().repo(url)?.publicKey ?: OFFICIAL_REPO_KEY.takeIf { url == OFFICIAL_REPO_URL })?.let(::decodeKey)
     return RepoPreview(url, index, checkRepoKey(pinned, presented))
 }
@@ -56,6 +56,11 @@ public sealed interface InstallResult {
 }
 
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
+
+// why: an extension installed under API 1.x keeps a manifest without `audience` until it is updated; callers that only ask what it offers treat it as offering nothing
+
+/** The stored manifest, or null when it no longer decodes. */
+public fun InstalledExtension.manifestOrNull(): Manifest? = runCatching { parsedManifest() }.getOrNull()
 
 /** An installed extension that this app no longer loads (its manifest fails [requireLoadable] or its signature check); [reason] says why. */
 public class ExtensionUnloadable(public val extensionId: String, public val reason: String, cause: Throwable? = null) : ExtensionRejected("$extensionId cannot load: $reason", cause)
@@ -136,7 +141,7 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         contentLanguage = contentLanguageFor(titlesLanguagePick(prefValue(sourceTitlesLanguagePref(extensionId)), prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
         filter = ContentFilter(
             maxRating = prefValue(MaxContentRatingPref),
-            adultSource = verified.manifest.isAdult(sourceId ?: verified.manifest.defaultSource()),
+            audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
             readingLanguages = readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
         ),
         webView = webView,

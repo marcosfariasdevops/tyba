@@ -8,7 +8,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
-/** A kind of data each device syncs or keeps to itself (ADR 0031); each covers whole synced tables, as the table registry says. */
+/** A kind of data each device syncs or keeps to itself (ADR 0007); each covers whole synced tables, as the table registry says. */
 public enum class SyncType {
     SETTINGS,
 

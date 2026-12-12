@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -32,6 +33,8 @@ public data class Bookmark(
     val createdAtMillis: Long,
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 @Dao
@@ -67,22 +70,18 @@ internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOT
 
 /**
  * Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic chapter
- * holds its page index there, as its history row does ([HistoryEntry.pageIndex]). A book has no spot to save yet: nothing is stored and the result is -1.
+ * holds its page index there, as its history row does ([HistoryEntry.pageIndex]); a book holds a text offset (docs/reader.md).
  */
-public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.opensIn == OpensIn.BOOK) {
-    -1
-} else {
-    db.bookmarks().insert(
-        Bookmark(
-            source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
-            creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
-            positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
-            entry = item.entry, thumbnails = item.thumbnails,
-        ),
-    )
-}
+public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = db.bookmarks().insert(
+    Bookmark(
+        source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
+        creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
+        positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
+        entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
+    ),
+)
 
-/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, ADR 0133). */
+/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, docs/reader.md). */
 public suspend fun Library.toggleChapterBookmark(item: PlayItem, pageIndex: Int): Boolean {
     val existing = db.bookmarks().observeFor(item.source, item.itemId).first().filter { it.positionMillis == pageIndex.toLong() }
     if (existing.isNotEmpty()) {
@@ -100,7 +99,7 @@ public suspend fun Library.deleteBookmark(id: Long): Unit = db.bookmarks().delet
 public fun Library.bookmarksOf(item: PlayItem): Flow<List<Bookmark>> = db.bookmarks().observeFor(item.source, item.itemId)
 
 /** Every bookmark, newest first. */
-public fun Library.bookmarks(): Flow<List<Bookmark>> = db.bookmarks().observeAll()
+public fun Library.bookmarks(): Flow<List<Bookmark>> = gated(db.bookmarks().observeAll())
 
 /** The bookmarks of one item; [bookmarks] holds at least one, by position. */
 public data class BookmarkGroup(val item: PlayItem, val bookmarks: List<Bookmark>)
@@ -109,7 +108,7 @@ public data class BookmarkGroup(val item: PlayItem, val bookmarks: List<Bookmark
 public fun groupBookmarks(all: List<Bookmark>): List<BookmarkGroup> = all.groupBy { it.source to it.itemId }.values
     .map { rows -> rows.sortedWith(compareByDescending<Bookmark> { it.createdAtMillis }.thenByDescending { it.id }) }
     .sortedWith(compareByDescending<List<Bookmark>> { it.first().createdAtMillis }.thenByDescending { it.first().id })
-    .map { rows -> BookmarkGroup(rows.first().toPlayItem(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
+    .map { rows -> BookmarkGroup(rows.first().toPlayItem().forList(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
 
 /** The bookmarks of one channel: its source and creator id (the name stands in when an item had no id), its items as [groupBookmarks] orders them. */
 public data class BookmarkChannel(val source: String, val creatorId: String?, val name: String?, val items: List<BookmarkGroup>) {
@@ -130,6 +129,7 @@ public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> =
 public val BookmarkGroup.spanMillis: Long
     get() {
         val last = bookmarks.maxOf { it.positionMillis }
+        if (item.type.opensIn == OpensIn.BOOK) return maxOf(last, bookmarks.maxOf { it.durationSeconds ?: 0L }, 1L)
         if (item.type.readable) return maxOf(last, 1L)
         val duration = (item.durationSeconds ?: 0L) * 1000
         return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * An image of one thumbnail variant the user chose to keep on the device (ADR 0156), keyed by the item and the variant. Device
+ * An image of one thumbnail variant the user chose to keep on the device (docs/library.md), keyed by the item and the variant. Device
  * only: not in backups or sync. A single pin per item lives in [PinnedThumbnail]; this keeps every variant an item offered.
  */
 @Entity(tableName = "stored_thumbnails", primaryKeys = ["source", "itemId", "variantId"])
@@ -31,7 +31,7 @@ public interface StoredThumbnailDao {
     public suspend fun delete(source: String, itemId: String)
 }
 
-/** Whether every variant's image is kept on disk once an item's variants are viewed (ADR 0156); device only. */
+/** Whether every variant's image is kept on disk once an item's variants are viewed (docs/library.md); device only. */
 public val SaveThumbnailVariantsPref: Pref<Boolean> = boolPref("device.thumbnails.saveVariants", PrefScope.DEVICE, false)
 
 /** The variants kept on disk for item [itemId] on [source], by variant id. */

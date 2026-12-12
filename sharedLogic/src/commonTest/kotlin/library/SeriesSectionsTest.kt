@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 private const val SECTIONS_SRC = "test.ext"
 private fun entry(id: String) = Item(id, ContentType.PODCAST, id.uppercase(), "u")
 
-// why: a podcast keeps the section tabs (ADR 0103), so the holder pages its sections itself
+// why: a podcast keeps the section tabs (docs/library.md), so the holder pages its sections itself
 private val show = Series("sr", "Show", "u", type = ContentType.PODCAST, sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
 
 @OptIn(ExperimentalCoroutinesApi::class)

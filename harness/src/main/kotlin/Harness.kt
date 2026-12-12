@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -115,7 +116,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
-/** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0121). */
+/** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0003). */
 internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<String, String> {
     for ((k, v) in settings) {
         val spec = m.settings.firstOrNull { it.key == k } ?: throw IllegalArgumentException("${m.id} declares no setting $k")
@@ -175,7 +176,7 @@ suspend fun record(
         webView = tapWebView,
         webViewSession = session,
     ).use { it.invoke(call, args) }
-    // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
+    // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
     val kept = settings - secrets.keys
     val savedOutput = json.parseToJsonElement(redact(json.encodeToString(output), secrets))
@@ -197,7 +198,7 @@ private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
 
 /**
  * The ways a secret value can appear in a request: raw, form-encoded (`+` for a space), percent-encoded (`%20`) and as
- * encodeURIComponent writes it (which leaves `! ' ( ) ~` as they are). A derived form (base64, a hash) is not covered (ADR 0121).
+ * encodeURIComponent writes it (which leaves `! ' ( ) ~` as they are). A derived form (base64, a hash) is not covered (ADR 0003).
  */
 private fun encodings(v: String): List<Pair<String, String>> {
     val form = URLEncoder.encode(v, Charsets.UTF_8)
@@ -393,12 +394,13 @@ fun buildIndex(out: File, secret: ByteArray, extensions: List<ExtensionDir>): Re
         val manifest = ext.manifestFile.readBytes()
         val bundle = ext.bundleFile.readBytes()
         val signature = sign(secret, manifest, bundle)
-        val verified = verifyExtension(public, manifest, bundle, signature)
-        val id = verified.manifest.id
+        val verifiedManifest = verifyExtension(public, manifest, bundle, signature).manifest
+        val id = verifiedManifest.id
         File(out, id).mkdirs()
         File(out, "$id/manifest.json").writeBytes(manifest)
         File(out, "$id/index.js").writeBytes(bundle)
-        IndexEntry(id, verified.manifest.name, verified.manifest.version, "$id/manifest.json", "$id/index.js", signature)
+        val audience = verifiedManifest.widestAudience()
+        IndexEntry(id, verifiedManifest.name, verifiedManifest.version, "$id/manifest.json", "$id/index.js", signature, audience = audience)
     }
     return RepoIndex(Base64.encode(public), entries).also { File(out, "index.json").writeText(json.encodeToString(it)) }
 }

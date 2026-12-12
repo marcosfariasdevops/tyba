@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.39.0"
+public const val API_VERSION: String = "2.0.0"
 
 @Serializable
 public enum class Capability {
@@ -44,11 +44,11 @@ public enum class Capability {
     @SerialName("timed-comments")
     TIMED_COMMENTS,
 
-    /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, ADR 0148). */
+    /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, docs/library.md). */
     @SerialName("progress")
     PROGRESS,
 
-    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0158). */
+    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0003). */
     @SerialName("webview")
     WEBVIEW,
 }
@@ -57,10 +57,10 @@ public enum class Capability {
  * What an extension declares about itself. [commentSorts] (API 1.21.0) lists the orders `comments` accepts as [CommentSort.id] values,
  * the default first; empty means the source's own order only. A [SourceSpec.commentSorts] overrides it, and unknown ids are ignored by the host.
  * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
- * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
  * [webViewUrl] (API 1.39.0): optional starting URL for interactive WebView sessions; defaults to the extension's first allowed domain when null.
+ * [audience]: the required default audience for the extension's sources.
  */
 @Serializable
 public data class Manifest(
@@ -82,11 +82,11 @@ public data class Manifest(
     val strings: Map<String, Map<String, String>> = emptyMap(),
     val sources: List<SourceSpec> = emptyList(),
     val languages: List<String> = emptyList(),
-    val nsfw: Boolean = false,
     val types: List<ContentType> = emptyList(),
     @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
     val webViewUrl: String? = null,
+    val audience: Audience,
 )
 
 /** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
@@ -116,8 +116,9 @@ public object LenientOriginSerializer : KSerializer<ExtensionOrigin?> {
  * [name]: English; translated through [Manifest.strings]. [icon]: same rules as [Manifest.icon]; null or invalid uses the manifest's.
  * [capabilities]: a subset of the manifest's; empty means all of them.
  * [commentSorts] (API 1.21.0): like [Manifest.commentSorts] for this source; null uses the manifest's.
- * [languages] and [nsfw] (API 1.28.0): like [Manifest.languages] and [Manifest.nsfw] for this source; null uses the manifest's.
+ * [languages] (API 1.28.0): like [Manifest.languages] for this source; null uses the manifest's.
  * [types] (API 1.31.0): like [Manifest.types] for this source; null uses the manifest's.
+ * [audience]: this source's audience. Null uses [Manifest.audience].
  */
 @Serializable
 public data class SourceSpec(
@@ -127,9 +128,30 @@ public data class SourceSpec(
     val capabilities: Set<Capability> = emptySet(),
     val commentSorts: List<String>? = null,
     val languages: List<String>? = null,
-    val nsfw: Boolean? = null,
     val types: List<ContentType>? = null,
+    val audience: Audience? = null,
 )
+
+/** The audience of a source (required in manifests since API 2.0.0). Serialized lowercase (`general`, `mixed`, `adult`). */
+@Serializable(with = AudienceSerializer::class)
+public enum class Audience {
+    /** The source hosts no adult works. */
+    GENERAL,
+
+    /** A general source that also hosts adult works, rated per item. */
+    MIXED,
+
+    /** The source hosts mostly adult works. */
+    ADULT,
+}
+
+public object AudienceSerializer : KSerializer<Audience> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("Audience", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: Audience): Unit = encoder.encodeString(value.name.lowercase())
+
+    // why: an audience this host does not know must not slip past the user's limit
+    override fun deserialize(decoder: Decoder): Audience = decoder.decodeString().let { s -> Audience.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: Audience.ADULT }
+}
 
 /**
  * How adult a work or an item is (API 1.28.0), from least to most: the four levels most catalogues use.
@@ -153,7 +175,7 @@ public object ContentRatingSerializer : KSerializer<ContentRating> {
  * - `server`: an http(s) URL with an optional port and path. Only with `userDomains`. `settings.get` returns it normalised.
  *   Its host is allowed for the extension's requests, exactly for an IP literal or a single-label name.
  * - `text`: one plain line.
- * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0086). It may not have a `default`.
+ * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0008). It may not have a `default`.
  */
 @Serializable
 public data class SettingSpec(
@@ -177,8 +199,8 @@ public const val SETTING_SECRET: String = "secret"
 
 /**
  * What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. [BOOK] (API 1.34.0,
- * serialized `book`) is a work of reflowable text (ADR 0124). [AUDIOBOOK] (API 1.35.0, serialized `audiobook`) is a book read aloud: its chapters are
- * the [Detail.parts], played as one continuous work (ADR 0148).
+ * serialized `book`) is a work of reflowable text (docs/reader.md). [AUDIOBOOK] (API 1.35.0, serialized `audiobook`) is a book read aloud: its chapters are
+ * the [Detail.parts], played as one continuous work (docs/library.md).
  */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
@@ -684,7 +706,7 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 }
 
 /**
- * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, ADR 0153): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
+ * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, docs/library.md): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
  * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
  */
 @Serializable
@@ -772,7 +794,7 @@ public data class Comment(
     val hearted: Boolean = false,
 )
 
-/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0158). */
+/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewRequest(
     val url: String,
@@ -783,7 +805,7 @@ public data class WebViewRequest(
     val timeoutMillis: Long? = null,
 )
 
-/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0158). */
+/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class InterceptedRequest(
     val url: String,
@@ -791,7 +813,7 @@ public data class InterceptedRequest(
     val headers: Map<String, String> = emptyMap(),
 )
 
-/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0158). */
+/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewCookie(
     val name: String,
@@ -803,7 +825,7 @@ public data class WebViewCookie(
     val httpOnly: Boolean = false,
 )
 
-/** Result returned by `webview.load` (API 1.39.0, ADR 0158). */
+/** Result returned by `webview.load` (API 1.39.0, ADR 0003). */
 @Serializable
 public data class WebViewResult(
     val url: String,

@@ -69,7 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }
 
-/** The archive rules of ADR 0036, in order, with their editor. */
+/** The archive rules of ADR 0010, in order, with their editor. */
 @Composable
 internal fun ArchiveRulesSettings(library: Library, enabled: Boolean) {
     val rules = rememberPref(library, ArchiveRulesPref)

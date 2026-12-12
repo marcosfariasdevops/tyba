@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 
 /**
- * ADR 0070, #147: Statistics. Four figures as tiles, the lists as a donut beside its legend, then how scores spread and works
+ * docs/library.md, #147: Statistics. Four figures as tiles, the lists as a donut beside its legend, then how scores spread and works
  * completed per year as columns, side by side and of one height when the pane is wide.
  */
 @Composable

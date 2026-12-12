@@ -40,7 +40,7 @@ internal val FabClearance = 96.dp
 /** One action of a [CreateFabMenu]. */
 internal class FabItem(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
-/** Where a screen's FAB sits (ADR 0054): the bottom end on the window margin, lifted over the floating mini-player when it is below. */
+/** Where a screen's FAB sits (docs/ui.md): the bottom end on the window margin, lifted over the floating mini-player when it is below. */
 @Composable
 private fun Modifier.fabPlacement(scope: BoxScope): Modifier {
     val margin = LocalShell.current.window.windowMargin
@@ -48,13 +48,13 @@ private fun Modifier.fabPlacement(scope: BoxScope): Modifier {
     return with(scope) { this@fabPlacement.align(Alignment.BottomEnd) }.padding(end = margin, bottom = margin + lift)
 }
 
-/** A screen's one create action as Material's FAB (ADR 0054). */
+/** A screen's one create action as Material's FAB (docs/ui.md). */
 @Composable
 internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageVector = Icons.Default.Add) = Box(Modifier.fabPlacement(this)) {
     Tip(label) { FloatingActionButton(onClick, Modifier.testTag("create-fab")) { Icon(icon, label) } }
 }
 
-/** A screen's create actions as Material's FAB menu (ADR 0054): the FAB turns into a close button over [items]; Back closes it. */
+/** A screen's create actions as Material's FAB menu (docs/ui.md): the FAB turns into a close button over [items]; Back closes it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun BoxScope.CreateFabMenu(label: String, items: List<FabItem>) {

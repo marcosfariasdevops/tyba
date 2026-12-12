@@ -20,6 +20,13 @@ class BookKeysTest {
         assertEquals(BookKeyAction.LAST_PAGE, bookKeyAction(Key.MoveEnd, ctrl = false, shift = false, alt = false, rtl = false))
     }
 
+    @Test fun findShortcutIsDistinctFromFullscreen() {
+        assertEquals(BookKeyAction.FIND, bookKeyAction(Key.F, ctrl = true, shift = false, alt = false, rtl = false))
+        assertEquals(BookKeyAction.FIND, bookKeyAction(Key.F, ctrl = true, shift = false, alt = false, rtl = true))
+        assertNull(bookKeyAction(Key.F, ctrl = true, shift = true, alt = false, rtl = false))
+        assertEquals(BookKeyAction.TOGGLE_FULLSCREEN, bookKeyAction(Key.F, ctrl = false, shift = false, alt = false, rtl = false))
+    }
+
     @Test fun readerControlsAndChapterKeys() {
         assertEquals(BookKeyAction.NEXT_CHAPTER, bookKeyAction(Key.RightBracket, ctrl = false, shift = false, alt = false, rtl = false))
         assertEquals(BookKeyAction.PREV_CHAPTER, bookKeyAction(Key.LeftBracket, ctrl = false, shift = false, alt = false, rtl = false))
@@ -38,6 +45,7 @@ class BookKeysTest {
         assertEquals(BookKeyAction.TOGGLE_SETTINGS, bookKeyAction(Key.S, ctrl = false, shift = false, alt = false, rtl = false))
         assertEquals(BookKeyAction.CYCLE_SPREAD, bookKeyAction(Key.D, ctrl = false, shift = false, alt = false, rtl = false))
         assertEquals(BookKeyAction.TOGGLE_CHROME, bookKeyAction(Key.M, ctrl = false, shift = false, alt = false, rtl = false))
+        assertEquals(BookKeyAction.TOGGLE_BOOKMARK, bookKeyAction(Key.B, ctrl = false, shift = false, alt = false, rtl = false))
         assertEquals(BookKeyAction.JUMP_BACK, bookKeyAction(Key.Backspace, ctrl = false, shift = false, alt = false, rtl = false))
         assertEquals(BookKeyAction.ESCAPE, bookKeyAction(Key.Escape, ctrl = false, shift = false, alt = false, rtl = false))
         assertNull(bookKeyAction(Key.F, ctrl = false, shift = false, alt = true, rtl = false))

@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** The built-in source of books opened from this device (ADR 0124); no extension id can take it. */
+/** The built-in source of books opened from this device (docs/reader.md); no extension id can take it. */
 public const val LOCAL_SOURCE: String = "@device"
 
 public class BookUnsupported(public val source: String) : IllegalStateException("$source cannot open books")
@@ -42,7 +42,8 @@ public class OpenedBook internal constructor(
     override fun close(): Unit = onClose()
 }
 
-public fun Library.localBookFile(hash: String): File = File(booksDir, "$hash.epub")
+/** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
+public fun Library.localBookFile(hash: String): File = BookFormat.entries.map { File(booksDir, "$hash.${it.extension}") }.firstOrNull { it.isFile } ?: File(booksDir, "$hash.epub")
 
 private val bookJson = Json { ignoreUnknownKeys = true }
 
@@ -87,13 +88,17 @@ internal fun webTarget(baseUrl: String?, raw: String): String? {
 
 /** A one-chapter book from an HTML fragment; images not found by [local] are fetched from their URL with [headers]. */
 internal fun htmlBook(html: String, baseUrl: String?, headers: Map<String, String>, title: String?, itemId: String, local: (String) -> BookImage? = { null }): OpenedBook {
-    val blocks = htmlBlocks(html) { raw -> webTarget(baseUrl, raw) }
-    val chapter = BookChapter(itemId, blocks.title, blocks.blocks, blocks.anchors)
+    val blocks = htmlBlocks(
+        html,
+        resolveLink = { raw -> raw.trim().takeIf { it.startsWith('#') } ?: webTarget(baseUrl, raw) },
+        resolveImage = { raw -> raw.takeUnless { it.trimStart().startsWith('#') }?.let { webTarget(baseUrl, it) } },
+    )
+    val chapter = BookChapter(itemId, blocks.title, blocks.blocks, blocks.anchors, blocks.anchorEnds, blocks.noteAnchors)
     return OpenedBook(BookDocument(title ?: blocks.title ?: itemId, chapters = listOf(chapter)), { src -> local(src) ?: BookImage.Url(src, headers) }, {})
 }
 
 /**
- * Opens the entry as a ready book: a finished download, for [LOCAL_SOURCE] the copy in app storage, the file cache, then the extension's book() (ADR 0124).
+ * Opens the entry as a ready book: a finished download, for [LOCAL_SOURCE] the copy in app storage, the file cache, then the extension's book() (docs/reader.md).
  * [title] names a one-chapter HTML book when its markup has no heading.
  */
 public suspend fun Library.openBook(source: String, itemId: String, title: String? = null): OpenedBook {
@@ -102,7 +107,7 @@ public suspend fun Library.openBook(source: String, itemId: String, title: Strin
         if (source == LOCAL_SOURCE) {
             val file = localBookFile(itemId)
             if (!file.isFile) throw BookNotOnDevice(itemId)
-            return@withContext openEpubFile(file)
+            return@withContext openBookFile(file, formatOfCopy(file) ?: BookFormat.EPUB)
         }
         val dir = File(cacheDir, "books").apply { mkdirs() }
         val key = cacheKey(source, itemId)

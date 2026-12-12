@@ -6,8 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 public data class PageLabel(val page: Int, val count: Int)
 
 /**
- * How far a user is into one item, whatever the type: time for video, music, podcast and live, pages for a comic (ADR 0069, whose rows hold the
- * page index and page count where the time columns are), text offset and text length for a book (ADR 0124). Ask it, never do maths on the raw columns.
+ * How far a user is into one item, whatever the type: time for video, music, podcast and live, pages for a comic (docs/reader.md, whose rows hold the
+ * page index and page count where the time columns are), text offset and text length for a book (docs/reader.md). Ask it, never do maths on the raw columns.
  */
 public interface Progress {
     /** Seen to the end: the row says so, or for a comic its last page was seen. */

@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-// why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0079)
+// why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0010)
 internal const val CHAPTER_INDEX = "pages.json"
 
 private const val IMAGE_EXTENSIONS = "jpg jpeg png webp gif avif jxl bmp heic heif"

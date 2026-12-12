@@ -57,7 +57,7 @@ internal fun readPortalAppearance(): PortalAppearance = PortalAppearance(
     colorScheme = readOne("color-scheme")?.let(::parseColorScheme) ?: 0,
 )
 
-// why: gdbus from the runtime instead of a DBus library (ADR 0001 addendum, 001.2); start-up read plus the signal, so an accent change shows without a restart
+// why: gdbus from the runtime instead of a DBus library (docs/platforms.md); start-up read plus the signal, so an accent change shows without a restart
 internal fun portalAppearance(ioDispatcher: CoroutineDispatcher = Dispatchers.IO): Flow<PortalAppearance> = callbackFlow {
     var current = readPortalAppearance()
     send(current)

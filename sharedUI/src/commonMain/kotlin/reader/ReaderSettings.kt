@@ -227,14 +227,14 @@ internal val VolumeKeys.label: StringResource get() = when (this) {
     VolumeKeys.INVERTED -> Res.string.reader_volume_keys_inverted
 }
 
-// why: the same groups show in the reader sheet and in Settings > Reader (ADR 0104).
+// why: the same groups show in the reader sheet and in Settings > Reader (docs/reader.md).
 internal enum class ReaderTab(val title: StringResource) {
     READING(Res.string.reader_tab_reading),
     LAYOUT(Res.string.reader_tab_layout),
     DISPLAY(Res.string.reader_tab_display),
 }
 
-// why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (ADR 0104).
+// why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (docs/reader.md).
 @Composable
 internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
     val global = rememberPref(library, default)
@@ -244,7 +244,7 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
 
-// why: every change is saved for this work and Use defaults drops them (ADR 0104).
+// why: every change is saved for this work and Use defaults drops them (docs/reader.md).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {

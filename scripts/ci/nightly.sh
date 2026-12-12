@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: the release builds and PIT give the same result on the same code, so they run only when dev's changes call for them, and PIT
-# stops within a time budget (#459, ADRs 0125 and 0146). The state is the commit each job and each PIT group last passed; the nightly
+# stops within a time budget (#459, ADRs 0016, 0017). The state is the commit each job and each PIT group last passed; the nightly
 # workflow keeps it between nights with actions/cache.
 # Usage:
 #   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed

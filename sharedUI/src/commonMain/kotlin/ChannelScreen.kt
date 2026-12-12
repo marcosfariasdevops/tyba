@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
@@ -77,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
@@ -184,7 +186,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 
 @Composable
 internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
-    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
     val info by produceState<ChannelInfo?>(null, route, titles) {
         value = library.cachedChannelInfo(route.source, route.creatorId)
@@ -228,7 +230,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -355,6 +357,8 @@ internal class ChannelBody(
     internal val local: List<ChannelItem>?,
     val end: ListEnd,
     val more: Boolean,
+    /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
+    val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
 ) {
     val uploads: ChannelUploads get() = info.uploads
@@ -384,7 +388,7 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
             library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
         }
     }.collectAsState(null)
-    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more) { t ->
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
         savedTab = t.name
         holder.select(t)
     }
@@ -446,7 +450,9 @@ internal fun LazyGridScope.channelBody(
             list == null -> if (b.info != null) loadingSkeletons(layout)
 
             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+                GateOrEmpty(library, StoredList.ChannelItems(b.source, b.creatorId)) {
+                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+                }
             }
 
             else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
@@ -454,8 +460,23 @@ internal fun LazyGridScope.channelBody(
             }
         }
     } else if (state != null) {
-        val page = state.page ?: TabPage()
-        when (state.view(tab)) {
+        val raw = state.page ?: TabPage()
+        val page = raw.copy(
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) },
+        )
+        // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
+        val view = state.view(tab)
+        val hiddenBy = if (view == TabView.ITEMS || view == TabView.POSTS) {
+            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it })
+        } else {
+            null
+        }
+        when (if (hiddenBy != null) null else view) {
+            null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                GateOrEmpty(library, hiddenBy) {}
+            }
+
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
                 items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

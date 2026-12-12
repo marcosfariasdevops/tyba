@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.navigationQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retreatQueue
@@ -41,7 +42,7 @@ internal interface NavigationSource {
 
 /** [NavigationSource] over the Library: its queue table and [SectionWalk]. */
 internal class LibraryNavigation(private val library: Library) : NavigationSource {
-    override val queue: Flow<List<QueueEntry>> = library.queue()
+    override val queue: Flow<List<QueueEntry>> = library.navigationQueue()
 
     override suspend fun advanceQueue(): PlayItem? = library.advanceQueue()
 
@@ -105,7 +106,7 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
 }
 
 /**
- * Where next and previous go, and whether they can (ADR 0066 for entries). One rule answers both, so the buttons never promise what the player will not do.
+ * Where next and previous go, and whether they can (ADR 0019 for entries). One rule answers both, so the buttons never promise what the player will not do.
  * Not thread-safe: called from the controller's scope only.
  */
 internal class Navigation(val source: NavigationSource) {

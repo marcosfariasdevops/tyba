@@ -7,7 +7,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
 
 /**
- * A loopback HTTP proxy on this device whose every connection is a tunnel through the peer [deviceId] (ADR 0037).
+ * A loopback HTTP proxy on this device whose every connection is a tunnel through the peer [deviceId] (ADR 0007).
  * A connection fails while that peer is not connected or does not relay; it never goes out directly.
  */
 public class RelayProxy(public val deviceId: String, public val deviceName: String, private val proxy: LoopbackProxy) {

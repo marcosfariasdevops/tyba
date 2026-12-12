@@ -108,7 +108,7 @@ public class RateLimitedHttp(
     private val extensionId: String,
     private val limit: RateLimit,
     private val pacers: Pacers,
-    // why: a server limits the address that asks, so a source relayed through a peer (ADR 0037) keeps a pace of its own, not the one its direct 429s set
+    // why: a server limits the address that asks, so a source relayed through a peer (ADR 0007) keeps a pace of its own, not the one its direct 429s set
     private val route: suspend () -> String? = { null },
 ) : HttpFetcher {
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {

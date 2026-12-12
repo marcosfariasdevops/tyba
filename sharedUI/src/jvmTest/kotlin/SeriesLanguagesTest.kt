@@ -29,7 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** ADR 0089: the series page's language button picks the languages of one work and reloads its chapters. */
+/** docs/library.md: the series page's language button picks the languages of one work and reloads its chapters. */
 @OptIn(ExperimentalTestApi::class)
 class SeriesLanguagesTest {
     private fun code(languages: String) = """
@@ -44,7 +44,7 @@ globalThis.extension = {
 
     private fun library(languages: String): Library {
         val lib = testLibrary(db)
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking {
             lib.set(ReadingLanguagesPref, "en")
             lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code(languages).encodeToByteArray()), approved = setOf("c.test"))

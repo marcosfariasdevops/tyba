@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -32,7 +33,7 @@ class ExternalIdsTest {
     private suspend fun library(): Library {
         val l = testLibrary(http = HttpClient(MockEngine { error("no http") }), extensionHttp = HttpFetcher { error("no http") })
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
-        val mb = lenientJson.encodeToString(Manifest("c.ext", "c.ext", "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.CREATOR)))
+        val mb = lenientJson.encodeToString(Manifest("c.ext", "c.ext", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.CREATOR), audience = Audience.GENERAL))
         l.db.extensions().upsertInstalled(InstalledExtension("c.ext", REPO, "c.ext", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())))
         return l
     }

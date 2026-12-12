@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -9,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -20,14 +22,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
 /**
- * A series page's header (ADR 0066). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
+ * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
  * cached copy or, failing that, what the subscription knows (no sections).
  */
 public data class SeriesInfo(val source: String, val series: Series, val followed: Boolean, val error: String? = null)
 
 private fun Subscription.toSeries() = Series(creatorId, name, url.orEmpty(), poster = avatar)
 
-/** The series' header, from the cache while fresh (ADR 0062), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
+/** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
 public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesInfo {
     if (source == LOCAL_SOURCE) return SeriesInfo(source, localBookSeries(seriesId), followed = false)
     val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
@@ -49,16 +51,39 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
 }
 
 /** The cached first page of a section's entries, translations of a chapter in the reading-language order, or null. */
-public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = if (source == LOCAL_SOURCE) localEntries(seriesId) else read(CacheEntry.section(source, seriesId, sectionId))?.value?.let { it.copy(items = it.items.inLanguageOrder(languageOrder(source, seriesId))) }
+public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series? = null): Page<Item>? {
+    if (source == LOCAL_SOURCE) return localEntries(seriesId)
+    val page = read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
+    val work = series ?: read(CacheEntry.series(source, seriesId))?.value
+    val rated = page.withCachedSeriesRating(work?.contentRating, prefValue(MaxContentRatingPref))
+    return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
+}
+
+// why: cached section pages written before inheritance can still hold unrated entries
+internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: ContentRating): Page<Item> {
+    if (rating == null) return this
+    return copy(
+        items = items.mapNotNull {
+            if (it.contentRating != null) {
+                it
+            } else if (rating <= max) {
+                it.copy(contentRating = rating)
+            } else {
+                null
+            }
+        },
+    )
+}
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
-public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
+public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null, series: Series? = null): Page<Item> {
     if (source == LOCAL_SOURCE) return localEntries(seriesId)
-    val languages = workLanguages(source, seriesId)
-    val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages) }
+    val work = series ?: read(CacheEntry.series(source, seriesId))?.value
+    val languages = workLanguages(source, seriesId, work?.languages.orEmpty())
+    val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages, seriesRating = work?.contentRating) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
     applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
-    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId)))
+    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages.orEmpty())))
 }
 
 private suspend fun Library.localEntries(hash: String): Page<Item> = Page(if (hasLocalCopy(hash)) listOf(localBookEntry(hash)) else emptyList())
@@ -95,7 +120,7 @@ internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription,
     val series = known ?: rt.series(sub.creatorId, workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
     // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-    val page = rt.section(series.id, section.id, languages = workLanguages(sub.source, series.id, series.languages))
+    val page = rt.section(series.id, section.id, languages = workLanguages(sub.source, series.id, series.languages), seriesRating = series.contentRating)
     applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
     return page.items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
@@ -128,7 +153,7 @@ private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series)
     if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
 }
 
-/** What a series page's Continue plays (ADR 0066): [item], and [resume] when it carries on from history rather than starting the series. */
+/** What a series page's Continue plays (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. */
 public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
 
 /**
@@ -162,7 +187,7 @@ public data class SectionReads(val finished: Int, val started: Boolean)
 /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
 public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
     rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
-        // why: an entry read in two languages is one finished entry (ADR 0119)
+        // why: an entry read in two languages is one finished entry (ADR 0019)
         .mapValues { (_, l) -> SectionReads(l.filter { it.finished }.distinctBy { it.entry?.number ?: it.itemId }.size, l.any { !it.finished }) }
 }
 

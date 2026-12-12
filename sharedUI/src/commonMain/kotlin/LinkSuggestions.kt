@@ -84,7 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** Every matched copy (ADR 0040), for the "also on" icons and Play on of a list. */
+/** Every matched copy (docs/library.md), for the "also on" icons and Play on of a list. */
 @Composable
 internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.matchIndex() }.value
 
@@ -123,7 +123,7 @@ internal fun SuggestedLinksEntry(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker or dismiss (ADR 0040, 0071). */
+/** The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker or dismiss (ADR 0006 and docs/library.md). */
 @Composable
 internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSuggestion>, onDismiss: () -> Unit) {
     val extensions = rememberInstalled(library).orEmpty()

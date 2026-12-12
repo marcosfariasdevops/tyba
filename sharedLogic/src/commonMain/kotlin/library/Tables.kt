@@ -11,10 +11,10 @@ internal sealed interface BackupRole {
     class Left(val reason: String) : BackupRole
 }
 
-/** What device sync (ADR 0028) does with a table. */
+/** What device sync (ADR 0007) does with a table. */
 internal sealed interface SyncRole {
     /**
-     * [type] is the Sync selection type the table belongs to (ADR 0031); null is explicit: the table travels whatever is selected (the group).
+     * [type] is the Sync selection type the table belongs to (ADR 0007); null is explicit: the table travels whatever is selected (the group).
      * [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device.
      * [seedTime] is SQL over `R` giving the row's own time in ms, the timestamp it is seeded with when it predates the log; null seeds at 1,
      * so any real edit wins.
@@ -24,7 +24,7 @@ internal sealed interface SyncRole {
     class Local(val reason: String) : SyncRole
 }
 
-/** How a row with a numeric `id` gets one that is unique across devices (ADR 0028). */
+/** How a row with a numeric `id` gets one that is unique across devices (ADR 0007). */
 internal sealed interface IdPolicy {
     /** The key is not a numeric id, or the table never leaves the device. */
     data object None : IdPolicy
@@ -81,7 +81,7 @@ internal object Tables {
             BackupRole.Mapped(
                 setOf("id", "repoUrl", "name", "version"),
                 mapOf(
-                    "manifest" to "fetched again from the repo on restore (ADR 0085); its domains travel as the approved ones",
+                    "manifest" to "fetched again from the repo on restore (ADR 0008); its domains travel as the approved ones",
                     "code" to "reinstalled from the trusted repo and verified",
                     "signature" to "comes with the reinstall",
                     "installedAtMillis" to "the time of the reinstall",
@@ -94,7 +94,7 @@ internal object Tables {
             "subscriptions",
             BackupRole.Mapped(
                 setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "description", "tags"),
-                mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (ADR 0083)", "lastError" to "$REFRESH; a restore keeps the local value (ADR 0083)"),
+                mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
             ),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
         ),
@@ -187,7 +187,7 @@ internal object Tables {
         Table(
             "playlist_items",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "position", "addedAtMillis", "episode", "contentRating"),
                 mapOf("playlistId" to "re-linked to the restored playlist"),
             ),
             SyncRole.Synced(SyncType.PLAYLISTS),
@@ -202,15 +202,20 @@ internal object Tables {
         Table(
             "bookmarks",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "positionMillis", "note", "createdAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "positionMillis", "note", "createdAtMillis", "episode", "contentRating"),
                 mapOf("id" to NEW_IDS),
             ),
             SyncRole.Synced(SyncType.PLAYLISTS),
             IdPolicy.Random,
         ),
         Table(
+            "book_highlights",
+            BackupRole.Mapped(setOf("id", "source", "itemId", "startOffset", "endOffset", "quote", "color", "note")),
+            SyncRole.Synced(SyncType.PLAYLISTS),
+        ),
+        Table(
             "history",
-            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
+            BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode", "contentRating")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),
         ),
         Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
@@ -224,13 +229,13 @@ internal object Tables {
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
             "updates",
-            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode")),
+            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
         ),
         Table(
             "queue",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "current", "episode", "contentRating"),
                 mapOf("id" to NEW_IDS, "position" to "the order of Backup.queue"),
             ),
             SyncRole.Synced(SyncType.QUEUE),
@@ -248,7 +253,7 @@ internal object Tables {
         Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced(SyncType.FEED)),
         Table(
             "feed_matches",
-            BackupRole.Left("derived from the feed and the links (ADR 0040)"),
+            BackupRole.Left("derived from the feed and the links (docs/library.md)"),
             SyncRole.Local("derived on each device from its feed, links and source order"),
             refs = listOf(Ref("media_links", "linkId")),
         ),
@@ -256,7 +261,7 @@ internal object Tables {
         Table(
             "downloads",
             BackupRole.Mapped(
-                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode"),
+                setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "durationSeconds", "kind", "audioOnly", "height", "pinned", "path", "sizeBytes", "pagesDone", "pageCount", "detailJson", "subtitlesJson", "createdAtMillis", "completedAtMillis", "episode", "contentRating"),
                 mapOf(
                     "status" to "derived on restore: DONE when the file exists, else MISSING",
                     "downloadedBytes" to "transfer progress",
@@ -270,18 +275,18 @@ internal object Tables {
         ),
         Table(
             "custom_covers",
-            BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (ADR 0081)"),
-            SyncRole.Local("images of the user's own, too large for the change log (ADR 0081)"),
+            BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (docs/library.md)"),
+            SyncRole.Local("images of the user's own, too large for the change log (docs/library.md)"),
         ),
         Table(
             "pinned_thumbnails",
-            BackupRole.Left("pinned images on this device; a backup stays a small text file (ADR 0156)"),
-            SyncRole.Local("pinned images are a device choice (ADR 0156)"),
+            BackupRole.Left("pinned images on this device; a backup stays a small text file (docs/library.md)"),
+            SyncRole.Local("pinned images are a device choice (docs/library.md)"),
         ),
         Table(
             "stored_thumbnails",
-            BackupRole.Left("kept variant images on this device; a backup stays a small text file (ADR 0156)"),
-            SyncRole.Local("kept variant images are a device choice (ADR 0156)"),
+            BackupRole.Left("kept variant images on this device; a backup stays a small text file (docs/library.md)"),
+            SyncRole.Local("kept variant images are a device choice (docs/library.md)"),
         ),
         Table("custom_volumes", BackupRole.Mapped(setOf("source", "seriesId", "id", "title", "position", "fromNumber", "toNumber", "itemIds", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("series_grouping", BackupRole.Mapped(setOf("source", "seriesId", "blockSize", "overSource", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),

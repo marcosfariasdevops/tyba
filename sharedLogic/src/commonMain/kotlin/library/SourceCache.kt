@@ -15,10 +15,10 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
-/** How long a cached channel tab or Explore page stands in for the source (ADR 0062); OFF always asks it. */
+/** How long a cached channel tab or Explore page stands in for the source (docs/network.md); OFF always asks it. */
 public enum class ReusePages(public val minutes: Long) { OFF(0), MIN_15(15), MIN_30(30), HOUR_1(60), HOURS_3(180) }
 
-/** How long a cached channel header or list of Explore sections stands in for the source (ADR 0062); OFF always asks it. */
+/** How long a cached channel header or list of Explore sections stands in for the source (docs/network.md); OFF always asks it. */
 public enum class ReuseHeaders(public val minutes: Long) { OFF(0), HOURS_6(360), DAY_1(1440), WEEK_1(10080) }
 
 /** Synced, like the cache it governs. */
@@ -31,7 +31,7 @@ public const val CACHE_KEEP_MILLIS: Long = 30 * DAY_MILLIS
 internal const val SUBTITLES_DIR: String = "subtitles"
 internal const val TRANSCRIPTS_DIR: String = "transcripts"
 
-/** The one freshness rule (ADR 0062): written less than [windowMillis] ago; a row from a clock ahead of ours is not fresh. */
+/** The one freshness rule (docs/network.md): written less than [windowMillis] ago; a row from a clock ahead of ours is not fresh. */
 internal fun isFresh(writtenAtMillis: Long, nowMillis: Long, windowMillis: Long): Boolean = nowMillis - writtenAtMillis in 0 until windowMillis
 
 /** Which reuse setting governs a kind of cached row. */
@@ -106,7 +106,7 @@ internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
         CrashReports.error("source-cache", e)
         return null
     }
-    // why: a row fetched before its source's titles language changed holds the old language, so it is fetched again (ADR 0127)
+    // why: a row fetched before its source's titles language changed holds the old language, so it is fetched again (docs/library.md)
     return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)) && !titlesStale(entry.source, row.fetchedAtMillis))
 }
 

@@ -30,7 +30,7 @@ public data class MediaSource(
     val title: String,
     val artist: String? = null,
     val artworkUrl: String? = null,
-    /** The paired device's loopback proxy this source loads through (ADR 0037); null: the app's network. */
+    /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
 )
 
@@ -93,6 +93,10 @@ public data class EngineState(
     val videoScaleMode: VideoScaleMode = VideoScaleMode.FIT,
     val volumeBoost: Float = 1f,
     val subtitleDelayMillis: Long = 0L,
+    /** The source can play from its current position, including when prepared while paused. */
+    val prepared: Boolean = false,
+    /** Playback intent when [playing] only describes advancing frames, including during buffering. */
+    val playWhenReady: Boolean? = null,
 )
 
 public sealed interface EngineEvent {

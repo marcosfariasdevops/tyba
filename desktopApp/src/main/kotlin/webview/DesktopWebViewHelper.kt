@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 import kotlin.system.exitProcess
 
 /**
- * Isolated child-process entrypoint for desktop WebView execution (ADR 0158).
+ * Isolated child-process entrypoint for desktop WebView execution (ADR 0003).
  * Reads a single [HelperCommand] JSON from stdin, runs the OS native driver, and prints [HelperResult] JSON to stdout.
  */
 fun main() {

@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 
 public const val BOOK_TEXT_SIZE_MIN: Int = 12
 public const val BOOK_TEXT_SIZE_MAX: Int = 36
@@ -33,7 +34,7 @@ public enum class BookColumnWidth(public val dp: Int) { NARROW(560), NORMAL(680)
 
 /**
  * Decodes [BookTextSizePref]: an integer in [BOOK_TEXT_SIZE_MIN]..[BOOK_TEXT_SIZE_MAX], or one of the legacy
- * six-step enum names (`XS`..`XXL`) so existing synced preferences migrate cleanly (ADR 0162).
+ * six-step enum names (`XS`..`XXL`) so existing synced preferences migrate cleanly (docs/reader.md).
  */
 public fun decodeBookTextSize(raw: String): Int? = when (raw) {
     "XS" -> 14
@@ -48,6 +49,12 @@ public fun decodeBookTextSize(raw: String): Int? = when (raw) {
 public val BookFlowPref: Pref<BookFlow> = enumPref("reader.book.flow", PrefScope.SYNCED, BookFlow.PAGED)
 public val BookPagesPerScreenPref: Pref<PagesPerScreen> = enumPref("reader.book.pagesPerScreen", PrefScope.SYNCED, PagesPerScreen.AUTO)
 public val BookFontPref: Pref<BookFont> = enumPref("reader.book.font", PrefScope.SYNCED, BookFont.SERIF)
+
+/** An imported font ([customFontRef]); empty means [BookFontPref] decides. A device without the file shows Serif and says so. */
+public val BookCustomFontPref: Pref<String> = stringPref("reader.book.customFont", PrefScope.SYNCED)
+
+/** Automatic hyphenation of justified text; has no effect on a platform that cannot hyphenate (docs/reader.md). */
+public val BookHyphenationPref: Pref<Boolean> = boolPref("reader.book.hyphenation", PrefScope.SYNCED, true)
 public val BookTextSizePref: Pref<Int> = Pref("reader.book.size", PrefScope.SYNCED, BOOK_TEXT_SIZE_DEFAULT, Int::toString, ::decodeBookTextSize)
 public val BookAlignmentPref: Pref<BookAlignment> = enumPref("reader.book.alignment", PrefScope.SYNCED, BookAlignment.LEFT)
 public val BookLineSpacingPref: Pref<BookLineSpacing> = enumPref("reader.book.lineSpacing", PrefScope.SYNCED, BookLineSpacing.NORMAL)
@@ -57,13 +64,15 @@ public val BookColumnWidthPref: Pref<BookColumnWidth> = enumPref("reader.book.co
 public val BookThemePref: Pref<BookTheme> = enumPref("reader.book.theme", PrefScope.SYNCED, BookTheme.APP)
 public val BookStatusBarPref: Pref<Boolean> = boolPref("reader.book.statusBar", PrefScope.SYNCED, true)
 
-/** The book settings a work can hold its own value of (ADR 0124, ADR 0104, ADR 0162); tap zones, fullscreen, orientation and volume keys are shared with comics. */
+/** The book settings a work can hold its own value of (docs/reader.md, docs/reader.md, docs/reader.md); tap zones, fullscreen, orientation and volume keys are shared with comics. */
 public val BookReaderPrefs: List<Pref<*>> = listOf(
     BookFlowPref,
     BookPagesPerScreenPref,
     BookFontPref,
+    BookCustomFontPref,
     BookTextSizePref,
     BookAlignmentPref,
+    BookHyphenationPref,
     BookLineSpacingPref,
     BookParagraphSpacingPref,
     BookMarginsPref,

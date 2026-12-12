@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The rows of each type that await review after a long-off re-enable (ADR 0131), one notice per type, from this device's sync store. */
+/** The rows of each type that await review after a long-off re-enable (docs/library.md), one notice per type, from this device's sync store. */
 @Composable
 internal fun SyncReviewNotices(library: Library) {
     val sync = library.deviceSync

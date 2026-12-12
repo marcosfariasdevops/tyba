@@ -43,7 +43,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A work's cover over the whole window (ADR 0081), fit to it under its bar; closed by Close, Back or Esc.
+ * A work's cover over the whole window (docs/library.md), fit to it under its bar; closed by Close, Back or Esc.
  * [onChange] (null: no action) picks an image of the user's own; [onReset] (only for such an image) goes back to the source's.
  */
 @Composable

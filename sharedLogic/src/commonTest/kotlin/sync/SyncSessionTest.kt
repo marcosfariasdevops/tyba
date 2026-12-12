@@ -777,7 +777,7 @@ class SyncSessionTest {
         val pipe = Pipe()
         connect(a, b, pipe)
         b.awaitCaughtUp()
-        // why: the same-named merge (ADR 0095) travels back and forth, so B settles after more than one batch
+        // why: the same-named merge (ADR 0007) travels back and forth, so B settles after more than one batch
         withTimeout(10_000) {
             while (b.userPlaylists().count { it.name == "Fresh" } != 1 || b.entries("Fresh").size != 3 || b.library.db.playlists().listFolderMembers().size != 2) b.caughtUp.receive()
         }

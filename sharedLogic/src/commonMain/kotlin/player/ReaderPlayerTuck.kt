@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 
-/** Whether the player toolbar over a reader shows, or waits tucked into a handle on the start or end edge (ADR 0145). */
+/** Whether the player toolbar over a reader shows, or waits tucked into a handle on the start or end edge (docs/player.md). */
 public enum class ReaderPlayerTuck {
     SHOWN,
     START,

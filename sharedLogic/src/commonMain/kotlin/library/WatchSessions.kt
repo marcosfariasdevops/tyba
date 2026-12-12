@@ -26,7 +26,7 @@ public data class WatchSession(
     val startedAtMillis: Long,
     val endedAtMillis: Long,
     val watchedMillis: Long,
-    /** The device it played on (ADR 0039): its sync id and its name then; null for sessions from before database 24. */
+    /** The device it played on (docs/sync.md): its sync id and its name then; null for sessions from before database 24. */
     val deviceId: String? = null,
     val deviceName: String? = null,
 )
@@ -91,7 +91,7 @@ public enum class StatsPeriod(public val days: Long?) { WEEK(7), MONTH(30), YEAR
 
 /**
  * A channel's share of a period; [creatorId] null gathers items without a channel. A [mediaLinkId] row gathers every subscription whose oldest
- * media link that is (ADR 0071), with [source] and [creatorId] of its latest session.
+ * media link that is (ADR 0006), with [source] and [creatorId] of its latest session.
  */
 public data class ChannelStats(
     val source: String,
@@ -117,7 +117,7 @@ public data class WatchStats(
 
 /**
  * [sessions] summed per channel and per day in [zone]. A subscription in media links counts under the oldest of them ([links], by creation
- * time then id), so each session counts once and the shares add up to the whole (ADR 0071).
+ * time then id), so each session counts once and the shares add up to the whole (ADR 0006).
  */
 public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
     // why: MediaLinks keeps its links ordered by creation time then id, so the first one a key is in is its oldest
@@ -140,13 +140,13 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLi
     return WatchStats(sessions.sumOf { it.watchedMillis }, sessions.distinctBy { it.source to it.itemId }.size, channels, days)
 }
 
-/** Stats of [period], of the sessions [device] played (ADR 0039). */
+/** Stats of [period], of the sessions [device] played (docs/sync.md). */
 public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
     return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
 }
 
-/** A media link's own watch total (ADR 0071): over every member, followed or not, each session once. [lastAtMillis] is null when none. */
+/** A media link's own watch total (ADR 0006): over every member, followed or not, each session once. [lastAtMillis] is null when none. */
 public data class MediaLinkTotals(val watchedMillis: Long, val items: Int, val lastAtMillis: Long?)
 
 /** [sessions] of [link]'s members, matched by session source and channel id against member source and ref id, each session once. */

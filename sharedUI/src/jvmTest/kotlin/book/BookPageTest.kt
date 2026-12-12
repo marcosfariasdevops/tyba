@@ -66,7 +66,7 @@ class BookPageTest {
     }
 
     @Composable
-    private fun Host(book: OpenedBook?, chapter: BookChapter, measured: List<MeasuredBlock>, slice: BookPageSlice, style: BookStyle, onLink: (String) -> Unit = {}) {
+    private fun Host(book: OpenedBook?, chapter: BookChapter, measured: List<MeasuredBlock>, slice: BookPageSlice, style: BookStyle, onLink: (Run) -> Unit = {}) {
         Box(Modifier.size(widthDp.dp, heightDp.dp)) { BookPage(book ?: error("no book"), chapter, measured, slice, style, onLink) }
     }
 
@@ -132,13 +132,13 @@ class BookPageTest {
         withSetup { setup ->
             val chapter = chapterOf(Block.Paragraph(listOf(Run("see "), Run("here", link = "c2.xhtml#n1"), Run(" please"))))
             val measured = measure(setup, chapter)
-            val opened = mutableListOf<String>()
+            val opened = mutableListOf<Run>()
             setContent { Host(openWithImage(), chapter, measured, paginate(measured, 10_000f).single(), setup.style) { opened += it } }
             // why: a touch lands on a glyph only at a pixel the layout decides; the click handler is the annotation's listener, so the test calls that listener from the semantics text
             val text = onNodeWithText("here", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
             val link = text.getLinkAnnotations(0, text.length).single().item as LinkAnnotation.Clickable
             link.linkInteractionListener?.onClick(link)
-            assertEquals(listOf("c2.xhtml#n1"), opened)
+            assertEquals(listOf("c2.xhtml#n1"), opened.map { it.link })
         }
     }
 

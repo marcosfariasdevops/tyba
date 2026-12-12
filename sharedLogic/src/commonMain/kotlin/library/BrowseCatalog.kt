@@ -231,7 +231,7 @@ public class BrowseCatalog internal constructor(
         update()
     }
 
-    // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (ADR 0127)
+    // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (docs/library.md)
     private fun reloadTitles(extensionId: String) {
         shelves.entries.filter { (k, l) -> parseSourceKey(k.sourceKey).first == extensionId && l.wantedAt != null && l.queuedAt == null }
             .sortedBy { it.value.wantedAt }
@@ -528,10 +528,10 @@ internal fun Library.extensionSettingsChanged(): Flow<String> = flow {
     }
 }
 
-/** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (ADR 0062) and keeping the pins in [BrowseShelvesPref]. */
+/** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (docs/network.md) and keeping the pins in [BrowseShelvesPref]. */
 public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
     scope,
-    // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (ADR 0062)
+    // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (docs/network.md)
     { key -> cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> feeds(e, s) } } },
     { key, section, cursor ->
         val fetch = suspend { parseSourceKey(key).let { (e, s) -> feed(e, section, cursor, s) } }

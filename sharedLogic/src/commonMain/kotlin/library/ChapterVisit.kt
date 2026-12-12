@@ -4,8 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 
 /**
- * What the reader's next and previous chapter visit (ADR 0140): one release of each entry, and none the Distractions rules hide.
- * [languages] is the work's reading order (ADR 0116); [hidden] says whether a rule hides an item.
+ * What the reader's next and previous chapter visit (docs/reader.md): one release of each entry, and none the Distractions rules hide.
+ * [languages] is the work's reading order (docs/library.md); [hidden] says whether a rule hides an item.
  */
 public class ChapterVisit(private val languages: List<String>, private val hidden: (Item) -> Boolean = { false }) {
     /** The entry after [current] in [items]: its release to open, else null. [current] need not be visitable itself. */
@@ -28,7 +28,7 @@ public class ChapterVisit(private val languages: List<String>, private val hidde
     /** The last entry of [items] that has a release to open, as that release. */
     internal fun last(items: List<Item>, current: Item): Item? = entries(items, current).lastNotNullOfOrNull { it.second }
 
-    // why: ADR 0119 puts every release of an entry in one row, where its first release is listed; this is that order with the release to open
+    // why: ADR 0019 puts every release of an entry in one row, where its first release is listed; this is that order with the release to open
     private fun entries(items: List<Item>, current: Item): List<Pair<String, Item?>> {
         val groups = LinkedHashMap<String, MutableList<Item>>()
         for (item in items) groups.getOrPut(item.entryKey()) { mutableListOf() } += item
@@ -50,14 +50,14 @@ public class ChapterVisit(private val languages: List<String>, private val hidde
 
 private fun <T, R : Any> List<T>.lastNotNullOfOrNull(transform: (T) -> R?): R? = asReversed().firstNotNullOfOrNull(transform)
 
-/** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (ADR 0140). */
+/** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
 internal suspend fun Library.chapterVisit(source: String, seriesId: String): ChapterVisit {
     val rules = distractionsNow()
     return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
 }
 
 /**
- * The chapter the reader opens after [currentId] (ADR 0140): [nextEntry] over entries, one release each, passing over what the Distractions
+ * The chapter the reader opens after [currentId] (docs/reader.md): [nextEntry] over entries, one release each, passing over what the Distractions
  * rules hide, and with [skipRead] over entries whose release is already finished. Null at the end. Source errors propagate.
  */
 public suspend fun Library.readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean = false): Item? {

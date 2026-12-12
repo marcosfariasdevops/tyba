@@ -158,7 +158,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
-    // why: a media link row ticks the media link itself in the groups (ADR 0071), not its members one by one
+    // why: a media link row ticks the media link itself in the groups (ADR 0006), not its members one by one
     var groupsLink by remember { mutableStateOf<Long?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
     val links by remember { library.mediaLinks() }.collectAsState(null)

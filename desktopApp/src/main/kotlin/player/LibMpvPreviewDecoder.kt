@@ -66,7 +66,7 @@ internal class JnaPreviewMpv : PreviewMpv {
 }
 
 /**
- * A second, hidden libmpv that only opens the local clips [MpvFrames] cuts from the playing mpv's cache (ADR 0132): no video output,
+ * A second, hidden libmpv that only opens the local clips [MpvFrames] cuts from the playing mpv's cache (docs/player.md): no video output,
  * no audio, frames scaled to [PREVIEW_WIDTH] px before the screenshot. Opened on first use; one call at a time.
  */
 internal class LibMpvPreviewDecoder(private val mpv: PreviewMpv = JnaPreviewMpv(), private val nanoTime: () -> Long = System::nanoTime) :

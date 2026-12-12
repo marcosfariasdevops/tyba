@@ -42,8 +42,8 @@ import org.jetbrains.compose.resources.stringResource
 internal data class Edge(val label: String?, val missing: Int = 0, val known: Boolean = true)
 
 /**
- * The page between two chapters (ADR 0069): after the last page ([end]) it names the chapter just finished and the next one, before the
- * first page the previous one. The page is a stop (ADR 0096): it always waits for [onGo], and after the last page one more
+ * The page between two chapters (docs/reader.md): after the last page ([end]) it names the chapter just finished and the next one, before the
+ * first page the previous one. The page is a stop (docs/player.md): it always waits for [onGo], and after the last page one more
  * forward turn does the same, unless chapters are missing in between. Without a chapter there it says so and offers [onClose].
  */
 @Composable

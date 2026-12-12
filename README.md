@@ -3,7 +3,8 @@
   <h1>tyba</h1>
   <p>
     One open-source app for video, live, podcasts, comics, books, and audiobooks.<br />
-    No built-in sources, no recommendation algorithm, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
+    Sources come from signed extensions, starting with an official repository of public-domain libraries and your own media servers.<br />
+    No recommendation algorithm, no account, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
@@ -22,9 +23,28 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="The chronological feed on desktop" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/queue-desktop.png" alt="The playback queue" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="The feed on a phone" height="220" />
+</p>
+<p align="center"><sub>Screenshots from the seeded demo library; channel names and thumbnails are placeholders.</sub></p>
+
 ## Install
 
 Prebuilt packages for every supported platform are published on [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases).
+
+| Platform | Needs | Architectures | UI |
+|---|---|---|---|
+| Android | 10 or later | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| Linux | Flatpak | x64, arm64 | Material 3 |
+| Windows | 10 or later | x64 | Material 3 |
+| macOS | 11 or later | Apple silicon, Intel | Material 3 |
+
+Builds, signing and how the interface differs between platforms: [Platforms](docs/platforms.md).
 
 ### Android 10+
 
@@ -41,7 +61,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 | Platform | Package & Setup |
 |---|---|
-| Linux | `tyba-<version>-linux-x64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
+| Linux | `tyba-<version>-linux-x64.flatpak` or `tyba-<version>-linux-arm64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
 | Windows 10+ (x64) | `.msi` installer or portable `.zip` |
 | macOS 11+ | `.tar.gz` containing `Tyba.app` (`macos-arm64` for Apple Silicon or `macos-x64` for Intel). Playback requires Homebrew's mpv: `brew install mpv` |
 
@@ -50,21 +70,55 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 ## Features
 
-- **Chronological feed, no algorithm**: unified subscriptions feed across video, live, podcasts (native RSS & OPML), comics, books, and audiobooks, with custom groups, rules, and filters.
-- **Player & readers**: Media3 (Android) and libmpv (desktop) player with chapters, seek-bar previews, SponsorBlock and AniSkip skip segments, DeArrow, Return YouTube Dislike, a persistent queue, background audio, and picture-in-picture, plus built-in comic and EPUB/HTML book readers.
-- **Downloads & archive**: built-in offline downloads (including comic chapters, books, and audiobooks) and optional archive-as-you-go with size caps and rules.
-- **Direct device sync**: sync subscriptions, history, progress, playlists, queue, and extensions directly between your devices (LAN/mDNS, QR pairing, or VPN) with no central server, no required account, and no telemetry.
-- **Privacy & network**: optional app lock, HTTP/SOCKS5 proxy, DNS-over-HTTPS, and built-in WireGuard tunnel.
-- **Languages**: interface in English, Brazilian Portuguese, and Simplified Chinese; follows the system language or pick one in **Settings › Appearance & accessibility › App language**.
+### Media types
+
+| Type | What you get |
+|---|---|
+| Video | Subscriptions, search, channel and series pages (seasons, continue watching), comments, quality and audio-track picker, subtitles |
+| Live | Live streams with read-only live chat |
+| Podcasts | Native RSS and OPML, no extension needed; background audio |
+| Comics, manga, webtoons | Chapters as page images; vertical, left-to-right and right-to-left reading, one page or a two-page spread, six tap-zone layouts |
+| Books | EPUB files and HTML chapters in a paged or scrolling reader with fonts, spacing and seven themes; open your own DRM-free EPUB, FB2, Markdown or text file from the device |
+| Audiobooks | Chapters play as one work, with narrators, time left in the book and the place resumed per book |
+
+### Features
+
+| Area | Feature | What it does |
+|---|---|---|
+| Library | Chronological feed | One merged feed of everything you follow, filtered by type and source, with no recommendation algorithm |
+| | Groups | Hand-picked channels or rules (terms or a regex over names, tags and categories) that pick up matching new subscriptions on their own |
+| | Smart playlists | Collect matching items from your feed by channel, type, title and duration; playlist folders work as tags |
+| | Media links | Join channels and series from any source into one page, such as a creator's channels or a series and its comic adaptation; a duplicate counts as watched once |
+| | Tracking lists | In progress, Planned, Completed and more, with score and progress; pushed to AniList and MyAnimeList when you sign in |
+| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe and Mihon; backup by section, optionally encrypted, with optional auto-backup |
+| Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
+| | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
+| | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
+| | Queue and background | A persistent queue, background audio, picture-in-picture on Android; the player is Media3 on Android and libmpv on desktop |
+| Downloads | Offline downloads | Videos, comic chapters, books and audiobooks, with the downloader built in |
+| | Archive as you go | Optional: saves what you watch, with a size cap, rules by source and type, and never evicts pinned items |
+| Sync | Direct device sync | Subscriptions, history, progress, playlists, queue and extensions between your devices over LAN, QR pairing or VPN, with no server, no account and no telemetry |
+| | Handoff and relay | Pick up on one device what another played; load a blocked source through another paired device |
+| Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
+| | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
+| | App lock | Optional lock for the whole UI, with the device credential on Android and a PIN or password on desktop |
+| Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions
 
-`tyba` ships with no scraping code or built-in sources; all sources come from signed extensions.
+Every source is a sandboxed, signed extension; the app itself holds no scraping code. The [official repository](https://github.com/marcosfariasdevops/tyba-official-extensions) comes pre-added under **Settings › Sources › Repositories**, so its extensions are one tap away (nothing is installed until you pick one):
 
-The official repository (your own servers and public-domain media) is pre-added under **Settings › Sources › Repositories**, where you can also add other repositories. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
+| Kind | Extensions |
+|---|---|
+| Your own servers | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), OPDS catalogs (Calibre-Web, Komga, Kavita) |
+| Instances you pick | A PeerTube instance (openly licensed videos only), an Owncast server that publishes openly |
+| Public-domain and openly licensed media | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
+| Feeds you add | Podcast feeds by address, with chapters and transcripts |
+
+The official repository holds no scraper: nothing that works around a paywall, DRM or sign-in. Under **Settings › Sources › Repositories** you can also add other repositories; their key fingerprint is shown and trusted once. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
 
 > [!IMPORTANT]
-> Manually installed extensions are unsigned and do not auto-update ([ADR 0009](docs/adr/0009-manual-install.md)).
+> Manually installed extensions are unsigned and do not auto-update ([ADR 0004](docs/adr/0004-extension-trust.md)).
 
 ## Build from source
 
@@ -88,6 +142,7 @@ The technical documentation is in English:
 - [PRD](docs/PRD.md): what the app does and what it leaves out.
 - [ADRs](docs/adr/README.md): each architectural decision and why it was made.
 - [Architecture](ARCHITECTURE.md): the modules and how data moves between them.
+- [Platforms](docs/platforms.md): builds, requirements and how the interface differs between platforms.
 - [State](STATE.md): what is missing and the known limits.
 - [Glossary](GLOSSARY.md): the terms used across the code and docs.
 - [AGENTS.md](AGENTS.md): how to work on the repository (branches, checks, releases).

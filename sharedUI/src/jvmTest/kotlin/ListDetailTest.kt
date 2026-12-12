@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** The list-detail module's invariant: on one pane the selection is null iff the list shows (ADR 0046, 0047). */
+/** The list-detail module's invariant: on one pane the selection is null iff the list shows (ADR 0014 and docs/ui.md). */
 @OptIn(ExperimentalTestApi::class)
 class ListDetailTest {
     private var systemBack: () -> Unit = {}

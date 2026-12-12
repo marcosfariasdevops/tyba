@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** What the player did, as the memory history marks it (ADR 0063); [text] is the marker's text in the report, frozen. */
+/** What the player did, as the memory history marks it (docs/performance.md); [text] is the marker's text in the report, frozen. */
 public enum class PlaybackMarker(public val text: String) {
     OPENED("playback opened"),
     OPENED_AUDIO_ONLY("playback opened (audio only)"),

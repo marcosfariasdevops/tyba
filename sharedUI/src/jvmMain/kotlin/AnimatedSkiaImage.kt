@@ -52,7 +52,7 @@ internal class AnimatedSkiaDecoder(private val source: ImageSource, private val 
 }
 
 /**
- * A GIF or WebP animation from Skia's [codec], drawn at its own size (ADR 0141). Each draw starts the next frame's decode in [scope] and its delay;
+ * A GIF or WebP animation from Skia's [codec], drawn at its own size (docs/reader.md). Each draw starts the next frame's decode in [scope] and its delay;
  * the frame then swaps in and the draw that read [tick] runs again. A page that is no longer drawn starts no next frame, so its animation stops.
  * The codec and bitmaps are freed by Skiko's cleaner once the image is unreachable: Coil gives an image no point at which it is done with it.
  */

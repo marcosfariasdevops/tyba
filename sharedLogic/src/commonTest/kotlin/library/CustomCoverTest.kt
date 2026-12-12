@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-/** ADR 0081: a work's cover can be an image of the user's own, until they reset it. */
+/** docs/library.md: a work's cover can be an image of the user's own, until they reset it. */
 class CustomCoverTest {
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3)
 

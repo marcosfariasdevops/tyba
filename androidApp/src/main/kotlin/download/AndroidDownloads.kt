@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.merge
@@ -29,12 +30,13 @@ object AndroidDownloads {
         it.webView = AndroidWebViewBackend(context.applicationContext)
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
+        WatchSessionService.attach(context, it.watchTogether)
         relayOnlyUnmetered(context.applicationContext, it)
         SyncNetworkMonitor.attach(context.applicationContext, it)
         it.onBattery.value = !isCharging(context.applicationContext)
     }
 
-    // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0037)
+    // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0007)
     private fun relayOnlyUnmetered(context: Context, library: Library) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         fun check() {

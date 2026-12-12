@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: a pull request runs Gradle only for the modules it touches and the modules that depend on them, and not at all when it touches
-# nothing Gradle reads (#451, ADR 0123). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
+# nothing Gradle reads (#451, ADR 0016). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
 # Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
@@ -26,11 +26,11 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml) echo none ;;
+        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
-        .gitignore | .gitattributes | .gitleaks.toml | .pr_agent.toml) echo none ;;
+        .gitignore | .gitattributes | .gitleaks.toml | .pr_agent.toml | .antigravityignore) echo none ;;
         */*)
             dir=${1%%/*}
             for m in $modules; do [ "$m" = "$dir" ] && { echo "$m"; return; }; done

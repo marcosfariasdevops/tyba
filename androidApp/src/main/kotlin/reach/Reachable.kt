@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-/** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0038). */
+/** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0007). */
 object Reachable {
     fun attach(context: Context, lib: Library) {
         val app = context.applicationContext
@@ -57,7 +57,7 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
         activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_WIFI_NAME)
     }
 
-    // why: ADR 0038, a keep-reachable sync service only works if Doze lets it hold its sockets; the list of all apps is the Play-policy-safe fallback below
+    // why: ADR 0007, a keep-reachable sync service only works if Doze lets it hold its sockets; the list of all apps is the Play-policy-safe fallback below
     @SuppressLint("BatteryLife")
     override fun requestBatteryExemption() {
         val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${activity.packageName}".toUri())

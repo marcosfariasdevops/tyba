@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Copies across a media link (ADR 0071, ADR 0040): [copyGroups] and what the library does with the groups. */
+/** Copies across a media link (ADR 0006, docs/library.md): [copyGroups] and what the library does with the groups. */
 class CopiesTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L

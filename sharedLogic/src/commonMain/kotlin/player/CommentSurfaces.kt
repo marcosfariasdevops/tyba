@@ -19,7 +19,7 @@ public enum class SurfaceOff {
     /** Live items have chat only; on-demand items have the others. */
     LIVE,
 
-    /** Settings -> Distractions turned comments below the video off for every source (ADR 0022). */
+    /** Settings -> Distractions turned comments below the video off for every source (docs/library.md). */
     GLOBAL_SWITCH,
 
     /** The source's own comments switch is off. */

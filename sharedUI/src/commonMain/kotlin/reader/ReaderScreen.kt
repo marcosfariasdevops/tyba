@@ -84,6 +84,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -144,12 +145,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -158,6 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_remove
@@ -189,14 +196,14 @@ private sealed interface ChapterLoad {
     data object Loading : ChapterLoad
     data class Ready(val pages: Pages, val start: Int) : ChapterLoad
     data object Unsupported : ChapterLoad
-    data class Failed(val message: String) : ChapterLoad
+    data class Failed(val message: String, val reason: LoadFailure) : ChapterLoad
 }
 
 /** The chapters on either side of the open one; [known] once both were looked up. */
 private data class Around(val previous: PlayItem? = null, val next: PlayItem? = null, val known: Boolean = false)
 
 /**
- * The comic reader (ADR 0069), drawn over the whole app while [PlayerUi.reading] is set. Opening another chapter swaps [PlayerUi.reading],
+ * The comic reader (docs/reader.md), drawn over the whole app while [PlayerUi.reading] is set. Opening another chapter swaps [PlayerUi.reading],
  * so every chapter gets its own state; leaving closes it.
  */
 @Composable
@@ -216,7 +223,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         if (fullscreen) windowMode.setImmersive(true)
         onDispose { if (fullscreen) windowMode.setImmersive(false) }
     }
-    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0136)
+    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (docs/reader.md)
     ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
     // why: Android holds the orientation only while a chapter is open (the player's own fullscreen still wins); the device rotates freely again on leaving
     val orientation = rememberReaderPref(library, ReaderOrientationPref, chapter).value
@@ -224,7 +231,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         windowMode.setReaderOrientation(orientation)
         onDispose { windowMode.setReaderOrientation(null) }
     }
-    // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
+    // why: docs/ui.md overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             ReaderChapter(
@@ -246,6 +253,11 @@ internal fun ReaderScreen(player: PlayerUi) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: () -> Boolean, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
+    val watch = rememberWatchReader(library, chapter)
+    val scope = rememberCoroutineScope()
+    val openChapter: (PlayItem, Int?) -> Unit = { item, start ->
+        if (watch == null) onOpen(item, start) else scope.launch { watch.turn(ComicPosition(0), item) }
+    }
     var attempt by remember { mutableIntStateOf(0) }
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
@@ -257,7 +269,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
             ChapterLoad.Unsupported
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            ChapterLoad.Failed(e.errorText())
+            ChapterLoad.Failed(e.errorText(), watchLoadFailure(e))
         }
     }
     val ref = chapter.entry
@@ -299,9 +311,18 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     Box(Modifier.fillMaxSize()) {
         val ready = load as? ChapterLoad.Ready
         val readMode = mode
+        if (ready == null || readMode == null || !seriesKnown || ready.pages.images.isEmpty()) {
+            val status = when (val result = load) {
+                is ChapterLoad.Failed -> Readiness.Failed(result.reason)
+                ChapterLoad.Unsupported -> Readiness.Failed(LoadFailure.OTHER)
+                is ChapterLoad.Ready -> if (result.pages.images.isEmpty()) Readiness.Failed(LoadFailure.NOT_FOUND) else Readiness.Loading
+                ChapterLoad.Loading -> Readiness.Loading
+            }
+            watch.ReportReadiness(status)
+        }
         when {
             ready != null && readMode != null && seriesKnown ->
-                Pages(library, actions, mediaPlaying, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
+                Pages(library, actions, mediaPlaying, chapter, ready, readMode, around, ends, watch, { chrome = !chrome }, openChapter, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.reader_cannot_open)) }
 
@@ -321,7 +342,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
 /** The transition pages on both sides of the open chapter. */
 private data class Ends(val start: Edge, val end: Edge)
 
-/** The reading surface and the colour drawn on it (ADR 0069). */
+/** The reading surface and the colour drawn on it (docs/reader.md). */
 @Composable
 @ReadOnlyComposable
 private fun readerColors(background: ReaderBackground): Pair<Color, Color> = when (background) {
@@ -357,6 +378,7 @@ private fun Pages(
     mode: ReadingMode,
     around: Around,
     ends: Ends,
+    watch: WatchReader?,
     toggleChrome: () -> Unit,
     onOpen: (PlayItem, Int?) -> Unit,
     onClose: () -> Unit,
@@ -423,11 +445,11 @@ private fun Pages(
     // why: until the data saver's state is known nothing is preloaded, so a metered start does not fetch pages ahead
     val imagesBlocked by remember(library) { library.networkImagesBlocked() }.collectAsState(true)
     // why: the page in reading order the reader is on; it outlives a change of mode or window, which re-pairs the screens around it
-    var page by remember { mutableIntStateOf(ready.start.coerceIn(0, (count - 1).coerceAtLeast(0))) }
+    var page by remember { mutableIntStateOf((watch?.position?.page ?: ready.start).coerceIn(0, (count - 1).coerceAtLeast(0))) }
     var seen by remember { mutableIntStateOf(page) }
-    // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (ADR 0096)
+    // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (docs/player.md)
     // why: it holds only while the reader stays on the last screen; once they leave it, a change of mode or layout keeps the page they are on
-    var openedAtEnd by remember { mutableStateOf(ready.start == LAST_PAGE) }
+    var openedAtEnd by remember { mutableStateOf(watch == null && ready.start == LAST_PAGE) }
     var atEnd by remember { mutableStateOf(false) }
 
     val seenNow by rememberUpdatedState(seen)
@@ -444,13 +466,15 @@ private fun Pages(
         upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers)) }
     }
     val nextNow by rememberUpdatedState(next)
+    val watchNow by rememberUpdatedState(watch)
+    val openNow by rememberUpdatedState(onOpen)
     val opened = remember { BooleanArray(1) }
     // why: the settle past the end page and a layout change can both ask for the next chapter; it opens once
     val openNext = {
         nextNow?.let {
-            if (!opened[0]) {
-                opened[0] = true
-                onOpen(it, null)
+            if (watchNow != null || !opened[0]) {
+                if (watchNow == null) opened[0] = true
+                openNow(it, null)
             }
         }
         Unit
@@ -514,7 +538,7 @@ private fun Pages(
             CropAxes.ALL
         }
         val shown = if (axes == null) known else known.mapIndexed { i, size -> cropped[i] ?: size }
-        val drawing = remember(axes, grayscale, invert) { PageDrawing(axes, pageColorFilter(grayscale, invert), scanned) }
+        val drawing = remember(axes, grayscale, invert, watch) { PageDrawing(axes, pageColorFilter(grayscale, invert), watch, scanned) }
         val onMenu = { target: PageMenuTarget -> if (pageActions.isNotEmpty()) menu = target }
         val colPx = columnPx(maxWidth)
         val column = remember(known, colPx) { columnLayout(known, colPx) }
@@ -550,7 +574,14 @@ private fun Pages(
                 snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.key == "beyond" && !list.canScrollForward && scrolled }.collect { if (it) openNext() }
             }
             val viewport = constraints.maxHeight * SCREEN_STEP
-            moves.go = { p -> scope.launch { list.scrollToItem(columnNow.itemOf(p) + LEAD) } }
+            val gapPx = with(LocalDensity.current) { gap.dp.roundToPx() }
+            if (count > 0) watch.FollowColumn(list, column, shown, colPx, gapPx)
+            moves.go = { p ->
+                scope.launch {
+                    val target = ComicPosition(p)
+                    if (watch == null || watch.position == target) list.scrollToItem(columnNow.itemOf(p) + LEAD) else watch.turn(target)
+                }
+            }
             moves.turn = { d -> if (d > 0 && atEnd && canOpen) openNext() else scope.launch { list.animateScrollBy(viewport * d) } }
             slider = page
             sliderMax = count - 1
@@ -571,7 +602,7 @@ private fun Pages(
             LaunchedEffect(layout) {
                 val old = pagedOn
                 pagedOn = layout
-                if (pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD, openedAtEnd)?.let { pager.scrollToPage(it + LEAD) }
+                if (watchNow == null && pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD, openedAtEnd)?.let { pager.scrollToPage(it + LEAD) }
             }
             LaunchedEffect(pager) {
                 var before = pager.settledPage
@@ -602,12 +633,14 @@ private fun Pages(
             LaunchedEffect(pager) {
                 snapshotFlow { pager.settledPage }.collect { if (it > endPagerPage(layoutNow)) openNext() }
             }
-            moves.go = { p -> scope.launch { pager.scrollToPage(layoutNow.screenOf(p) + LEAD) } }
+            if (count > 0) watch.FollowPaged(pager, layout)
+            moves.go = { p -> scope.launch { watchNow.movePaged(pager, layoutNow, layoutNow.screenOf(p) + LEAD, animate = false) } }
             moves.turn = { d ->
                 if (turnOpensNext(pager.currentPage, d, layoutNow, next != null, ends.end.missing)) {
                     openNext()
                 } else {
-                    scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, pager.pageCount - 1)) }
+                    val target = (pager.currentPage + d).coerceIn(0, pager.pageCount - 1)
+                    scope.launch { watchNow.movePaged(pager, layoutNow, target, animate = true) }
                 }
             }
             LaunchedEffect(pager, layout, shown, drawing, rtl, fit, imagesBlocked) {
@@ -638,6 +671,7 @@ private fun Pages(
                 onBookmark = { scope.launch { library.toggleChapterBookmark(chapter, page) } },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
+                onWatch = rememberWatchStart(chapter, reader = { ReaderPosition(page, 0L) }),
             )
         }
         menu?.let { target ->
@@ -672,7 +706,7 @@ private class Moves {
 /** How far above the bottom edge a message sits, clear of the bottom bar. */
 private val SNACK_ABOVE_BAR = 72.dp
 
-/** The share of the viewport one key press or edge tap scrolls in the vertical mode, leaving a strip of the last screen in view (ADR 0069). */
+/** The share of the viewport one key press or edge tap scrolls in the vertical mode, leaving a strip of the last screen in view (docs/reader.md). */
 private const val SCREEN_STEP = 0.75f
 
 /** The mouse wheel turns one screen per burst in the paged modes; with Ctrl held it is left to zoomimage, which zooms. */
@@ -706,6 +740,7 @@ internal fun TopBar(
     onBookmark: () -> Unit = {},
     fullscreen: Boolean? = null,
     onFullscreen: () -> Unit = {},
+    onWatch: (() -> Unit)? = null,
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(Modifier.fillMaxWidth().background(bar).testTag("reader-top-bar")) {
@@ -735,10 +770,12 @@ internal fun TopBar(
                         Modifier.testTag("reader-fullscreen"),
                     )
                 }
+                onWatch?.let { WatchStartOverflow(it) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         )
+        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -790,7 +827,7 @@ private fun BottomBar(
 @Composable
 private fun ColumnEdge(page: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().heightIn(min = 320.dp)) { page() }
 
-/** "7 / 20" while the bars are hidden (ADR 0069, [PageChipPref]). */
+/** "7 / 20" while the bars are hidden (docs/reader.md, [PageChipPref]). */
 @Composable
 private fun PageChip(text: String) {
     Surface(

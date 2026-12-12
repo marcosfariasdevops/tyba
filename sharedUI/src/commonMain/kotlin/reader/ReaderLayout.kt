@@ -12,7 +12,7 @@ internal data class PageSize(val width: Int, val height: Int) {
     val wide: Boolean get() = width > height
 }
 
-/** Whether the paged modes show two pages side by side (ADR 0069): [perScreen] decides, and on auto an expanded or landscape window does. */
+/** Whether the paged modes show two pages side by side (docs/reader.md): [perScreen] decides, and on auto an expanded or landscape window does. */
 internal fun spreads(mode: ReadingMode, perScreen: PagesPerScreen, expanded: Boolean, landscape: Boolean): Boolean = when {
     mode == ReadingMode.VERTICAL -> false
     perScreen == PagesPerScreen.ONE -> false
@@ -32,7 +32,7 @@ internal class ReaderLayout(val screens: List<List<Int>>, private val halves: Li
 
     val pageCount: Int get() = screenOfPage.size
 
-    /** 0 when [screen] shows whole pages, 1 or 2 when it shows the half of a split page read first or second (ADR 0133). */
+    /** 0 when [screen] shows whole pages, 1 or 2 when it shows the half of a split page read first or second (docs/reader.md). */
     fun halfOf(screen: Int): Int = halves.getOrElse(screen) { 0 }
 
     /** Names [screen] among the others: the pages it shows, and its half, so a split page's two screens differ. */
@@ -75,7 +75,7 @@ internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int, atEn
     return (if (onSecondHalf) target + 1 else target).takeIf { it != shown }
 }
 
-/** The start page of a chapter opened by going back past the first page of the one after it: its last (ADR 0096). */
+/** The start page of a chapter opened by going back past the first page of the one after it: its last (docs/player.md). */
 internal const val LAST_PAGE = Int.MAX_VALUE
 
 /** Whether a chapter opened at its end ([LAST_PAGE]) still counts as there: only a turn ([moved]) onto a screen before the last one, not a re-pair of the screens under a still pager, ends it. */
@@ -122,7 +122,7 @@ internal fun readerLayout(sizes: List<PageSize?>, spread: Boolean, rtl: Boolean,
 }
 
 /**
- * Where a single page sits on its screen before any zoom (ADR 0069): centred on an axis it fits, else at the top, and on the side
+ * Where a single page sits on its screen before any zoom (docs/reader.md): centred on an axis it fits, else at the top, and on the side
  * [start] picks; on auto that is the side reading starts from, the left or, in right to left, the right. [page] null (size unknown) centres.
  */
 internal fun pageAlignment(fit: PageFit, start: ZoomStart, rtl: Boolean, page: PageSize?, boxWidth: Int, boxHeight: Int): BiasAlignment {

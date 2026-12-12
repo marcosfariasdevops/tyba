@@ -26,7 +26,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.io.encoding.Base64
 
-/** A device's key and self-signed certificate (ADR 0028). Its [id] is the fingerprint of the public key, so a certificate cannot claim another device's id. */
+/** A device's key and self-signed certificate (ADR 0007). Its [id] is the fingerprint of the public key, so a certificate cannot claim another device's id. */
 public class DeviceIdentity(public val key: PrivateKey, public val certificate: X509Certificate) {
     public val id: String = deviceIdOf(certificate)
 
@@ -83,13 +83,13 @@ private val SYNC_PROTOCOLS = arrayOf("TLSv1.3")
 
 /** A listening sync socket on [port] (0 for any) that wants a client certificate and speaks TLS 1.3 only. */
 internal fun SSLContext.syncServerSocket(port: Int): SSLServerSocket = (serverSocketFactory.createServerSocket(port) as SSLServerSocket).apply {
-    // why: ADR 0028 promises TLS 1.3; a peer that offers only 1.2 is refused
+    // why: ADR 0007 promises TLS 1.3; a peer that offers only 1.2 is refused
     enabledProtocols = SYNC_PROTOCOLS
 }
 
 /** An unconnected sync client socket that speaks TLS 1.3 only. */
 internal fun SSLContext.syncSocket(): SSLSocket = (socketFactory.createSocket() as SSLSocket).apply {
-    // why: ADR 0028 promises TLS 1.3; a peer that offers only 1.2 is refused
+    // why: ADR 0007 promises TLS 1.3; a peer that offers only 1.2 is refused
     enabledProtocols = SYNC_PROTOCOLS
 }
 

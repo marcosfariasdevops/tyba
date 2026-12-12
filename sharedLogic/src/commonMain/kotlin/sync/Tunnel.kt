@@ -10,7 +10,7 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 
-/** "Let my devices stream through this one" (ADR 0037): this device answers its group's tunnels. */
+/** "Let my devices stream through this one" (ADR 0007): this device answers its group's tunnels. */
 public val RelayOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.relay", PrefScope.DEVICE, false)
 
 /** The most tunnels a relaying device keeps open at once, for all its peers together. */

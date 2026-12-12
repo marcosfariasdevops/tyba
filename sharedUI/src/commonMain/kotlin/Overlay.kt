@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 
-/** A surface drawn over the whole app (ADR 0050): the expanded player, the comic reader and the book reader. */
+/** A surface drawn over the whole app (docs/ui.md): the expanded player, the comic reader and the book reader. */
 internal interface Overlay {
     val isOpen: Boolean
     fun close()

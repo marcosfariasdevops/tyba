@@ -92,7 +92,7 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     val sub = db.subscriptions().get(source, creatorId)
     val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
     if (!supportsCreator(source)) return local
-    // why: a header fetched here, or on a synced device, within the day stands in for the source (ADR 0062)
+    // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
     val entry = CacheEntry.channelHeader(source, creatorId)
     val cached = read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
     if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
@@ -117,4 +117,4 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
 
 public suspend fun Library.channelUploads(source: String, creatorId: String, cursor: String? = null): Page<Item> = callSource(source) { it.uploads(creatorId, cursor) }
 
-public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = db.feed().observeByCreator(source, creatorId)
+public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = gated(db.feed().observeByCreator(source, creatorId))

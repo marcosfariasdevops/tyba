@@ -10,6 +10,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -99,6 +102,16 @@ internal data class BookStyle(
     val indentStep: Dp = 24.dp,
 )
 
+/**
+ * This style with automatic hyphenation on the body text in the book's [language], when [enabled] and the body is justified (a ragged edge
+ * needs none). Headings and captions never hyphenate. The measurer and the drawing take the same style, so the pages agree.
+ */
+internal fun BookStyle.hyphenated(language: String?, enabled: Boolean): BookStyle {
+    if (!enabled || body.textAlign != TextAlign.Justify) return this
+    // why: Android only hyphenates under the high-quality (paragraph) break strategy
+    return copy(body = body.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph, localeList = language?.takeIf { it.isNotBlank() }?.let(::LocaleList)))
+}
+
 // why: the measurer and the Text must resolve line heights the same way, so the style says it all and nothing is inherited
 private val LineHeights = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
@@ -186,10 +199,11 @@ internal fun bookStyle(
     alignment: BookAlignment = BookAlignment.LEFT,
     paragraphSpacing: BookParagraphSpacing = BookParagraphSpacing.NORMAL,
     columnWidth: BookColumnWidth = BookColumnWidth.NORMAL,
+    custom: FontFamily? = null,
 ): BookStyle {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val family = font.toFontFamily()
+    val family = custom ?: font.toFontFamily()
     val (background, content, link) = bookThemeColors(theme) ?: Triple(scheme.surface, scheme.onSurface, scheme.primary)
     return remember(family, sizeSp, spacing, margins, alignment, paragraphSpacing, columnWidth, background, content, link, density) {
         val bodySp = sizeSp.coerceIn(BOOK_TEXT_SIZE_MIN, BOOK_TEXT_SIZE_MAX).toFloat()

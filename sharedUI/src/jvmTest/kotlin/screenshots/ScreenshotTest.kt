@@ -57,7 +57,7 @@ private enum class Width(val label: String, val dp: Int, val height: Int, val de
     EXPANDED("expanded", 1440, 900, true),
 }
 
-// why: ADR 0107 goldens in src/jvmTest/screenshots/golden; `./gradlew :sharedUI:verifyScreenshots` compares, `:sharedUI:recordScreenshots` rewrites.
+// why: ADR 0015 goldens in src/jvmTest/screenshots/golden; `./gradlew :sharedUI:verifyScreenshots` compares, `:sharedUI:recordScreenshots` rewrites.
 @OptIn(ExperimentalTestApi::class)
 class ScreenshotTest {
     private val golden = File(checkNotNull(System.getProperty("screenshots.dir")) { "run through :sharedUI:verifyScreenshots" })

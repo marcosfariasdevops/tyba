@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-// why: ADR 0017, the lock belongs to this device, and backups skip device.* keys
+// why: ADR 0012, the lock belongs to this device, and backups skip device.* keys
 public val AppLockPref: Pref<Boolean> = boolPref("device.lock.enabled", PrefScope.DEVICE, false)
 public val LockTimeoutPref: Pref<LockTimeout> = enumPref("device.lock.timeout", PrefScope.DEVICE, LockTimeout.ONE_MINUTE)
 
@@ -32,7 +32,7 @@ public enum class LockState { CHECKING, LOCKED, OPEN }
 
 /**
  * The app lock: LOCKED at a cold start when enabled, and again when the app has been [away] for the timeout.
- * It only says whether the UI may show; it never touches playback or downloads (ADR 0017).
+ * It only says whether the UI may show; it never touches playback or downloads (ADR 0012).
  */
 public class AppLock(private val scope: CoroutineScope, private val now: () -> Long) {
     private val _state = MutableStateFlow(LockState.CHECKING)
@@ -61,7 +61,7 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
 
     /**
      * Runs [action] now when open, else holds it until the unlock (latest wins; leaving the app again drops it).
-     * Why: ADR 0017, nothing new starts from outside while locked, and what already plays keeps playing.
+     * Why: ADR 0012, nothing new starts from outside while locked, and what already plays keeps playing.
      */
     public fun whenOpen(action: () -> Unit) {
         if (_state.value == LockState.OPEN) {

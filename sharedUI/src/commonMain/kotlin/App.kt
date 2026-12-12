@@ -66,6 +66,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -74,6 +75,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.deArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -82,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
@@ -117,8 +121,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -181,7 +187,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null, watchLink: MutableStateFlow<String?>? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -194,7 +200,9 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             val reduce = reduceMotion()
             val scope = rememberCoroutineScope()
             val notices = remember { Notices(SnackbarHostState(), scope) }
-            // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (ADR 0069)
+            val watchUi = remember(library, scope, notices) { WatchUi(library, scope, notices) }
+            WatchNotices(watchUi)
+            // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (docs/reader.md)
             LaunchedEffect(player.blocked) {
                 val item = player.blocked ?: return@LaunchedEffect
                 player.blocked = null
@@ -219,9 +227,9 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
                 ),
             ) { Navigator(NavControllerStack(nav), overlays) }
-            // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0108)
+            // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0015)
             LaunchedEffect(nav, navigator) { nav.currentBackStackEntryFlow.collect { navigator.onStackChanged() } }
-            // why: ADR 0017, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
+            // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
             var pairFromTray by remember { mutableStateOf(false) }
             // why: the graph is set by the NavHost below the gate, so after an unlock it can lag the state change by a frame
             val untilShown: suspend () -> Unit = {
@@ -260,13 +268,21 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             }
             val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
             val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
-            // why: ADR 0017, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
+            // why: ADR 0012, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
             if (lockUi != null && lockState != LockState.OPEN) {
                 CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
                     if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                 }
                 return@TybaTheme
             }
+            LaunchedEffect(watchLink) {
+                watchLink?.filterNotNull()?.collect { request ->
+                    watchUi.enteringLink = false
+                    watchUi.link = request
+                    watchLink.compareAndSet(request, null)
+                }
+            }
+            val watchSession by watchUi.watch.session.collectAsState()
             val nowPlaying by player.controller.nowPlaying.collectAsState()
             val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
             val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
@@ -285,11 +301,12 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             var showHelp by remember { mutableStateOf(false) }
             var typing by remember { mutableStateOf(false) }
             val keymap = rememberPref(library, ShortcutsPref).value
+            val gate = rememberContentGate(library)
             if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
             if (pairFromTray) PairDialog(library) { pairFromTray = false }
             // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
-            // why: ADR 0017, the confirmation of an opened link therefore also appears only after the unlock
+            // why: ADR 0012, the confirmation of an opened link therefore also appears only after the unlock
             val request = pairLink?.collectAsState()?.value
             if (pairLink != null && request != null) {
                 DisposableEffect(request) {
@@ -301,7 +318,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             // why: its exporter reports through Notices, which the content below provides only further down
             CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
-            // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
+            // why: ADR 0013, one filter at the window root so images and the video drawn in Compose are corrected too
             Box(
                 modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                     // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
@@ -333,13 +350,15 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                         AppShortcut.ToggleMiniPlayer -> if (player.expanded) {
                             player.expanded = false
                         } else if ((player.reading != null || player.readingBook != null) && nowPlaying != null) {
-                            // why: ADR 0145, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
+                            // why: docs/player.md, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
                             readerTuck.set(if (readerTuck.value == ReaderPlayerTuck.SHOWN) ReaderPlayerTuck.END else ReaderPlayerTuck.SHOWN)
                         } else if (nowPlaying != null) {
                             player.expanded = true
                         }
 
                         AppShortcut.ShowShortcuts -> showHelp = true
+
+                        AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.set(SfwModePref, !gate.sfwMode) }
 
                         else -> return@onPreviewKeyEvent false
                     }
@@ -427,7 +446,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                     }
                 }
                 val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {
@@ -460,7 +479,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                         if (rail) {
                             // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
                             val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                            // why: ADR 0045, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
+                            // why: docs/ui.md, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
                             Column(Modifier.fillMaxSize()) {
                                 if (desktop?.window != null) {
                                     WindowButtonStrip()
@@ -476,18 +495,25 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                             }
                         }
                     }
-                    // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
+                    // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                     ReaderScreen(player)
-                    // why: ADR 0124, a book reads over the whole app like a comic
+                    // why: docs/reader.md, a book reads over the whole app like a comic
                     BookReaderScreen(player)
                     ReaderAudio(player)
-                    // why: ADR 0145, the player opened from a reader's toolbar draws over the reader, and back returns to the page
+                    // why: docs/player.md, the player opened from a reader's toolbar draws over the reader, and back returns to the page
                     if (player.expanded && nowPlaying != null) {
                         BackHandler(enabled = true) { player.expanded = false }
                         ExpandedPlayer(player, desktop?.window != null)
-                        // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
-                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
                     }
+                    // why: media screens cover the app, including the snackbar host beneath them
+                    if (overlays.anyOpen) {
+                        val lift = if (player.expanded) 0.dp else 72.dp
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
+                            NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = lift))
+                        }
+                    }
+                    WatchNavigation(player, watchSession, notices)
+                    WatchTogetherUi(watchUi, watchSession)
                 }
             }
         }

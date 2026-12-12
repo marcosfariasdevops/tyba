@@ -55,4 +55,5 @@
     <string name="shortcuts_taken_fixed">%1$s belongs to “%2$s” and cannot be changed.</string>
     <string name="shortcuts_needs_modifier">App shortcuts need Ctrl or Alt, or a function key.</string>
     <string name="shortcuts_fixed">Fixed</string>
+    <string name="shortcuts_sfw">Toggle SFW mode</string>
 </resources>

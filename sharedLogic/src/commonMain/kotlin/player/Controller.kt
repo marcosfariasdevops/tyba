@@ -36,7 +36,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isWatchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -54,6 +63,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
@@ -105,9 +116,9 @@ public data class NowPlaying(
     val audioQuality: AudioQuality = AudioQuality.HIGH,
     /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
     val transcript: List<TranscriptCue> = emptyList(),
-    /** The paired device this item loads through (ADR 0037); null when it loads directly. */
+    /** The paired device this item loads through (ADR 0007); null when it loads directly. */
     val relay: RelayProxy? = null,
-    /** The entry playing when the item has no parts (API 1.24.0, ADR 0066); null otherwise. */
+    /** The entry playing when the item has no parts (API 1.24.0, ADR 0019); null otherwise. */
     val entryRef: EntryRef? = null,
     /** The entries of the playing one's section, in order, once loaded; each carries its [EntryRef]. */
     val entries: List<Item> = emptyList(),
@@ -140,7 +151,7 @@ public sealed interface PlayerNotice {
 }
 
 /**
- * Where the engine sends an item it must not play (a comic chapter, ADR 0069): the app opens it its own way, and the reader resumes the page from history.
+ * Where the engine sends an item it must not play (a comic chapter, docs/reader.md): the app opens it its own way, and the reader resumes the page from history.
  * Only the app knows the screens, so core hands the item over instead of loading it.
  */
 public fun interface UnplayableSink {
@@ -155,6 +166,8 @@ public class PlayerController internal constructor(
     private val systemLanguage: () -> String,
     private val subtitleDir: File,
     navigationSource: NavigationSource,
+    private val watchSessions: StateFlow<SessionControl?> = library.watchTogether.session,
+    watchDispatcher: CoroutineDispatcher? = null,
 ) {
     public constructor(
         library: Library,
@@ -237,7 +250,7 @@ public class PlayerController internal constructor(
     }
 
     /** Runs one collector step; a failure is reported and the collection goes on. */
-    private suspend inline fun guarded(block: suspend () -> Unit) {
+    internal suspend inline fun guarded(block: suspend () -> Unit) {
         try {
             block()
         } catch (e: CancellationException) {
@@ -285,10 +298,27 @@ public class PlayerController internal constructor(
     }
 
     public fun playPart(index: Int) {
+        if (watchControl != null) return
         if (_nowPlaying.value?.parts?.indices?.contains(index) == true) partJob(index)
     }
 
     private val pushes = ProgressPush()
+    private val watchControl get() = watchSessions.value
+    private val watchNavigation = Mutex()
+    private var watchPrevious: Pair<SessionControl, WireItem>? = null
+
+    init {
+        WatchPlayback(this, watchSessions, scope, watchDispatcher)
+    }
+
+    private fun sendWatch(control: SessionControl, command: Command): Job = scope.launch {
+        if (control === watchControl) guarded { control.command(command) }
+    }
+
+    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0): Job? {
+        if (!control.isHost || sameItem(item, control.state.value?.item)) return null
+        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0)))
+    }
 
     /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
     private suspend fun record(np: NowPlaying, pos: Long, dur: Long?, force: Boolean = true) {
@@ -297,7 +327,7 @@ public class PlayerController internal constructor(
         library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
         if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
             val finished = Progress.reached(np.item.type, pos, dur)
-            // why: ADR 0148, the source's answer never holds up playback
+            // why: docs/library.md, the source's answer never holds up playback
             scope.launch { library.pushProgress(np.item, p.id, pos, finished) }
         }
     }
@@ -318,16 +348,34 @@ public class PlayerController internal constructor(
 
     /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
     public fun open(item: PlayItem, startMillis: Long? = null) {
-        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis) }
+        requestOpen(item, startMillis, autoplay = true)
     }
 
     public suspend fun play(item: PlayItem, startMillis: Long? = null) {
-        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis) }.join()
+        requestOpen(item, startMillis, autoplay = true)?.join()
     }
 
-    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0028). */
+    /** Loads [item] paused at [startMillis] (or its resume point), ready to play: what another device played (handoff, ADR 0007). */
     public fun prepare(item: PlayItem, startMillis: Long? = null) {
-        if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) }
+        requestOpen(item, startMillis, autoplay = false)
+    }
+
+    private fun requestOpen(item: PlayItem, startMillis: Long?, autoplay: Boolean): Job? {
+        if (handedOver(item)) return null
+        val control = watchControl
+        if (control != null) return if (item.type.isWatchPlayback) proposeOpen(control, item, startMillis ?: 0) else null
+        return launchLoad { start(item, push = true, startMillis = startMillis, autoplay = autoplay) }
+    }
+
+    internal fun openFromWatch(control: SessionControl, item: PlayItem, startMillis: Long) {
+        val previous = watchPrevious
+        watchPrevious = null
+        val push = previous == null || previous.first !== control || !sameItem(item, previous.second)
+        launchLoad {
+            if (watchControl === control && sameItem(item, control.state.value?.item)) {
+                start(item, push = push, startMillis = startMillis, autoplay = false)
+            }
+        }
     }
 
     // why: the media never waits for SponsorBlock or an extension; segments of an item that is no longer playing are dropped
@@ -409,10 +457,12 @@ public class PlayerController internal constructor(
 
     /** Loads [source] for [s]: through its relay, at its speed, its captions pick applied anew once the tracks arrive; playing when [play]. */
     private fun apply(s: PlaybackSession, source: MediaSource, play: Boolean) {
+        val following = watchControl != null
+        if (following) engine.pause()
         s.loaded()
         engine.load(source.copy(relay = s.relay))
         engine.setSpeed(s.speed)
-        if (play) engine.play() else engine.pause()
+        if (play && !following) engine.play() else engine.pause()
     }
 
     private suspend fun saveSession() {
@@ -434,9 +484,26 @@ public class PlayerController internal constructor(
     }
 
     public fun togglePlay() {
-        if (engine.state.value.playing) engine.pause() else engine.play()
+        setPlaying(!(watchControl?.state?.value?.playing ?: engine.state.value.playing))
     }
-    public fun seekTo(ms: Long): Unit = engine.seekTo(ms.coerceAtLeast(0))
+
+    /** Starts or pauses playback, including requests from the system media session. */
+    public fun setPlaying(playing: Boolean) {
+        val control = watchControl
+        if (control != null) {
+            sendWatch(control, if (playing) Command.Play else Command.Pause)
+        } else if (playing) {
+            engine.play()
+        } else {
+            engine.pause()
+        }
+    }
+
+    public fun seekTo(ms: Long) {
+        val target = ms.coerceAtLeast(0)
+        val control = watchControl
+        if (control == null) engine.seekTo(target) else sendWatch(control, Command.Seek(target))
+    }
     public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
     public fun seekToFraction(f: Float) {
         val es = engine.state.value
@@ -468,9 +535,9 @@ public class PlayerController internal constructor(
             is PlayerCommand.SetSpeed -> setSpeed(c.speed)
             is PlayerCommand.SetAudio -> setAudioLanguage(c.choice.id.ifEmpty { null })
             PlayerCommand.SleepOff -> sleepTimer.cancel()
-            is PlayerCommand.SleepIn -> sleepTimer.start(c.minutes)
-            PlayerCommand.SleepAtEnd -> sleepTimer.endOfItem()
-            is PlayerCommand.SleepExtend -> sleepTimer.extend(c.minutes)
+            is PlayerCommand.SleepIn -> if (watchControl == null) sleepTimer.start(c.minutes)
+            PlayerCommand.SleepAtEnd -> if (watchControl == null) sleepTimer.endOfItem()
+            is PlayerCommand.SleepExtend -> if (watchControl == null) sleepTimer.extend(c.minutes)
             is PlayerCommand.SetAudioOnly -> setAudioOnly(c.on)
             is PlayerCommand.SetSkipSilence -> setSkipSilence(c.on)
             is PlayerCommand.SetNormalizeVolume -> setNormalizeVolume(c.on)
@@ -487,7 +554,7 @@ public class PlayerController internal constructor(
 
     /** One frame forward or back; ignored while playing. */
     public fun frameStep(forward: Boolean) {
-        if (!engine.state.value.playing) engine.frameStep(forward)
+        if (!engine.state.value.playing && watchControl?.state?.value?.playing != true) engine.frameStep(forward)
     }
 
     public fun setSkipSilence(on: Boolean) {
@@ -497,19 +564,32 @@ public class PlayerController internal constructor(
         scope.launch { library.set(NormalizeVolumePref, on) }
     }
 
-    public fun goLive(): Unit = engine.seekToLiveEdge()
+    public fun goLive() {
+        if (watchControl == null) engine.seekToLiveEdge()
+    }
 
     public fun setSpeed(speed: Float) {
         if (_nowPlaying.value?.live == true) return
         val clamped = speed.coerceIn(SPEEDS.first(), SPEEDS.last())
-        val v = ((clamped * 20f).roundToInt() / 20f).coerceIn(SPEEDS.first(), SPEEDS.last())
+        val steps = (clamped * 20f).roundToInt()
+        val control = watchControl
+        if (control != null) {
+            sendWatch(control, Command.Speed(steps / 20.0))
+            return
+        }
+        val v = steps / 20f
         engine.setSpeed(v)
         session?.speed = v
         scope.launch { library.set(SpeedPref, v) }
     }
 
+    /** Changes speed for a hold gesture without saving it as the default speed. */
+    public fun setTemporarySpeed(speed: Float) {
+        if (watchControl == null) engine.setSpeed(speed) else setSpeed(speed)
+    }
+
     public fun stepSpeed(up: Boolean) {
-        val cur = engine.state.value.speed
+        val cur = watchControl?.state?.value?.speed?.toFloat() ?: engine.state.value.speed
         val i = SPEEDS.indices.minBy { kotlin.math.abs(SPEEDS[it] - cur) }
         setSpeed(SPEEDS[(if (up) i + 1 else i - 1).coerceIn(SPEEDS.indices)])
     }
@@ -535,7 +615,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    /** Plays the current item with or without its picture; [remember] keeps the choice for the next items, which a reader's switch does not (ADR 0145). */
+    /** Plays the current item with or without its picture; [remember] keeps the choice for the next items, which a reader's switch does not (docs/player.md). */
     public fun setAudioOnly(on: Boolean, remember: Boolean = true) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)
@@ -555,12 +635,23 @@ public class PlayerController internal constructor(
     }
 
     public fun setLoop(on: Boolean) {
-        _loop.value = on
+        if (watchControl == null) _loop.value = on
+    }
+
+    internal fun resetForWatch() {
+        watchPrevious = null
+        _loop.value = false
+        clearAbLoop()
+        sleepTimer.cancel()
+    }
+
+    internal fun restoreLocalPlaybackSpeed() {
+        session?.let { engine.setSpeed(it.speed) }
     }
 
     /** Marks the A-point for segment repeat at [millis] (defaults to current position). */
     public fun setLoopStart(millis: Long = engine.state.value.positionMillis) {
-        if (_nowPlaying.value?.live == true) return
+        if (watchControl != null || _nowPlaying.value?.live == true) return
         val start = millis.coerceAtLeast(0L)
         val end = _abLoop.value.endMillis?.takeIf { it > start }
         _abLoop.value = AbLoop(startMillis = start, endMillis = end)
@@ -569,7 +660,7 @@ public class PlayerController internal constructor(
 
     /** Marks the B-point for segment repeat at [millis]; sets A to `0` when unset. */
     public fun setLoopEnd(millis: Long = engine.state.value.positionMillis) {
-        if (_nowPlaying.value?.live == true) return
+        if (watchControl != null || _nowPlaying.value?.live == true) return
         val end = millis.coerceAtLeast(0L)
         val start = _abLoop.value.startMillis ?: 0L
         if (end <= start) return
@@ -679,6 +770,8 @@ public class PlayerController internal constructor(
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
 
     public suspend fun next() {
+        val control = watchControl
+        if (control != null) return navigateWatch(control, forward = true)
         navigation.nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
         launchLoad {
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
@@ -690,6 +783,8 @@ public class PlayerController internal constructor(
     }
 
     public suspend fun previous() {
+        val control = watchControl
+        if (control != null) return navigateWatch(control, forward = false)
         val np = _nowPlaying.value ?: return
         if (navigation.restarts(engine.state.value.positionMillis)) return seekTo(0)
         navigation.previousPart(np)?.let { return partJob(it).join() }
@@ -703,6 +798,19 @@ public class PlayerController internal constructor(
             }
             back?.let { load(it, null, null, null, true) }
         }.join()
+    }
+
+    private suspend fun navigateWatch(control: SessionControl, forward: Boolean) {
+        watchNavigation.withLock {
+            if (control !== watchControl || !control.isHost) return
+            val playing = _nowPlaying.value
+            val item = control.state.value?.item
+            if (item?.type?.isWatchPlayback == true && !sameItem(playing?.item, item)) return
+            val target = if (forward) navigation.nextItem(playing) else playing?.let { navigation.previousItem(it) }
+            if (control !== watchControl || target == null || !sameItem(item, control.state.value?.item)) return
+            if (!forward && target.type.isWatchPlayback) watchPrevious = control to target.toWire()
+            proposeOpen(control, target)?.join()
+        }
     }
 
     public suspend fun close() {
@@ -733,7 +841,8 @@ public class PlayerController internal constructor(
         val ab = _abLoop.value
         val abStart = ab.startMillis
         val abEnd = ab.endMillis
-        if (ab.active && abStart != null && abEnd != null && !np.live && es.playing && es.started) {
+        val watch = watchControl
+        if (watch == null && ab.active && abStart != null && abEnd != null && !np.live && es.playing && es.started) {
             if (es.positionMillis >= abEnd) {
                 if (!abLoopWaitingForReturn) {
                     abLoopWaitingForReturn = true
@@ -743,7 +852,8 @@ public class PlayerController internal constructor(
                 abLoopWaitingForReturn = false
             }
         }
-        val t = s.tick(es, library.clock(), np.live, np.segments, actions)
+        val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
+        val t = s.tick(es, library.clock(), np.live, np.segments, segmentActions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)
@@ -752,7 +862,7 @@ public class PlayerController internal constructor(
 
             is SkipDecision.Skip -> {
                 println("(tyba.player) skip ${d.segment.category} at ${es.positionMillis}ms to ${d.toMillis}ms")
-                engine.seekTo(d.toMillis)
+                if (watch === watchControl) seekTo(d.toMillis)
                 _notices.emit(PlayerNotice.Skipped(d.segment))
             }
 
@@ -764,6 +874,8 @@ public class PlayerController internal constructor(
         when (e) {
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
+                val watch = watchControl
+                if (watch != null && !sameItem(np.item, watch.state.value?.item)) return
                 val cur = engine.state.value
                 val total = cur.durationMillis
                 // why: a VBR file without a seek header reports an estimated duration, so a real end can fall short of it by a few percent, capped so a long film's dropped last minutes still count as a failure
@@ -775,11 +887,11 @@ public class PlayerController internal constructor(
                     _notices.emit(PlayerNotice.Failed(message))
                     return
                 }
-                if (sleepTimer.itemEnded()) {
+                if (watchControl == null && sleepTimer.itemEnded()) {
                     saveSession()
                     return
                 }
-                if (_loop.value && !np.live) {
+                if (watchControl == null && _loop.value && !np.live) {
                     session?.looped()
                     engine.seekTo(0)
                     engine.play()

@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Counts consecutive refusals ([codes]) per request host. At [threshold] it calls [switch] (blocking) when [canSwitch] allows, then
- * retries the request once and returns that response (ADR 0092). Any other response resets its host.
+ * retries the request once and returns that response (ADR 0009). Any other response resets its host.
  */
 internal class BlockSwitch(
     private val canSwitch: () -> Boolean,

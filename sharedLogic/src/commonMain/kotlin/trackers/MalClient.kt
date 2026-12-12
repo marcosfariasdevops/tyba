@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 /** A MyAnimeList login: [expiresAtMillis] is when [access] stops working. */
 public data class MalTokens(val access: String, val refresh: String, val expiresAtMillis: Long)
 
-/** MyAnimeList's API v2 (ADR 0097): OAuth token calls, the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
+/** MyAnimeList's API v2 (ADR 0005): OAuth token calls, the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
 public class MalClient(
     private val http: HttpClient,
     private val clientId: String,

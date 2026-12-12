@@ -50,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val SEARCH_AFTER = 12
 
 /**
- * The one language picker, single choice (ADR 0126): [extras] (Auto, Off, Original, the app's language: value to label) on top, then
+ * The one language picker, single choice (docs/ui.md): [extras] (Auto, Off, Original, the app's language: value to label) on top, then
  * [languages] with their flag and [label] ("Japanese · 日本語"), the [selected] one first, then [common], then the rest by name, under a search
  * field once the list is long. Built on [AdaptiveDialog]; rows are tagged "[tagPrefix]-<tag>" (lowercase).
  */
@@ -94,7 +94,7 @@ internal fun LanguagePicker(
 }
 
 /**
- * The one language picker, multiple choice in priority order (ADR 0116, 0126): the [picked] ones first, each with a grip to drag and Move up
+ * The one language picker, multiple choice in priority order (docs/library.md and docs/ui.md): the [picked] ones first, each with a grip to drag and Move up
  * and Move down (buttons and accessibility actions), then the rest of [languages] as in the single choice. Checking one appends it, unchecking
  * removes it, and the last one cannot be unchecked; [onChange] gets the new order. While searching, the order rests and the matches show checked
  * or not. [dismissButton] is an extra action (a work's "Use default").

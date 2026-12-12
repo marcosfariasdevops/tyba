@@ -63,7 +63,7 @@ private fun retentionOptions(): List<Pair<Retention, String>> = Retention.entrie
 internal fun HistoryKeepRow(library: Library) = ChoiceRow(Setting.historyKeep, library, retentionOptions())
 
 /**
- * Settings › Playback › History › Per source (ADR 0061): one tile on the History section, since every installed source would add three rows;
+ * Settings › Playback › History › Per source (docs/ui.md): one tile on the History section, since every installed source would add three rows;
  * it opens the sources, each opening what it records, how long it keeps it ("Default" follows [HistoryKeepRow]) and its Clear.
  */
 @Composable

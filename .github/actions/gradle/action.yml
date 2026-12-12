@@ -33,7 +33,7 @@ runs:
         printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
-    # why: setup-gradle's default cache provider is proprietary (#559, ADR 0151), so it only installs Gradle here and the caches below
+    # why: setup-gradle's default cache provider is proprietary (#559, ADR 0016), so it only installs Gradle here and the caches below
     # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
@@ -59,7 +59,7 @@ runs:
         restore-keys: gradle-home-${{ github.job }}-
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
     # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
-    # configures anyway (ADR 0134, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
+    # configures anyway (ADR 0016, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
     # dev's runs never see them. 40 to 130 MB per job when measured, bounded by Gradle's 7-day cleanup of unused build cache entries
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -71,7 +71,7 @@ runs:
           build-logic/.gradle/*/executionHistory
         key: gradle-build-${{ github.job }}-${{ github.sha }}
         restore-keys: gradle-build-${{ github.job }}-
-    # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0149); empty
+    # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0016); empty
     # leaves Gradle its own key per Gradle home, which a new runner does not have
     - name: encryption-key
       if: ${{ inputs.encryption-key != '' }}

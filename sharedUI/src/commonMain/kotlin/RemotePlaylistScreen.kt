@@ -147,6 +147,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             }
             HeaderBeside(width, "playlist", header) { mainWidth, beside ->
                 val layout = gridLayout(d, mainWidth)
+                val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
                 RefreshBox(loader.busy, { load(more = false) }) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
@@ -155,12 +156,14 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                                 Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                             }
                         }
-                        val list = items
+                        val list = shownItems
                         when {
                             list == null -> loadingSkeletons(layout)
 
                             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                                }
                             }
 
                             else -> items(list, key = { it.id }, contentType = { "item" }) {

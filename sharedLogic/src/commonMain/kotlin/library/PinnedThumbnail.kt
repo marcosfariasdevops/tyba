@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * A thumbnail variant the user pinned for an item (ADR 0156), with the image's bytes kept on the device so it survives the source
+ * A thumbnail variant the user pinned for an item (docs/library.md), with the image's bytes kept on the device so it survives the source
  * dropping a losing variant. Device only: not in backups or sync.
  */
 @Entity(tableName = "pinned_thumbnails", primaryKeys = ["source", "itemId"])

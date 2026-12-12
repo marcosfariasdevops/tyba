@@ -40,7 +40,7 @@ public data class PeerOverview(
     val lastSeenAtMillis: Long?,
     val lastSyncAtMillis: Long?,
     val toSend: Long?,
-    /** Tunnels this peer has open through this device now (ADR 0037). */
+    /** Tunnels this peer has open through this device now (ADR 0007). */
     val tunnels: Int = 0,
     /** The peer lets this device stream through it now. */
     val relays: Boolean = false,
@@ -60,7 +60,7 @@ public data class PeerOverview(
 }
 
 /**
- * Everything this device knows about each paired peer (ADR 0028, 0031, 0037, 0039): what is stored ([SyncPeer], [LastSeenPref],
+ * Everything this device knows about each paired peer (ADR 0007 and docs/sync.md): what is stored ([SyncPeer], [LastSeenPref],
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */

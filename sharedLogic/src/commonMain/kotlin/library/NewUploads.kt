@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -85,7 +86,11 @@ public fun Library.hasFrequentChannels(): Flow<Boolean> = combine(db.subscriptio
 }.distinctUntilChanged()
 
 /** Hands [items] to the platform; a failure to post never fails the refresh. */
-internal suspend fun Library.announce(items: List<FeedItem>) {
+internal suspend fun Library.announce(all: List<FeedItem>) {
+    if (all.isEmpty()) return
+    // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
+    val gate = contentGateNow()
+    val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
     if (items.isEmpty()) return
     try {
         onNewUploads?.invoke(items)

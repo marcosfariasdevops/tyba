@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import kotlinx.serialization.json.JsonArray
@@ -12,10 +15,38 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The highest age rating the user allows (ADR 0075). Adult sources show only from [ContentRating.EROTICA] up. */
+/** The highest age rating the user allows (docs/library.md). Adult sources show only from [ContentRating.EROTICA] up. */
 public val MaxContentRatingPref: Pref<ContentRating> = enumPref("content.maxRating", PrefScope.SYNCED, ContentRating.SUGGESTIVE)
 
-/** The languages the user reads, as comma-separated tags in their order (ADR 0075); empty: the app's language, then English. */
+/** The quick, temporary SFW switch (docs/library.md): content above Suggestive is blurred or hidden while it is on. Per device. */
+public val SfwModePref: Pref<Boolean> = boolPref("device.content.sfwMode", PrefScope.DEVICE, false)
+
+/** How SFW mode treats content above Suggestive. */
+public enum class SfwStyle { BLUR, HIDE }
+
+public val SfwStylePref: Pref<SfwStyle> = enumPref("content.sfwStyle", PrefScope.SYNCED, SfwStyle.BLUR)
+
+/** What a list does with one item. */
+public enum class ContentVisibility { SHOW, BLUR, HIDE }
+
+/** The rating an item counts as: its own, or the default for its source's [audience]. */
+public fun effectiveRating(rating: ContentRating?, audience: Audience): ContentRating = rating ?: when (audience) {
+    Audience.GENERAL -> ContentRating.SAFE
+    Audience.MIXED -> ContentRating.SUGGESTIVE
+    Audience.ADULT -> ContentRating.EROTICA
+}
+
+/** Above [max] is always hidden; with [sfwMode] on, above Suggestive is blurred or hidden by [style]. */
+public fun contentVisibility(rating: ContentRating, max: ContentRating, sfwMode: Boolean, style: SfwStyle): ContentVisibility = when {
+    rating > max -> ContentVisibility.HIDE
+    sfwMode && rating > ContentRating.SUGGESTIVE -> if (style == SfwStyle.BLUR) ContentVisibility.BLUR else ContentVisibility.HIDE
+    else -> ContentVisibility.SHOW
+}
+
+/** Whether the SFW switch is worth offering: with [max] at Suggestive or below it would change nothing. */
+public fun sfwModeOffered(max: ContentRating): Boolean = max > ContentRating.SUGGESTIVE
+
+/** The languages the user reads, as comma-separated tags in their order (docs/library.md); empty: the app's language, then English. */
 public val ReadingLanguagesPref: Pref<String> = stringPref("content.readingLanguages", PrefScope.SYNCED)
 
 /** The reading languages extensions read as `readingLanguages`: the picked tags, or the app's primary language and English when none is picked. */
@@ -35,11 +66,11 @@ public fun languageCovers(pick: String, tag: String): Boolean {
 
 private fun languageKey(tag: String): String = tag.replace('_', '-').lowercase().let { if (it == "es-la") "es-419" else it }
 
-/** The languages picked for one work (ADR 0089): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
+/** The languages picked for one work (docs/library.md): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
 public fun workLanguagesPref(source: String, seriesId: String): Pref<String> = stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)
 
 /**
- * The languages to ask for a work in (ADR 0089, 0116). [pick] (the stored value) when it names tags the work lists, in the pick's order (all of it when the work
+ * The languages to ask for a work in (docs/library.md). [pick] (the stored value) when it names tags the work lists, in the pick's order (all of it when the work
  * lists none); else the tags of [seriesLanguages] that [global] covers ([languageCovers]), in [global]'s order; none covered: the
  * work's first language. A work that lists no languages and has no pick gets [global].
  */
@@ -55,8 +86,11 @@ public fun effectiveWorkLanguages(pick: String, global: List<String>, seriesLang
 /** The ratings up to this one, least adult first: what extensions read as `contentRatings`. */
 public fun ContentRating.andBelow(): List<ContentRating> = ContentRating.entries.filter { it <= this }
 
-/** Whether the source is adult: its own flag, else the manifest's. */
-public fun Manifest.isAdult(sourceId: String?): Boolean = sources.firstOrNull { it.id == sourceId }?.nsfw ?: nsfw
+/** The source's audience if present, otherwise the manifest's. */
+public fun Manifest.audienceOf(sourceId: String?): Audience = sources.firstOrNull { it.id == sourceId }?.audience ?: audience
+
+/** The most adult audience among the extension's sources (its own when it lists none): what a label or index entry for the whole extension shows. */
+public fun Manifest.widestAudience(): Audience = sources.maxOfOrNull { it.audience ?: audience } ?: audience
 
 /** The languages the source publishes in: its own list, else the manifest's. */
 public fun Manifest.languagesOf(sourceId: String?): List<String> = sources.firstOrNull { it.id == sourceId }?.languages ?: languages
@@ -64,19 +98,69 @@ public fun Manifest.languagesOf(sourceId: String?): List<String> = sources.first
 /** Whether an adult source shows under [max]. */
 public fun adultSourcesShown(max: ContentRating): Boolean = max >= ContentRating.EROTICA
 
+/** Whether an adult source shows under [max] with SFW mode [sfwMode]: SFW mode hides them all. */
+public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = adultSourcesShown(max) && !sfwMode
+
 /**
- * What the host keeps of what a source lists (ADR 0075). [maxRating]: items rated above it are dropped. [adultSource]: an unrated item
- * counts as [ContentRating.EROTICA] instead of [ContentRating.SAFE]. [readingLanguages]: an entry of a series in another language is
+ * What every list applies to stored and listed rows (docs/library.md): the limit, SFW mode and its [style].
+ * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources.
+ */
+public data class ContentGate(
+    val max: ContentRating = ContentRating.PORNOGRAPHIC,
+    val sfwMode: Boolean = false,
+    val style: SfwStyle = SfwStyle.BLUR,
+    val adultSources: Set<String> = emptySet(),
+    val mixedSources: Set<String> = emptySet(),
+) {
+    public fun visibility(source: String, rating: ContentRating?): ContentVisibility {
+        val audience = when (source) {
+            in adultSources -> Audience.ADULT
+            in mixedSources -> Audience.MIXED
+            else -> Audience.GENERAL
+        }
+        return contentVisibility(effectiveRating(rating, audience), max, sfwMode, style)
+    }
+
+    public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating)
+
+    /** [rows] without the ones to hide, in order; blurred ones stay for the UI to blur. */
+    public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
+
+    /** Why [items] show nothing under this gate: null when the list is empty or at least one item shows (or blurs), else [HiddenBy]. */
+    public fun <T> emptiedBy(items: List<T>, source: (T) -> String, rating: (T) -> ContentRating?): HiddenBy? {
+        if (items.isEmpty() || items.any { visibility(source(it), rating(it)) != ContentVisibility.HIDE }) return null
+        // why: with SFW mode off, an item that would show means SFW mode is what hides it; otherwise only the age limit does
+        val open = copy(sfwMode = false)
+        return if (sfwMode && items.any { open.visibility(source(it), rating(it)) != ContentVisibility.HIDE }) HiddenBy.SFW_MODE else HiddenBy.AGE_LIMIT
+    }
+
+    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating })
+}
+
+/** The gate for [max], [sfwMode] and [style] over the installed [sources], with the keys of the adult and mixed ones. */
+public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, sources: List<BrowseSource>): ContentGate = ContentGate(
+    max,
+    sfwMode,
+    style,
+    adultSources = sources.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
+    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
+)
+
+/** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */
+public enum class HiddenBy { SFW_MODE, AGE_LIMIT }
+
+/**
+ * What the host keeps of what a source lists (docs/library.md). [maxRating]: items rated above it are dropped. [audience] supplies the default
+ * rating for unrated items. [readingLanguages]: an entry of a series in another language is
  * dropped; empty keeps every language. The default keeps everything.
  */
 public data class ContentFilter(
     val maxRating: ContentRating = ContentRating.PORNOGRAPHIC,
-    val adultSource: Boolean = false,
+    val audience: Audience = Audience.GENERAL,
     val readingLanguages: List<String> = emptyList(),
 ) {
     internal fun ratingOf(item: JsonObject): ContentRating {
-        val raw = (item["contentRating"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-            ?: return if (adultSource) ContentRating.EROTICA else ContentRating.SAFE
+        val raw = item.stringRating() ?: return effectiveRating(null, audience)
         return ContentRating.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC
     }
 
@@ -91,6 +175,26 @@ public data class ContentFilter(
 
 // why: an item is the only listed object with all of id, type, title and url; sections, comments and streams lack one of them
 private fun JsonObject.isItem(): Boolean = "id" in this && "type" in this && "title" in this && "url" in this
+
+private fun JsonObject.stringRating(): String? = (this["contentRating"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** Gives unrated items in result lists [rating] before filtering and decoding; meant for a `section` result, whose items are all entries of one series. */
+internal fun JsonElement.withRatingDefault(rating: ContentRating): JsonElement = when (this) {
+    is JsonArray -> JsonArray(
+        map { element ->
+            val nested = element.withRatingDefault(rating)
+            if (nested is JsonObject && nested.isItem() && nested.stringRating() == null) {
+                JsonObject(nested + ("contentRating" to JsonPrimitive(rating.name.lowercase())))
+            } else {
+                nested
+            }
+        },
+    )
+
+    is JsonObject -> JsonObject(mapValues { (_, value) -> value.withRatingDefault(rating) })
+
+    else -> this
+}
 
 /** Drops, from every list in the result, the items [filter] does not keep. A single item (a detail, a series) is left alone: it was asked for. */
 internal fun JsonElement.filteredBy(filter: ContentFilter): JsonElement = when (this) {

@@ -14,7 +14,7 @@ MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
-# why: the WireGuard helper (ADR 0092), prebuilt and pinned by hash like libmpv
+# why: the WireGuard helper (ADR 0009), prebuilt and pinned by hash like libmpv
 WIREPROXY_VERSION=v1.1.3
 WIREPROXY_URL=https://github.com/windtf/wireproxy/releases/download/$WIREPROXY_VERSION/wireproxy_
 WIREPROXY_WIN_SHA=bce041ea9fe0f8a3351301dcbe29cdf6a523bb25cf9c62f17ebb5699a8051d0f
@@ -88,7 +88,7 @@ EOF
 #!/bin/sh
 c="\$(cd "\$(dirname "\$0")/.." && pwd)"
 brew=\$( [ -d /opt/homebrew/lib ] && echo /opt/homebrew/lib || echo /usr/local/lib )
-# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (ADR 0063)
+# why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (docs/performance.md)
 nmt=; [ -f "\${XDG_DATA_HOME:-\$HOME/.local/share}/tyba/diagnostics/native-tracking" ] && nmt=-XX:NativeMemoryTracking=summary
 exec "\$c/runtime/bin/java" \$nmt -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+UseCompactObjectHeaders "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" "-Dtyba.wireproxy=\$c/MacOS/wireproxy" -cp "\$c/app/*" $MAIN
 EOF

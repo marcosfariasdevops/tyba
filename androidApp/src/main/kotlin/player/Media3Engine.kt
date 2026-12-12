@@ -14,6 +14,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -40,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
@@ -99,7 +101,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
 
-    // why: ADR 0132 and 0143, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
+    // why: docs/player.md, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
     // cache, so the seek bar's preview decodes frames from what playback downloaded instead of asking the network again; one cache per
     // folder and process, and the engine is one per process
     private val cacheOnce = lazy { SimpleCache(File(context.cacheDir, "playback"), LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_BYTES), StandaloneDatabaseProvider(context)) }
@@ -155,6 +157,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
     }
 
+    internal var watchController: () -> PlayerController? = { null }
+
     val sessionPlayer: Player = object : ForwardingPlayer(exo) {
         private val nav = setOf(
             Player.COMMAND_SEEK_TO_NEXT,
@@ -188,6 +192,50 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         override fun removeListener(listener: Player.Listener) {
             sessionListeners -= listener
             super.removeListener(listener)
+        }
+
+        override fun play() {
+            watchController()?.setPlaying(true) ?: super.play()
+        }
+
+        override fun pause() {
+            watchController()?.setPlaying(false) ?: super.pause()
+        }
+
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            watchController()?.setPlaying(playWhenReady) ?: super.setPlayWhenReady(playWhenReady)
+        }
+
+        override fun seekTo(positionMs: Long) {
+            watchController()?.seekTo(positionMs) ?: super.seekTo(positionMs)
+        }
+
+        override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+            watchController()?.seekTo(positionMs) ?: super.seekTo(mediaItemIndex, positionMs)
+        }
+
+        override fun seekToDefaultPosition() {
+            watchController()?.seekTo(0) ?: super.seekToDefaultPosition()
+        }
+
+        override fun seekToDefaultPosition(mediaItemIndex: Int) {
+            watchController()?.seekTo(0) ?: super.seekToDefaultPosition(mediaItemIndex)
+        }
+
+        override fun seekBack() {
+            watchController()?.seekBy(-seekBackIncrement) ?: super.seekBack()
+        }
+
+        override fun seekForward() {
+            watchController()?.seekBy(seekForwardIncrement) ?: super.seekForward()
+        }
+
+        override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+            watchController()?.setSpeed(playbackParameters.speed) ?: super.setPlaybackParameters(playbackParameters)
+        }
+
+        override fun setPlaybackSpeed(speed: Float) {
+            watchController()?.setSpeed(speed) ?: super.setPlaybackSpeed(speed)
         }
 
         override fun seekToNext() {
@@ -273,7 +321,6 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             .build()
         if (source.live) exo.setMediaSource(ms) else exo.setMediaSource(ms, source.startMillis)
         exo.prepare()
-        exo.play()
         publish()
     }
 
@@ -511,11 +558,13 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             videoScaleMode = videoScaleMode,
             volumeBoost = volumeBoost,
             subtitleDelayMillis = subtitleDelayMillis,
+            prepared = st == Player.STATE_READY,
+            playWhenReady = exo.playWhenReady,
         )
     }
 }
 
-/** What the seek bar's preview reads for a source (ADR 0132, 0143). */
+/** What the seek bar's preview reads for a source (docs/player.md). */
 internal sealed interface PreviewSource {
     /** A progressive video stream: from the playback cache for a web URL, the file itself otherwise. */
     data class Stream(val url: String) : PreviewSource

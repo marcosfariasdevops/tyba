@@ -13,7 +13,7 @@ internal const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis DESC, f.fetched
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
-// ADR 0033), already with their linked subscriptions (ADR 0027)
+// docs/library.md), already with their linked subscriptions (docs/library.md)
 internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
@@ -22,7 +22,7 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
     "AND (:showWatched OR NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1)) " +
     "AND (:anyText OR f.title LIKE :text ESCAPE '\\' OR f.creatorName LIKE :text ESCAPE '\\') " +
-    // why: one copy per matched video or entry (ADR 0040, 0071): a copy steps aside when any media link's shown copy exists and is on a source the filters keep
+    // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside when any media link's shown copy exists and is on a source the filters keep
     "AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
     "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
     "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"

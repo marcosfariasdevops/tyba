@@ -216,7 +216,7 @@ internal fun GroupsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
-    // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
+    // why: docs/ui.md, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     // why: onFocusConsumed is a lambda parameter; remembering it keeps the side effect from capturing a stale one
@@ -923,7 +923,7 @@ private fun RuleSection(
     }
 }
 
-/** The groups whose channels the rule leaves out (ADR 0042), one chip each. */
+/** The groups whose channels the rule leaves out (docs/library.md), one chip each. */
 @Composable
 private fun ExclusionChips(others: List<Group>, excluded: Set<Long>, onChange: (Set<Long>) -> Unit) {
     Column(Modifier.testTag("rule-exclude")) {
@@ -942,8 +942,8 @@ private fun ExclusionChips(others: List<Group>, excluded: Set<Long>, onChange: (
 private fun OpenChannelButton(sub: Subscription, onOpen: () -> Unit) = IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.groups_open_channel, sub.name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
- * A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). A match the rule leaves out is dimmed and
- * names the groups that hold it ([leftOutIn], ADR 0042). [onOpen] opens the channel page.
+ * A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (docs/library.md). A match the rule leaves out is dimmed and
+ * names the groups that hold it ([leftOutIn], docs/library.md). [onOpen] opens the channel page.
  */
 @Composable
 private fun ChannelRow(
@@ -980,7 +980,7 @@ private fun ChannelRow(
     )
 }
 
-/** A media link the group can tick (ADR 0071): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
+/** A media link the group can tick (ADR 0006): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
 @Composable
 private fun MediaLinkTickRow(library: Library, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
     ListItem(

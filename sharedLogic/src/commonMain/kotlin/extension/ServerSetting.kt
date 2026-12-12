@@ -15,7 +15,7 @@ private const val ULA_MASK = 0xfe
 private const val ULA_PREFIX = 0xfc
 
 /**
- * The canonical form of a `server` setting value (ADR 0121): lowercase scheme and host, default port dropped, no query, fragment or trailing slash.
+ * The canonical form of a `server` setting value (ADR 0003): lowercase scheme and host, default port dropped, no query, fragment or trailing slash.
  * Only http and https, no user info; the host is an IP literal, a DNS name or a single label. Throws [ExtensionRejected] otherwise.
  */
 public fun normalizeServerUrl(input: String): String {
@@ -41,11 +41,11 @@ public fun normalizeServerUrl(input: String): String {
     return "$scheme://$host$shown$path"
 }
 
-/** The host of a [normalizeServerUrl] result: lowercase, without IPv6 brackets (ADR 0121). */
+/** The host of a [normalizeServerUrl] result: lowercase, without IPv6 brackets (ADR 0003). */
 internal fun serverHost(normalizedUrl: String): String = URI(normalizedUrl).host.lowercase().removeSurrounding("[", "]")
 
 /**
- * Whether [host] is on a private network (ADR 0121): RFC 1918, loopback, link-local, `fc00::/7`, a single label, `localhost` or `.local`.
+ * Whether [host] is on a private network (ADR 0003): RFC 1918, loopback, link-local, `fc00::/7`, a single label, `localhost` or `.local`.
  * Never resolves a name; only IP literals are parsed.
  */
 public fun isPrivateNetworkHost(host: String): Boolean {
@@ -56,16 +56,16 @@ public fun isPrivateNetworkHost(host: String): Boolean {
         (address.address.size == 16 && (address.address[0].toInt() and ULA_MASK) == ULA_PREFIX)
 }
 
-/** Whether a `secret` sent to [serverUrl] would travel in clear over a public network: http to a host that is not private (ADR 0121). */
+/** Whether a `secret` sent to [serverUrl] would travel in clear over a public network: http to a host that is not private (ADR 0003). */
 public fun sendsSecretInClear(serverUrl: String): Boolean = runCatching {
     val url = normalizeServerUrl(serverUrl)
     url.startsWith("http://") && !isPrivateNetworkHost(serverHost(url))
 }.getOrDefault(false)
 
-/** The hosts a manifest's `server` values allow: [domains] match like a grant (host and subdomains), [exact] only themselves (ADR 0121). */
+/** The hosts a manifest's `server` values allow: [domains] match like a grant (host and subdomains), [exact] only themselves (ADR 0003). */
 internal data class ServerGrants(val domains: List<String>, val exact: List<String>)
 
-/** The hosts [picked] `server` values grant to [m]. Empty unless the manifest takes user domains (ADR 0121). */
+/** The hosts [picked] `server` values grant to [m]. Empty unless the manifest takes user domains (ADR 0003). */
 internal fun serverGrants(m: Manifest, picked: Map<String, String>): ServerGrants {
     if (!m.userDomains) return ServerGrants(emptyList(), emptyList())
     val hosts = m.settings.filter { it.type == SETTING_SERVER }.mapNotNull { s -> picked[s.key]?.let(::serverHost) }
@@ -73,7 +73,7 @@ internal fun serverGrants(m: Manifest, picked: Map<String, String>): ServerGrant
     return ServerGrants(domains.distinct(), exact.distinct())
 }
 
-/** [picked] with every `server` value normalised; a value that fails is dropped, and all of them when the manifest takes no user domains (ADR 0121). */
+/** [picked] with every `server` value normalised; a value that fails is dropped, and all of them when the manifest takes no user domains (ADR 0003). */
 internal fun normalizedSettings(m: Manifest, picked: Map<String, String>): Map<String, String> {
     val servers = m.settings.filter { it.type == SETTING_SERVER }.map { it.key }.toSet()
     return picked.mapNotNull { (k, v) ->

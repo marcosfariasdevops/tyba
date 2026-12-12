@@ -18,7 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** ADR 0120: the official repo shows by name, and removing it offers a one-action re-add. */
+/** ADR 0004: the official repo shows by name, and removing it offers a one-action re-add. */
 @OptIn(ExperimentalTestApi::class)
 class OfficialRepoSettingsTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }

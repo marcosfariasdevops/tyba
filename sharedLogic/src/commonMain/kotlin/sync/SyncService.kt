@@ -64,7 +64,7 @@ public const val SYNC_PORT: Int = 47110
 /** Whether this device syncs: it listens, announces itself and dials its group. Turned on by pairing. */
 public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
 
-/** Android only (ADR 0038): keep sync running with the app off screen, in a foreground service. Off by default. */
+/** Android only (ADR 0007): keep sync running with the app off screen, in a foreground service. Off by default. */
 public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
 
 /** Whether device sync should run: it is on, and either the platform allows it now (the app is on screen) or this device is kept reachable. */
@@ -109,7 +109,7 @@ private fun PeerStatus.answered(): Boolean = caughtUp || unreachable || problem 
 /** A data type's switch on this device and how many rows of it this device holds. */
 public data class TypeOverview(val type: SyncType, val on: Boolean, val rows: Long)
 
-/** The sync status view (ADR 0031): the peers, this device's switches, and how many entries the sync log holds. */
+/** The sync status view (ADR 0007): the peers, this device's switches, and how many entries the sync log holds. */
 public data class SyncOverview(
     val paused: Boolean,
     val peers: List<PeerOverview>,
@@ -212,7 +212,7 @@ private class Connection(val socket: SSLSocket, val dialed: Boolean, ioDispatche
 }
 
 /**
- * Device sync at run time (ADR 0028): listens for the group's devices, dials them (manual address, mDNS, last address that worked),
+ * Device sync at run time (ADR 0007): listens for the group's devices, dials them (manual address, mDNS, last address that worked),
  * pairs new ones, streams changes both ways and carries what each device plays.
  */
 public class SyncService(
@@ -530,7 +530,7 @@ public class SyncService(
 
     @Volatile private var manualOnly = false
 
-    /** Over a VPN only (ADR 0102): dial only members with a manual address, at that address. */
+    /** Over a VPN only (docs/sync.md): dial only members with a manual address, at that address. */
     public fun dialManualOnly(on: Boolean) {
         if (manualOnly != on) {
             manualOnly = on
@@ -538,7 +538,7 @@ public class SyncService(
         }
     }
 
-    /** The platform's network changed (ADR 0102): every member is dialed again now. */
+    /** The platform's network changed (docs/sync.md): every member is dialed again now. */
     public fun networkChanged() {
         backoff.resetAll()
         kick.trySend(Unit)
@@ -712,7 +712,7 @@ public class SyncService(
             // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
             if (!c.dialed) pairingSession.awaitStored(c.peerId)
             val pairingOpen = pairingSession.acceptsRequest
-            // why: ADR 0028, a device outside the group learns the name and nothing else; app and platform go to members only
+            // why: ADR 0007, a device outside the group learns the name and nothing else; app and platform go to members only
             val knownMember = dao.device(c.peerId) != null
             val mine = Message.Hello(
                 name(),
@@ -779,7 +779,7 @@ public class SyncService(
                 threw = true
                 throw e
             } finally {
-                // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (ADR 0102)
+                // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (docs/sync.md)
                 // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
                 val restart = bye == BYE_RESTART || c.peerId in restarting
                 if (c.dialed && !restart && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
@@ -815,7 +815,7 @@ public class SyncService(
     }
 
     /**
-     * Opens a tunnel through [deviceId] to [host]:[port] (ADR 0037) on a new connection to the address the peer's session comes from.
+     * Opens a tunnel through [deviceId] to [host]:[port] (ADR 0007) on a new connection to the address the peer's session comes from.
      * The peer must be connected and offer the relay. Throws [TunnelException] with the peer's reason, or another IOException.
      */
     public suspend fun openTunnel(deviceId: String, host: String, port: Int): Upstream {

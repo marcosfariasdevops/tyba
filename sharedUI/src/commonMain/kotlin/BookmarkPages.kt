@@ -109,7 +109,7 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
 }
 
 /**
- * One channel's bookmarked items, each a card with a timeline of its bookmarks, as Material's list-detail layout (ADR 0047): the items are the list pane and
+ * One channel's bookmarked items, each a card with a timeline of its bookmarks, as Material's list-detail layout (docs/ui.md): the items are the list pane and
  * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the selected item's [key].
  */
 @Composable

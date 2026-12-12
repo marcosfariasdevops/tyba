@@ -18,7 +18,7 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
-/** [text] as a QR code, dark on white in every theme so a camera reads it (ADR 0030). */
+/** [text] as a QR code, dark on white in every theme so a camera reads it (docs/sync.md). */
 @Composable
 internal fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
     val matrix = remember(text) {

@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
@@ -113,6 +114,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -317,6 +320,7 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
         return
     }
     val margin = LocalGridMargin.current
+    val shown = feed.items.withoutHiddenSourced()
     val cardW = shelfCardWidth(type, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
@@ -332,13 +336,13 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
                     items(6) { Box(Modifier.width(colW)) { SkeletonCard(portrait = portrait) } }
                 }
             } else if (rows == 2) {
-                items(feed.items.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
+                items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
                     Column(Modifier.width(colW)) {
                         pair.forEach { sourced -> SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
                     }
                 }
             } else {
-                items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
+                items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
                     Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
                 }
             }
@@ -356,7 +360,7 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
         if (feed.items.isEmpty() && feed.loading) {
             repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, portrait) }
         } else {
-            feed.items.take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
+            feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
                     chunk.forEach { sourced ->
                         Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
@@ -406,7 +410,11 @@ internal fun Shelf(
                 tag = "shelf-error-${pin.sourceKey}-${pin.sectionId}",
             )
         }
-        if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
+        val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating })
+        if (gateHid != null) {
+            // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
+            Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) Res.string.gate_empty_sfw else Res.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             ShelfRow(feed, view.state.shelfType(pin, view.labels), env, rows)

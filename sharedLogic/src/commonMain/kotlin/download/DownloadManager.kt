@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
@@ -109,7 +110,7 @@ public class DownloadManager(
     private var moving = false
     private val _busy = MutableStateFlow(false)
 
-    public fun downloads(): Flow<List<DownloadEntry>> = dao.observe()
+    public fun downloads(): Flow<List<DownloadEntry>> = library.gated(dao.observe())
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 
@@ -165,7 +166,7 @@ public class DownloadManager(
         val series = library.seriesInfo(source, seriesId).series
         val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
         val items = series.sections.flatMap { section ->
-            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number)).toEnd().items
+            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number), series = series).toEnd().items
         }
         return items.filter { it.openable }.distinctBy { it.id }.map {
             SeriesChapter(it.toPlayItem(source), it.id in finished, dao.get(source, it.id) != null)
@@ -205,7 +206,7 @@ public class DownloadManager(
     /** The DONE rows among [rows] whose item's history row is finished. */
     public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = rows.filter { it.status == DownloadStatus.DONE && library.db.history().get(it.source, it.itemId)?.finished == true }
 
-    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
+    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0010). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
@@ -439,7 +440,7 @@ public class DownloadManager(
         }
     }
 
-    // why: pages go to `<base>.chapter.part` and the folder is renamed only when all are there, so a half chapter never looks finished (ADR 0079)
+    // why: pages go to `<base>.chapter.part` and the folder is renamed only when all are there, so a half chapter never looks finished (ADR 0010)
     private suspend fun processChapter(e: DownloadEntry, dir: File, base: String) {
         val pages = try {
             pages(e.toPlayItem())
@@ -472,7 +473,7 @@ public class DownloadManager(
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
-    // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0079, 0148)
+    // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
     private suspend fun processAudiobook(e: DownloadEntry, dir: File, base: String) {
         val detail = library.callSource(e.source) { it.detail(e.itemId) }
         val parts = detail.parts
@@ -517,7 +518,7 @@ public class DownloadManager(
         if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.path, size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteRecursively()
     }
 
-    // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0079, 0124)
+    // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
     private suspend fun processBook(e: DownloadEntry, dir: File, base: String) {
         val content = try {
             library.bookContent(e.source, e.itemId)
@@ -536,7 +537,7 @@ public class DownloadManager(
     private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
         val part = File(dir, "$base.epub.part")
         try {
-            // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (ADR 0124)
+            // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (docs/reader.md)
             fetchTo(client, url, headers, part) { done, total ->
                 if (done > MAX_EPUB_BYTES || (total ?: 0) > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
             }
@@ -569,7 +570,7 @@ public class DownloadManager(
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
-    // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0142)
+    // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)
     private suspend fun followReading() {
         library.db.history().observeLatestOf(library.thisDevice().first)
             .filterNotNull()
@@ -587,7 +588,7 @@ public class DownloadManager(
     }
 
     /**
-     * Download ahead and delete after read for the chapter [row] just opened (ADR 0142): queues the next chapters the reader's Next walks to as
+     * Download ahead and delete after read for the chapter [row] just opened (ADR 0010): queues the next chapters the reader's Next walks to as
      * ARCHIVE rows (the archive's Wi-Fi rule and cap apply), skipping rows that exist and removed downloads, then deletes the read chapters of
      * the work other than the open one and those ahead. Source errors propagate before anything is deleted.
      */

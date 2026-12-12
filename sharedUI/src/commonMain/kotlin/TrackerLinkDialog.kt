@@ -69,7 +69,7 @@ internal fun trackerName(service: TrackerService): String = if (service == Track
 
 private const val MAL_MIN_QUERY = 3
 
-// why: ADR 0070 and 0072: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
+// why: ADR 0006 and docs/library.md: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
 @Composable
 internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
     AdaptiveDialog(onDismiss, wide, tag = "tracker-link-dialog") { padding -> LinkBody(library, work, service, onDismiss, padding) }

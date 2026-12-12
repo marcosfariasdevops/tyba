@@ -25,7 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0114: the group size is a preset or a custom number from 5 to 100. */
+/** ADR 0019: the group size is a preset or a custom number from 5 to 100. */
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest {
     private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(lib, SettingsSection.READER_READING) } } }

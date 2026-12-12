@@ -66,7 +66,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
     val version = aboutFile("version.txt")?.trim().orEmpty()
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-    // why: ADR 0135, What's new opens in place like the other pages inside a category; the license and the library list stay full-window text
+    // why: docs/ui.md, What's new opens in place like the other pages inside a category; the license and the library list stay full-window text
     if (page == AboutPage.CHANGELOG) {
         SubPage(stringResource(Res.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md").orEmpty()) }
         return

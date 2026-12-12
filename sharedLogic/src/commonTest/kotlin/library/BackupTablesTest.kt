@@ -48,6 +48,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
     db.playlists().insertEntries(listOf(PlaylistEntry(playlist, "rss", "pi$tag", ContentType.VIDEO, "PI", "http://pi", position = 0, addedAtMillis = 1)))
     setInFolder(folder, playlist, true)
     db.bookmarks().insertAll(listOf(Bookmark(source = "rss", itemId = "b$tag", type = ContentType.VIDEO, title = "B", url = "http://b", positionMillis = 5, createdAtMillis = 1)))
+    db.bookHighlights().insert(BookHighlight("highlight-$tag", "rss", "book$tag", 1, 6, "quote", BookHighlightColor.YELLOW))
     db.queue().insert(QueueEntry(position = 0, source = "rss", itemId = "q$tag", type = ContentType.VIDEO, title = "Q", url = "http://q"))
     db.extensions().insertRepos(listOf(Repo("https://repo-$tag/index.json", REPO_KEY, addedAtMillis = 77)))
     db.settings().put(Setting("s.$tag", "1"))
@@ -77,6 +78,7 @@ private val rows: Map<String, suspend Library.() -> Set<Any>> = mapOf(
     "folders" to { db.playlists().listFolders().map { it.copy(id = 0) }.toSet() },
     "playlists" to { db.playlists().list().filter { it.builtin == null }.map { p -> p.name to db.playlists().entries(p.id).map { it.itemId }.toSet() }.toSet() },
     "bookmarks" to { db.bookmarks().list().map { it.copy(id = 0) }.toSet() },
+    "bookHighlights" to { db.bookHighlights().list().toSet() },
     "queue" to { db.queue().list().map { it.source to it.itemId }.toSet() },
     "trust" to { db.extensions().listRepos().filter { !it.isLocal }.map { it.copy(addedAtMillis = 0) }.toSet() },
     "settings" to { db.settings().list().filter { backupSectionOf(it.key) == BackupSection.SETTINGS }.toSet() },

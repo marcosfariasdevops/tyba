@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 /**
- * Which part of a page a request draws (ADR 0133): the page with its [crop] borders trimmed, and of that one [half] when the page is split
+ * Which part of a page a request draws (docs/reader.md): the page with its [crop] borders trimmed, and of that one [half] when the page is split
  * in two on a narrow window. [half] is 0 for the whole page, 1 for the half read first, 2 for the half read second.
  */
 internal data class PageRegion(val crop: CropAxes?, val half: Int, val rtl: Boolean) {

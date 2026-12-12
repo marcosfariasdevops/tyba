@@ -53,7 +53,7 @@ public data class SourceHosts(val baseUrls: Map<Long, String>, val failed: List<
 
 private const val INDEX_MAX = 8 * 1024 * 1024
 
-/** Fetches each repo's index.min.json (data only, ADR 0087); asked for by the user each time. */
+/** Fetches each repo's index.min.json (data only, docs/backup.md); asked for by the user each time. */
 public suspend fun Library.fetchMihonSourceHosts(repos: List<MihonRepo>): SourceHosts {
     val urls = LinkedHashMap<Long, String>()
     val failed = mutableListOf<String>()
@@ -63,7 +63,7 @@ public suspend fun Library.fetchMihonSourceHosts(repos: List<MihonRepo>): Source
             failed += repo.url
             continue
         }
-        // why: the index is read as data only and nothing from the repo is run (ADR 0087)
+        // why: the index is read as data only and nothing from the repo is run (docs/backup.md)
         try {
             urls.putAll(parseMihonIndex(http.getLimited(url, INDEX_MAX).decodeToString()))
         } catch (e: CancellationException) {
@@ -116,7 +116,7 @@ public sealed interface CategoryTarget {
     public data object Skip : CategoryTarget
 }
 
-/** Every category as a new tag of the same name (ADR 0087). */
+/** Every category as a new tag of the same name (docs/backup.md). */
 public fun MihonPreview.defaultCategoryTargets(): Map<Long, CategoryTarget> = categories.associate { it.order to CategoryTarget.Tag(it.name) }
 
 /** [sources]: Mihon source id to extension id, null or absent to skip. [baseUrls]: from [fetchMihonSourceHosts]. */
@@ -140,7 +140,7 @@ private class ResolvedWork(val source: String, val seriesId: String, val link: S
 
 private fun absoluteLink(base: String, url: String): String = if (url.startsWith("http://") || url.startsWith("https://")) url else base.trimEnd('/') + "/" + url.trimStart('/')
 
-/** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (ADR 0087). */
+/** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (docs/backup.md). */
 public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult {
     val installed = db.extensions().list().associateBy { it.id }
     val sourceNames = preview.sources.associate { it.id to it.name }

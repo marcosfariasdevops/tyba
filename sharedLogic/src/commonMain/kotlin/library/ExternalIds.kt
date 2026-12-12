@@ -9,10 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.flow.Flow
 import java.security.MessageDigest
 
-/** Where an [ExternalId] came from (ADR 0072). */
+/** Where an [ExternalId] came from (ADR 0006). */
 public enum class ExternalIdOrigin { URL, EXTENSION, USER, SERVICE }
 
-/** An id of a local thing ([localKey]) in another catalogue ([scheme]), such as a series' id on a tracker (ADR 0072). */
+/** An id of a local thing ([localKey]) in another catalogue ([scheme]), such as a series' id on a tracker (ADR 0006). */
 @Entity(tableName = "external_ids", primaryKeys = ["localKey", "scheme"])
 public data class ExternalId(
     val localKey: String,
@@ -23,7 +23,7 @@ public data class ExternalId(
     val updatedAtMillis: Long,
 )
 
-/** The [ExternalId.localKey] of each local thing that can have external ids (ADR 0072). */
+/** The [ExternalId.localKey] of each local thing that can have external ids (ADR 0006). */
 public object LocalKeys {
     /** A channel or series as a media link member or subscription; the same channel in two media links has one set of ids. */
     public fun member(key: MemberKey): String = "member|" + key.kind + "|" + key.source + "|" + key.refId
@@ -59,7 +59,7 @@ private val twitchReserved = setOf(
 )
 
 /**
- * The official platform id in [url], read without the network (ADR 0072): a YouTube /channel/UC... link gives `youtube:<id>`, a Twitch
+ * The official platform id in [url], read without the network (ADR 0006): a YouTube /channel/UC... link gives `youtube:<id>`, a Twitch
  * channel link `twitch:<login>` (lowercased). Handles, /user/, /c/, video links and anything else give null.
  */
 public fun externalIdOf(url: String): ExternalRef? {
@@ -69,7 +69,7 @@ public fun externalIdOf(url: String): ExternalRef? {
     return if (login in twitchReserved) null else ExternalRef("twitch", login)
 }
 
-/** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0072): what a lookup sends instead of the id. */
+/** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0006): what a lookup sends instead of the id. */
 public fun hashPrefix(scheme: String, id: String): String = MessageDigest.getInstance("SHA-256").digest("$scheme:$id".encodeToByteArray())
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
 

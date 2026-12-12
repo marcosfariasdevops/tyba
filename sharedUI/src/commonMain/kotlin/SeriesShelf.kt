@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -200,9 +201,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0080, 0103, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
+// why: docs/library.md, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
 
-/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0103). */
+/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (docs/library.md). */
 internal class ShelfWords(
     val shelf: StringResource,
     val entries: PluralStringResource,
@@ -303,7 +304,7 @@ internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open:
 }
 
 /**
- * The two panes of a comic on a wide page (ADR 0048, 0080): the volumes as a grid of covers, with [header] above them when the page header is not
+ * The two panes of a comic on a wide page (docs/ui.md and docs/library.md): the volumes as a grid of covers, with [header] above them when the page header is not
  * beside, and the chosen volume's chapters in a supporting pane of their own, resized by the same handle and anchors as every side pane.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -434,14 +435,15 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
             .padding(Spacing.sm).testTag("volume-${v.id}"),
     ) {
         val bytes = own
+        val coverBlurred = LocalContentGate.current.visibility(b.source, b.info?.series?.contentRating) == ContentVisibility.BLUR
         // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
         Box(Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).testTag("volume-cover-${v.id}")) {
             if (bytes != null) {
                 Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(coverBlurred, 24.dp), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done, blurred = coverBlurred)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
@@ -614,7 +616,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     )
 }
 
-/** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0093). */
+/** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0002). */
 @Composable
 private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
     val shown = entry.shown

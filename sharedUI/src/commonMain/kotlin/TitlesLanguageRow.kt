@@ -21,7 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val ROMANIZED = "-ro"
 private val ROMANIZABLE = listOf("ja", "ko", "zh")
 
-/** The extension page's "Titles language" row (ADR 0117): the source's own pick, or the global default. [sourceLanguages] are the tags the source publishes in. */
+/** The extension page's "Titles language" row (docs/library.md): the source's own pick, or the global default. [sourceLanguages] are the tags the source publishes in. */
 @Composable
 internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLanguages: List<String>) {
     val own = rememberPref(library, sourceTitlesLanguagePref(extensionId))

@@ -229,7 +229,7 @@ public data class Votes(val likes: Long?, val dislikes: Long?)
 /** The counts in a `/votes` response, or null when it has neither. */
 internal fun parseVotes(body: String): Votes? = json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
 
-/** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0008). */
+/** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0005). */
 public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
     if (!pref(IntegrationSwitch.RYD.pref).first()) return null
     val id = youtubeVideoId(item.url) ?: return null
@@ -246,5 +246,5 @@ public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
     }
 }
 
-/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0118). */
+/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0005). */
 public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP

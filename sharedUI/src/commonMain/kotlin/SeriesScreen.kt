@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
@@ -173,7 +174,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** A series page (ADR 0066); [title] and [poster] fill the header while the series loads. */
+/** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
 @Serializable
 internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
@@ -182,7 +183,7 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
     var reload by remember(route) { mutableIntStateOf(0) }
     val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
-    // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
     LaunchedEffect(titles) { if (titles > 0) reload++ }
     val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
@@ -199,7 +200,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
-    // why: ADR 0124, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
+    // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     val isLocal = route.source == LOCAL_SOURCE
     var copyChanges by remember(route) { mutableIntStateOf(0) }
     val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }
@@ -225,7 +226,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val notices = LocalNotices.current
     var picking by remember { mutableStateOf(false) }
     val shell = LocalShell.current
-    // why: ADR 0082, the source's tags when it gives them (they carry ids it can list), else its genres by name
+    // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
     val browsesTags by produceState(false, route.source) { value = library.browsesTags(route.source) }
     val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
@@ -253,7 +254,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
         val seriesDensity = rememberDensity(library, LayoutScreen.SERIES)
         val scroll = rememberBarScroll(BarKind.Small)
@@ -368,7 +369,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
-                // why: ADR 0080, 0103, 0114, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
+                // why: ADR 0019 and docs/library.md, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
                     refreshing = true
@@ -391,7 +392,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     )
                                 }
                             } else {
-                                seriesBody(body, layout, volumeActions) { player.open(it) }
+                                seriesBody(body, layout, library, volumeActions) { player.open(it) }
                             }
                         }
                     }
@@ -499,7 +500,7 @@ internal class SeriesBody(
     val info: SeriesInfo?,
     /** The series opens in the reader (a comic). */
     val comic: Boolean,
-    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0103). */
+    /** Its sections are a shelf: a comic's volumes (docs/library.md) or a video series' seasons (docs/library.md). */
     val shelved: Boolean,
     val sections: List<Section>,
     val section: Section?,
@@ -509,11 +510,13 @@ internal class SeriesBody(
     val select: (String) -> Unit,
     /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
     val more: (String) -> Unit,
-    /** The shelf (ADR 0088, 0103); null for a series that is not shelved, and until the series is known. */
+    /** The shelf (docs/library.md); null for a series that is not shelved, and until the series is known. */
     val shelf: SeriesShelf? = null,
     val shelfState: ShelfState? = null,
     /** The page can act on picked chapters (a media link's series tab cannot). */
     val selectable: Boolean = false,
+    /** What [LocalContentGate] hides is dropped from the entries before they reach the lazy grid. */
+    val gate: ContentGate = ContentGate(),
 ) {
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic)
@@ -573,11 +576,11 @@ internal fun rememberSeriesBody(
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current)
 }
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library: Library, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
@@ -614,8 +617,14 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
             Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
         }
     }
+    // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
+    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating }) }
     when {
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
+
+        hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            GateOrEmpty(library, hiddenBy) {}
+        }
 
         section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -624,7 +633,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
         }
 
         else -> {
-            items(checkNotNull(page).items, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
                     play, { open(play) }, layout,
@@ -652,7 +661,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 }
 
 /**
- * The entry picker of a shelved series (#150, ADR 0103): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
+ * The entry picker of a shelved series (#150, docs/library.md): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
  * the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -734,7 +743,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
 
-// why: linking is the user's choice (ADR 0070), so each signed-in tracker gets an item, worded as a change when the work is already linked.
+// why: linking is the user's choice (docs/library.md), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
     val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())

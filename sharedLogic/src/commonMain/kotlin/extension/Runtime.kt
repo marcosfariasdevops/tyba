@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -197,7 +198,7 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
     public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
 
-    // why: extensions before API 1.36.0 lack resolveHandle (ADR 0153); tapping a @handle falls back to Browse search
+    // why: extensions before API 1.36.0 lack resolveHandle (docs/library.md); tapping a @handle falls back to Browse search
     public suspend fun resolveHandle(handle: String): UrlTarget? = if (implements("resolveHandle")) call("resolveHandle", JsonPrimitive(handle)) else null
 
     // why: extensions before API 1.18.0 lack comments; their items have none
@@ -221,9 +222,24 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
 
-    /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
+    /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
     public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> = call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
+
+    /** [seriesRating] supplies the rating for unrated entries in the section. */
+    public suspend fun section(
+        seriesId: String,
+        sectionId: String,
+        cursor: String? = null,
+        languages: List<String>? = null,
+        seriesRating: ContentRating? = null,
+    ): Page<Item> = call(
+        if (implements("section")) "section" else "season",
+        JsonPrimitive(seriesId),
+        JsonPrimitive(sectionId),
+        cursor.js(),
+        languages = languages,
+        seriesRating = seriesRating,
+    )
 
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
@@ -237,8 +253,7 @@ public class ExtensionRuntime private constructor(
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
 
-    // why: ADR 0124, a bundle written for an older API that exports a function named book is never asked for one
-    public suspend fun hasBook(): Boolean = semver(manifest.minApi) >= semver("1.34.0") && implements("book")
+    public suspend fun hasBook(): Boolean = implements("book")
 
     /** The entry's text (API 1.34.0): an EPUB URL or an HTML fragment, exactly one; anything else is refused. */
     public suspend fun book(itemId: String): BookContent = call<BookContent>("book", JsonPrimitive(itemId)).also {
@@ -247,8 +262,7 @@ public class ExtensionRuntime private constructor(
         if (epub != null && !epub.startsWith("https://") && !epub.startsWith("http://")) throw ExtensionRejected("${manifest.id}.book: epub is not an http(s) URL")
     }
 
-    // why: ADR 0148, only a source that declares progress on a 1.35.0 manifest and exports both calls is asked; an older bundle never is
-    public suspend fun hasProgress(): Boolean = semver(manifest.minApi) >= semver("1.35.0") && Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
+    public suspend fun hasProgress(): Boolean = Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
         implements("progress") && implements("setProgress")
 
     /** Where the source last saw the listening of audiobook [itemId] (API 1.35.0); null when it has no place for it. */
@@ -280,7 +294,7 @@ public class ExtensionRuntime private constructor(
 
     private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
-    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null): T {
+    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null, seriesRating: ContentRating? = null): T {
         // why: with sources the source id is the last argument of every call, after the call's own (optional ones as null)
         val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
@@ -303,8 +317,12 @@ public class ExtensionRuntime private constructor(
                 null
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
-        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(if (languages == null) filter else filter.copy(readingLanguages = languages))) }
-            .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
+        return runCatching {
+            val result = lenientJson.parseToJsonElement(out).withPickedImages(images)
+            val rated = if (seriesRating == null) result else result.withRatingDefault(seriesRating)
+            val contentFilter = if (languages == null) filter else filter.copy(readingLanguages = languages)
+            lenientJson.decodeFromJsonElement<T>(rated.filteredBy(contentFilter))
+        }.getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
     }
 
     private suspend fun replaceContext() {
@@ -346,7 +364,7 @@ public class ExtensionRuntime private constructor(
             val picked = normalizedSettings(ext.manifest, defaults + settings.filterKeys { it in declared })
             val server = serverGrants(ext.manifest, picked)
             val allowed = ext.manifest.domains + grants + server.domains
-            val hasWebView = Capability.WEBVIEW in ext.manifest.capabilities && semver(ext.manifest.minApi) >= semver("1.39.0")
+            val hasWebView = Capability.WEBVIEW in ext.manifest.capabilities
             val policy = WebViewPolicy(ext.manifest.id, allowed, server.exact)
             val session = webViewSession ?: MemoryWebViewSessionStore()
             val sessionHttp = if (hasWebView) CookieJarHttp(policy, session, http, clock) else http

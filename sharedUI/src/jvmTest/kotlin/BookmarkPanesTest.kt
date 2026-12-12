@@ -32,7 +32,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
-/** ADR 0047: a channel's bookmark items are Material's list-detail layout, one pane on a compact window and the items beside the item's page on a wide one. */
+/** docs/ui.md: a channel's bookmark items are Material's list-detail layout, one pane on a compact window and the items beside the item's page on a wide one. */
 @OptIn(ExperimentalTestApi::class)
 class BookmarkPanesTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource, vararg a: Any) = runBlocking { getString(r, *a) }

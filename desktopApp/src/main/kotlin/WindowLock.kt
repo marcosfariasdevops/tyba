@@ -14,7 +14,7 @@ import java.awt.Window
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 
-// why: ADR 0017, away is the window minimised or unfocused; focus moving to one of our own dialogs is not away
+// why: ADR 0012, away is the window minimised or unfocused; focus moving to one of our own dialogs is not away
 @Composable
 internal fun LockOnLeave(window: Window, lock: AppLock) = DisposableEffect(window, lock) {
     val listener = object : WindowFocusListener {

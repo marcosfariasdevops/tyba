@@ -54,8 +54,8 @@ public suspend fun Library.importOpml(xml: String): ImportResult {
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
 /**
- * [membersOf]: a group's channels as it holds them now, each once, a ticked media link's followed members among them (ADR 0071); a rule group
- * is written as a plain folder of them (ADR 0033), all-channels groups not at all.
+ * [membersOf]: a group's channels as it holds them now, each once, a ticked media link's followed members among them (ADR 0006); a rule group
+ * is written as a plain folder of them (docs/library.md), all-channels groups not at all.
  */
 public fun writeOpml(subs: List<Subscription>, groups: List<Group>, membersOf: (Long) -> List<Subscription>): String {
     fun feedUrl(s: Subscription) = when (s.source) {

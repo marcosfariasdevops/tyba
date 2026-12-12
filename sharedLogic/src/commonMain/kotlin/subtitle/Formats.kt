@@ -50,5 +50,5 @@ private fun isBcc(t: String): Boolean {
 /** declared (when known) > URL > sniff (when text given). */
 public fun resolveSubtitleFormat(declared: String?, url: String, text: String?): SubtitleFormat? = subtitleFormatOf(declared) ?: subtitleFormatFromUrl(url) ?: text?.let(::sniffSubtitle)
 
-/** Formats every engine reads; downloads keep these as they are (ADR 0012). */
+/** Formats every engine reads; downloads keep these as they are (docs/player.md). */
 public val STORED_AS_IS: Set<SubtitleFormat> = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS)

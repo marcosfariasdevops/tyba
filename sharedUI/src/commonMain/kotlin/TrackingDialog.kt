@@ -141,7 +141,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
-/** ADR 0070: the series page's one library button. Not tracked and not followed: Add to library; otherwise the state, as "Watching · 3/12 · Following". */
+/** docs/library.md: the series page's one library button. Not tracked and not followed: Add to library; otherwise the state, as "Watching · 3/12 · Following". */
 @Composable
 internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Boolean, onClick: () -> Unit) {
     if (tracked == null && !followed) {
@@ -164,9 +164,9 @@ internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Bo
 }
 
 /**
- * ADR 0070, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
+ * docs/library.md, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
  * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items, and Follow.
- * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row and whether to follow. [tags]: every tag in use, offered when adding one (ADR 0084).
+ * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row and whether to follow. [tags]: every tag in use, offered when adding one (docs/backup.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -303,7 +303,7 @@ private fun StatusField(row: TrackedWork, onPick: (TrackStatus) -> Unit) {
 }
 
 /**
- * ADR 0084: the work's tags as input chips, each with a remove button, a field that adds a tag on Enter, and the tags in use that match it as suggestions.
+ * docs/backup.md: the work's tags as input chips, each with a remove button, a field that adds a tag on Enter, and the tags in use that match it as suggestions.
  * A typed tag that differs from one in use only by case takes that one's spelling.
  */
 @OptIn(ExperimentalLayoutApi::class)

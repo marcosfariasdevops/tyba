@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** A work's own grouping (ADR 0114). */
+/** A work's own grouping (ADR 0019). */
 class SeriesGroupingTest {
     @Test fun noRowMeansTheGlobalSetting() = runTest {
         testLibrary().seriesGrouping("rss", "s").test { assertNull(awaitItem()) }

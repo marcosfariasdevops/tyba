@@ -12,13 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 public const val DOWNLOAD_AHEAD_SETTING: String = "downloads.ahead"
 public const val MAX_DOWNLOAD_AHEAD: Int = 10
 
-/** How many chapters after the one open to keep downloaded (ADR 0142); 0, the default, is off. */
+/** How many chapters after the one open to keep downloaded (ADR 0010); 0, the default, is off. */
 public val DownloadAheadPref: Pref<Int> =
     Pref(DOWNLOAD_AHEAD_SETTING, PrefScope.SYNCED, 0, Int::toString) { it.toIntOrNull()?.takeIf { v -> v in 0..MAX_DOWNLOAD_AHEAD } }
 
 public const val DELETE_READ_SETTING: String = "downloads.deleteRead"
 
-/** Whether a read chapter's download is deleted once another chapter of the work is opened (ADR 0142); off by default. */
+/** Whether a read chapter's download is deleted once another chapter of the work is opened (ADR 0010); off by default. */
 public val DeleteReadPref: Pref<Boolean> = boolPref(DELETE_READ_SETTING, PrefScope.SYNCED, false)
 
 /**

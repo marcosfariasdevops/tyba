@@ -45,7 +45,7 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
         if (forDownload || parts.isEmpty()) {
             ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
         } else {
-            // why: ADR 0148, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
+            // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
             if (part == null) pullProgress(it, item, parts)
             val i = part ?: parts.map { p -> p.id }.let { ids -> resumePart(item, ids)?.let(ids::indexOf) } ?: 0
             ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
@@ -58,7 +58,7 @@ private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
 /** Whether [url] is an http(s) address with a host: the only kind an extension, a peer or a backup may hand to a player or the system. */
 public fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url)
 
-/** What an extension may hand the players (ADR 0003): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
+/** What an extension may hand the players (ADR 0004): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
 internal fun Streams.fromExtension(): Streams {
     if (streams.any { !isWebUrl(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
     return copy(subtitles = subtitles.filter { isWebUrl(it.url) }.map { s -> if (s.translateUrl?.let { isWebUrl(it) } == false) s.copy(translateUrl = null) else s })

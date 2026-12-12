@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -203,7 +204,7 @@ private fun seriesWords(s: SeriesDownloads) = SeriesWords(
     pluralStringResource(Res.plurals.downloads_series_failed, s.failed, s.failed),
 )
 
-// why: from an expanded page width (ADR 0051) a series' detail is a supporting pane beside the shelf, shown only while a series is picked
+// why: from an expanded page width (docs/ui.md) a series' detail is a supporting pane beside the shelf, shown only while a series is picked
 private val PaneMainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
 private val PaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
@@ -240,7 +241,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         when {
             rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
 
-            rows.isEmpty() -> EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty))
+            rows.isEmpty() -> GateOrEmpty(library, StoredList.Downloads) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
             else -> {
                 val filters = downloadFilters(rows)
@@ -596,7 +597,7 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     val item = remember(e) { e.toPlayItem() }
     val done = e.status == DownloadStatus.DONE
     val total = e.totalBytes?.takeIf { it > 0 }
-    // why: an audiobook's bar counts chapters done (ADR 0148), as a comic chapter's counts pages
+    // why: an audiobook's bar counts chapters done (docs/library.md), as a comic chapter's counts pages
     val fraction = if (e.type.downloadsChapters) pagesFraction(e.pagesDone, e.pageCount) else total?.let { (e.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
     val pinned = stringResource(Res.string.downloads_pinned)
     val audio = stringResource(Res.string.downloads_audio)

@@ -109,7 +109,7 @@ internal class Navigator(
         onStackChanged()
     }
 
-    /** Opens Settings on [section]: its category's page, landed on the section's header (ADR 0135). */
+    /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
         stack.switchTo(Routes.SETTINGS)
@@ -131,7 +131,7 @@ internal class Navigator(
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
 
-    /** A followed channel's page, or a followed series' (ADR 0066). */
+    /** A followed channel's page, or a followed series' (ADR 0019). */
     fun openSubscription(sub: Subscription) = if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
     fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)

@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
-// why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
+// why: ADR 0009, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
 val wireproxyVersion = "v1.1.3"
 val wireproxyAbis = mapOf(
     "arm64-v8a" to ("linux_arm64" to "370e00bd2167960d1ecd1c3c1439715bbaa94a0a110a2040468670c9af6021b6"),
@@ -113,7 +113,7 @@ android {
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
     // configure unless every variant has unit tests that package resources, which broke `./gradlew tasks --all` (#348)
     testOptions.unitTests.isIncludeAndroidResources = true
-    // why: ADR 0143, the segment lookup's tests build Media3's HLS and DASH models, whose URL helpers call TextUtils.isEmpty and Uri.parse;
+    // why: docs/player.md, the segment lookup's tests build Media3's HLS and DASH models, whose URL helpers call TextUtils.isEmpty and Uri.parse;
     // the android.jar stubs then return defaults instead of throwing, and Media3's own string parsing gives the same result
     testOptions.unitTests.isReturnDefaultValues = true
     // why: #133, one APK per ABI (the native libraries of the other three are most of the weight) plus the universal one
@@ -182,16 +182,16 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.muxer)
-    // why: ADR 0143, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
+    // why: docs/player.md, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
     implementation(libs.media3.inspector)
     implementation(libs.work.runtime)
-    // why: ADR 0158, ProxyController and ProfileStore for sandboxed AppNetwork-routed WebView
+    // why: ADR 0003, ProxyController and ProfileStore for sandboxed AppNetwork-routed WebView
     implementation(libs.androidx.webkit)
     // why: compiles the baseline profiles that Compose and AndroidX ship, which a sideloaded install never gets from the Play Store
     implementation(libs.profileinstaller)
     implementation(libs.biometric)
     implementation(libs.fragment)
-    // why: ADR 0034, the in-app pairing scanner: CameraX for frames, ZXing core to decode them (no ML Kit or Play Services)
+    // why: docs/sync.md, the in-app pairing scanner: CameraX for frames, ZXing core to decode them (no ML Kit or Play Services)
     implementation(libs.camerax.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)

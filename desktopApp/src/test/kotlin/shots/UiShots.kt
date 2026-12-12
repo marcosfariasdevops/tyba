@@ -236,7 +236,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun <T> setting(p: Pref<T>, v: T) = Scenario { it.library.set(p, v) }
     private val byChannel = setting(AutoCategoryPref, true) + setting(VideoCategoriesPref, false)
 
-    /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0071). */
+    /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0006). */
     private fun linkTwo(e: Env) = runBlocking {
         val subs = e.library.subscriptions.all().first()
         e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
@@ -444,7 +444,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // ADR 0100: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // docs/library.md: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")

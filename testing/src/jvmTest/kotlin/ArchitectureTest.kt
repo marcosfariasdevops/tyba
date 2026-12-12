@@ -43,7 +43,7 @@ class ArchitectureTest {
         assertNone("use pref/set/rememberPref on the Pref instead of these pass-throughs", found)
     }
 
-    // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0003); tests override openUri in fakes
+    // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0004); tests override openUri in fakes
     @Test fun onlyOpenWebOpensAUri() {
         val dirs = listOf("/src/commonMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
         val found = project.files.filter { f -> dirs.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
@@ -69,7 +69,7 @@ class ArchitectureTest {
         assertNone("extension-api < sharedLogic < sharedUI < the apps", found)
     }
 
-    /** ADR 0077: a source file's directory is its package relative to the module's base package. */
+    /** ADR 0002: a source file's directory is its package relative to the module's base package. */
     @Test fun sourceDirectoriesOmitThePackagePrefix() {
         val base = "io.gitlab.marcosfariasdev.tyba"
         // why: :testing declares the packages of the code it fakes, to reach its internal members

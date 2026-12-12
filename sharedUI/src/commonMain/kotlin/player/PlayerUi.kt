@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 
 class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
@@ -19,14 +20,18 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     /** How far the app's snackbar rises to clear the floating mini-player. */
     var floatingLift by mutableStateOf(0.dp)
 
-    /** The comic chapter open in the reader, which covers the app while it is set (ADR 0069). */
+    /** The comic chapter open in the reader, which covers the app while it is set (docs/reader.md). */
     var reading by mutableStateOf<PlayItem?>(null)
 
-    /** The page the open comic chapter starts on: from a bookmark (ADR 0133), or its last page when the reader went back past the first page of the next chapter (ADR 0096); null starts where history left it. */
+    /** The page the open comic chapter starts on: from a bookmark (docs/reader.md), or its last page when the reader went back past the first page of the next chapter (docs/player.md); null starts where history left it. */
     var readingStartPage by mutableStateOf<Int?>(null)
 
-    /** The book entry open in the book reader, which covers the app while it is set (ADR 0124). */
+    /** The book entry open in the book reader, which covers the app while it is set (docs/reader.md). */
     var readingBook by mutableStateOf<PlayItem?>(null)
+
+    /** The text offset the open book starts at: from a bookmark (docs/reader.md); null starts where history left it. */
+    var readingBookStart by mutableStateOf<Int?>(null)
+    internal var readingBookWatchStart by mutableStateOf<ReaderPosition?>(null)
 
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
@@ -46,7 +51,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
                 expanded = true
             }
 
-            // why: ADR 0145, what plays keeps playing under the reader (a video as audio only, ReaderAudio) and its toolbar floats over the page
+            // why: docs/player.md, what plays keeps playing under the reader (a video as audio only, ReaderAudio) and its toolbar floats over the page
             Opening.Read -> {
                 expanded = false
                 readingBook = null
@@ -58,6 +63,8 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             Opening.ReadBook -> {
                 expanded = false
                 reading = null
+                readingBookStart = startMillis?.toInt()
+                readingBookWatchStart = null
                 readingBook = item
             }
 
@@ -67,7 +74,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
         }
     }
 
-    /** Claimed links, cached for the session (ADR 0016). */
+    /** Claimed links, cached for the session (ADR 0003). */
     val links: LinkResolver by lazy { LinkResolver(library) }
 }
 

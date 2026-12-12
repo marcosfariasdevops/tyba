@@ -156,7 +156,7 @@ internal fun SidePanel(
     }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
-        // why: ADR 0058, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
+        // why: docs/ui.md, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
         val row = tabs.row.filter { it in tabs.enabled }
         ConnectedTabs(
             row.map { tab ->
@@ -187,7 +187,7 @@ internal fun SidePanel(
                 EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
-                // why: ADR 0148, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
+                // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
                 val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
                     null
                 } else {

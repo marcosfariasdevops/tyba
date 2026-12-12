@@ -133,7 +133,7 @@ internal class SearchSpec(
 )
 
 /**
- * A screen's search as Material's search bar (ADR 0049) in a [SearchTopBar], expanding to a full-screen search view on a
+ * A screen's search as Material's search bar (docs/ui.md) in a [SearchTopBar], expanding to a full-screen search view on a
  * compact window and to a docked dropdown from medium. Escape in the field and Back close it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -219,7 +219,7 @@ internal fun ScreenSearchBar(
 internal fun SearchHint(hint: String) = Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /**
- * The top bar of every screen search (ADR 0052): Material's [SearchBar] starting on the window margin, where the chips and the grid
+ * The top bar of every screen search (docs/ui.md): Material's [SearchBar] starting on the window margin, where the chips and the grid
  * below start, and filling the bar up to Material's 720dp, with [actions] at the end. [AppBarWithSearch] centres a 360dp field between
  * the back arrow and the actions instead, so the field moved from screen to screen with the number of actions.
  */

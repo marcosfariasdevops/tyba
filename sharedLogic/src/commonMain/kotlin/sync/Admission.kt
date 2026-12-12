@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 /** Whether a connection's certificate names a device worth greeting: not this device, and the one dialed when a dial [expect]ed one. */
 internal fun greets(peerId: String, selfId: String, expect: String?): Boolean = peerId != selfId && (expect == null || peerId == expect)
 
-/** What [SyncService] does with a connection once the greeting is in (ADR 0028, 0030, 0037). */
+/** What [SyncService] does with a connection once the greeting is in (ADR 0007 and docs/sync.md). */
 internal sealed interface Admission {
     /** Close without a word (a tunnel greeting on a connection this device dialed). */
     data object Drop : Admission

@@ -18,7 +18,7 @@ public enum class ArchiveAction { ARCHIVE, NEVER, AUDIO_ONLY, MAX_QUALITY }
 public val ARCHIVE_LENGTH_STOPS: List<Long?> = listOf(null, 15 * 60L, 30 * 60L, 60 * 60L, 2 * 60 * 60L)
 public val ARCHIVE_HEIGHTS: List<Int> = listOf(360, 480, 720, 1080)
 
-/** One archive rule (ADR 0036): unset conditions match anything; [maxHeight] is read only for [ArchiveAction.MAX_QUALITY]. */
+/** One archive rule (ADR 0010): unset conditions match anything; [maxHeight] is read only for [ArchiveAction.MAX_QUALITY]. */
 @Serializable
 public data class ArchiveRule(
     val source: String? = null,

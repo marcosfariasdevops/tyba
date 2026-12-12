@@ -9,7 +9,7 @@ A series or comic in the user's tracking lists, with its status, score, progress
 _Avoid_: shelf item, list entry
 
 **Tracking tag**:
-A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (ADR 0084).
+A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (docs/backup.md).
 
 **Tracking status**:
 Which list a tracked work is in: In progress, Planned, Completed, On hold, Dropped or Again; named Watching, Reading or Listening by the work's type.
@@ -40,7 +40,7 @@ Two or more channels or series, on any sources and of any types, followed or not
 _Avoid_: linked creator, merged subscription, franchise, bundle, collection
 
 **Media graph**:
-The optional service of ADR 0072: an open catalogue of works, entries, people, organisations and creators with their relations and coverage, plus a tracker account. It suggests media links. It never receives source or extension ids.
+The optional service of ADR 0006: an open catalogue of works, entries, people, organisations and creators with their relations and coverage, plus a tracker account. It suggests media links. It never receives source or extension ids.
 _Avoid_: the server, the cloud, the database
 
 **External id**:
@@ -140,7 +140,7 @@ How one source's traffic travels on this device: Automatic (direct until a block
 _Avoid_: relay mode, source proxy
 
 **Reachable device**:
-An Android device with "Keep this device reachable" on: a foreground service keeps sync and relaying running with the app off screen (ADR 0038).
+An Android device with "Keep this device reachable" on: a foreground service keeps sync and relaying running with the app off screen (ADR 0007).
 _Avoid_: always-on mode, background sync
 
 **Settings catalogue**:
@@ -156,11 +156,11 @@ How far the user got in one item, read from its history row: finished, the fract
 _Avoid_: watch progress, position
 
 **Book**:
-A work of reflowable text: a series whose entries are EPUB files or HTML chapters, read in the book reader (ADR 0124).
+A work of reflowable text: a series whose entries are EPUB files or HTML chapters, read in the book reader (docs/reader.md).
 _Avoid_: ebook, novel
 
 **On this device**:
-The built-in source of books opened from the device's files: a copy in app storage named by its hash; its library row and progress sync, the file does not (ADR 0124).
+The built-in source of books opened from the device's files: a copy in app storage named by its hash; its library row and progress sync, the file does not (docs/reader.md).
 _Avoid_: local library, imports
 
 **Item traits**:
@@ -172,33 +172,33 @@ Moving through a series' entries across pages and sections: the loaded entries, 
 _Avoid_: episode pager, season cursor
 
 **Chapter download**:
-A comic chapter saved for offline reading: a folder of page files with a `pages.json`, tracked by one manual download row with pages done and page count. The reader reads it before the network (ADR 0079).
+A comic chapter saved for offline reading: a folder of page files with a `pages.json`, tracked by one manual download row with pages done and page count. The reader reads it before the network (ADR 0010).
 _Avoid_: chapter archive, page cache
 
 **Audiobook download**:
-An audiobook saved for offline listening: a folder of one audio file per chapter with a `parts.json`, tracked by one manual download row with chapters done and chapter count. The player plays each chapter from its file (ADR 0148).
+An audiobook saved for offline listening: a folder of one audio file per chapter with a `parts.json`, tracked by one manual download row with chapters done and chapter count. The player plays each chapter from its file (docs/library.md).
 _Avoid_: book archive, chapter downloads (each chapter is not a row)
 
 **Backup table**:
-One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0090).
+One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0008).
 _Avoid_: backup field, backup section (a section holds several tables)
 
 **Series shelf**:
-A comic's volumes or a video series' seasons as the series page shows them: the source's sections, or the user's own volumes, the entries' volume or season numbers, or blocks of entries (ADR 0080, 0088, 0103); which one is open, each volume's entries, title and how far it is read or watched, and what Download volume or Download season queues. Decided in core (`SeriesShelf`); the page only draws it.
+A comic's volumes or a video series' seasons as the series page shows them: the source's sections, or the user's own volumes, the entries' volume or season numbers, or blocks of entries (docs/library.md); which one is open, each volume's entries, title and how far it is read or watched, and what Download volume or Download season queues. Decided in core (`SeriesShelf`); the page only draws it.
 _Avoid_: comic shelf, volume list, volume grid, season tabs
 
 **WireGuard tunnel**:
-The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported or a provider's servers, the one in use, and a switch to the next after 3 refusals from one host (ADR 0092). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0037), and not a system VPN.
+The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported or a provider's servers, the one in use, and a switch to the next after 3 refusals from one host (ADR 0009). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0007), and not a system VPN.
 _Avoid_: VPN, relay
 
 **WireGuard provider**:
-A VPN service whose account gives the tunnel every server: Mullvad (by account number, the app registers this device) or Windscribe (one imported generator config). One at a time, next to the imported files; the user picks the source (ADR 0094).
+A VPN service whose account gives the tunnel every server: Mullvad (by account number, the app registers this device) or Windscribe (one imported generator config). One at a time, next to the imported files; the user picks the source (ADR 0009).
 _Avoid_: VPN account, subscription
 
 **Relay list**:
-A provider's server list (hostname, country, city, key, IP), fetched outside the tunnel when the provider is added and through it at most once a day after that; kept on the device (ADR 0094). Not a sync relay (ADR 0037).
+A provider's server list (hostname, country, city, key, IP), fetched outside the tunnel when the provider is added and through it at most once a day after that; kept on the device (ADR 0009). Not a sync relay (ADR 0007).
 _Avoid_: server cache
 
 **Server rotation**:
-Moving the tunnel to another server inside the location filter on purpose: for each new video, every N minutes once no video is open, or at app start (ADR 0094). Not block switching, which moves after 3 refusals.
+Moving the tunnel to another server inside the location filter on purpose: for each new video, every N minutes once no video is open, or at app start (ADR 0009). Not block switching, which moves after 3 refusals.
 _Avoid_: hop, shuffle

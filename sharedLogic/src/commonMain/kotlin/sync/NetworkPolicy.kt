@@ -13,7 +13,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
-/** Which networks device sync may use (ADR 0102). */
+/** Which networks device sync may use (docs/sync.md). */
 public enum class SyncNetworkPolicy { AUTOMATIC, WIFI_LIST, ALWAYS }
 
 public val SyncNetworkPolicyPref: Pref<SyncNetworkPolicy> = enumPref("device.sync.network", PrefScope.DEVICE, SyncNetworkPolicy.AUTOMATIC)
@@ -31,7 +31,7 @@ public val SyncWifiNetworksPref: Pref<List<String>> = Pref(
 /** Under [SyncNetworkPolicy.WIFI_LIST], also sync over a VPN. */
 public val SyncWifiVpnPref: Pref<Boolean> = boolPref("device.sync.wifi.vpn", PrefScope.DEVICE, true)
 
-/** The network facts the platform reports (ADR 0102); the default (desktop) allows everything. */
+/** The network facts the platform reports (docs/sync.md); the default (desktop) allows everything. */
 public data class SyncNetwork(
     val connected: Boolean = true,
     val unmetered: Boolean = true,

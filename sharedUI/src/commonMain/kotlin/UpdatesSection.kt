@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markAllUpdatesRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markUpdateRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -56,7 +57,7 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
             when {
                 current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-                current.isEmpty() -> EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty))
+                current.isEmpty() -> GateOrEmpty(library, StoredList.Updates) { EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty)) }
 
                 else -> MediaGrid(layout, gridState) {
                     current.forEach { round ->

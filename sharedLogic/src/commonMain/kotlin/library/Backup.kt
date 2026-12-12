@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.deferredTransaction
 import androidx.room.useReaderConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -30,7 +31,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** ... 4: sections (ADR 0085), and Secrets in an encrypted file (ADR 0086). 5: one entry per Backup table (ADR 0090); older files are not read. */
+/** ... 4: sections (ADR 0008), and Secrets in an encrypted file (ADR 0008). 5: one entry per Backup table (ADR 0008); older files are not read. */
 public const val BACKUP_VERSION: Int = 5
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
@@ -54,7 +55,7 @@ public const val AUTO_BACKUP_KEEP_MAX: Int = 30
 /** How many auto-backups stay in the folder; older ones are deleted after each successful write. */
 public val AutoBackupKeepPref: Pref<Int> = Pref("device.autobackup.keep", PrefScope.DEVICE, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 1..AUTO_BACKUP_KEEP_MAX } }
 
-/** The sections an auto-backup holds; never Secrets, since an auto-backup is never encrypted (ADR 0086). */
+/** The sections an auto-backup holds; never Secrets, since an auto-backup is never encrypted (ADR 0008). */
 public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref(
     "device.autobackup.sections",
     PrefScope.DEVICE,
@@ -80,7 +81,7 @@ internal const val MAX_BACKUP_BYTES = 512 * 1024 * 1024
 
 public open class BackupRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0086). */
+/** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0008). */
 public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wrong password, or the file is damaged", cause)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
@@ -111,15 +112,15 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val allChannels: Boolean = false,
     val members: List<BKey> = emptyList(),
     val autoCategory: String? = null,
-    // why: a backup from before ADR 0033 holds a name-match group's terms here; it restores as a rule on Name
+    // why: a backup from before docs/library.md holds a name-match group's terms here; it restores as a rule on Name
     val nameTerms: Set<String> = emptySet(),
     val ruleFields: Set<String> = emptySet(),
     val ruleText: String = "",
     val ruleRegex: Boolean = false,
     val banned: List<BKey> = emptyList(),
-    // why: names, since ids are new on restore and user group names are unique (ADR 0042)
+    // why: names, since ids are new on restore and user group names are unique (docs/library.md)
     val excludes: List<String> = emptyList(),
-    /** The ticked media links (ADR 0071), indexes into [Backup.mediaLinks]. */
+    /** The ticked media links (ADR 0006), indexes into [Backup.mediaLinks]. */
     val mediaLinks: List<Int> = emptyList(),
 )
 
@@ -148,6 +149,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val deviceName: String? = null,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
 @Serializable internal data class BPartProgress(
@@ -175,6 +177,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val createdAtMillis: Long,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
 @Serializable internal data class BPending(
@@ -288,6 +291,7 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val completedAtMillis: Long? = null,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
 @Serializable internal data class BPlaylistItem(
@@ -304,6 +308,7 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val addedAtMillis: Long,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
 @Serializable internal data class BPlaylist(
@@ -363,6 +368,7 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val current: Boolean = false,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
 @Serializable internal data class BUpdate(
@@ -380,14 +386,15 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val readAtMillis: Long? = null,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
 )
 
-/** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
+/** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
 
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
 
-/** A backup file: the [sections] it holds and, by table name, each table it carries (ADR 0090). A table absent from [tables] is left alone by a restore. */
+/** A backup file: the [sections] it holds and, by table name, each table it carries (ADR 0008). A table absent from [tables] is left alone by a restore. */
 @Serializable internal data class Backup(val version: Int, val createdAtMillis: Long, val sections: Set<BackupSection>, val tables: Map<String, JsonElement> = emptyMap())
 
 /** A table of the file with its decoded value. */
@@ -437,11 +444,11 @@ internal fun BGrant.toEntity() = Grant(extensionId = extensionId, domain = domai
 
 internal fun Bookmark.toWire() = BBookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 internal fun BBookmark.toEntity() = Bookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
 internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
@@ -468,12 +475,12 @@ internal fun BWatchSession.toEntity() = WatchSession(
 internal fun HistoryEntry.toWire() = BHistory(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 internal fun BHistory.toEntity() = HistoryEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
 internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
@@ -482,12 +489,12 @@ internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = i
 internal fun DownloadEntry.toWire() = BDownload(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails,
+    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails,
+    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
 internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
@@ -504,17 +511,17 @@ internal fun BPlaylist.toEntity() = Playlist(
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )
 
-internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails)
-internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails)
-internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
-internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
+internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails, contentRating)
+internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails, contentRating = contentRating)
+internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating)
+internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating)
 
 internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }
@@ -535,7 +542,7 @@ private val json = Json {
 }
 
 /**
- * The [sections] of the library as a gzip backup (ADR 0085), encrypted with [password] when one is given (ADR 0086). Secrets need a password.
+ * The [sections] of the library as a gzip backup (ADR 0008), encrypted with [password] when one is given (ADR 0008). Secrets need a password.
  * Throws [BackupRejected] when it is larger than a restore accepts (512 MB of JSON).
  */
 public suspend fun Library.exportBackup(sections: Set<BackupSection> = DEFAULT_BACKUP_SECTIONS, password: String? = null): ByteArray = exportBackup(sections, password, DEFAULT_KDF)
@@ -609,7 +616,7 @@ private class CappedInputStream(private val source: java.io.InputStream, private
     }
 }
 
-/** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0086). */
+/** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0008). */
 @OptIn(ExperimentalSerializationApi::class)
 internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = backupDecodeCap): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)

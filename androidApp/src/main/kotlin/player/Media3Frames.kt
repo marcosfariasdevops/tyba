@@ -29,8 +29,8 @@ private const val PREVIEW_HEIGHT = 256
 
 /**
  * The seek bar's frames on Android, read only from the bytes Media3's playback cache holds (or the local file), so it never asks the
- * network. A progressive stream (ADR 0132): MediaMetadataRetriever over the stream, one retriever kept while the stream plays. An HLS or
- * DASH source (ADR 0143): the keyframe of the cached segment that holds the time, through [KeyframeDecoder]. [io] must run one task at a time.
+ * network. A progressive stream (docs/player.md): MediaMetadataRetriever over the stream, one retriever kept while the stream plays. An HLS or
+ * DASH source (docs/player.md): the keyframe of the cached segment that holds the time, through [KeyframeDecoder]. [io] must run one task at a time.
  */
 @OptIn(UnstableApi::class)
 internal class Media3Frames(private val context: Context, private val engine: Media3Engine, private val io: CoroutineDispatcher) : FrameGrabber<ImageBitmap> {

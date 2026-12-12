@@ -10,7 +10,7 @@ import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * detekt with the bug-finding rule sets and the Compose rules (ADR 0108), configured by `config/detekt/detekt.yml`, with no baseline.
+ * detekt with the bug-finding rule sets and the Compose rules (ADR 0015), configured by `config/detekt/detekt.yml`, with no baseline.
  * `check` runs only the type-resolved tasks (through `detektChecks`), since the plain `detekt` task skips every rule that needs types (#351);
  * the plain task still exists for a quick run by hand but is not part of `check` (#438).
  */
@@ -43,7 +43,7 @@ class DetektPlugin : Plugin<Project> {
                     classpath.from(kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs)
                 }
             }
-            // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0109);
+            // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0015);
             // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs;
             // androidApp has no test sources, so its test components' tasks only resolve and compile empty variants
             val androidApp = pluginManager.hasPlugin("com.android.application")

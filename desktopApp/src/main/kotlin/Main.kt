@@ -74,12 +74,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import java.awt.SystemTray
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
+
+private const val WATCH_QUIT_WAIT_MILLIS = 2_000L
+
+// why: quitting must not hang or fail on a session goodbye; peers notice a dropped connection anyway
+private suspend fun Library.endWatchForQuit() {
+    withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) { runCatching { watchTogether.end() } }
+}
 
 fun main() {
     val scope = MainScope()
@@ -93,6 +101,8 @@ fun main() {
     val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
         it.webView = DesktopWebViewBackend(it.cacheDir)
     }
+    // why: a process exit can bypass Compose's window and tray quit actions
+    Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { library.endWatchForQuit() } }, "tyba-watch-shutdown"))
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
@@ -105,11 +115,11 @@ fun main() {
     }
     val player = PlayerUi(library, controller, platform, downloads)
     inhibitWhilePlaying(controller, library, scope)
-    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0017)
+    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
     val lock = library.appLock(scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
-    // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (ADR 0032)
+    // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (docs/ui.md)
     val nativeTray = SniTray.watcherPresent()
     val awtTray = runCatching { SystemTray.isSupported() }.getOrDefault(false)
     val visibility = WindowVisibility(
@@ -129,7 +139,7 @@ fun main() {
     watchUploads(library, scope, tray, { visibility.looking }) { items ->
         scope.launch {
             visibility.raise()
-            // why: ADR 0017, an item opened from outside waits for the unlock and is dropped if the app goes away again
+            // why: ADR 0012, an item opened from outside waits for the unlock and is dropped if the app goes away again
             lock.whenOpen {
                 if (items.size == 1) scope.launch { player.open(items[0].toPlayItem()) } else feedRequests.tryEmit(Unit)
             }
@@ -138,9 +148,12 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
-        val quit = {
-            platform.engine.release()
-            exitApplication()
+        val quit: () -> Unit = {
+            scope.launch {
+                library.endWatchForQuit()
+                platform.engine.release()
+                exitApplication()
+            }
         }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
         val shown by visibility.state.collectAsState()
@@ -180,7 +193,7 @@ fun main() {
                 openDevices = { id -> toDevices(DevicesRequest(deviceId = id)) },
                 pairDevice = { toDevices(DevicesRequest(pair = true)) },
                 syncNow = { library.deviceSync.syncNow() },
-                quit = { scope.launch { quit() } },
+                quit = quit,
             ),
         )
         if (trayShown && !native) {
@@ -218,7 +231,11 @@ fun main() {
                 CloseAction.Minimize -> state.isMinimized = true
 
                 // why: the video surface goes with the hidden window, so video pauses rather than play unseen; audio does not need it
-                CloseAction.Hide -> if (player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST || it.item.type == ContentType.AUDIOBOOK } != true) platform.engine.pause()
+                CloseAction.Hide -> if (library.watchTogether.session.value == null &&
+                    player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST || it.item.type == ContentType.AUDIOBOOK } != true
+                ) {
+                    platform.engine.pause()
+                }
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP

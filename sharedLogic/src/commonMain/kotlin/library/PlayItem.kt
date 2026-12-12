@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -36,6 +37,8 @@ public data class PlayItem(
     override val creators: List<CreatorRef> = emptyList(),
     /** Every distinct thumbnail variant (API 1.38.0); in memory only, never stored. */
     override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The item's age rating (docs/library.md); stored on every row made from it. */
+    override val contentRating: ContentRating? = null,
 ) : ItemRow
 
 /** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
@@ -51,7 +54,7 @@ public fun List<CreatorRef>.channelLabel(): String = when (size) {
     else -> "${first().name} +${size - 1}"
 }
 
-/** A channel an item can open, with the source it lives on (ADR 0154): the item's own source or a copy's. */
+/** A channel an item can open, with the source it lives on (docs/library.md): the item's own source or a copy's. */
 public data class ChannelTarget(val source: String, val creator: CreatorRef)
 
 /** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */
@@ -61,9 +64,9 @@ public fun channelTargets(source: String, creators: List<CreatorRef>, copies: Li
 /** [channelTargets] for this item, its single creator as the fallback. */
 public fun PlayItem.channelTargets(copies: List<FeedItem> = emptyList()): List<ChannelTarget> = channelTargets(source, creatorChannels(), copies)
 
-public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
+public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails, contentRating = contentRating)
 
 public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry = DownloadEntry(
     source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
-    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails,
+    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
 )

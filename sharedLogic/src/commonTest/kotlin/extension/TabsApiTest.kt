@@ -33,12 +33,11 @@ class TabsApiTest {
     };
     """
 
-    private suspend fun <T> withRt(block: suspend (ExtensionRuntime) -> T): T = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.2.0"), code), { error("no http") }, MemoryStore()).use { block(it) }
+    private suspend fun <T> withRt(block: suspend (ExtensionRuntime) -> T): T = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use { block(it) }
 
     @Test fun apiVersionGate() {
-        requireLoadable(manifest(minApi = "1.2.0"))
-        requireLoadable(manifest(minApi = "1.0.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.99.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.99.0")) }
     }
 
     @Test fun creatorTabs() = runTest {

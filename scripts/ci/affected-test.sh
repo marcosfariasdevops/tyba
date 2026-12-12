@@ -20,7 +20,7 @@ all="check coverageRatchet"
 expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
-docs/adr/0001-x.md" ""
+docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh
 packaging/flatpak/x.yml
@@ -28,6 +28,8 @@ packaging/flatpak/x.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
 .pr_agent.toml
+.antigravityignore
+.agents/skills/a/SKILL.md
 .claude/skills/a/SKILL.md" ""
 expect ".github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/config.yml

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -11,9 +10,8 @@ import kotlin.test.assertTrue
 
 class ApiV30Test {
     @Test fun minApi() {
-        assertEquals("1.39.0", API_VERSION)
-        requireLoadable(manifest(minApi = "1.30.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     private val code = """
@@ -24,7 +22,7 @@ class ApiV30Test {
     };
     """
 
-    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.30.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aSeriesTagsAreReadAndTaggedPagesThroughTheWorks() = runTest {
         rt().use { r ->

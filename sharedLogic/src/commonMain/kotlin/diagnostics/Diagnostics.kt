@@ -17,7 +17,7 @@ public const val SAMPLE_EVERY_MILLIS: Long = 10_000
 
 /**
  * The app's memory diagnostics: a history sampled in the background, markers anyone can add, and facts about the setup learned at run
- * time (the render API, the video decoder). Nothing here leaves the device; the user copies or exports a report (ADR 0063).
+ * time (the render API, the video decoder). Nothing here leaves the device; the user copies or exports a report (docs/performance.md).
  */
 public object Diagnostics {
     @Volatile public var memory: MemoryHistory? = null

@@ -22,8 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
-/** Peers sync only at the same version (ADR 0028). */
-public const val DB_VERSION: Int = 46
+/** Peers sync only at the same version (ADR 0007). */
+public const val DB_VERSION: Int = 49
 
 @Database(
     entities = [
@@ -31,12 +31,12 @@ public const val DB_VERSION: Int = 46
         Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
         HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
         ChannelCacheEntry::class, RefreshLease::class, ItemCategory::class, PartProgress::class,
-        PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
+        PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class, BookHighlight::class,
         MediaLink::class, MediaLinkMember::class, GroupMediaLink::class, ExternalId::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class, CustomCover::class, PinnedThumbnail::class, StoredThumbnail::class, CustomVolume::class, SeriesGrouping::class, PendingProgress::class, TrackerRecord::class,
         SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class, SyncRemoval::class,
     ],
     version = DB_VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29), AutoMigration(from = 30, to = 31), AutoMigration(from = 31, to = 32), AutoMigration(from = 32, to = 33), AutoMigration(from = 33, to = 34), AutoMigration(from = 34, to = 35), AutoMigration(from = 35, to = 36), AutoMigration(from = 36, to = 37), AutoMigration(from = 37, to = 38), AutoMigration(from = 38, to = 39), AutoMigration(from = 39, to = 40), AutoMigration(from = 40, to = 41), AutoMigration(from = 41, to = 42), AutoMigration(from = 42, to = 43), AutoMigration(from = 43, to = 44), AutoMigration(from = 44, to = 45), AutoMigration(from = 45, to = 46)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29), AutoMigration(from = 30, to = 31), AutoMigration(from = 31, to = 32), AutoMigration(from = 32, to = 33), AutoMigration(from = 33, to = 34), AutoMigration(from = 34, to = 35), AutoMigration(from = 35, to = 36), AutoMigration(from = 36, to = 37), AutoMigration(from = 37, to = 38), AutoMigration(from = 38, to = 39), AutoMigration(from = 39, to = 40), AutoMigration(from = 40, to = 41), AutoMigration(from = 41, to = 42), AutoMigration(from = 42, to = 43), AutoMigration(from = 43, to = 44), AutoMigration(from = 44, to = 45), AutoMigration(from = 45, to = 46), AutoMigration(from = 46, to = 47), AutoMigration(from = 47, to = 48), AutoMigration(from = 48, to = 49)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -58,6 +58,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun mediaLinks(): MediaLinkDao
     public abstract fun externalIds(): ExternalIdDao
     public abstract fun bookmarks(): BookmarkDao
+    public abstract fun bookHighlights(): BookHighlightDao
     public abstract fun updates(): UpdatesDao
     public abstract fun matches(): MatchDao
     public abstract fun tracked(): TrackedDao
@@ -73,7 +74,7 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun sync(): SyncDao
 }
 
-/** Database 22 (ADR 0033): a name-match group's terms become a rule on Name, the same comma-separated text. */
+/** Database 22 (docs/library.md): a name-match group's terms become a rule on Name, the same comma-separated text. */
 @RenameColumn(tableName = "user_groups", fromColumnName = "nameTerms", toColumnName = "ruleText")
 internal class GroupRulesMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
@@ -81,7 +82,7 @@ internal class GroupRulesMigration : AutoMigrationSpec {
     }
 }
 
-/** Database 28 (ADR 0066): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
+/** Database 28 (ADR 0019): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
 internal class EpisodeColumnsMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
         for (table in listOf("queue", "updates", "playlist_items", "downloads")) {
@@ -95,7 +96,7 @@ internal class EpisodeColumnsMigration : AutoMigrationSpec {
 }
 
 /**
- * Database 30 (ADR 0071): linked creators become media links with the same ids, their members channel members that cache the
+ * Database 30 (ADR 0006): linked creators become media links with the same ids, their members channel members that cache the
  * subscription's name, avatar and url. Manual, since an auto migration drops the old tables before its spec could copy them.
  */
 internal val MediaLinksMigration: Migration = object : Migration(29, 30) {

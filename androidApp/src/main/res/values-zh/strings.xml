@@ -3,6 +3,7 @@
     <string name="download_notification_one">正在下载 %1$s</string>
     <string name="uploads_channel">新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>
+    <string name="scan_hint_watch">将相机对准观看会话邀请二维码</string>
     <string name="scan_hint_wireguard">将相机对准 WireGuard 配置二维码</string>
     <string name="scan_permission_denied">扫描二维码需要相机权限</string>
     <string name="reachable_channel">可供你的设备连接</string>
@@ -10,6 +11,10 @@
     <string name="reachable_text">tyba 与你的其他设备保持同步</string>
     <string name="reachable_paused">已暂停：不在允许的网络上，或已开启省电模式</string>
     <string name="reachable_stop">停止</string>
+    <string name="watch_session_channel">一起观看会话</string>
+    <string name="watch_session_title">一起观看</string>
+    <string name="watch_session_text">观看会话正在进行</string>
+    <string name="watch_session_leave">离开</string>
     <plurals name="download_notification_title">
         <item quantity="other">正在下载 %1$d 项</item>
     </plurals>
@@ -24,4 +29,8 @@
     <string name="webview_reload">刷新</string>
     <string name="webview_clear_cookies">清除 Cookie</string>
     <string name="webview_blocked_domain">已阻止跳转到扩展允许域名之外的页面：%1$s</string>
+    <string name="book_speech_title">朗读</string>
+    <string name="book_speech_play">播放</string>
+    <string name="book_speech_pause">暂停</string>
+    <string name="book_speech_stop">停止</string>
 </resources>

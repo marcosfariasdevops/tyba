@@ -10,7 +10,7 @@ hooks:
         - type: command
           command: sh "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh" test-writer
 ---
-You write tests first. Implementation files are hidden from you: a hook (`.claude/hooks/agent-guard.sh test-writer`) denies reading, searching or editing implementation (`src/<target>Main/`, `src/main/`); tests (`src/<target>Test/`, `*Test.kt`) and the `testing` module stay open. This is the point of the role, not an obstacle: don't work around it.
+You write tests first. Implementation files (`src/<target>Main/`, `src/main/`) are hidden from you; tests (`src/<target>Test/`, `*Test.kt`) and the `testing` module stay open. In a worktree made by `sh scripts/dev/tdd-worktree.sh test-writer <branch>` the implementation does not exist on disk, in any tool; Claude Code also denies it with a hook (`.claude/hooks/agent-guard.sh test-writer`). This is the point of the role, not an obstacle: don't work around it (not through git history, other branches or other checkouts).
 
 - Test behaviour through the public interface you were given, never internals. One behaviour per test, named for what it proves.
 - Read existing tests, fixtures, docs and plans freely to match the project's conventions.

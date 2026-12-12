@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
@@ -54,8 +55,9 @@ internal fun rememberInstalled(library: Library): List<InstalledExtension>? = re
 @Composable
 internal fun rememberBrowseSources(library: Library): List<BrowseSource>? {
     val max = rememberPref(library, MaxContentRatingPref).value
+    val sfw = rememberPref(library, SfwModePref).value
     val all = rememberRetained("browseSources", library, null) { library.installedExtensions().map { list -> list.flatMap { it.browseSources() } } }.value
-    return remember(all, max) { all?.filter { !it.adult || adultSourcesShown(max) } }
+    return remember(all, max, sfw) { all?.filter { !it.adult || adultSourcesShown(max, sfw) } }
 }
 
 /** Icon bytes by source key: each source's, and the extension's own under its plain id (items listed without a source id). */

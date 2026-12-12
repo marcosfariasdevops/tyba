@@ -33,7 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** ADR 0119: one row per chapter, every language's flag on it, and the translations listed in its menu. */
+/** ADR 0019: one row per chapter, every language's flag on it, and the translations listed in its menu. */
 @OptIn(ExperimentalTestApi::class)
 class LangRowsTest {
     // why: two sections, so the series page does not walk the pages of the first; v1's second page adds a translation to chapter 2
@@ -52,7 +52,7 @@ globalThis.extension = {
 
     private fun library(): Library {
         val lib = testLibrary(testDatabase())
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.28.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         runBlocking { lib.set(ReadingLanguagesPref, "pt,en,ja,ko") }
         return lib

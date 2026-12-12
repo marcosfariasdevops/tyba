@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Which channel or series a media link member is (ADR 0071): its source, its kind and its id there. */
+/** Which channel or series a media link member is (ADR 0006): its source, its kind and its id there. */
 public data class MemberKey(val source: String, val kind: SubscriptionKind, val refId: String) {
-    /** A reference member (ADR 0072): no source, keyed by an external id "scheme:id", shown as "not on your sources", never fetched. */
+    /** A reference member (ADR 0006): no source, keyed by an external id "scheme:id", shown as "not on your sources", never fetched. */
     val isReference: Boolean get() = source == REFERENCE_SOURCE
 
     /** The subscription key this member has when followed. */
@@ -37,7 +37,7 @@ public data class MemberKey(val source: String, val kind: SubscriptionKind, val 
 public val Subscription.memberKey: MemberKey get() = MemberKey(source, kind, creatorId)
 
 /**
- * Two or more channels or series joined by the user into one page and one row (ADR 0071). [avatarSource]/[avatarKind]/[avatarRefId] name the
+ * Two or more channels or series joined by the user into one page and one row (ADR 0006). [avatarSource]/[avatarKind]/[avatarRefId] name the
  * member whose avatar it shows; null = the first member's that has one.
  */
 @Entity(tableName = "media_links")
@@ -48,7 +48,7 @@ public data class MediaLink(
     val avatarKind: SubscriptionKind? = null,
     val avatarRefId: String? = null,
     val createdAtMillis: Long = 0,
-    /** The source this media link plays its copies from (ADR 0040); null follows [SourceOrderPref]. */
+    /** The source this media link plays its copies from (docs/library.md); null follows [SourceOrderPref]. */
     val preferredSource: String? = null,
 ) {
     val avatarKey: MemberKey? get() =
@@ -76,7 +76,7 @@ public data class MediaLinkMember(
     val key: MemberKey get() = MemberKey(source, kind, refId)
 }
 
-/** A group's ticked media link (ADR 0071): all its followed members' items go in the group. */
+/** A group's ticked media link (ADR 0006): all its followed members' items go in the group. */
 @Entity(
     tableName = "group_media_links",
     primaryKeys = ["groupId", "linkId"],
@@ -218,14 +218,14 @@ public interface MediaLinkDao {
     )
     public fun observeUploads(id: Long): Flow<List<FeedItem>>
 
-    /** The feed items of the link's followed channel members, the ones copies are matched among (ADR 0040). */
+    /** The feed items of the link's followed channel members, the ones copies are matched among (docs/library.md). */
     @Query(
         "SELECT f.* FROM feed_items f JOIN media_link_members l ON l.source = f.source AND l.refId = f.creatorId " +
             "JOIN subscriptions s ON s.source = l.source AND s.creatorId = l.refId AND s.kind = l.kind WHERE l.linkId = :id AND l.kind = 'CHANNEL'",
     )
     public suspend fun channelUploads(id: Long): List<FeedItem>
 
-    /** The feed items of the link's followed members of any kind, the ones copies are matched among (ADR 0071). */
+    /** The feed items of the link's followed members of any kind, the ones copies are matched among (ADR 0006). */
     @Query(
         "SELECT f.* FROM feed_items f JOIN media_link_members l ON l.source = f.source AND l.refId = f.creatorId " +
             "JOIN subscriptions s ON s.source = l.source AND s.creatorId = l.refId AND s.kind = l.kind WHERE l.linkId = :id",

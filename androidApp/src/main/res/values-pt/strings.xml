@@ -3,6 +3,7 @@
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
+    <string name="scan_hint_watch">Aponte a câmera para o QR code do convite da sessão</string>
     <string name="scan_hint_wireguard">Aponte a câmera para o QR code da configuração WireGuard</string>
     <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
     <string name="reachable_channel">Disponível para seus dispositivos</string>
@@ -10,6 +11,10 @@
     <string name="reachable_text">O tyba continua sincronizado com seus outros dispositivos</string>
     <string name="reachable_paused">Pausado: fora de uma rede permitida ou com a economia de bateria ligada</string>
     <string name="reachable_stop">Parar</string>
+    <string name="watch_session_channel">Sessões para assistir juntos</string>
+    <string name="watch_session_title">Assistir juntos</string>
+    <string name="watch_session_text">Uma sessão está aberta</string>
+    <string name="watch_session_leave">Sair</string>
     <plurals name="download_notification_title">
         <item quantity="one">Baixando %1$d item</item>
         <item quantity="many">Baixando %1$d de itens</item>
@@ -28,4 +33,8 @@
     <string name="webview_reload">Recarregar</string>
     <string name="webview_clear_cookies">Limpar cookies</string>
     <string name="webview_blocked_domain">Navegação bloqueada fora dos domínios da extensão: %1$s</string>
+    <string name="book_speech_title">Leitura em voz alta</string>
+    <string name="book_speech_play">Reproduzir</string>
+    <string name="book_speech_pause">Pausar</string>
+    <string name="book_speech_stop">Parar</string>
 </resources>

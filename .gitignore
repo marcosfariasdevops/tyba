@@ -11,3 +11,5 @@ sharedUI/src/commonMain/composeResources/files/about/
 .claude/worktrees/
 .cifuzz-corpus/
 crash-*
+__pycache__/
+*.pyc

@@ -44,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 // why: null where a build has no tracker clients, which reads as "not available".
 internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { null }
 
-// why: one row per tracker, signing in via the browser (ADR 0097).
+// why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
 internal fun TrackerRows(library: Library) {
     SettingNote(stringResource(Res.string.trackers_privacy))

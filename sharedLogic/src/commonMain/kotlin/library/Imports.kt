@@ -207,13 +207,13 @@ public sealed interface ImportOutcome {
     /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
 
-    /** A Mihon backup, read and waiting for its mapping step (ADR 0087). */
+    /** A Mihon backup, read and waiting for its mapping step (docs/backup.md). */
     public data class Mihon(val preview: MihonPreview) : ImportOutcome
 
     /** A Tyba backup, read and checked, waiting for the user's picks. */
     public data class Restore(val preview: RestorePreview) : ImportOutcome
 
-    /** An encrypted Tyba backup (ADR 0086): [unlock] it with its password. */
+    /** An encrypted Tyba backup (ADR 0008): [unlock] it with its password. */
     public class Locked internal constructor(private val library: Library, private val bytes: ByteArray) : ImportOutcome {
         /** Reads the backup with [password]; a wrong password is [UnlockOutcome.WrongPassword], never an exception. */
         public suspend fun unlock(password: String): UnlockOutcome = try {

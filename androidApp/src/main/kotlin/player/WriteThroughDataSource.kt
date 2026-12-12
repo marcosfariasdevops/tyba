@@ -11,7 +11,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
 
 /**
- * Playback's reads of an HLS or DASH source (ADR 0143): a request whose first byte the [cache] lacks is downloaded through it, so the seek
+ * Playback's reads of an HLS or DASH source (docs/player.md): a request whose first byte the [cache] lacks is downloaded through it, so the seek
  * bar can decode the segment later, and a request the cache already starts goes to the network as it did before the cache, so a playlist
  * or manifest is never served stale from an earlier play.
  */

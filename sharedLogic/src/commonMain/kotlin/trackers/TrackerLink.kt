@@ -11,7 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Searches [service] for [query] (ADR 0072: only when the user asks, with the text they confirmed); [comic] picks manga over anime. */
+/** Searches [service] for [query] (ADR 0006: only when the user asks, with the text they confirmed); [comic] picks manga over anime. */
 public suspend fun Library.searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
     val account = checkNotNull(prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
     return when (service) {
@@ -20,7 +20,7 @@ public suspend fun Library.searchTracker(service: TrackerService, query: String,
     }
 }
 
-/** Links [work] to [id] on [service], as the user's confirmed choice; the push (ADR 0097) sends it. */
+/** Links [work] to [id] on [service], as the user's confirmed choice; the push (ADR 0005) sends it. */
 public suspend fun Library.linkTracker(work: TrackedWork, service: TrackerService, id: String) {
     setExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme, id)
 }

@@ -48,12 +48,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
-/** The works a source lists under one of its tags (ADR 0082). */
+/** The works a source lists under one of its tags (docs/library.md). */
 @Serializable
 internal data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
 
 /**
- * A series' genres and tags as chips (ADR 0082). A tag with an id opens its works when [browsable] (the source implements `tagged`);
+ * A series' genres and tags as chips (docs/library.md). A tag with an id opens its works when [browsable] (the source implements `tagged`);
  * the others only name the genre.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,6 +113,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
             LoadingBar(loader.busy)
             val d = density
             val layout = gridLayout(d, width)
+            val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
             RefreshBox(loader.busy, { load(more = false) }) {
                 MediaGrid(layout) {
                     loader.error?.let { msg ->
@@ -120,13 +121,15 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                             Text(stringResource(Res.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    val list = items
+                    val list = shownItems
                     when {
                         list == null -> loadingSkeletons(layout)
 
                         list.isEmpty() -> if (loader.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                                }
                             }
                         }
 

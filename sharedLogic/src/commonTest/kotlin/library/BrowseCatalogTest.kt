@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import app.cash.turbine.test
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
@@ -535,7 +536,8 @@ class BrowseCatalogTest {
             id = "a",
             name = "A",
             version = "1.0.0",
-            minApi = "1.33.0",
+            minApi = "2.0.0",
+            audience = Audience.GENERAL,
             domains = emptyList(),
             capabilities = setOf(Capability.FEED),
             userDomains = true,

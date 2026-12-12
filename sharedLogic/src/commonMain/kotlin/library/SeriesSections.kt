@@ -50,7 +50,7 @@ public data class SeriesSectionsState(
     val pages: Map<String, SectionPage> = emptyMap(),
     /** History of every loaded entry, by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
-    /** The shelf (ADR 0088, 0103) once a shelved series is known; null for any other series. */
+    /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
 )
 
@@ -154,7 +154,7 @@ public class SeriesSections internal constructor(
         inFlight[section.id]?.let { return it }
         val generation = generation
         val run = own.async(start = CoroutineStart.LAZY) {
-            val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number))
+            val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number), series = series)
             if (mutable.value.pages[section.id] == null) cached(empty.ref)?.let { putPage(section.id, SectionPage(it)) }
             val page = try {
                 SectionPage(load(empty), generation)

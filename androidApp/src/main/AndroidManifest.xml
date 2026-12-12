@@ -11,17 +11,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- why: ADR 0038, the keep-reachable service is type connectedDevice; CHANGE_WIFI_MULTICAST_STATE above is the permission that type requires -->
+    <!-- why: ADR 0007, the keep-reachable service is type connectedDevice; CHANGE_WIFI_MULTICAST_STATE above is the permission that type requires -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- why: ADR 0034, asked only when the user taps Scan QR; a phone without a camera still installs -->
+    <!-- why: docs/sync.md, asked only when the user taps Scan QR; a phone without a camera still installs -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- why: ADR 0044, asked only when the user picks System for the brightness gesture -->
+    <!-- why: docs/player.md, asked only when the user picks System for the brightness gesture -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <!-- why: the database holds the proxy password, the sync key and the lock hash; the app's own backup covers the data -->
     <application
         android:allowBackup="false"
@@ -44,7 +49,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- why: ADR 0030, the system camera opens a scanned pairing QR code (tyba://pair?...) in tyba -->
+            <!-- why: docs/sync.md, the system camera opens a scanned pairing QR code (tyba://pair?...) in tyba -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -52,7 +57,13 @@
                 <data android:scheme="tyba" />
                 <data android:host="pair" />
             </intent-filter>
-            <!-- why: ADR 0097, AniList and MyAnimeList send the browser back to tyba://anilist-auth and tyba://mal-auth after the sign-in -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tyba" android:host="watch" />
+            </intent-filter>
+            <!-- why: ADR 0005, AniList and MyAnimeList send the browser back to tyba://anilist-auth and tyba://mal-auth after the sign-in -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -66,7 +77,7 @@
             android:name=".scan.ScanActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
-        <!-- why: ADR 0158, interactive sign-in / verification WebView for extensions declaring Capability.WEBVIEW -->
+        <!-- why: ADR 0003, interactive sign-in / verification WebView for extensions declaring Capability.WEBVIEW -->
         <activity
             android:name=".webview.WebViewActivity"
             android:exported="false"
@@ -91,7 +102,15 @@
             </intent-filter>
         </service>
         <service
+            android:name=".book.BookSpeechService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name=".reach.SyncKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name=".watch.WatchSessionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".reach.BootReceiver" android:exported="true">

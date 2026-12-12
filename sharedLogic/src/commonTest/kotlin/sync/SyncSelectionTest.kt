@@ -285,7 +285,7 @@ class SyncSelectionTest {
         assertNull(sw.library.db.playlists().get(p2))
         assertNull(sw.store.logged("playlists", "[$p2]"))
         assertTrue(sw.store.after(0, "x", limit = 1_000).none { it.pk == "[$p2]" })
-        // why: no proof the peer deleted a row this device wrote, so it stays here, unsent, until the user reviews it (ADR 0131)
+        // why: no proof the peer deleted a row this device wrote, so it stays here, unsent, until the user reviews it (docs/library.md)
         assertEquals("P3", sw.library.db.playlists().get(p3)?.name)
         assertEquals(REVIEW_TS, sw.playlistEntry(p3).ts)
         assertTrue(sw.store.after(0, "peer", limit = 1_000).none { it.table == "playlists" && it.pk == "[$p3]" })
