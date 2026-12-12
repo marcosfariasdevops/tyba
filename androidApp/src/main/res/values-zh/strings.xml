@@ -24,4 +24,8 @@
     <string name="webview_reload">刷新</string>
     <string name="webview_clear_cookies">清除 Cookie</string>
     <string name="webview_blocked_domain">已阻止跳转到扩展允许域名之外的页面：%1$s</string>
+    <string name="book_speech_title">朗读</string>
+    <string name="book_speech_play">播放</string>
+    <string name="book_speech_pause">暂停</string>
+    <string name="book_speech_stop">停止</string>
 </resources>

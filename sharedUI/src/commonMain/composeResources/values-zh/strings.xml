@@ -53,4 +53,19 @@
     <string name="common_more_options">更多选项</string>
     <string name="common_close">关闭</string>
     <string name="type_audiobook">有声书</string>
+    <string name="book_speech_title">朗读</string>
+    <string name="book_speech_play">播放</string>
+    <string name="book_speech_pause">暂停</string>
+    <string name="book_speech_stop">停止</string>
+    <string name="book_speech_speed">播放速度</string>
+    <string name="book_speech_speed_value">%1$s×</string>
+    <string name="book_speech_timer">睡眠定时器</string>
+    <string name="book_speech_timer_off">关闭</string>
+    <string name="book_speech_timer_chapter">本章结束</string>
+    <string name="book_speech_timer_minutes">%1$d 分钟</string>
+    <string name="book_speech_starting">正在启动朗读…</string>
+    <string name="book_speech_unavailable">文字转语音引擎不可用。</string>
+    <string name="book_speech_voice_unavailable">请在 Android 设置中安装适用于本书语言的离线语音。</string>
+    <string name="book_speech_audio_unavailable">音频播放不可用。</string>
+    <string name="book_speech_empty">没有更多可朗读的文本。</string>
 </resources>

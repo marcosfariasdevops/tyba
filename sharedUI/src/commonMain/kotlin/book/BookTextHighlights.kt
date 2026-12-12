@@ -2,9 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +51,7 @@ internal data class BookTextInteraction(
     val anchor: BookTextRange?,
     val onSelect: (BookTextRange) -> Unit,
     val onExtend: (Int) -> Unit,
+    val followOffset: Int? = null,
     val onTap: (Int) -> Boolean,
 )
 
@@ -141,6 +145,12 @@ internal fun BookInteractiveText(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val source = remember(text, prefixLength) { text.text.substring(prefixLength) }
+    val follow = interaction.followOffset?.takeIf { it in blockStart until blockStart + source.length }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val bounds = follow?.let { layout?.getBoundingBox(it - blockStart + prefixLength) }
+    LaunchedEffect(bounds, follow) {
+        if (bounds != null) bringIntoView.bringIntoView(bounds)
+    }
     val select = stringResource(Res.string.book_selection_start)
     val extend = stringResource(Res.string.book_selection_extend)
     val key = remember { Any() }
@@ -228,7 +238,7 @@ internal fun BookInteractiveText(
     }
     BasicText(
         text,
-        modifier.then(actions).then(Modifier.onGloballyPositioned { coordinates = it }).then(draws).then(gestures),
+        modifier.bringIntoViewRequester(bringIntoView).then(actions).then(Modifier.onGloballyPositioned { coordinates = it }).then(draws).then(gestures),
         style,
         onTextLayout = {
             layout = it
