@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.aniSkipSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.sponsorBlockSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -54,8 +54,8 @@ public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> = corout
 
 private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> {
     val matching = db.extensions().observeInstalled().first().filter {
-        val m = it.parsedManifest()
-        Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
+        val m = it.manifestOrNull()
+        m != null && Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
     }
     return coroutineScope {
         matching.map { ext ->

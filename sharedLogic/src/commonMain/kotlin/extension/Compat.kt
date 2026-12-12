@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
@@ -11,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.ktor.http.Url
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
@@ -35,17 +35,18 @@ public fun isNewerVersion(candidate: String, installed: String): Boolean = try {
 private fun requireApi(id: String, minApi: String, api: String) {
     val need = semver(minApi)
     val have = semver(api)
-    if (need.first != have.first) throw ExtensionRejected("$id targets API $minApi; this app speaks $api")
+    if (need.first < have.first) throw ExtensionRejected("$id targets API $minApi; update the extension (this app speaks $api)")
+    if (need.first > have.first) throw ExtensionRejected("$id targets API $minApi; update the app (this app speaks $api)")
     if (need > have) throw ExtensionRejected("$id needs API $minApi; update the app (have $api)")
 }
 
-// why: checked before the manifest is decoded, so a newer 1.x manifest with a value this app does not know reads as "needs API x; update the app", not "bad manifest".
-// Only `id` and `minApi` are read. Of the 1.24-1.30 additions only `languages`, `nsfw` and `types` are manifest fields (gated in requireLoadable); the rest are call results and need no gate.
+// why: report API incompatibility before decoding fields this app may not understand.
 internal fun requireApiOf(manifestJson: String, api: String = API_VERSION) {
     val obj = runCatching { lenientJson.parseToJsonElement(manifestJson).jsonObject }.getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
-    val minApi = (obj["minApi"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return
+    val minApi = (obj["minApi"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     val id = (obj["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "extension"
-    requireApi(id, minApi, api)
+    if (minApi != null) requireApi(id, minApi, api)
+    if (obj["audience"] == null || obj["audience"] is JsonNull) throw ExtensionRejected("$id declares no audience; update the extension")
 }
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
@@ -55,22 +56,9 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (m.domains.isEmpty() && !m.userDomains) throw ExtensionRejected("${m.id} lists no domains")
     m.domains.forEach(::requireDomain)
     if (Capability.SEGMENTS in m.capabilities && m.segmentSources.isEmpty()) throw ExtensionRejected("${m.id} lists no segmentSources")
-    if (Capability.CHAT in m.capabilities && semver(m.minApi) < semver("1.9.0")) throw ExtensionRejected("${m.id} declares chat but targets API ${m.minApi}; chat needs 1.9.0")
-    if (Capability.TIMED_COMMENTS in m.capabilities && semver(m.minApi) < semver("1.14.0")) throw ExtensionRejected("${m.id} declares timed-comments but targets API ${m.minApi}; timed-comments needs 1.14.0")
-    if ((m.commentSorts.isNotEmpty() || m.sources.any { !it.commentSorts.isNullOrEmpty() }) && semver(m.minApi) < semver("1.21.0")) throw ExtensionRejected("${m.id} lists commentSorts but targets API ${m.minApi}; commentSorts needs 1.21.0")
-    if ((m.languages.isNotEmpty() || m.sources.any { it.languages != null }) && semver(m.minApi) < semver("1.28.0")) throw ExtensionRejected("${m.id} lists languages but targets API ${m.minApi}; languages needs 1.28.0")
-    if ((m.nsfw || m.sources.any { it.nsfw != null }) && semver(m.minApi) < semver("1.28.0")) throw ExtensionRejected("${m.id} sets nsfw but targets API ${m.minApi}; nsfw needs 1.28.0")
-    if ((m.types.isNotEmpty() || m.sources.any { it.types != null }) && semver(m.minApi) < semver("1.31.0")) throw ExtensionRejected("${m.id} lists types but targets API ${m.minApi}; types needs 1.31.0")
-    if ((ContentType.BOOK in m.types || m.sources.any { ContentType.BOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.34.0")) throw ExtensionRejected("${m.id} lists book but targets API ${m.minApi}; book needs 1.34.0")
-    if ((ContentType.AUDIOBOOK in m.types || m.sources.any { ContentType.AUDIOBOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} lists audiobook but targets API ${m.minApi}; audiobook needs 1.35.0")
-    if (Capability.PROGRESS in m.capabilities && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} declares progress but targets API ${m.minApi}; progress needs 1.35.0")
-    if (Capability.WEBVIEW in m.capabilities && semver(m.minApi) < semver("1.39.0")) throw ExtensionRejected("${m.id} declares webview but targets API ${m.minApi}; webview needs 1.39.0")
-    if ((m.audience != null || m.sources.any { it.audience != null }) && semver(m.minApi) < semver("1.40.0")) {
-        throw ExtensionRejected("${m.id} sets audience but targets API ${m.minApi}; audience needs 1.40.0")
-    }
     m.webViewUrl?.let { raw ->
-        if (semver(m.minApi) < semver("1.39.0") || Capability.WEBVIEW !in m.capabilities) {
-            throw ExtensionRejected("${m.id} sets webViewUrl without webview capability on API 1.39.0")
+        if (Capability.WEBVIEW !in m.capabilities) {
+            throw ExtensionRejected("${m.id} sets webViewUrl without webview capability")
         }
         val url = runCatching { Url(raw) }.getOrNull()
         if (url == null || url.protocol.name !in setOf("http", "https") || url.host.isBlank() || url.user != null || url.password != null) {
@@ -89,7 +77,6 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     m.settings.forEach { if (!SETTING_KEY.matches(it.key)) throw ExtensionRejected("${m.id}: bad setting key: ${it.key}") }
     if (m.settings.map { it.key }.toSet().size != m.settings.size) throw ExtensionRejected("${m.id}: duplicate setting key")
     m.settings.forEach { s ->
-        if (s.type in NEW_SETTING_TYPES && semver(m.minApi) < semver("1.33.0")) throw ExtensionRejected("${m.id}: setting ${s.key} is a ${s.type}, which needs API 1.33.0")
         if (s.type == SETTING_SERVER && !m.userDomains) throw ExtensionRejected("${m.id}: server ${s.key} needs userDomains")
         if (s.type == SETTING_SERVER && s.default != null) throw ExtensionRejected("${m.id}: server ${s.key} cannot have a default")
         if (s.type == SETTING_SECRET && s.default != null) throw ExtensionRejected("${m.id}: secret ${s.key} cannot have a default")
@@ -101,7 +88,6 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
 }
 
 private val TITLED = setOf(SETTING_CHOICE, SETTING_TOGGLE, SETTING_SERVER, SETTING_TEXT, SETTING_SECRET)
-private val NEW_SETTING_TYPES = setOf(SETTING_SERVER, SETTING_TEXT, SETTING_SECRET)
 
 private val SOURCE_ID = Regex("[a-z][a-z0-9-]{0,31}")
 

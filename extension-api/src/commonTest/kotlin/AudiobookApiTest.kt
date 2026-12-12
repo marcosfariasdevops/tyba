@@ -30,7 +30,7 @@ class AudiobookApiTest {
 
     @Test fun progressIsACapability() {
         assertEquals("\"progress\"", json.encodeToString(Capability.serializer(), Capability.PROGRESS))
-        val m = json.decodeFromString(Manifest.serializer(), """{"id":"a","name":"A","version":"1.0.0","minApi":"1.35.0","domains":["a.example"],"capabilities":["progress"],"types":["audiobook"]}""")
+        val m = json.decodeFromString(Manifest.serializer(), """{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":["progress"],"types":["audiobook"]}""")
         assertEquals(setOf(Capability.PROGRESS), m.capabilities)
         assertEquals(listOf(ContentType.AUDIOBOOK), m.types)
     }

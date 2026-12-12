@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -8,9 +9,9 @@ import kotlin.io.encoding.Base64
 
 internal fun manifest(
     domains: List<String> = listOf("example.org"),
-    minApi: String = "1.0.0",
+    minApi: String = "2.0.0",
     userDomains: Boolean = false,
-) = Manifest("test.ext", "Test", "1.0.0", minApi, domains, setOf(Capability.SEARCH), userDomains)
+) = Manifest("test.ext", "Test", "1.0.0", minApi, domains, setOf(Capability.SEARCH), userDomains, audience = Audience.GENERAL)
 
 internal class Keys {
     val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }

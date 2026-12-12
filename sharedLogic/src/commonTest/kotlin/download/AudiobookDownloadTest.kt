@@ -86,7 +86,7 @@ private class BookEnv {
         },
     )
     val m = DownloadManager(lib, host, http, lib.scope, { "en" })
-    val m0 = manifest(minApi = "1.35.0")
+    val m0 = manifest()
     val book = PlayItem(m0.id, "b", ContentType.AUDIOBOOK, "Book", "https://example.org/b")
     val a = File(dir, "a")
 

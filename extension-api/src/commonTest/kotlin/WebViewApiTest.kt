@@ -13,13 +13,13 @@ class WebViewApiTest {
         assertEquals("\"webview\"", json.encodeToString(Capability.serializer(), Capability.WEBVIEW))
         val m = json.decodeFromString(
             Manifest.serializer(),
-            """{"id":"a","name":"A","version":"1.0.0","minApi":"1.39.0","domains":["a.example"],"capabilities":["webview"],"webViewUrl":"https://a.example/login"}""",
+            """{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":["webview"],"webViewUrl":"https://a.example/login"}""",
         )
         assertEquals(setOf(Capability.WEBVIEW), m.capabilities)
         assertEquals("https://a.example/login", m.webViewUrl)
         val withoutUrl = json.decodeFromString(
             Manifest.serializer(),
-            """{"id":"a","name":"A","version":"1.0.0","minApi":"1.39.0","domains":["a.example"],"capabilities":["webview"]}""",
+            """{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":["webview"]}""",
         )
         assertNull(withoutUrl.webViewUrl)
     }

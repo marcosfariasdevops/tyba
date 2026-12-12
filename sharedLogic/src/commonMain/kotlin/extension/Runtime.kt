@@ -253,8 +253,7 @@ public class ExtensionRuntime private constructor(
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
 
-    // why: docs/reader.md, a bundle written for an older API that exports a function named book is never asked for one
-    public suspend fun hasBook(): Boolean = semver(manifest.minApi) >= semver("1.34.0") && implements("book")
+    public suspend fun hasBook(): Boolean = implements("book")
 
     /** The entry's text (API 1.34.0): an EPUB URL or an HTML fragment, exactly one; anything else is refused. */
     public suspend fun book(itemId: String): BookContent = call<BookContent>("book", JsonPrimitive(itemId)).also {
@@ -263,8 +262,7 @@ public class ExtensionRuntime private constructor(
         if (epub != null && !epub.startsWith("https://") && !epub.startsWith("http://")) throw ExtensionRejected("${manifest.id}.book: epub is not an http(s) URL")
     }
 
-    // why: docs/library.md, only a source that declares progress on a 1.35.0 manifest and exports both calls is asked; an older bundle never is
-    public suspend fun hasProgress(): Boolean = semver(manifest.minApi) >= semver("1.35.0") && Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
+    public suspend fun hasProgress(): Boolean = Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
         implements("progress") && implements("setProgress")
 
     /** Where the source last saw the listening of audiobook [itemId] (API 1.35.0); null when it has no place for it. */
@@ -366,7 +364,7 @@ public class ExtensionRuntime private constructor(
             val picked = normalizedSettings(ext.manifest, defaults + settings.filterKeys { it in declared })
             val server = serverGrants(ext.manifest, picked)
             val allowed = ext.manifest.domains + grants + server.domains
-            val hasWebView = Capability.WEBVIEW in ext.manifest.capabilities && semver(ext.manifest.minApi) >= semver("1.39.0")
+            val hasWebView = Capability.WEBVIEW in ext.manifest.capabilities
             val policy = WebViewPolicy(ext.manifest.id, allowed, server.exact)
             val session = webViewSession ?: MemoryWebViewSessionStore()
             val sessionHttp = if (hasWebView) CookieJarHttp(policy, session, http, clock) else http

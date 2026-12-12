@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 class ApiV14Test {
     private val all = setOf(Capability.SEARCH, Capability.FEED, Capability.LIVE)
-    private fun m(sources: List<SourceSpec> = listOf(SourceSpec("videos", "Videos"), SourceSpec("live", "Live", capabilities = setOf(Capability.LIVE))), minApi: String = "1.14.0", caps: Set<Capability> = all) = manifest(minApi = minApi).copy(capabilities = caps, sources = sources)
+    private fun m(sources: List<SourceSpec> = listOf(SourceSpec("videos", "Videos"), SourceSpec("live", "Live", capabilities = setOf(Capability.LIVE))), caps: Set<Capability> = all) = manifest().copy(capabilities = caps, sources = sources)
 
     // each function returns [arguments.length, last argument]: the source must come last, after the call's own (null) arguments
     private val code = """
@@ -89,12 +89,11 @@ class ApiV14Test {
         assertEquals(PartsKind.PARTS, j.decodeFromString<Detail>("""{"item":{"id":"i","type":"video","title":"t","url":"u"},"partsKind":"future"}""").partsKind)
         assertEquals("bcc", j.decodeFromString<Subtitle>("""{"url":"u","language":"zh","format":"bcc"}""").format)
         assertTrue(j.decodeFromString<ChatEndpoint>("""{"url":"wss://a","binary":true}""").binary)
-        assertTrue(j.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"1.14.0","domains":[],"capabilities":["timed-comments"],"sources":[{"id":"x","name":"X"}]}""").sources.single().capabilities.isEmpty())
+        assertTrue(j.decodeFromString<Manifest>("""{"id":"a","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["timed-comments"],"sources":[{"id":"x","name":"X"}]}""").sources.single().capabilities.isEmpty())
     }
 
     @Test fun manifestValidation() {
         requireLoadable(m())
-        assertFailsWith<ExtensionRejected> { requireLoadable(m(caps = all + Capability.TIMED_COMMENTS, minApi = "1.13.0")) }
         requireLoadable(m(caps = all + Capability.TIMED_COMMENTS))
         assertFailsWith<ExtensionRejected> { requireLoadable(m(sources = listOf(SourceSpec("Bad", "x")))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(m(sources = listOf(SourceSpec("1a", "x")))) }
