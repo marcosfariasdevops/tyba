@@ -19,7 +19,7 @@ public fun Library.contentGate(): Flow<ContentGate> = combine(
     pref(SfwStylePref),
     db.extensions().observeInstalled().map { exts ->
         exts.flatMap { it.browseSources() }.groupBy({ it.audience }, { it.key })
-    },
+    }.distinctUntilChanged(),
 ) { max, sfw, style, sources ->
     ContentGate(max, sfw, style, adultSources = sources[Audience.ADULT].orEmpty().toSet(), mixedSources = sources[Audience.MIXED].orEmpty().toSet())
 }.distinctUntilChanged()
