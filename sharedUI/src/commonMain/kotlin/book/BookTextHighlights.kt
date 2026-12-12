@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -192,12 +191,10 @@ internal fun BookInteractiveText(
         drawContent()
     }
     val gestures = Modifier.pointerInput(source, blockStart, prefixLength) {
-        fun characterAt(position: Offset): Int? =
-            layout?.getOffsetForPosition(position)?.minus(prefixLength)?.coerceIn(0, source.length)
+        fun characterAt(position: Offset): Int? = layout?.getOffsetForPosition(position)?.minus(prefixLength)?.coerceIn(0, source.length)
 
         // why: the pointer is resolved against every text on screen, so a drag leaves the block it began in
-        fun offsetAt(position: Offset): Int? =
-            coordinates?.takeIf { it.isAttached }?.localToWindow(position)?.let { current.targets.offsetAt(it) } ?: characterAt(position)?.plus(blockStart)
+        fun offsetAt(position: Offset): Int? = coordinates?.takeIf { it.isAttached }?.localToWindow(position)?.let { current.targets.offsetAt(it) } ?: characterAt(position)?.plus(blockStart)
 
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -219,7 +216,10 @@ internal fun BookInteractiveText(
             } else {
                 down.consume()
             }
-            drag(down.id) { change ->
+            // why: the drag follows the pointer on the initial pass like the hold above, so a parent that consumes a move (a pager) cannot end the selection
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
                 offsetAt(change.position)?.let { current.onExtend(it) }
                 change.consume()
             }
