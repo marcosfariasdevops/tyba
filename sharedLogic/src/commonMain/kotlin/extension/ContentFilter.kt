@@ -86,16 +86,11 @@ public fun effectiveWorkLanguages(pick: String, global: List<String>, seriesLang
 /** The ratings up to this one, least adult first: what extensions read as `contentRatings`. */
 public fun ContentRating.andBelow(): List<ContentRating> = ContentRating.entries.filter { it <= this }
 
-/** The source's audience or legacy flag, then the manifest's audience or legacy flag. */
-public fun Manifest.audienceOf(sourceId: String?): Audience {
-    val source = sources.firstOrNull { it.id == sourceId }
-    return source?.audience ?: source?.nsfw?.toAudience() ?: audience ?: nsfw.toAudience()
-}
+/** The source's audience if present, otherwise the manifest's. */
+public fun Manifest.audienceOf(sourceId: String?): Audience = sources.firstOrNull { it.id == sourceId }?.audience ?: audience
 
 /** The most adult audience among the extension's sources (its own when it lists none): what a label or index entry for the whole extension shows. */
-public fun Manifest.widestAudience(): Audience = if (sources.isEmpty()) audienceOf(null) else sources.maxOf { audienceOf(it.id) }
-
-private fun Boolean.toAudience(): Audience = if (this) Audience.ADULT else Audience.GENERAL
+public fun Manifest.widestAudience(): Audience = sources.maxOfOrNull { it.audience ?: audience } ?: audience
 
 /** The languages the source publishes in: its own list, else the manifest's. */
 public fun Manifest.languagesOf(sourceId: String?): List<String> = sources.firstOrNull { it.id == sourceId }?.languages ?: languages

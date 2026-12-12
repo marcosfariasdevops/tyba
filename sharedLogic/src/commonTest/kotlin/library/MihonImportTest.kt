@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -55,7 +56,7 @@ class MihonImportTest {
             Triple("os.ext", "Other Site" to "othersite.test", OS_BUNDLE),
             Triple("nr.ext", "No Resolve" to "nr.test", NR_BUNDLE),
         ).forEachIndexed { i, (id, nd, code) ->
-            val mb = lenientJson.encodeToString(Manifest(id, nd.first, "1.0.0", "1.0.0", listOf(nd.second), setOf(Capability.DETAIL)))
+            val mb = lenientJson.encodeToString(Manifest(id, nd.first, "1.0.0", "2.0.0", listOf(nd.second), setOf(Capability.DETAIL), audience = Audience.GENERAL))
             l.db.extensions().upsertInstalled(InstalledExtension(id, repo, nd.first, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray()), installedAtMillis = 10L + i))
         }
         return l

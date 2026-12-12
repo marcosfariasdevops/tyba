@@ -21,11 +21,11 @@ import kotlin.test.assertTrue
 
 class ApiV26Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.26.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.26.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aBundleWithPagesDecodesImagesAndHeaders() = runTest {
         val code = """globalThis.extension = { pages: (id) => ({

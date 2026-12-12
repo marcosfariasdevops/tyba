@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -129,24 +130,33 @@ class ManualTest {
 
     private fun rejection(json: String) = assertFailsWith<ExtensionRejected> { parseUnsignedExtension(json.encodeToByteArray(), CODE.encodeToByteArray()) }.message.orEmpty()
 
-    private fun manifestJson(minApi: String, extra: String = "") = """{"id":"test.ext","name":"T","version":"1.0.0","minApi":"$minApi","domains":["example.org"],"capabilities":["search"$extra]}"""
+    private fun manifestJson(minApi: String = "2.0.0", extra: String = "") = """{"id":"test.ext","name":"T","version":"1.0.0","minApi":"$minApi","audience":"general","domains":["example.org"],"capabilities":["search"$extra]}"""
 
     @Test fun aNewerManifestReadsAsNeedingAnAppUpdate() {
-        assertTrue("needs API 1.99.0; update the app" in rejection(manifestJson("1.99.0", ",\"teleport\"")))
-        assertTrue("targets API" in rejection(manifestJson("2.0.0", ",\"teleport\"")))
-        assertTrue("bad manifest" in rejection(manifestJson("1.0.0", ",\"teleport\"")))
+        assertTrue("needs API 2.99.0; update the app" in rejection(manifestJson("2.99.0", ",\"teleport\"")))
+        assertTrue("targets API 3.0.0; update the app" in rejection(manifestJson("3.0.0", ",\"teleport\"")))
+        assertTrue("bad manifest" in rejection(manifestJson("2.0.0", ",\"teleport\"")))
     }
 
-    @Test fun nsfwNeedsApi128() {
-        val withNsfw = { api: String -> manifestJson(api).replace("}", ",\"nsfw\":true}") }
-        assertTrue("nsfw needs 1.28.0" in rejection(withNsfw("1.27.0")))
-        parseUnsignedExtension(withNsfw("1.28.0").encodeToByteArray(), CODE.encodeToByteArray())
+    @Test fun anOlderMajorAsksToUpdateTheExtensionBeforeDecoding() {
+        val old = manifestJson("1.40.0").replace(""","audience":"general"""", "")
+        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks 2.0.0)", rejection(old))
     }
 
-    @Test fun typesNeedApi131() {
-        val withTypes = { api: String -> manifestJson(api).replace("}", ",\"types\":[\"video\"]}") }
-        assertTrue("types needs 1.31.0" in rejection(withTypes("1.30.0")))
-        parseUnsignedExtension(withTypes("1.31.0").encodeToByteArray(), CODE.encodeToByteArray())
+    @Test fun aMissingAudienceHasAnUpdateMessage() {
+        val undeclared = manifestJson().replace(""","audience":"general"""", "")
+        assertEquals("test.ext declares no audience; update the extension", rejection(undeclared))
+    }
+
+    @Test fun aNullAudienceReadsAsUndeclared() {
+        val unset = manifestJson().replace(""""audience":"general"""", """"audience":null""")
+        assertEquals("test.ext declares no audience; update the extension", rejection(unset))
+    }
+
+    @Test fun ignoresNsfwInTheManifest() {
+        val json = manifestJson().replace("}", ""","nsfw":true}""")
+        val extension = parseUnsignedExtension(json.encodeToByteArray(), CODE.encodeToByteArray())
+        assertEquals(Audience.GENERAL, extension.manifest.audience)
     }
 
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {

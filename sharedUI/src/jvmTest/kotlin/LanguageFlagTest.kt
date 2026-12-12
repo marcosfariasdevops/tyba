@@ -94,7 +94,7 @@ globalThis.extension = {
   async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume", sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 1 } ] }; },
   async section(seriesId, sectionId) { return { items: [ { id: "c1-1", type: "comic", title: "Ch 1-1", url: "https://c.test/1/1", language: "pt-BR", group: "Scans BR",
     entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: 1 } } ] }; } };"""
-        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.28.0","domains":["c.test"],"capabilities":["detail"]}"""
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         runBlocking { lib.set(ReadingLanguagesPref, "pt") }
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
