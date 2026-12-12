@@ -75,6 +75,24 @@ class WatchTransportTest {
         }
     }
 
+    @Test fun tokenlessConnectionsDoNotEvictAGuestComparingCodes() = watchTest {
+        val host = openHost()
+        val guest = dial(host.loopbackInvite())
+        val request = compare(host, guest)
+        val flood = List(20) { raw(host) }
+        try {
+            admit(host, guest, request)
+        } finally {
+            flood.forEach { it.close() }
+        }
+    }
+
+    @Test fun stripsControlAndDirectionCharactersFromGuestNames() = watchTest {
+        val host = openHost()
+        val guest = dial(host.loopbackInvite(), "Ev\u202Eil\u0007 \u200Bguest")
+        assertEquals("Evil guest", compare(host, guest).name)
+    }
+
     @Test fun ignoresUnknownFramesFromAnAdmittedPeer() = watchTest {
         val host = openHost()
         raw(host).use { peer ->
