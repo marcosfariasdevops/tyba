@@ -26,15 +26,19 @@ class ContentFilterTest {
     }
 
     @Test fun aRatingAboveTheLimitIsAlwaysHidden() {
-        for (sfw in listOf(false, true)) for (style in SfwStyle.entries) {
-            assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.EROTICA, ContentRating.SUGGESTIVE, sfw, style))
-            assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.PORNOGRAPHIC, ContentRating.EROTICA, sfw, style))
+        for (sfw in listOf(false, true)) {
+            for (style in SfwStyle.entries) {
+                assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.EROTICA, ContentRating.SUGGESTIVE, sfw, style))
+                assertEquals(ContentVisibility.HIDE, contentVisibility(ContentRating.PORNOGRAPHIC, ContentRating.EROTICA, sfw, style))
+            }
         }
     }
 
     @Test fun withSfwOffEverythingUpToTheLimitShows() {
-        for (r in ContentRating.entries) for (style in SfwStyle.entries) {
-            assertEquals(ContentVisibility.SHOW, contentVisibility(r, ContentRating.PORNOGRAPHIC, false, style), "$r")
+        for (r in ContentRating.entries) {
+            for (style in SfwStyle.entries) {
+                assertEquals(ContentVisibility.SHOW, contentVisibility(r, ContentRating.PORNOGRAPHIC, false, style), "$r")
+            }
         }
     }
 

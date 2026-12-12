@@ -32,8 +32,7 @@ import kotlin.test.assertEquals
 /** docs/ui.md: the SFW toggle in the top bar, its rows in Settings > Content rating, and the blur over a rated item. */
 @OptIn(ExperimentalTestApi::class)
 class SfwModeTest {
-    private fun adult(rating: ContentRating? = ContentRating.EROTICA) =
-        PlayItem("a", "1", ContentType.VIDEO, "Secret title", "u", "c", "n", durationSeconds = 100, contentRating = rating)
+    private fun adult(rating: ContentRating? = ContentRating.EROTICA) = PlayItem("a", "1", ContentType.VIDEO, "Secret title", "u", "c", "n", durationSeconds = 100, contentRating = rating)
 
     @Test
     fun theToggleIsHiddenWhileTheLimitIsSuggestive() = runComposeUiTest {
