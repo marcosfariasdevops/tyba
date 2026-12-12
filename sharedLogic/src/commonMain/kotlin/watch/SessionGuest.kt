@@ -26,6 +26,7 @@ public class SessionGuest(
     pingEveryMillis: Long = 30_000,
 ) {
     private val mutableState = MutableStateFlow<SessionState?>(null)
+
     // why: a slow collector must not hold up the receive loop, so the oldest unread rejection is dropped instead
     private val mutableRejections = MutableSharedFlow<RejectReason>(extraBufferCapacity = REJECTION_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val estimator = ClockEstimator()
@@ -84,6 +85,7 @@ public class SessionGuest(
             }
 
             is SessionMessage.Reject -> mutableRejections.tryEmit(message.reason)
+
             is SessionMessage.ClockPong -> {
                 estimator.add(message.t0, message.t1, message.t2, receivedAt)
                 offset.value = estimator.offsetMillis

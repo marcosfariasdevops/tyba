@@ -94,7 +94,9 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
     val rebased = copy(positionMillis = positionAt(now), atMillis = now)
     return when (command) {
         Command.Play -> rebased.copy(playing = true)
+
         Command.Pause -> rebased.copy(playing = false)
+
         is Command.Seek -> {
             if (command.positionMillis < 0) return null
             val durationMillis = item?.durationSeconds?.seconds?.inWholeMilliseconds?.coerceAtLeast(0)

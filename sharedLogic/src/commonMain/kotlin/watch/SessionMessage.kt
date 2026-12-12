@@ -47,8 +47,7 @@ private val sessionJson = Json {
 }
 
 /** Encodes this message as a frame for a watch link. */
-public fun SessionMessage.toFrame(): JsonObject =
-    sessionJson.encodeToJsonElement(SessionMessage.serializer(), this).jsonObject
+public fun SessionMessage.toFrame(): JsonObject = sessionJson.encodeToJsonElement(SessionMessage.serializer(), this).jsonObject
 
 /** Decodes a session frame, returning null for unknown or malformed messages. */
 public fun sessionMessageOf(frame: JsonObject): SessionMessage? = try {

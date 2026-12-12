@@ -204,9 +204,7 @@ class SessionRuntimeTest {
         assertEquals(before, host.state.value)
     }
 
-    private fun TestScope.host(network: InMemoryWatchNetwork): SessionHost =
-        SessionHost(network.host, "Host", { currentTime }, backgroundScope)
+    private fun TestScope.host(network: InMemoryWatchNetwork): SessionHost = SessionHost(network.host, "Host", { currentTime }, backgroundScope)
 
-    private fun TestScope.guest(link: GuestLink): SessionGuest =
-        SessionGuest(link, { currentTime }, backgroundScope, pingBurst = 0)
+    private fun TestScope.guest(link: GuestLink): SessionGuest = SessionGuest(link, { currentTime }, backgroundScope, pingBurst = 0)
 }

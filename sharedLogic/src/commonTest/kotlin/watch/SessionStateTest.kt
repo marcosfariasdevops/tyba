@@ -176,6 +176,5 @@ class SessionStateTest {
         }
     }
 
-    private fun applied(state: SessionState, command: Command): SessionState =
-        assertIs<Outcome.Applied>(state.apply(host.id, command, 300)).state
+    private fun applied(state: SessionState, command: Command): SessionState = assertIs<Outcome.Applied>(state.apply(host.id, command, 300)).state
 }

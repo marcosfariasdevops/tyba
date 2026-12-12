@@ -62,7 +62,9 @@ public class SessionHost(
             }
 
             is SessionMessage.Ready -> publish(state.value.report(event.from, message.readiness))
+
             is SessionMessage.ClockPing -> link.send(event.from, SessionMessage.ClockPong(message.t0, receivedAt, clock()).toFrame())
+
             else -> Unit
         }
     }
