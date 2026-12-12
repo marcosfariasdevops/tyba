@@ -3,7 +3,7 @@
 # by hand (#695). It looks for the issue's branches (local and on origin, <type>/<n>-<slug>), the worktrees they sit in, stashes and
 # open pull requests, and continues the work it finds; otherwise it makes a worktree next to the checkout
 # (../<repo>.worktrees/<type>-<n>-<slug>) on a new <type>/<n>-<slug> branch from origin/dev, the type and slug from the issue's
-# Conventional Commits title, and copies local.properties into it. Reports go to stderr; stdout is the worktree path alone.
+# Conventional Commits title. It copies local.properties into the worktree when the worktree has none. Reports go to stderr; stdout is the worktree path alone.
 # Usage: sh scripts/dev/start.sh <n> [--type <type>]
 #        sh scripts/dev/start.sh --new "<type>(<scope>): <title>" --body-file <file>   (files the issue first)
 set -eu
@@ -38,6 +38,11 @@ git fetch -q --prune origin
 gh pr list --state open --json number,headRefName,url | jq -r --arg n "$n" '.[] | select(.headRefName | test("^[a-z]+/" + $n + "-")) | "start.sh: open pull request \(.url) (\(.headRefName))"' >&2
 git stash list | grep -E "[a-z]+/$n-" | sed 's/^/start.sh: stash /' >&2 || true
 
+# why: the Android build reads the SDK path from local.properties, which is ignored by git; a worktree's own copy is kept
+copy_local_properties() {
+    [ ! -f local.properties ] || [ -f "$path/local.properties" ] || cp local.properties "$path/"
+}
+
 worktree_of() {
     git worktree list --porcelain | awk -v ref="branch refs/heads/$1" '/^worktree / { p = substr($0, 10) } $0 == ref { print p }'
 }
@@ -47,6 +52,7 @@ if [ -n "$branch" ]; then
     path=$(worktree_of "$branch")
     if [ -n "$path" ]; then
         echo "start.sh: #$n continues in $path ($branch)" >&2
+        copy_local_properties
         echo "$path"
         exit 0
     fi
@@ -83,5 +89,5 @@ else
         echo "start.sh: #$n starts on $branch" >&2
     fi
 fi
-[ ! -f local.properties ] || cp local.properties "$path/"
+copy_local_properties
 echo "$path"
