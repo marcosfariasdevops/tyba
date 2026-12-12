@@ -289,8 +289,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
-                    val available = visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode))
-                        .filter { a -> installed.none { it.id == a.entry.id } }
+                    val available = remember(offered, installed, gate) {
+                        visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
+                    }
                     status()
                     available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))

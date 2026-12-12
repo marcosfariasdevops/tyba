@@ -25,13 +25,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.audienceOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -399,7 +399,8 @@ fun buildIndex(out: File, secret: ByteArray, extensions: List<ExtensionDir>): Re
         File(out, id).mkdirs()
         File(out, "$id/manifest.json").writeBytes(manifest)
         File(out, "$id/index.js").writeBytes(bundle)
-        val audience = verifiedManifest.takeIf { it.audience != null || it.nsfw }?.audienceOf(null)
+        val declared = verifiedManifest.audience != null || verifiedManifest.nsfw || verifiedManifest.sources.any { it.audience != null || it.nsfw != null }
+        val audience = verifiedManifest.widestAudience().takeIf { declared }
         IndexEntry(id, verifiedManifest.name, verifiedManifest.version, "$id/manifest.json", "$id/index.js", signature, audience = audience)
     }
     return RepoIndex(Base64.encode(public), entries).also { File(out, "index.json").writeText(json.encodeToString(it)) }
