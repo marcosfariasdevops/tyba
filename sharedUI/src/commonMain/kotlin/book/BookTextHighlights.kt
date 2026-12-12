@@ -73,8 +73,6 @@ internal class BookTextTargets {
     }
 
     /** The canonical offset under (or nearest to) a point given in window coordinates. */
-    fun debug(window: Offset): String = "n=${targets.size} " + targets.values.joinToString { it.probe(window)?.let { p -> "(${p.distance},${p.offset})" } ?: "null" }
-
     fun offsetAt(window: Offset): Int? = targets.values.mapNotNull { it.probe(window) }.minByOrNull { it.distance }?.offset
 }
 
@@ -196,11 +194,7 @@ internal fun BookInteractiveText(
         fun characterAt(position: Offset): Int? = layout?.getOffsetForPosition(position)?.minus(prefixLength)?.coerceIn(0, source.length)
 
         // why: the pointer is resolved against every text on screen, so a drag leaves the block it began in
-        fun offsetAt(position: Offset): Int? {
-            val win = coordinates?.takeIf { it.isAttached }?.localToWindow(position)
-            println("DIAG block=$blockStart pos=$position win=$win attached=${coordinates?.isAttached} ${win?.let { current.targets.debug(it) }}")
-            return win?.let { current.targets.offsetAt(it) } ?: characterAt(position)?.plus(blockStart)
-        }
+        fun offsetAt(position: Offset): Int? = coordinates?.takeIf { it.isAttached }?.localToWindow(position)?.let { current.targets.offsetAt(it) } ?: characterAt(position)?.plus(blockStart)
 
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
