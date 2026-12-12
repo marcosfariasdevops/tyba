@@ -85,7 +85,7 @@ gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve"
 gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "an approved low-risk head exits 0" [ "$code" = 0 ]
-expect "an approved low-risk head gets auto-merge" gh_called 'pr merge 9 --auto --merge*'
+expect "auto-merge is tied to the reviewed head" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
 
 # --wait: queues auto-merge, waits until GitHub merged it, then cleans up
 new_repo
