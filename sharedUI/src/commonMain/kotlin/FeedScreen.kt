@@ -285,6 +285,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                     trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
                 ),
             ) {
+                SfwAction(library)
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) {

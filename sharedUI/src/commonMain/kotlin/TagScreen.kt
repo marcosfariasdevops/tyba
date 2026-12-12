@@ -113,6 +113,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
             LoadingBar(loader.busy)
             val d = density
             val layout = gridLayout(d, width)
+            val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
             RefreshBox(loader.busy, { load(more = false) }) {
                 MediaGrid(layout) {
                     loader.error?.let { msg ->
@@ -120,7 +121,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                             Text(stringResource(Res.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    val list = items
+                    val list = shownItems
                     when {
                         list == null -> loadingSkeletons(layout)
 

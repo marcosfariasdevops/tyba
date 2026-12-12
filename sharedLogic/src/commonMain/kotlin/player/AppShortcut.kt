@@ -12,6 +12,7 @@ public enum class AppShortcut {
     TogglePictureInPicture,
     ToggleMiniPlayer,
     ShowShortcuts,
+    ToggleSfw,
 }
 
 /**

@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -434,14 +435,15 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
             .padding(Spacing.sm).testTag("volume-${v.id}"),
     ) {
         val bytes = own
+        val coverBlurred = LocalContentGate.current.visibility(b.source, b.info?.series?.contentRating) == ContentVisibility.BLUR
         // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
         Box(Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).testTag("volume-cover-${v.id}")) {
             if (bytes != null) {
                 Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(coverBlurred, 24.dp), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done, blurred = coverBlurred)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }

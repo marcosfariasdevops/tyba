@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
@@ -423,6 +425,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_mode_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset_all_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
@@ -594,6 +600,8 @@ internal class Setting private constructor(
         val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint, pref = HideExploreFeedsPref)
         val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint, pref = HideMembersOnlyPref)
         val ageRating = add(SettingsSection.RATING, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
+        val sfwMode = add(SettingsSection.RATING, Res.string.sfw_mode, Res.string.sfw_mode_hint, pref = SfwModePref)
+        val sfwStyle = add(SettingsSection.RATING, Res.string.sfw_style, Res.string.sfw_style_hint, pref = SfwStylePref)
         val distractionsComments = add(SettingsSection.QUALITY, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
         val hiddenWordsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint)
         val hiddenChannelsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint)

@@ -33,4 +33,13 @@
     <string name="rating_suggestive">暗示</string>
     <string name="rating_erotica">色情</string>
     <string name="rating_pornographic">成人露骨</string>
+    <string name="sfw_mode">SFW 模式</string>
+    <string name="sfw_mode_hint">暂时隐藏分级高于“暗示”的内容和成人来源，无需更改分级上限。主要界面的顶部栏也有此开关。仅对本设备生效。</string>
+    <string name="sfw_style">开启 SFW 模式时</string>
+    <string name="sfw_style_hint">“模糊”会让条目留在列表中，并加上模糊和 18+ 标记；“隐藏”会把它从所有列表中移除。</string>
+    <string name="sfw_style_blur">模糊</string>
+    <string name="sfw_style_hide">隐藏</string>
+    <string name="sfw_turn_on">开启 SFW 模式</string>
+    <string name="sfw_turn_off">关闭 SFW 模式</string>
+    <string name="sfw_blurred">已模糊的成人内容</string>
 </resources>

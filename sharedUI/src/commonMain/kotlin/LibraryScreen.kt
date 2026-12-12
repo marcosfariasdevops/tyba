@@ -165,6 +165,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifi
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(library) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
                     AppBar(stringResource(Res.string.nav_library)) {
+                        SfwAction(library)
                         OverflowAction { close ->
                             OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
                                 close()
