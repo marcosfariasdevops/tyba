@@ -225,7 +225,7 @@ class WatchPlaybackTest {
         f.session.state.update { it?.copy(participants = listOf(withPermission)) }
         f.controller.prepare(next, 500)
         runCurrent()
-        assertEquals(listOf(Command.Open(next.toWire(), 500)), f.session.commands)
+        assertEquals<List<Command>>(listOf(Command.Open(next.toWire(), 500)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
     }
 
@@ -237,7 +237,7 @@ class WatchPlaybackTest {
         f.controller.open(comic, 4)
         f.controller.open(book, 250)
         runCurrent()
-        assertEquals(
+        assertEquals<List<Command>>(
             listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), positionMillis = 250)),
             f.session.commands,
         )

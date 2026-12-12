@@ -48,7 +48,7 @@ class WatchTogetherUiTest {
         onNodeWithContentDescription("Manage Guest").performClick()
         onNodeWithText("Grant playback control").performClick()
         runOnIdle {
-            assertEquals(listOf(Command.ResolveControlRequest(guest.id, ControlRequestResolution.GRANT_PLAYBACK)), commands)
+            assertEquals<List<Command>>(listOf(Command.ResolveControlRequest(guest.id, ControlRequestResolution.GRANT_PLAYBACK)), commands)
         }
         onNodeWithContentDescription("Manage Guest").performClick()
         onNodeWithText("Make host").performClick()
