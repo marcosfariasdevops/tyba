@@ -7,11 +7,11 @@ import kotlin.test.assertFailsWith
 
 class ApiV20Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.20.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.20.0"), code), { error("no http") }, MemoryStore())
+    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun suggestionsComeBackInOrder() = runTest {
         rt("globalThis.extension = { suggestions: (q) => [q + \" one\", q + \" two\"] };").use {

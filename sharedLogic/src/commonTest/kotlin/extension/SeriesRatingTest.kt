@@ -19,7 +19,7 @@ globalThis.extension = {
 };"""
 
     private suspend fun runtime(filter: ContentFilter = ContentFilter()) = ExtensionRuntime.load(
-        VerifiedExtension(manifest(minApi = "1.40.0"), code),
+        VerifiedExtension(manifest(), code),
         { error("no http") },
         MemoryStore(),
         filter = filter,

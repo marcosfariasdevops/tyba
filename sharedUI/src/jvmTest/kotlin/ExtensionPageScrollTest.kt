@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class ExtensionPageScrollTest {
     private val manifest = buildString {
-        append("""{"id":"e","name":"Long Ext","version":"1","minApi":"1.0.0","domains":["a.example"],"capabilities":[],"settings":[""")
+        append("""{"id":"e","name":"Long Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[],"settings":[""")
         append((0 until 30).joinToString(",") { """{"key":"s$it","type":"toggle","title":"Toggle $it"}""" })
         append("]}")
     }

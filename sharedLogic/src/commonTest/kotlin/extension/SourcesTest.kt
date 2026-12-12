@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
@@ -13,7 +14,7 @@ private const val PNG_A = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAA
 
 class SourcesTest {
     private fun ext(m: Manifest) = InstalledExtension(m.id, "r", m.name, "1", lenientJson.encodeToString(m), "", "sig")
-    private val base = Manifest("a.b-c", "Multi", "1", "1.14.0", emptyList(), setOf(Capability.SEARCH, Capability.FEED), icon = PNG_A)
+    private val base = Manifest("a.b-c", "Multi", "1", "2.0.0", emptyList(), setOf(Capability.SEARCH, Capability.FEED), audience = Audience.GENERAL, icon = PNG_A)
 
     @Test fun withoutSourcesOneWholeEntry() {
         assertEquals(listOf(BrowseSource("a.b-c", null, "Multi", PNG_A, base.capabilities)), ext(base).browseSources())

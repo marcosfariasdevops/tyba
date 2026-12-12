@@ -16,11 +16,11 @@ import kotlin.test.assertTrue
 
 class ApiV28Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.28.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest(minApi = "1.28.0")) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
+    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest()) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
 
     private fun item(id: String, extra: String = "") = "{ id: \"$id\", type: \"comic\", title: \"$id\", url: \"https://example.org/$id\"$extra }"
 
@@ -143,11 +143,11 @@ class ApiV28Test {
         assertTrue(adultSourcesShown(ContentRating.EROTICA))
     }
 
-    @Test fun aSourceFlagOverridesTheManifest() {
-        val m = manifest(minApi = "1.28.0").copy(
-            nsfw = true,
+    @Test fun sourceMetadataOverridesTheManifest() {
+        val m = manifest().copy(
+            audience = Audience.ADULT,
             languages = listOf("en"),
-            sources = listOf(SourceSpec("sfw", "Safe", nsfw = false, languages = listOf("ja")), SourceSpec("rest", "Rest")),
+            sources = listOf(SourceSpec("sfw", "Safe", audience = Audience.GENERAL, languages = listOf("ja")), SourceSpec("rest", "Rest")),
         )
         assertEquals(Audience.GENERAL, m.audienceOf("sfw"))
         assertEquals(Audience.ADULT, m.audienceOf("rest"))
@@ -156,8 +156,8 @@ class ApiV28Test {
         assertEquals(listOf("en"), m.languagesOf("rest"))
     }
 
-    @Test fun browseSourcesCarryTheAdultFlag() {
-        val m = manifest(minApi = "1.28.0").copy(sources = listOf(SourceSpec("a", "A", nsfw = true), SourceSpec("b", "B")))
+    @Test fun browseSourcesIdentifyAdultSources() {
+        val m = manifest().copy(sources = listOf(SourceSpec("a", "A", audience = Audience.ADULT), SourceSpec("b", "B")))
         val ext = InstalledExtension(id = "test.ext", name = "Test", version = "1.0.0", repoUrl = "", manifest = lenientJson.encodeToString(m), code = "", signature = "")
         assertEquals(listOf(true, false), ext.browseSources().map { it.adult })
     }

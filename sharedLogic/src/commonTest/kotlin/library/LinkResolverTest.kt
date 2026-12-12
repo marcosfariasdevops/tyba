@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
@@ -51,7 +52,7 @@ class LinkResolverTest {
         val repo = "https://repo.test/index.json"
         l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
         exts.forEachIndexed { i, (id, space, code) ->
-            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "1.0.0", listOf("example.org"), setOf(Capability.DETAIL), idSpace = space))
+            val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.DETAIL), audience = Audience.GENERAL, idSpace = space))
             l.db.extensions().upsertInstalled(InstalledExtension(id, repo, id, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray()), installedAtMillis = 10L + i))
         }
         return l

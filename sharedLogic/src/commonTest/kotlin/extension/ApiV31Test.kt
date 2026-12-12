@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
@@ -14,8 +15,8 @@ import kotlin.test.assertFailsWith
 
 class ApiV31Test {
     @Test fun minApi() {
-        requireLoadable(manifest(minApi = "1.31.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "2.0.0")) }
+        requireLoadable(manifest())
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
     private val code = """
@@ -27,7 +28,7 @@ class ApiV31Test {
     ] };
     """
 
-    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.31.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aSectionTypeIsReadAndAnUnknownOneIsNotDeclared() = runTest {
         rt().use { r ->
@@ -44,7 +45,7 @@ class ApiV31Test {
     }
 
     private fun ext(m: Manifest) = InstalledExtension(m.id, "r", m.name, "1", lenientJson.encodeToString(m), "", "sig")
-    private val base = Manifest("a.b", "Multi", "1", "1.31.0", emptyList(), setOf(Capability.SEARCH, Capability.FEED))
+    private val base = Manifest("a.b", "Multi", "1", "2.0.0", emptyList(), setOf(Capability.SEARCH, Capability.FEED), audience = Audience.GENERAL)
 
     @Test fun theManifestAndSourceTypesFillBrowseSource() {
         assertEquals(emptySet(), ext(base).browseSources().single().types)

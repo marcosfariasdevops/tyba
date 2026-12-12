@@ -399,8 +399,7 @@ fun buildIndex(out: File, secret: ByteArray, extensions: List<ExtensionDir>): Re
         File(out, id).mkdirs()
         File(out, "$id/manifest.json").writeBytes(manifest)
         File(out, "$id/index.js").writeBytes(bundle)
-        val declared = verifiedManifest.audience != null || verifiedManifest.nsfw || verifiedManifest.sources.any { it.audience != null || it.nsfw != null }
-        val audience = verifiedManifest.widestAudience().takeIf { declared }
+        val audience = verifiedManifest.widestAudience()
         IndexEntry(id, verifiedManifest.name, verifiedManifest.version, "$id/manifest.json", "$id/index.js", signature, audience = audience)
     }
     return RepoIndex(Base64.encode(public), entries).also { File(out, "index.json").writeText(json.encodeToString(it)) }
