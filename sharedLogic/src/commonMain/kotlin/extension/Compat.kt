@@ -65,6 +65,9 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if ((ContentType.AUDIOBOOK in m.types || m.sources.any { ContentType.AUDIOBOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} lists audiobook but targets API ${m.minApi}; audiobook needs 1.35.0")
     if (Capability.PROGRESS in m.capabilities && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} declares progress but targets API ${m.minApi}; progress needs 1.35.0")
     if (Capability.WEBVIEW in m.capabilities && semver(m.minApi) < semver("1.39.0")) throw ExtensionRejected("${m.id} declares webview but targets API ${m.minApi}; webview needs 1.39.0")
+    if ((m.audience != null || m.sources.any { it.audience != null }) && semver(m.minApi) < semver("1.40.0")) {
+        throw ExtensionRejected("${m.id} sets audience but targets API ${m.minApi}; audience needs 1.40.0")
+    }
     m.webViewUrl?.let { raw ->
         if (semver(m.minApi) < semver("1.39.0") || Capability.WEBVIEW !in m.capabilities) {
             throw ExtensionRejected("${m.id} sets webViewUrl without webview capability on API 1.39.0")
