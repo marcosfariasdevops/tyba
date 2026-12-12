@@ -48,7 +48,8 @@ class SessionStateTest {
             assertEquals(Outcome.Rejected(RejectReason.NO_ITEM), empty.apply(host.id, command, 300))
         }
         val locked = opened.copy(hostOnly = true)
-        assertEquals(locked.copy(playing = true, atMillis = 300, revision = 8), applied(locked, Command.Play))
+        // why: the buffering guest holds the play at the anchored position
+        assertEquals(locked.copy(playing = true, stalled = true, atMillis = 300, revision = 8), applied(locked, Command.Play))
     }
 
     @Test
@@ -96,7 +97,7 @@ class SessionStateTest {
 
     @Test
     fun playbackControlsRebaseAndIncrementEvenWhenAlreadyPlayingOrPaused() {
-        val playing = opened.copy(playing = true)
+        val playing = opened.copy(playing = true, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
         val rebased = playing.copy(revision = 8, positionMillis = 1_200, atMillis = 300)
         val reader = ReaderPosition(3, 9)
         assertEquals(rebased, applied(playing, Command.Play))
@@ -159,7 +160,7 @@ class SessionStateTest {
         val started = applied(loading, Command.Play)
         assertTrue(started.playing)
         assertTrue(started.stalled)
-        assertEquals(1_200L, started.positionAt(9_000))
+        assertEquals(1_000L, started.positionAt(9_000))
     }
 
     @Test
