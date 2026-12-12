@@ -141,9 +141,13 @@ internal data class WatchMessage(val resource: StringResource, val arguments: Li
 
 internal fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (state) {
     is JoinState.Connecting -> WatchMessage(Res.string.watch_connecting)
+
     is JoinState.Compare -> WatchMessage(Res.string.watch_compare, listOf(state.hostName))
+
     JoinState.Waiting -> WatchMessage(Res.string.watch_waiting_for_host, listOf(host))
+
     is JoinState.Joined -> null
+
     is JoinState.Ended -> when (state.reason) {
         WatchEnd.UNREACHABLE -> WatchMessage(Res.string.watch_unreachable)
         WatchEnd.WRONG_HOST -> WatchMessage(Res.string.watch_wrong_host)
@@ -267,9 +271,13 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
     val join = ui.joining
     when {
         link != null -> WatchLinkConfirmation(ui, link)
+
         ui.enteringLink -> WatchLinkEntry(ui)
+
         join != null -> key(join) { WatchJoinDialog(join) { if (ui.joining === join) ui.joining = null } }
+
         host != null && requests.isNotEmpty() -> WatchRequestDialog(host, requests.first())
+
         else -> {
             ui.invitation?.takeIf { it.first === host }?.let { (owner, invite) -> WatchInviteSheet(ui, owner, invite) }
             session?.takeIf { it === ui.participants }?.let { WatchParticipantsSheet(ui, it, host) }
@@ -394,12 +402,18 @@ private fun WatchJoinDialog(join: WatchJoin, onDismiss: () -> Unit) {
                 TextButton(close) { Text(stringResource(if (state is JoinState.Ended) Res.string.common_close else Res.string.common_cancel)) }
             }
         },
-        dismissButton = if (compare == null) null else ({
-            TextButton({
-                sent = true
-                join.guest.confirm(false)
-            }, enabled = !sent) { Text(stringResource(Res.string.watch_codes_differ)) }
-        }),
+        dismissButton = if (compare == null) {
+            null
+        } else {
+            (
+                {
+                    TextButton({
+                        sent = true
+                        join.guest.confirm(false)
+                    }, enabled = !sent) { Text(stringResource(Res.string.watch_codes_differ)) }
+                }
+                )
+        },
     )
 }
 
@@ -512,9 +526,15 @@ private fun WatchParticipantsSheet(ui: WatchUi, session: SessionControl, host: W
                 ListItem(
                     headlineContent = { Text(participant.name) },
                     supportingContent = { Text(readinessText(participant.readiness)) },
-                    trailingContent = if (isHost && host != null && participant.id != session.selfId) ({
-                        TextButton({ host.remove(participant.id) }) { Text(stringResource(Res.string.watch_remove)) }
-                    }) else null,
+                    trailingContent = if (isHost && host != null && participant.id != session.selfId) {
+                        (
+                            {
+                                TextButton({ host.remove(participant.id) }) { Text(stringResource(Res.string.watch_remove)) }
+                            }
+                            )
+                    } else {
+                        null
+                    },
                 )
             }
             if (isHost) WatchHostActions(ui, session, snapshot, host)
@@ -553,8 +573,11 @@ private fun WatchHostActions(ui: WatchUi, session: SessionControl, state: Sessio
 @Composable
 private fun readinessText(readiness: Readiness): String = when (readiness) {
     Readiness.Loading -> stringResource(Res.string.watch_loading)
+
     Readiness.Ready -> stringResource(Res.string.watch_ready)
+
     Readiness.Buffering -> stringResource(Res.string.watch_buffering)
+
     is Readiness.Failed -> {
         val reason = when (readiness.reason) {
             LoadFailure.EXTENSION_MISSING -> Res.string.watch_extension_missing

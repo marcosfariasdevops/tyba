@@ -28,8 +28,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-internal fun shouldNavigateToWatchItem(item: ItemRow, visible: ItemRow?): Boolean =
-    visible == null || item.source != visible.source || item.itemId != visible.itemId || item.type != visible.type
+internal fun shouldNavigateToWatchItem(item: ItemRow, visible: ItemRow?): Boolean = visible == null || item.source != visible.source || item.itemId != visible.itemId || item.type != visible.type
 
 private val bookHash = Regex("[0-9a-f]{64}")
 
