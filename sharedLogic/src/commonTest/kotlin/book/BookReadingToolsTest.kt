@@ -17,6 +17,13 @@ class BookReadingToolsTest {
         assertNull(book.notePreview(0, "#n", links.last().noteReference))
     }
 
+    @Test fun aNoteReferenceToALargeContainerPreviewsOnlyItsFirstBlocks() {
+        val html = """<p><a href="#s" role="doc-noteref">1</a></p><section id="s">${(1..20).joinToString("") { "<p>Part $it</p>" }}</section>"""
+        val book = htmlBook(html, null, emptyMap(), null, "body").document
+        val text = book.notePreview(0, "#s", true)!!.text
+        assertEquals((1..6).joinToString("\n\n") { "Part $it" }, text)
+    }
+
     @Test fun semanticsAllowAnUnmarkedLinkToPreviewANote() {
         val html = """<p>Before</p><aside id="n" epub:type="footnote"><p>One</p><p>Two</p></aside>"""
         val book = htmlBook(html, null, emptyMap(), null, "body").document
