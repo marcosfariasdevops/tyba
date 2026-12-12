@@ -182,15 +182,19 @@ private fun JsonObject.stringRating(): String? = (this["contentRating"] as? Json
 
 /** Gives unrated items in result lists [rating] before filtering and decoding; meant for a `section` result, whose items are all entries of one series. */
 internal fun JsonElement.withRatingDefault(rating: ContentRating): JsonElement = when (this) {
-    is JsonArray -> JsonArray(map { element ->
-        val nested = element.withRatingDefault(rating)
-        if (nested is JsonObject && nested.isItem() && nested.stringRating() == null) {
-            JsonObject(nested + ("contentRating" to JsonPrimitive(rating.name.lowercase())))
-        } else {
-            nested
-        }
-    })
+    is JsonArray -> JsonArray(
+        map { element ->
+            val nested = element.withRatingDefault(rating)
+            if (nested is JsonObject && nested.isItem() && nested.stringRating() == null) {
+                JsonObject(nested + ("contentRating" to JsonPrimitive(rating.name.lowercase())))
+            } else {
+                nested
+            }
+        },
+    )
+
     is JsonObject -> JsonObject(mapValues { (_, value) -> value.withRatingDefault(rating) })
+
     else -> this
 }
 

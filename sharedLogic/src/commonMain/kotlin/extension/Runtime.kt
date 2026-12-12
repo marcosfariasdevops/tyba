@@ -224,6 +224,7 @@ public class ExtensionRuntime private constructor(
 
     /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
     public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+
     /** [seriesRating] supplies the rating for unrated entries in the section. */
     public suspend fun section(
         seriesId: String,
@@ -233,7 +234,9 @@ public class ExtensionRuntime private constructor(
         seriesRating: ContentRating? = null,
     ): Page<Item> = call(
         if (implements("section")) "section" else "season",
-        JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(),
+        JsonPrimitive(seriesId),
+        JsonPrimitive(sectionId),
+        cursor.js(),
         languages = languages,
         seriesRating = seriesRating,
     )

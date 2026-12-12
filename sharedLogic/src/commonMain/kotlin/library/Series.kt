@@ -62,9 +62,17 @@ public suspend fun Library.cachedSectionEntries(source: String, seriesId: String
 // why: cached section pages written before inheritance can still hold unrated entries
 internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: ContentRating): Page<Item> {
     if (rating == null) return this
-    return copy(items = items.mapNotNull {
-        if (it.contentRating != null) it else if (rating <= max) it.copy(contentRating = rating) else null
-    })
+    return copy(
+        items = items.mapNotNull {
+            if (it.contentRating != null) {
+                it
+            } else if (rating <= max) {
+                it.copy(contentRating = rating)
+            } else {
+                null
+            }
+        },
+    )
 }
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
