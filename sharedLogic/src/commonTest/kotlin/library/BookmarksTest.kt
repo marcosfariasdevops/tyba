@@ -33,10 +33,45 @@ class BookmarksTest {
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 
-    @Test fun aBookHasNoTimeToBookmark() = runTest {
+    @Test fun aBookHoldsATextOffset() = runTest {
         val lib = testLibrary()
-        assertEquals(-1L, lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000))
-        assertEquals(emptyList(), lib.db.bookmarks().list())
+        assertTrue(lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000) >= 0)
+        val b = lib.db.bookmarks().list().single()
+        assertEquals(5_000L, b.positionMillis)
+        assertEquals(ContentType.BOOK, b.type)
+    }
+
+    @Test fun theBookBookmarkToggleKeepsTheBookLengthForThePercent() = runTest {
+        val lib = testLibrary()
+        val book = item("a").copy(type = ContentType.BOOK, durationSeconds = null)
+        assertTrue(lib.toggleBookBookmark(book, 2_500, 10_000))
+        val b = lib.db.bookmarks().list().single()
+        assertEquals(2_500L, b.positionMillis)
+        assertEquals(25, b.bookPercent)
+    }
+
+    @Test fun theBookToggleRemovesTheBookmarksOnTheVisiblePageOnly() = runTest {
+        val lib = testLibrary()
+        val book = item("a").copy(type = ContentType.BOOK, durationSeconds = null)
+        val far = lib.addBookmark(book, 9_000, "far")
+        assertTrue(lib.toggleBookBookmark(book, 100, 10_000))
+        assertTrue(lib.addBookmark(book, 100L + BOOK_BOOKMARK_SPAN - 1) >= 0)
+        assertFalse(lib.toggleBookBookmark(book, 100, 10_000), "a bookmark inside the visible page drops")
+        assertEquals(listOf(far), lib.db.bookmarks().list().map { it.id })
+        assertTrue(lib.toggleBookBookmark(book, 100 + BOOK_BOOKMARK_SPAN, 10_000), "one past the page is another spot")
+    }
+
+    @Test fun aBookTimelineRunsToTheBookLength() {
+        val book = item("a").copy(type = ContentType.BOOK)
+        val rows = listOf(Bookmark(source = "rss", itemId = "a", type = ContentType.BOOK, title = "", url = "", positionMillis = 300, durationSeconds = 1_000, createdAtMillis = 0))
+        assertEquals(1_000L, BookmarkGroup(book, rows).spanMillis)
+        assertEquals(30, rows.single().bookPercent)
+        assertEquals(0, rows.single().copy(durationSeconds = null).bookPercent)
+    }
+
+    @Test fun theLibraryItemOfABookmarkedBookShowsNoDuration() {
+        val row = Bookmark(source = "rss", itemId = "a", type = ContentType.BOOK, title = "", url = "", positionMillis = 300, durationSeconds = 1_000, createdAtMillis = 0)
+        assertNull(groupBookmarks(listOf(row)).single().item.durationSeconds)
     }
 
     @Test fun aComicChapterHoldsItsPageIndex() = runTest {
@@ -55,8 +90,6 @@ class BookmarksTest {
         assertTrue(lib.toggleChapterBookmark(chapter, 4))
         assertEquals(listOf(4L), lib.db.bookmarks().list().map { it.positionMillis })
         assertFalse(lib.toggleChapterBookmark(chapter, 4), "a second press on the page removes it")
-        assertEquals(emptyList(), lib.db.bookmarks().list())
-        assertFalse(lib.toggleChapterBookmark(item("b").copy(type = ContentType.BOOK), 0), "a book is not bookmarked")
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 

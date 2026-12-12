@@ -28,6 +28,9 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     /** The book entry open in the book reader, which covers the app while it is set (docs/reader.md). */
     var readingBook by mutableStateOf<PlayItem?>(null)
 
+    /** The text offset the open book starts at: from a bookmark (docs/reader.md); null starts where history left it. */
+    var readingBookStart by mutableStateOf<Int?>(null)
+
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
 
@@ -58,6 +61,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             Opening.ReadBook -> {
                 expanded = false
                 reading = null
+                readingBookStart = startMillis?.toInt()
                 readingBook = item
             }
 

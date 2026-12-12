@@ -3,7 +3,7 @@
     <string name="book_reader_not_on_device">Este livro não está neste dispositivo. Abra o arquivo aqui para lê-lo.</string>
     <string name="book_reader_drm">Este livro tem DRM, que o Tyba não abre.</string>
     <string name="book_reader_fixed_layout">Livros de layout fixo não são compatíveis.</string>
-    <string name="book_reader_broken">Este arquivo não é um EPUB legível.</string>
+    <string name="book_reader_broken">Este arquivo não é um livro legível.</string>
     <string name="book_reader_end">Fim do livro</string>
     <string name="book_reader_next">Próximo: %1$s</string>
     <string name="book_jump_back">Voltar ao ponto anterior</string>
