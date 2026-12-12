@@ -24,6 +24,23 @@ expect "a failed check names the job and its link" has "$out" "tests https://git
 expect "a failed check prints its log" has "$out" "e: boom"
 expect "a passing job's log is not read" ! gh_called '*--job 11 *'
 
+# The summary job failed alone: its log is the only one there is, so it is printed
+new_repo
+gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"check\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"}]'"
+gh_rule 0 'run view --job 12 --log-failed*' "printf 'check\tstep\tsummed up\n'"
+out=$(sh "$ci" 7 2>&1) || true
+expect "a summary job failing alone prints its log" has "$out" "summed up"
+
+# The summary job failed with another: only the other's log is read
+new_repo
+gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"check\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"},{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/123\"}]'"
+gh_rule 0 'run view --job 123 --log-failed*' "printf 'tests\tstep\te: boom\n'"
+gh_rule 0 'run view --job 12 --log-failed*' "printf 'check\tstep\tsummed up\n'"
+out=$(sh "$ci" 7 2>&1) || true
+expect "with another failure the summary job is named" has "$out" "FAIL check"
+expect "with another failure the summary job's log is skipped" ! gh_called 'run view --job 12 *'
+expect "with another failure its log is printed" has "$out" "e: boom"
+
 # Pending, then passing: it waits
 new_repo
 gh_rule 0 'pr checks 7 *' "if [ -f \"$FAKE_GH/seen\" ]; then echo '$pass'; else touch \"$FAKE_GH/seen\"; echo '[{\"name\":\"checks\",\"bucket\":\"pending\",\"link\":\"x\"}]'; fi"
