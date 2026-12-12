@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.extensionapi
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class AudienceApiTest {
@@ -32,8 +34,18 @@ class AudienceApiTest {
         assertEquals(Audience.MIXED, manifest.audience)
         assertEquals(Audience.ADULT, manifest.sources.first().audience)
         assertNull(manifest.sources.last().audience)
-        assertNull(Json.decodeFromString<Manifest>(
-            """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.28.0","domains":["example.org"],"capabilities":[]}""",
-        ).audience)
+        assertNull(
+            Json.decodeFromString<Manifest>(
+                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.28.0","domains":["example.org"],"capabilities":[]}""",
+            ).audience,
+        )
+    }
+
+    @Test fun aNonStringAudienceRejectsTheManifest() {
+        assertFailsWith<SerializationException> {
+            Json.decodeFromString<Manifest>(
+                """{"id":"test.ext","name":"Test","version":"1.0.0","minApi":"1.40.0","domains":["example.org"],"capabilities":[],"audience":true}""",
+            )
+        }
     }
 }
