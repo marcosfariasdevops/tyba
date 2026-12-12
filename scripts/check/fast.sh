@@ -1,0 +1,67 @@
+#!/bin/sh
+# Runs the CI checks that take seconds, so a push does not wait a CI run to learn about a commit header, a doc link or a line
+# ktlint would format (#681). CI still runs all of them; Gradle tests, detekt and Android lint stay in CI only (docs/testing.md).
+# - the commit lint and the test-commit lint on <base>..HEAD
+# - scripts/check/docs.sh and scripts/check/agents.sh
+# - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
+#   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
+# Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
+# --fix lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+fix=
+[ "${1:-}" = --fix ] && { fix=--format; shift; }
+base=$(git merge-base "${1:-origin/dev}" HEAD)
+failed=
+
+run() {
+    name=$1
+    shift
+    "$@" || failed="$failed $name"
+}
+
+run commits sh scripts/check/commits.sh "$base..HEAD"
+run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
+run docs sh scripts/check/docs.sh "$base"
+run agents sh scripts/check/agents.sh
+
+# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts); build-logic and
+# spikes are no subprojects, so CI formats neither
+modules=$(sed -n 's/^include(\(.*\))$/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' '|')
+files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
+    grep -E "^($(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
+
+ktlint() {
+    version=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+    # why: the jar runs with the user's rights, so it must be the exact file that was reviewed; a ktlint bump updates this pin
+    pinned=1.8.0
+    sha256=369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab
+    if [ "$version" != "$pinned" ]; then
+        echo "fast.sh: ktlint $version in gradle/libs.versions.toml, but this script pins $pinned: update pinned and sha256 (the .sha256 next to the jar on Maven Central)" >&2
+        return 1
+    fi
+    jar=${XDG_CACHE_HOME:-$HOME/.cache}/tyba/ktlint-cli-$version-all.jar
+    if [ ! -f "$jar" ]; then
+        mkdir -p "$(dirname "$jar")"
+        curl -fsSL --retry 3 -o "$jar.part" "https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/$version/ktlint-cli-$version-all.jar"
+        echo "$sha256  $jar.part" | sha256sum -c --quiet - || { rm -f "$jar.part"; return 1; }
+        mv "$jar.part" "$jar"
+    fi
+    # why: ktlint's bundled Kotlin compiler calls sun.misc.Unsafe, which JDK 24 and later warn about on every run
+    unsafe=
+    java --sun-misc-unsafe-memory-access=allow -version >/dev/null 2>&1 && unsafe=--sun-misc-unsafe-memory-access=allow
+    # shellcheck disable=SC2086 # one argument per file; the paths hold no spaces (Spotless targets)
+    java $unsafe -jar "$jar" --relative $fix $files
+}
+
+if [ -n "$files" ]; then
+    run ktlint ktlint
+fi
+
+if [ -n "$failed" ]; then
+    echo "fast.sh failed:$failed" >&2
+    case $failed in *ktlint*) [ -n "$fix" ] || echo "run sh scripts/check/fast.sh --fix to format the Kotlin files, then commit" >&2 ;; esac
+    exit 1
+fi
+echo "fast.sh: passed"
