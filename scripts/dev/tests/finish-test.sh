@@ -7,13 +7,14 @@ finish=$scripts/dev/finish.sh
 export FINISH_INTERVAL=0
 
 # pr_json <state> <draft> <branch> <head> <first line of the latest review, empty for none> <review commit> [<review author>] [<check conclusion>]
+#         [<merge state status>]
 pr_json() {
     reviews='[]'
     [ -z "$5" ] || reviews="[{\"author\":{\"login\":\"${7:-me}\"},\"body\":\"$5\\\\nsummary\",\"commit\":{\"oid\":\"$6\"}}]"
     rollup='[]'
     [ -z "${8:-}" ] || rollup="[{\"name\":\"check\",\"status\":\"COMPLETED\",\"conclusion\":\"$8\"}]"
-    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"closingIssuesReferences":[{"number":9}]}' \
-        "$1" "$2" "$3" "$4" "$reviews" "$rollup"
+    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"mergeStateStatus":"%s","closingIssuesReferences":[{"number":9}]}' \
+        "$1" "$2" "$3" "$4" "$reviews" "$rollup" "${9:-CLEAN}"
 }
 
 # answer <text>: shell code that prints the text as it is (dash's echo would turn a \n in the JSON into a newline)
@@ -30,8 +31,9 @@ git reset -q --hard HEAD~1
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
 gh_rule 0 'issue view 9 *' "echo '{\"state\":\"OPEN\"}'"
 gh_rule 0 'issue close 9 *' "true"
-(cd "$tmp/wt" && sh "$finish" 9 > /dev/null 2>&1) && code=0 || code=$?
+out=$(cd "$tmp/wt" && sh "$finish" 9 2>&1) && code=0 || code=$?
 expect "merged exits 0" [ "$code" = 0 ]
+expect "run from the removed worktree, it names the checkout to cd to" has "$out" "cd $repo"
 expect "merged removes the worktree" [ ! -d "$tmp/wt" ]
 expect "merged deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
 expect "merged fast-forwards dev" [ "$(git rev-parse dev)" = "$(git rev-parse origin/dev)" ]
@@ -105,6 +107,23 @@ gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve"
 gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
 expect "--wait exits 1 on a failed check" [ "$code" = 1 ]
+
+# A pull request in conflict never merges: --wait stops on it at once, and auto-merge is not queued for it
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head me '' DIRTY)")"
+gh_rule 0 'pr merge *' "true"
+err=$(sh "$finish" 9 2>&1 > /dev/null) && code=0 || code=$?
+expect "a conflict exits 1" [ "$code" = 1 ]
+expect "a conflict names the conflict" has "$err" "conflict"
+expect "a conflict is not queued for auto-merge" ! gh_called 'pr merge*'
+new_repo
+echo CLEAN > "$FAKE_GH/merge-state"
+gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/merge-state)\" = CLEAN ]; then $(answer "$(pr_json OPEN false feat/9-x head "$approve" head)"); else $(answer "$(pr_json OPEN false feat/9-x head "$approve" head me '' DIRTY)"); fi"
+gh_rule 0 'pr merge *' "echo DIRTY > $FAKE_GH/merge-state"
+# why: FINISH_INTERVAL is 0, so without the conflict check this would poll on; timeout ends it as a failure
+err=$(timeout 20 sh "$finish" 9 --wait 2>&1 > /dev/null) && code=0 || code=$?
+expect "--wait exits 1 on a conflict" [ "$code" = 1 ]
+expect "--wait names the conflict" has "$err" "conflict"
 
 # Closed without merging: nothing is touched
 new_repo

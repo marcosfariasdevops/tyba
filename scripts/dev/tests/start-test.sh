@@ -24,6 +24,12 @@ out=$(sh "$start" 12 2> /dev/null) && code=0 || code=$?
 expect "a second run exits 0" [ "$code" = 0 ]
 expect "a second run prints the same worktree" [ "$out" = "$wt" ]
 expect "a second run adds no worktree" [ "$(git worktree list | wc -l)" = 2 ]
+rm "$wt/local.properties"
+sh "$start" 12 > /dev/null 2>&1 || true
+expect "an existing worktree without local.properties gets it" [ -f "$wt/local.properties" ]
+echo "sdk.dir=/own" > "$wt/local.properties"
+sh "$start" 12 > /dev/null 2>&1 || true
+expect "a worktree's own local.properties is kept" [ "$(cat "$wt/local.properties")" = "sdk.dir=/own" ]
 
 # A local branch with no worktree: a worktree on it
 new_repo
