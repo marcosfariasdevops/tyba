@@ -1,0 +1,137 @@
+#!/bin/sh
+# Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
+# - open: when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
+#   on its head says "Verdict: approve ... risk low", queues GitHub
+#   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
+# - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in origin/dev, fast-forwards local dev
+#   (never switching a checkout) and closes any issue the pull request closes that is still open
+# --sweep does the merged clean-up, offline of GitHub, for every local branch whose remote branch is gone (GitHub deletes it on merge)
+# and which is in origin/dev. A dirty worktree, a commit after the merge and the main checkout's branch are kept and reported; that
+# makes a run for one pull request exit 1, while --sweep still exits 0.
+# Usage: sh scripts/dev/finish.sh [<pr>] [--wait]   (default: the current branch's pull request; --wait: after queuing auto-merge,
+#                                                     wait until it merged and clean up; FINISH_INTERVAL seconds between polls, 30)
+#        sh scripts/dev/finish.sh --sweep
+set -eu
+interval=${FINISH_INTERVAL:-30}
+timeout=${FINISH_TIMEOUT:-3600}
+pr=
+wait=
+sweep=
+for arg; do
+    case $arg in
+        --wait) wait=1 ;;
+        --sweep) sweep=1 ;;
+        -*) echo "finish.sh: unknown option $arg" >&2; exit 2 ;;
+        *) pr=$arg ;;
+    esac
+done
+[ -n "$pr" ] || [ -n "$sweep" ] || pr=$(gh pr view --json number | jq -r .number)
+# why: run from the main checkout, since the worktree it may remove can be the current directory
+cd "$(git rev-parse --path-format=absolute --git-common-dir)/.."
+main=$(pwd)
+kept=
+
+keep() {
+    echo "finish.sh: kept $1" >&2
+    kept=1
+}
+
+# clean_up <branch>: its worktree and the branch itself, when both are safe to delete
+clean_up() {
+    branch=$1
+    git show-ref --verify --quiet "refs/heads/$branch" || return 0
+    if ! git merge-base --is-ancestor "$branch" origin/dev; then
+        keep "$branch: it has commits that are not in origin/dev"
+        return 0
+    fi
+    path=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree / { p = substr($0, 10) } $0 == ref { print p }')
+    if [ "$path" = "$main" ]; then
+        keep "$branch: the main checkout is on it (switch it to dev, then run this again)"
+        return 0
+    fi
+    if [ -n "$path" ]; then
+        if [ -n "$(git -C "$path" status --porcelain)" ]; then
+            keep "$branch and $path: the worktree has uncommitted changes"
+            return 0
+        fi
+        git worktree remove "$path"
+        echo "finish.sh: removed $path"
+    fi
+    git branch -q -D "$branch"
+    echo "finish.sh: deleted $branch"
+}
+
+# update_dev: local dev to origin/dev, fast-forward only, in whichever checkout has it
+update_dev() {
+    path=$(git worktree list --porcelain | awk '/^worktree / { p = substr($0, 10) } $0 == "branch refs/heads/dev" { print p }')
+    if [ -n "$path" ]; then
+        git -C "$path" merge -q --ff-only origin/dev || keep "dev: it cannot fast-forward to origin/dev in $path"
+    elif git show-ref --verify --quiet refs/heads/dev; then
+        git fetch -q . origin/dev:dev || keep "dev: it cannot fast-forward to origin/dev"
+    fi
+}
+
+if [ -n "$sweep" ]; then
+    git fetch -q --prune origin
+    # why: a for loop, not a pipe into while, so keep() sets kept in this shell; branch names hold no spaces
+    for branch in $(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | sed -n 's/ \[gone\]$//p'); do
+        case $branch in dev | master) continue ;; esac
+        clean_up "$branch"
+    done
+    update_dev
+    # why: a branch kept on a sweep is reported, not a failure: an unmerged gone branch is someone's choice to keep
+    exit 0
+fi
+
+view() {
+    gh pr view "$pr" --json number,state,isDraft,author,headRefName,headRefOid,reviews,statusCheckRollup,closingIssuesReferences
+}
+json=$(view)
+state=$(printf '%s' "$json" | jq -r .state)
+
+if [ "$state" = OPEN ]; then
+    if [ "$(printf '%s' "$json" | jq -r .isDraft)" = true ]; then
+        echo "finish.sh: #$pr is a draft; mark it ready once the review findings are applied (gh pr ready $pr)" >&2
+        exit 1
+    fi
+    # why: only the author's account posts the reviewer's verdict; a review by anyone else must not open the merge
+    verdict=$(printf '%s' "$json" | jq -r '.headRefOid as $head | .author.login as $me | ([.reviews[] | select(.author.login == $me)] | last) // {}
+        | select(.commit.oid == $head) | .body | split("\n")[0]')
+    case $verdict in
+        "Verdict: approve"*"risk low"*) ;;
+        "") echo "finish.sh: #$pr has no review of its head; run the reviewer first" >&2; exit 1 ;;
+        *) echo "finish.sh: #$pr waits for a person: $verdict" >&2; exit 1 ;;
+    esac
+    # why: auto-merge stays queued across pushes; tying it to the reviewed head keeps a later, unreviewed push from merging
+    gh pr merge "$pr" --auto --merge --match-head-commit "$(printf '%s' "$json" | jq -r .headRefOid)"
+    echo "finish.sh: auto-merge queued for #$pr; GitHub merges it once the check passes"
+    [ -n "$wait" ] || { echo "finish.sh: run sh scripts/dev/finish.sh $pr again once it merged, to clean up"; exit 0; }
+    waited=0
+    while [ "$state" = OPEN ]; do
+        # why: auto-merge never fires on a failed check, so waiting on would never end
+        if printf '%s' "$json" | jq -e '[.statusCheckRollup[] | .conclusion // .state] | any(. == "FAILURE" or . == "CANCELLED" or . == "ERROR")' > /dev/null; then
+            echo "finish.sh: a check of #$pr failed, so it will not merge; see sh scripts/dev/ci.sh $pr" >&2
+            exit 1
+        fi
+        [ "$waited" -lt "$timeout" ] || { echo "finish.sh: #$pr did not merge within $timeout s; auto-merge stays queued" >&2; exit 1; }
+        sleep "$interval"
+        waited=$((waited + interval))
+        json=$(view)
+        state=$(printf '%s' "$json" | jq -r .state)
+    done
+fi
+
+if [ "$state" != MERGED ]; then
+    echo "finish.sh: #$pr is $state, not merged; nothing was cleaned up" >&2
+    exit 1
+fi
+git fetch -q --prune origin
+clean_up "$(printf '%s' "$json" | jq -r .headRefName)"
+update_dev
+for issue in $(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number'); do
+    if [ "$(gh issue view "$issue" --json state | jq -r .state)" = OPEN ]; then
+        gh issue close "$issue" --comment "Done in #$pr."
+        echo "finish.sh: closed #$issue"
+    fi
+done
+[ -z "$kept" ] || exit 1

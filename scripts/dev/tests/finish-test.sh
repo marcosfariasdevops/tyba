@@ -1,0 +1,140 @@
+#!/bin/sh
+# why: scripts/dev/finish.sh merges pull requests and deletes worktrees and branches, so it must merge only an approved low-risk head
+# and delete only what already is in origin/dev (#694)
+# Usage: sh scripts/dev/tests/finish-test.sh
+. "$(dirname "$0")/lib.sh"
+finish=$scripts/dev/finish.sh
+export FINISH_INTERVAL=0
+
+# pr_json <state> <draft> <branch> <head> <first line of the latest review, empty for none> <review commit> [<review author>] [<check conclusion>]
+pr_json() {
+    reviews='[]'
+    [ -z "$5" ] || reviews="[{\"author\":{\"login\":\"${7:-me}\"},\"body\":\"$5\\\\nsummary\",\"commit\":{\"oid\":\"$6\"}}]"
+    rollup='[]'
+    [ -z "${8:-}" ] || rollup="[{\"name\":\"check\",\"status\":\"COMPLETED\",\"conclusion\":\"$8\"}]"
+    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"closingIssuesReferences":[{"number":9}]}' \
+        "$1" "$2" "$3" "$4" "$reviews" "$rollup"
+}
+
+# answer <text>: shell code that prints the text as it is (dash's echo would turn a \n in the JSON into a newline)
+answer() {
+    printf "printf '%%s\\\\n' '%s'" "$1"
+}
+approve='Verdict: approve, reviewed by M (V), round 1, risk low'
+
+# Merged: the clean worktree and the branch go, local dev catches up, the issue still open is closed
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+git push -q origin --delete feat/9-x
+git reset -q --hard HEAD~1
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"OPEN\"}'"
+gh_rule 0 'issue close 9 *' "true"
+(cd "$tmp/wt" && sh "$finish" 9 > /dev/null 2>&1) && code=0 || code=$?
+expect "merged exits 0" [ "$code" = 0 ]
+expect "merged removes the worktree" [ ! -d "$tmp/wt" ]
+expect "merged deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
+expect "merged fast-forwards dev" [ "$(git rev-parse dev)" = "$(git rev-parse origin/dev)" ]
+expect "merged closes the open issue" gh_called 'issue close 9 *'
+
+# Merged, but the worktree has uncommitted work: it stays, and so does the branch
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+touch "$tmp/wt/notes.txt"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a dirty worktree exits 1" [ "$code" = 1 ]
+expect "a dirty worktree stays" [ -f "$tmp/wt/notes.txt" ]
+expect "the branch of a dirty worktree stays" git show-ref --verify --quiet refs/heads/feat/9-x
+expect "a closed issue is not closed again" ! gh_called 'issue close*'
+
+# Merged, but the branch has a commit after the merge: it stays
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+git -C "$tmp/wt" commit -q --allow-empty -m "chore: later"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a commit after the merge exits 1" [ "$code" = 1 ]
+expect "a branch with a commit after the merge stays" git show-ref --verify --quiet refs/heads/feat/9-x
+
+# Open: auto-merge only for a ready pull request whose latest review approves its head at low risk
+for case in "draft|true|$approve|head" "no review|false||head" "high risk|false|Verdict: approve, reviewed by M (V), round 1, risk high|head" \
+    "changes requested|false|Verdict: request changes, reviewed by M (V), round 1, risk low|head" "old head|false|$approve|old" \
+    "another author|false|$approve|head|someone"; do
+    name=${case%%|*}
+    rest=${case#*|}
+    draft=${rest%%|*}
+    rest=${rest#*|}
+    review=${rest%%|*}
+    rest=${rest#*|}
+    commit=${rest%%|*}
+    author=me
+    case $rest in *"|"*) author=${rest#*|} ;; esac
+    new_repo
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN "$draft" feat/9-x head "$review" "$commit" "$author")")"
+    gh_rule 0 'pr merge *' "true"
+    sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+    expect "$name exits 1" [ "$code" = 1 ]
+    expect "$name is not merged" ! gh_called 'pr merge*'
+done
+
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "an approved low-risk head exits 0" [ "$code" = 0 ]
+expect "auto-merge is tied to the reviewed head" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
+
+# --wait: queues auto-merge, waits until GitHub merged it, then cleans up
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+git push -q origin --delete feat/9-x
+echo OPEN > "$FAKE_GH/state"
+gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/state)\" = OPEN ]; then $(answer "$(pr_json OPEN false feat/9-x head "$approve" head)"); else $(answer "$(pr_json MERGED false feat/9-x head "$approve" head)"); fi"
+gh_rule 0 'pr merge *' "echo MERGED > $FAKE_GH/state"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
+sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
+expect "--wait exits 0 once merged" [ "$code" = 0 ]
+expect "--wait cleans up after the merge" [ ! -d "$tmp/wt" ]
+
+# --wait stops when the check failed, since auto-merge then never merges
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head me FAILURE)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
+expect "--wait exits 1 on a failed check" [ "$code" = 1 ]
+
+# Closed without merging: nothing is touched
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json CLOSED false feat/9-x abc '' '')")"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "closed exits 1" [ "$code" = 1 ]
+expect "closed keeps the worktree" [ -d "$tmp/wt" ]
+
+# --sweep: only branches whose remote branch is gone and which are in origin/dev
+new_repo
+merged_branch feat/1-gone "$tmp/wt"
+git push -q origin --delete feat/1-gone
+merged_branch feat/2-gone-later
+git push -q origin --delete feat/2-gone-later
+git branch feat/3-unmerged dev && git push -q -u origin feat/3-unmerged
+git commit -q --allow-empty -m "chore: unmerged" && git branch -f feat/3-unmerged HEAD && git reset -q --hard HEAD~1
+git push -q -f origin feat/3-unmerged && git push -q origin --delete feat/3-unmerged
+git branch feat/4-never-pushed dev
+merged_branch feat/5-still-on-origin
+gh_rule 0 '*' "true"
+sh "$finish" --sweep > /dev/null 2>&1 && code=0 || code=$?
+expect "--sweep exits 0" [ "$code" = 0 ]
+expect "--sweep removes a merged worktree" [ ! -d "$tmp/wt" ]
+expect "--sweep deletes a merged gone branch" ! git show-ref --verify --quiet refs/heads/feat/1-gone
+expect "--sweep deletes a merged gone branch with no worktree" ! git show-ref --verify --quiet refs/heads/feat/2-gone-later
+expect "--sweep keeps an unmerged branch" git show-ref --verify --quiet refs/heads/feat/3-unmerged
+expect "--sweep keeps a branch never pushed" git show-ref --verify --quiet refs/heads/feat/4-never-pushed
+expect "--sweep keeps a branch still on origin" git show-ref --verify --quiet refs/heads/feat/5-still-on-origin
+expect "--sweep keeps dev" git show-ref --verify --quiet refs/heads/dev
+expect "--sweep needs no gh" [ ! -s "$FAKE_GH/calls" ]
+
+finish_tests
