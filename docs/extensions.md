@@ -15,6 +15,7 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 ## Repos and signing
 
 - A repo publishes `index.json` (`{publicKey, extensions: [{id, name, version, manifest, bundle, signature}]}`) and an Ed25519 key.
+- Each entry can include an optional `audience` string for the repo browser: `general`, `mixed`, or `adult`. The harness writes the verified manifest's audience when declared, including the legacy `nsfw: true` fallback. An unknown string reads as `adult`. A missing or non-string value reads as absent. The signed manifest remains authoritative for installation and trust.
 - The signature covers `sha256(manifest.json) || sha256(bundle.js)`, so a repo cannot widen `domains` without re-signing.
 - When adding a repo the user sees the key fingerprint (first 16 bytes of `sha256(publicKey)`, hex in groups of 4) and trusts it once.
 - An update signed with another key is refused; rotation means removing and re-adding the repo. A version that asks for more domains needs approval again.
