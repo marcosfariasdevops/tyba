@@ -1,5 +1,4 @@
 <resources>
-    <string name="book_toc_empty">这本书没有目录。</string>
     <string name="book_toc">目录</string>
     <string name="book_toc_close">关闭目录</string>
     <string name="book_toc_empty">这本书没有目录。</string>

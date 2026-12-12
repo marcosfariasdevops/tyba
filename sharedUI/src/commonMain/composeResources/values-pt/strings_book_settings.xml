@@ -1,5 +1,4 @@
 <resources>
-    <string name="book_toc_empty">Este livro não tem sumário.</string>
     <string name="book_toc">Sumário</string>
     <string name="book_toc_close">Fechar sumário</string>
     <string name="book_toc_empty">Este livro não tem sumário.</string>
