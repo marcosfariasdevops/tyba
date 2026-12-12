@@ -115,6 +115,7 @@ internal class WatchReader(private val session: SessionControl, private val chap
 
     fun positions(): Flow<ComicPosition?> = session.state.map { it.position() }.distinctUntilChanged()
 
+    // why: any refused command leaves the session where it was, so snapping back to its page is right whichever command it was
     fun rejections(): Flow<ComicPosition?> = session.rejections.map { position }
 
     suspend fun turn(position: ComicPosition, item: PlayItem? = null) {
