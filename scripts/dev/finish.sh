@@ -1,6 +1,6 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
-# - open: when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
+# - open: a pull request in conflict with dev stops it with an error (auto-merge never merges one); otherwise, when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
 #   on its head says "Verdict: approve ... risk low", queues GitHub
 #   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in origin/dev, fast-forwards local dev
@@ -26,6 +26,7 @@ for arg; do
     esac
 done
 [ -n "$pr" ] || [ -n "$sweep" ] || pr=$(gh pr view --json number | jq -r .number)
+caller=$(pwd -P)
 # why: run from the main checkout, since the worktree it may remove can be the current directory
 cd "$(git rev-parse --path-format=absolute --git-common-dir)/.."
 main=$(pwd)
@@ -56,6 +57,8 @@ clean_up() {
         fi
         git worktree remove "$path"
         echo "finish.sh: removed $path"
+        # why: a script cannot move its caller's shell out of the directory it just removed, so it says where to go
+        case $caller/ in "$path"/*) echo "finish.sh: your shell was in $path; cd $main" ;; esac
     fi
     git branch -q -D "$branch"
     echo "finish.sh: deleted $branch"
@@ -84,7 +87,14 @@ if [ -n "$sweep" ]; then
 fi
 
 view() {
-    gh pr view "$pr" --json number,state,isDraft,author,headRefName,headRefOid,reviews,statusCheckRollup,closingIssuesReferences
+    gh pr view "$pr" --json number,state,isDraft,author,headRefName,headRefOid,reviews,statusCheckRollup,mergeStateStatus,closingIssuesReferences
+}
+
+# conflict: exit 1 when the pull request is in conflict with its base, since auto-merge never merges it then
+conflict() {
+    [ "$(printf '%s' "$json" | jq -r .mergeStateStatus)" = DIRTY ] || return 0
+    echo "finish.sh: #$pr is in conflict with dev; merge dev into its branch, resolve, push, and run this again" >&2
+    exit 1
 }
 json=$(view)
 state=$(printf '%s' "$json" | jq -r .state)
@@ -102,6 +112,7 @@ if [ "$state" = OPEN ]; then
         "") echo "finish.sh: #$pr has no review of its head; run the reviewer first" >&2; exit 1 ;;
         *) echo "finish.sh: #$pr waits for a person: $verdict" >&2; exit 1 ;;
     esac
+    conflict
     # why: auto-merge stays queued across pushes; tying it to the reviewed head keeps a later, unreviewed push from merging
     gh pr merge "$pr" --auto --merge --match-head-commit "$(printf '%s' "$json" | jq -r .headRefOid)"
     echo "finish.sh: auto-merge queued for #$pr; GitHub merges it once the check passes"
@@ -113,6 +124,7 @@ if [ "$state" = OPEN ]; then
             echo "finish.sh: a check of #$pr failed, so it will not merge; see sh scripts/dev/ci.sh $pr" >&2
             exit 1
         fi
+        conflict
         [ "$waited" -lt "$timeout" ] || { echo "finish.sh: #$pr did not merge within $timeout s; auto-merge stays queued" >&2; exit 1; }
         sleep "$interval"
         waited=$((waited + interval))
