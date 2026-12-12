@@ -5,8 +5,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +44,7 @@ internal data class BookTextInteraction(
     val highlights: List<BookTextHighlight>,
     val onSelect: (BookTextRange) -> Unit,
     val onExtend: (Int) -> Unit,
+    val followOffset: Int? = null,
     val onTap: (Int) -> Boolean,
 )
 
@@ -62,6 +66,12 @@ internal fun BookInteractiveText(
     val current by rememberUpdatedState(interaction)
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val source = remember(text, prefixLength) { text.text.substring(prefixLength) }
+    val follow = interaction.followOffset?.takeIf { it in blockStart until blockStart + source.length }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val bounds = follow?.let { layout?.getBoundingBox(it - blockStart + prefixLength) }
+    LaunchedEffect(bounds, follow) {
+        if (bounds != null) bringIntoView.bringIntoView(bounds)
+    }
     val select = stringResource(Res.string.book_selection_start)
     val extend = stringResource(Res.string.book_selection_extend)
     val actions = Modifier.semantics {
@@ -120,5 +130,5 @@ internal fun BookInteractiveText(
             }
         }
     }
-    BasicText(text, modifier.then(actions).then(draws).then(gestures), style, onTextLayout = { layout = it })
+    BasicText(text, modifier.bringIntoViewRequester(bringIntoView).then(actions).then(draws).then(gestures), style, onTextLayout = { layout = it })
 }

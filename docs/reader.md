@@ -79,6 +79,12 @@ The zones overlay draws each region over a scrim with its action in words (previ
 - **Keys**: arrows, PageUp/PageDown, Space and Shift+Space, j/k turn pages; `[` and `]` or Ctrl+Left/Right change chapter; Ctrl+= / Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel change the font size; f or F11 fullscreen; t contents; s settings; d cycles one, two, auto; m or Enter toggles bars; Esc closes the sheet, exits fullscreen, then closes the reader.
 - Fullscreen, orientation and volume keys are the comic reader's per-work settings.
 
+### Read aloud on Android
+
+Open **Read aloud** in the book toolbar to start at the current sentence, change the speed, or set a sleep timer. The reader highlights the sentence and follows it through the book. Pausing and resuming restarts the current sentence. Choose the end of the current chapter or 15, 30, or 60 minutes for the timer.
+
+Read aloud uses an installed offline Android voice for the book’s language, or the device language when the book has none. It continues with the screen locked and offers play, pause and stop in the media notification. Starting read aloud pauses Tyba’s media player. If another app or Tyba’s player takes over the audio, resume read aloud manually. Closing the book stops playback.
+
 ### Book settings
 
 Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, **Layout**, **Reading**):
