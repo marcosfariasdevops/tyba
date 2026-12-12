@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the checks that take seconds before a push (scripts/check/fast.sh), so CI does not spend a run on a header, a doc link or
+# formatting. The rest of the gate runs in CI (docs/testing.md). git push --no-verify skips it.
+# why: git passes "<local ref> <local sha> <remote ref> <remote sha>" per ref on stdin; a branch delete (local sha all zeros) or a
+# tag push carries no new commit of this branch to check
+zero=0000000000000000000000000000000000000000
+branch=
+while read -r lref lsha _ _; do
+    case $lref in refs/heads/*) [ "$lsha" = "$zero" ] || branch=1 ;; esac
+done
+[ -n "$branch" ] || exit 0
+exec sh "$(git rev-parse --show-toplevel)/scripts/check/fast.sh"

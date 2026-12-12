@@ -72,6 +72,9 @@ jobs:
         run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
       - name: agents
         run: sh scripts/check/agents.sh
+      # why: scripts/check/fast.sh (the pre-push hook) pins the ktlint jar by checksum; a ktlint bump that misses the pin fails here
+      - name: ktlint pin
+        run: sh scripts/check/fast.sh --pin
       - name: affected-test
         env:
           BASE_REF: ${{ github.base_ref }}
