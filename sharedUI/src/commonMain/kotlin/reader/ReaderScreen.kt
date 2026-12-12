@@ -146,8 +146,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction

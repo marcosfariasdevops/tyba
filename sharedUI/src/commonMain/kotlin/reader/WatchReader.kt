@@ -48,11 +48,9 @@ internal data class ComicPosition(val page: Int, val thousandths: Long = 0) {
     fun watchSlice(count: Int): Int = (thousandths * count / PAGE_UNITS).toInt()
 }
 
-internal fun ReaderLayout.watchPosition(screen: Int): ComicPosition? =
-    screens.getOrNull(screen)?.let { ComicPosition(it.min()) }
+internal fun ReaderLayout.watchPosition(screen: Int): ComicPosition? = screens.getOrNull(screen)?.let { ComicPosition(it.min()) }
 
-internal fun ReaderLayout.watchPosition(shared: ComicPosition): ComicPosition =
-    ComicPosition(pageOf(screenOf(shared.page)))
+internal fun ReaderLayout.watchPosition(shared: ComicPosition): ComicPosition = ComicPosition(pageOf(screenOf(shared.page)))
 
 internal fun ColumnItem.watchPosition(scrolled: Int, height: Int): ComicPosition {
     val withinSlice = scrolled.coerceIn(0, height).toLong() * PAGE_UNITS / height.coerceAtLeast(1)
@@ -79,6 +77,7 @@ internal fun watchLoadFailure(error: Throwable): LoadFailure {
     val causes = generateSequence(error) { t -> t.cause?.takeIf { it !== t } }.take(8).toList()
     return when {
         causes.any { it is ExtensionRejected && it.message.orEmpty().startsWith("extension not installed:") } -> LoadFailure.EXTENSION_MISSING
+
         causes.any { t ->
             val message = t.message.orEmpty()
             (t is HttpException && t.response.code == 404) ||
@@ -86,6 +85,7 @@ internal fun watchLoadFailure(error: Throwable): LoadFailure {
                 message.contains("no such file", ignoreCase = true) ||
                 notFoundStatus.containsMatchIn(message)
         } -> LoadFailure.NOT_FOUND
+
         else -> LoadFailure.OTHER
     }
 }
@@ -100,8 +100,7 @@ internal fun rememberWatchReader(library: Library, chapter: PlayItem): WatchRead
     return remember(control, chapter.source, chapter.itemId) { WatchReader(control, chapter) }
 }
 
-private fun SessionState?.isShowing(chapter: PlayItem): Boolean =
-    this?.item?.let { it.source == chapter.source && it.itemId == chapter.itemId } == true
+private fun SessionState?.isShowing(chapter: PlayItem): Boolean = this?.item?.let { it.source == chapter.source && it.itemId == chapter.itemId } == true
 
 internal class WatchReader(private val session: SessionControl, private val chapter: PlayItem) {
     private val images = mutableStateMapOf<WatchImage, Readiness>()
