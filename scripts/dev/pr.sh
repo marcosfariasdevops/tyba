@@ -1,0 +1,37 @@
+#!/bin/sh
+# Pushes the current branch and opens its pull request, so an agent runs one command (#695). A branch that has an open pull request
+# is only pushed. Otherwise it opens a draft into dev, titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
+# names one, with the body from --body-file and "Closes #n" first when the body does not already close or fix #n. The body ends with the line
+# that says which tool generated it (AGENTS.md); the script does not add it. Prints the pull request's url.
+# Usage: sh scripts/dev/pr.sh [--title <title>] [--body-file <file>]   (--body-file is needed for a new pull request)
+set -eu
+title=
+body=
+while [ $# -gt 0 ]; do
+    case $1 in
+        --title) title=$2; shift 2 ;;
+        --body-file) body=$2; shift 2 ;;
+        *) echo "pr.sh: unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+branch=$(git symbolic-ref --short -q HEAD) || { echo "pr.sh: HEAD is detached; switch to the work branch" >&2; exit 1; }
+n=$(printf '%s' "$branch" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
+[ -n "$n" ] || { echo "pr.sh: $branch is not a <type>/<n>-<slug> branch (never dev or master)" >&2; exit 1; }
+
+existing=$(gh pr list --head "$branch" --state open --json number,url | jq -r '.[0].url // empty')
+[ -n "$existing" ] || [ -f "$body" ] || { echo "pr.sh: a new pull request needs --body-file <file>" >&2; exit 1; }
+git push -q -u origin "$branch"
+if [ -n "$existing" ]; then
+    echo "$existing"
+    exit 0
+fi
+
+[ -n "$title" ] || title=$(gh issue view "$n" --json title | jq -r .title)
+text=$(mktemp)
+trap 'rm -f "$text"' EXIT
+if grep -Eqi "(close[sd]?|fix(e[sd])?|resolve[sd]?) #$n([^0-9]|$)" "$body"; then
+    cat "$body" > "$text"
+else
+    { printf 'Closes #%s\n\n' "$n"; cat "$body"; } > "$text"
+fi
+gh pr create --base dev --draft --title "$title" --body-file "$text"
