@@ -6,13 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -194,20 +194,17 @@ internal fun WatchBookPager(
     }
 }
 
-@Composable
-internal fun rememberWatchBookSwipe(rtl: Boolean, turn: (Int) -> Unit): Modifier {
-    val turnNow by rememberUpdatedState(turn)
-    return Modifier.pointerInput(rtl) {
-        var distance = 0f
-        // why: the pager moves only when the host applies a turn, so the swipe submits a direction without dragging the page
-        detectHorizontalDragGestures(
-            onDragStart = { distance = 0f },
-            onHorizontalDrag = { _, delta -> distance += delta },
-            onDragEnd = {
-                if (abs(distance) >= size.width * WATCH_BOOK_SWIPE_FRACTION) {
-                    turnNow(if ((distance > 0) == rtl) 1 else -1)
-                }
-            },
-        )
-    }
+/** Turns on a horizontal swipe without dragging the page; [turn] is read at the end of each swipe. */
+internal fun Modifier.watchBookSwipe(rtl: Boolean, turn: State<(Int) -> Unit>): Modifier = pointerInput(rtl) {
+    var distance = 0f
+    // why: the pager moves only when the host applies a turn, so the swipe submits a direction without dragging the page
+    detectHorizontalDragGestures(
+        onDragStart = { distance = 0f },
+        onHorizontalDrag = { _, delta -> distance += delta },
+        onDragEnd = {
+            if (abs(distance) >= size.width * WATCH_BOOK_SWIPE_FRACTION) {
+                turn.value(if ((distance > 0) == rtl) 1 else -1)
+            }
+        },
+    )
 }

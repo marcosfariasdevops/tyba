@@ -82,7 +82,7 @@ class WatchBookTest {
         assertTrue(control.commands.isEmpty())
         advanceTimeBy(1)
         runCurrent()
-        assertEquals(listOf(Command.Page(ReaderPosition(1, 0))), control.commands)
+        assertEquals<List<Command>>(listOf(Command.Page(ReaderPosition(1, 0))), control.commands)
 
         control.state.value = control.state.value.copy(revision = 1, reader = ReaderPosition(1, 0))
         advanceTimeBy(500)

@@ -1002,7 +1002,8 @@ private fun BookPager(
         WatchBookPager(watch, doc, pager, layout, screens, lead, target, moves, onLeave)
     }
     val pagePadding = Modifier.padding(top = layout.style.margin, bottom = layout.style.margin + statusReserve)
-    val swipe = if (watch == null) Modifier else rememberWatchBookSwipe(rtl) { moves.turn(it) }
+    val swipeTurn = rememberUpdatedState<(Int) -> Unit> { moves.turn(it) }
+    val swipe = if (watch == null) Modifier else Modifier.watchBookSwipe(rtl, swipeTurn)
     HorizontalPager(
         pager,
         Modifier.fillMaxSize().then(swipe).bookWheelTurns(pager, { moves.turn(it) }, onZoom).testTag("book-pager"),
