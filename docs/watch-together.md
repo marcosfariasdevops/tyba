@@ -9,6 +9,10 @@ A watch session connects people following the same media. The creating device li
 3. Compare the six-digit code on both devices. The guest confirms that the codes match and the host accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
 4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness. When playback is held, the chip names a participant who is loading or buffering. The host can remove guests, reserve playback control, make more invites or end the session. Guests can leave from the same sheet. When the session ends, the current screen stays open.
 
+## Playback
+
+Every device, the host included, drives its player from the session state and sends play, pause, seek and speed as commands. Each device corrects its own drift against the shared position; [the player doc](player.md#watch-together) gives the thresholds and what stays local.
+
 ## Invites and reach
 
 - The host listens on its own TCP port, 47111 by default, or a free port if it is busy. A `tyba://watch` invite carries the host's name, the SHA-256 fingerprint of its session public key, a random 128-bit token, an expiry and the host's LAN and VPN addresses with that port.
