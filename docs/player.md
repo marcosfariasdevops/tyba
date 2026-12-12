@@ -18,6 +18,16 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 - Volume boost 100% to 200% (`volume-max=200` in libmpv, `LoudnessEnhancer` in Media3).
 - Subtitle appearance: text scale 50% to 200% (chips 75% to 175%), background opacity 0% to 100% (65% by default), delay -10 s to +10 s in libmpv and 0 to +10 s on Android (delayed cue emission).
 
+## Watch together
+
+Each participant opens the session's video or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the queue, Previous, Next or end-of-item autoplay. Automatic segment skips use the host's settings and send a shared seek. Manual skips and undo also send shared seeks.
+
+Loop, A–B repeat and the sleep timer are off during the session. Automatic device-sync handoff leaves the session playback alone. Frame step works locally while paused. Volume, mute, quality, tracks and audio-only mode remain local. Leaving the session restores direct playback controls and the local playback speed.
+
+Playback holds while any participant loads or buffers. A device can report Ready as soon as its engine can play the item, even while the item is paused. A participant whose item fails to load waits for the next one. A guest opens the item before its first clock sample and applies play state and position once it can estimate the host's clock.
+
+While playing, the player checks drift from the session position every 500 ms. Up to 150 ms of drift uses the session speed. Over 150 ms through 1,500 ms adjusts the speed by subtracting the signed drift in milliseconds divided by 10,000 from the rate multiplier. The multiplier stays between 0.95× and 1.05×. Over 1,500 ms seeks to the session position and restores the session speed. While paused or stalled, a difference over 250 ms triggers one seek to the held position. Live items follow play and pause only.
+
 ## Gestures
 
 - In fullscreen the video is split in thirds: left brightness, middle swipe down leaves fullscreen, right volume. Each has its own switch in Settings > Playback > Gestures, and a third whose gesture is off does nothing. Double-tap seek keeps its halves.
