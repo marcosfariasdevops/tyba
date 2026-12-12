@@ -203,7 +203,8 @@ public class WatchHost internal constructor(
                 connection.close()
                 return
             }
-            val slot = slots.hold(socket.inetAddress.hostAddress.orEmpty(), connection::close)
+            // why: closing an evicted TLS socket can block on its reader, which must not stall the accept loop
+            val slot = slots.hold(socket.inetAddress.hostAddress.orEmpty()) { scope.launch { connection.close() } }
             val job = scope.launch(start = CoroutineStart.LAZY) { receive(connection, slot) }
             connections[connection] = job
             job.start()
