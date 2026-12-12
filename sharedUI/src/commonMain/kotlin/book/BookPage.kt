@@ -154,7 +154,10 @@ private fun PageBlock(
             val whole = part.first == 0 && part.end == measured.lineBottoms.size
             val cut = if (whole) Modifier else Modifier.cutTo(ceil(top).roundToInt(), ceil(measured.lineBottoms[part.end - 1] - top).roundToInt())
             BookInteractiveText(
-                text, style.textStyleFor(block), blockStart, block.prefixLength(),
+                text,
+                style.textStyleFor(block),
+                blockStart,
+                block.prefixLength(),
                 modifier.fillMaxWidth().padding(start = style.indentOf(block)).then(cut),
                 lines = if (whole) null else part.first until part.end,
             )

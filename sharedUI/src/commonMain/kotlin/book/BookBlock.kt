@@ -37,7 +37,10 @@ internal fun BookBlock(
                 else -> {
                     val text = remember(block, style, onLink) { block.annotated(style, onLink) }
                     BookInteractiveText(
-                        text, style.textStyleFor(block), blockStart, block.prefixLength(),
+                        text,
+                        style.textStyleFor(block),
+                        blockStart,
+                        block.prefixLength(),
                         Modifier.fillMaxWidth().padding(start = style.indentOf(block)),
                     )
                 }

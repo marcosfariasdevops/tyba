@@ -135,8 +135,11 @@ internal fun BookSelectionActions(library: Library, item: PlayItem, document: Bo
             BookHighlightColorMenu(editing = chosen != null, enabled = quote.isNotBlank()) { color ->
                 selection.clear()
                 scope.launch {
-                    if (chosen != null) library.setBookHighlightColor(chosen.id, color)
-                    else if (range != null) library.addBookHighlight(item, range.start, range.end, quote, color)
+                    if (chosen != null) {
+                        library.setBookHighlightColor(chosen.id, color)
+                    } else if (range != null) {
+                        library.addBookHighlight(item, range.start, range.end, quote, color)
+                    }
                 }
             }
             if (chosen != null) {
