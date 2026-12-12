@@ -3,7 +3,8 @@
   <h1>tyba</h1>
   <p>
     One open-source app for video, live, podcasts, comics, books, and audiobooks.<br />
-    No built-in sources, no recommendation algorithm, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
+    Sources come from signed extensions, starting with an official repository of public-domain libraries and your own media servers.<br />
+    No recommendation algorithm, no account, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
@@ -21,6 +22,16 @@
     <a href="#documentation">Documentation</a>
   </p>
 </div>
+
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="The chronological feed on desktop" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/queue-desktop.png" alt="The playback queue" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="The feed on a phone" height="220" />
+</p>
+<p align="center"><sub>Screenshots from the seeded demo library; channel names and thumbnails are placeholders.</sub></p>
 
 ## Install
 
@@ -95,9 +106,16 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 ## Extensions
 
-`tyba` ships with no scraping code or built-in sources; all sources come from signed extensions.
+Every source is a sandboxed, signed extension; the app itself holds no scraping code. The [official repository](https://github.com/marcosfariasdevops/tyba-official-extensions) comes pre-added under **Settings › Sources › Repositories**, so its extensions are one tap away (nothing is installed until you pick one):
 
-The official repository (your own servers and public-domain media) is pre-added under **Settings › Sources › Repositories**, where you can also add other repositories. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
+| Kind | Extensions |
+|---|---|
+| Your own servers | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), OPDS catalogs (Calibre-Web, Komga, Kavita) |
+| Instances you pick | A PeerTube instance (openly licensed videos only), an Owncast server that publishes openly |
+| Public-domain and openly licensed media | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
+| Feeds you add | Podcast feeds by address, with chapters and transcripts |
+
+The official repository holds no scraper: nothing that works around a paywall, DRM or sign-in. Under **Settings › Sources › Repositories** you can also add other repositories; their key fingerprint is shown and trusted once. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
 
 > [!IMPORTANT]
 > Manually installed extensions are unsigned and do not auto-update ([ADR 0004](docs/adr/0004-extension-trust.md)).

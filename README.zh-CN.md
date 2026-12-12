@@ -3,7 +3,8 @@
   <h1>tyba</h1>
   <p>
     集视频、直播、播客、漫画、图书与有声书于一体的开源应用。<br />
-    无内置内容源、无推荐算法、无需服务器——使用 Kotlin 和 Compose Multiplatform 构建，支持 Android、Linux、Windows 与 macOS。
+    内容源来自签名扩展，官方仓库提供公有领域资源库，以及你自己的媒体服务器。<br />
+    无推荐算法、无需账号、无需服务器——使用 Kotlin 和 Compose Multiplatform 构建，支持 Android、Linux、Windows 与 macOS。
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
@@ -21,6 +22,16 @@
     <a href="#documentation">文档</a>
   </p>
 </div>
+
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="桌面端的时间线订阅流" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/queue-desktop.png" alt="播放队列" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="播放列表" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="手机上的订阅流" height="220" />
+</p>
+<p align="center"><sub>截图来自演示资料库，频道名称与缩略图均为占位内容。</sub></p>
 
 <a id="install"></a>
 
@@ -101,9 +112,16 @@
 
 ## 扩展
 
-`tyba` 本身不包含任何爬虫代码或内置内容源；所有内容源均由签名扩展提供。
+每个内容源都是运行在沙箱中的签名扩展；应用本身不包含任何爬虫代码。[官方仓库](https://github.com/marcosfariasdevops/tyba-official-extensions)已预先添加在 **设置 › 来源 › 仓库** 中，其中的扩展一键即可安装（在你选择之前不会安装任何扩展）：
 
-官方仓库（你自己的服务器和公有领域媒体）已预先添加在 **设置 › 来源 › 仓库** 中，你也可以在那里添加其他仓库。或者在 **手动安装** 中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 压缩包，或直接粘贴两者。
+| 类别 | 扩展 |
+|---|---|
+| 你自己的服务器 | Jellyfin、Plex、OpenSubsonic（Navidrome、gonic、Ampache、LMS）、OPDS 书库（Calibre-Web、Komga、Kavita） |
+| 你选择的实例 | 一个 PeerTube 实例（仅限开放许可视频）、一个公开直播的 Owncast 服务器 |
+| 公有领域与开放许可媒体 | Project Gutenberg、Standard Ebooks、Wikisource、Open Library、Internet Archive（LibriVox、Prelinger、Old Time Radio）、NASA Image and Video Library、Wikimedia Commons、Pepper&Carrot |
+| 你添加的订阅源 | 按地址添加的播客订阅源，支持章节与文字稿 |
+
+官方仓库不含爬虫：不绕过付费墙、DRM 或登录。你也可以在 **设置 › 来源 › 仓库** 中添加其他仓库；首次添加时会显示其密钥指纹并只需确认一次。或者在 **手动安装** 中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 压缩包，或直接粘贴两者。
 
 > [!IMPORTANT]
 > 手动安装的扩展没有签名，也不会自动更新（[ADR 0004](docs/adr/0004-extension-trust.md)）。
