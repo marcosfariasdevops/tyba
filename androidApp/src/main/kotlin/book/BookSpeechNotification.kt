@@ -78,8 +78,7 @@ internal class BookSpeechNotification(private val service: BookSpeechService) {
         else -> PlaybackState.STATE_PLAYING
     }
 
-    private fun action(request: SpeechRequest, action: String, icon: Int, label: String): Notification.Action =
-        Notification.Action.Builder(Icon.createWithResource(service, icon), label, command(request, action)).build()
+    private fun action(request: SpeechRequest, action: String, icon: Int, label: String): Notification.Action = Notification.Action.Builder(Icon.createWithResource(service, icon), label, command(request, action)).build()
 
     private fun command(request: SpeechRequest, action: String): PendingIntent = PendingIntent.getService(
         service,

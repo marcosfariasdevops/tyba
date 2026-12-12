@@ -27,9 +27,11 @@ internal fun BookDocument.spokenSentences(offset: Int, locale: Locale, maxChars:
             var until = breaks.next()
             while (until != BreakIterator.DONE) {
                 if (base + until > offset) {
-                    yieldAll(sentenceParts(text, from, until, maxChars).map { range ->
-                        SpokenSentence(chapter, BookTextRange(base + range.start, base + range.end), text.substring(range.start, range.end))
-                    }.filter { it.range.end > offset })
+                    yieldAll(
+                        sentenceParts(text, from, until, maxChars).map { range ->
+                            SpokenSentence(chapter, BookTextRange(base + range.start, base + range.end), text.substring(range.start, range.end))
+                        }.filter { it.range.end > offset },
+                    )
                 }
                 from = until
                 until = breaks.next()

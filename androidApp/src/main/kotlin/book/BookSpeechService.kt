@@ -25,7 +25,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Keeps the ebook's speech alive independently of the activity and serializes all playback events on the main thread. */
-internal class BookSpeechService : Service(), SpeechProgress {
+internal class BookSpeechService :
+    Service(),
+    SpeechProgress {
     private val main = Handler(Looper.getMainLooper())
     private val platform by lazy { AndroidPlayerPlatform.get(applicationContext) }
     private val bridge get() = platform.speech
@@ -70,7 +72,11 @@ internal class BookSpeechService : Service(), SpeechProgress {
         val action = intent?.action
         if (action == null) {
             val next = bridge.takeRequest()
-            if (next != null) start(next) else if (request == null) stopSelf(startId)
+            if (next != null) {
+                start(next)
+            } else if (request == null) {
+                stopSelf(startId)
+            }
         } else if (intent.getStringExtra(SPEECH_REQUEST_ID) == request?.id && request != null) {
             when (action) {
                 SPEECH_RESUME -> resume()

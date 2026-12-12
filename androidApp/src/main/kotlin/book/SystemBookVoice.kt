@@ -69,8 +69,7 @@ internal class SystemBookVoice(
         return if (voice == null || engine.setVoice(voice) != TextToSpeech.SUCCESS) BookSpeechStatus.VOICE_UNAVAILABLE else null
     }
 
-    fun speak(text: String, speed: Float, token: String): Boolean =
-        engine.setSpeechRate(speed) == TextToSpeech.SUCCESS && engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), token) == TextToSpeech.SUCCESS
+    fun speak(text: String, speed: Float, token: String): Boolean = engine.setSpeechRate(speed) == TextToSpeech.SUCCESS && engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), token) == TextToSpeech.SUCCESS
 
     fun stop() {
         engine.stop()
