@@ -100,7 +100,7 @@ class SessionRuntimeTest {
 
     @Test
     fun transferOrdersCommandsOnTheCreatingDeviceAndKeepsGuestsConnected() = runTest {
-        val network = InMemoryWatchNetwork(backgroundScope)
+        val network = InMemoryWatchNetwork(backgroundScope, toHostMillis = 40)
         val creator = host(network)
         creator.command(Command.Open(watchItem))
         creator.command(Command.SetHostOnly(true))
@@ -109,9 +109,12 @@ class SessionRuntimeTest {
         runCurrent()
         val revision = creator.state.value.revision
 
-        assertIs<Outcome.Applied>(creator.command(Command.TransferHost("first")))
+        // why: the authenticated guest's seek was sent before transfer but is still in flight
         first.command(Command.Seek(450))
+        assertEquals(revision, creator.state.value.revision)
+        assertIs<Outcome.Applied>(creator.command(Command.TransferHost("first")))
         assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), creator.command(Command.Seek(700)))
+        advanceTimeBy(41)
         runCurrent()
 
         val updated = creator.state.value
