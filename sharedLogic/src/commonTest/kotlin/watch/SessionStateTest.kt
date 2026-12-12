@@ -59,6 +59,8 @@ class SessionStateTest {
             Command.Speed(Double.POSITIVE_INFINITY),
             Command.Page(ReaderPosition(-1, 0)),
             Command.Page(ReaderPosition(0, -1)),
+            Command.Open(watchItem, positionMillis = -1),
+            Command.Open(watchItem, reader = ReaderPosition(0, -1)),
         )
         invalid.forEach { command ->
             assertEquals(Outcome.Rejected(RejectReason.INVALID), opened.apply(host.id, command, 300))
