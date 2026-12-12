@@ -93,6 +93,8 @@ fun main() {
     val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
         it.webView = DesktopWebViewBackend(it.cacheDir)
     }
+    // why: a process exit can bypass Compose's window and tray quit actions
+    Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { library.watchTogether.end() } }, "tyba-watch-shutdown"))
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }
@@ -138,9 +140,12 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
-        val quit = {
-            platform.engine.release()
-            exitApplication()
+        val quit: () -> Unit = {
+            scope.launch {
+                library.watchTogether.end()
+                platform.engine.release()
+                exitApplication()
+            }
         }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
         val shown by visibility.state.collectAsState()
@@ -180,7 +185,7 @@ fun main() {
                 openDevices = { id -> toDevices(DevicesRequest(deviceId = id)) },
                 pairDevice = { toDevices(DevicesRequest(pair = true)) },
                 syncNow = { library.deviceSync.syncNow() },
-                quit = { scope.launch { quit() } },
+                quit = quit,
             ),
         )
         if (trayShown && !native) {

@@ -133,6 +133,12 @@ public class Library(
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
     }
+
+    /** Watch together sessions and their temporary links. */
+    public val watchTogether: io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether by lazy {
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether(syncHost.deviceName, clock, ioDispatcher)
+    }
+
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }
