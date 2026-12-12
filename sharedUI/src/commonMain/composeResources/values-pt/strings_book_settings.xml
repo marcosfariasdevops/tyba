@@ -1,6 +1,9 @@
 <resources>
     <string name="book_toc">Sumário</string>
     <string name="book_toc_close">Fechar sumário</string>
+    <string name="book_toc_empty">Este livro não tem sumário.</string>
+    <string name="book_bookmarks">Marcadores</string>
+    <string name="book_bookmarks_empty">Os marcadores que você adicionar com o botão de marcador ou a tecla B aparecem aqui.</string>
     <string name="book_settings">Configurações de leitura</string>
     <string name="book_tab_text">Texto</string>
     <string name="book_flow">Virar páginas</string>
