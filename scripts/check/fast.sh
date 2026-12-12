@@ -6,13 +6,26 @@
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
+#        sh scripts/check/fast.sh --pin   (CI: fails when the ktlint pin below is not the version in gradle/libs.versions.toml)
 # --fix lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
+# why: the jar runs with the user's rights, so it must be the exact file that was reviewed; a ktlint bump updates this pin, and
+# the CI checks job runs --pin so a bump that forgets it fails there
+pinned=1.8.0
+sha256=369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab
+version=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+if [ "${1:-}" = --pin ]; then
+    [ "$version" = "$pinned" ] && exit 0
+    echo "fast.sh pins ktlint $pinned, gradle/libs.versions.toml has $version: update pinned and sha256 in scripts/check/fast.sh (the .sha256 next to the jar on Maven Central)" >&2
+    exit 1
+fi
+
 fix=
 [ "${1:-}" = --fix ] && { fix=--format; shift; }
-base=$(git merge-base "${1:-origin/dev}" HEAD)
+ref=${1:-origin/dev}
+base=$(git merge-base "$ref" HEAD) || { echo "fast.sh: no merge base with $ref; run git fetch origin, or pass a base ref" >&2; exit 1; }
 failed=
 
 run() {
@@ -29,22 +42,24 @@ run agents sh scripts/check/agents.sh
 # why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts); build-logic and
 # spikes are no subprojects, so CI formats neither
 modules=$(sed -n 's/^include(\(.*\))$/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' '|')
+[ -n "$modules" ] || { echo "fast.sh: found no one-line include(...) in settings.gradle.kts, so it cannot tell which Kotlin files Spotless checks" >&2; exit 1; }
 files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
     grep -E "^($(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
 
 ktlint() {
-    version=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-    # why: the jar runs with the user's rights, so it must be the exact file that was reviewed; a ktlint bump updates this pin
-    pinned=1.8.0
-    sha256=369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab
     if [ "$version" != "$pinned" ]; then
         echo "fast.sh: ktlint $version in gradle/libs.versions.toml, but this script pins $pinned: update pinned and sha256 (the .sha256 next to the jar on Maven Central)" >&2
         return 1
     fi
+    command -v java >/dev/null || { echo "fast.sh: ktlint needs java on PATH (git push --no-verify skips this hook; CI still checks)" >&2; return 1; }
     jar=${XDG_CACHE_HOME:-$HOME/.cache}/tyba/ktlint-cli-$version-all.jar
     if [ ! -f "$jar" ]; then
         mkdir -p "$(dirname "$jar")"
-        curl -fsSL --retry 3 -o "$jar.part" "https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/$version/ktlint-cli-$version-all.jar"
+        curl -fsSL --retry 3 -o "$jar.part" "https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/$version/ktlint-cli-$version-all.jar" || {
+            rm -f "$jar.part"
+            echo "fast.sh: could not download ktlint (offline? git push --no-verify skips this hook; CI still checks)" >&2
+            return 1
+        }
         echo "$sha256  $jar.part" | sha256sum -c --quiet - || { rm -f "$jar.part"; return 1; }
         mv "$jar.part" "$jar"
     fi
