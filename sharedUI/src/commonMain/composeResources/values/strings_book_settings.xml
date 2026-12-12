@@ -58,4 +58,13 @@
         <item quantity="one">%1$d match</item>
         <item quantity="other">%1$d matches</item>
     </plurals>
+    <string name="book_font_custom">Custom font</string>
+    <string name="book_font_import">Import font</string>
+    <string name="book_font_import_failed">That file is not a usable font. Choose a .ttf or .otf file.</string>
+    <string name="book_font_custom_missing">The custom font is not on this device, so the book shows Serif. Import it here to use it.</string>
+    <string name="book_font_remove">Remove</string>
+    <string name="book_font_custom_hint">Import a .ttf or .otf file to read in it</string>
+    <string name="book_font_custom_active">Using the imported font</string>
+    <string name="book_hyphenation">Hyphenation</string>
+    <string name="book_hyphenation_hint">Splits long words at line ends in the language of the book; only with justified text</string>
 </resources>

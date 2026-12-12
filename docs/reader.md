@@ -89,6 +89,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 |---|---|
 | `reader.book.flow` | paged, scroll |
 | font | serif, sans, or bundled Literata, Source Serif 4, Inter, Atkinson Hyperlegible Next, Lexend |
+| `reader.book.customFont` | an imported font, `custom:<sha-256>`, or empty; it wins over the font above |
+| `reader.book.hyphenation` | on (default), off; acts only with justified text, Android only |
 | `reader.book.size` | integer sp, 12 to 36, default 18 |
 | line spacing | tight, normal, loose |
 | `reader.book.alignment` | left (default), justified |
@@ -100,6 +102,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 - The legacy synced size names map to sp (XS 14, S 16, M 18, L 20, XL 24, XXL 28).
 - The five fonts are SIL OFL 1.1 static TrueType files in `sharedUI`; Settings > About lists them under Assets with their upstream links. Other scripts fall back to system fonts.
+- **Custom fonts**: "Import font" (Settings > Reading > Books, and the sheet's Text tab) takes a `.ttf` or `.otf` from the file picker. A file over 20 MB is refused before it is read. The bytes must start like a TrueType, OpenType or collection file and load as a font on the platform, else nothing is kept and the row says so. The file is copied to `custom-fonts/<sha-256>.font` beside the books folder, so importing the same file twice stores it once. The pref syncs, the file does not: a device without it shows Serif and says so in the sheet and Settings; importing the font there restores it. "Remove" (or the imported font's chip in the sheet, or picking a built-in font) clears the choice; importing the file again on a device that showed the missing-font note picks it up at once; the copy stays. One font covers regular, bold and italic (the platform synthesises bold and italic).
+- **Hyphenation**: with justified text the body is laid out with `Hyphens.Auto` and the book's language (the EPUB's `dc:language`), in the same `TextStyle` the page measurer uses, so pages and drawing agree. Headings, captions and left-aligned text are never hyphenated. Android honours it; Compose for desktop (Skia paragraph) ignores `Hyphens`, so the switch is hidden there and justified text there is not hyphenated. There is no hand-written hyphenator.
 
 ### Progress
 

@@ -57,4 +57,13 @@
     <plurals name="book_search_results">
         <item quantity="other">%1$d 项匹配结果</item>
     </plurals>
+    <string name="book_font_custom">自定义字体</string>
+    <string name="book_font_import">导入字体</string>
+    <string name="book_font_import_failed">该文件不是可用的字体。请选择 .ttf 或 .otf 文件。</string>
+    <string name="book_font_custom_missing">此设备上没有这个自定义字体,书将以衬线体显示。请在此导入后使用。</string>
+    <string name="book_font_remove">移除</string>
+    <string name="book_font_custom_hint">导入 .ttf 或 .otf 文件以使用该字体阅读</string>
+    <string name="book_font_custom_active">正在使用导入的字体</string>
+    <string name="book_hyphenation">断字</string>
+    <string name="book_hyphenation_hint">在书的语言中于行尾拆分长单词;仅用于两端对齐文本</string>
 </resources>

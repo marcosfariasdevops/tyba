@@ -74,10 +74,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_DEFAULT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_STEP
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookHyphenationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNotOnDevice
@@ -231,6 +233,8 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
     val fullscreen = rememberReaderPref(library, ReaderFullscreenPref, item)
     val orientation = rememberReaderPref(library, ReaderOrientationPref, item).value
     val volumeKeys = rememberReaderPref(library, VolumeKeysPref, item).value
+    val custom = rememberCustomFont(library, rememberReaderPref(library, BookCustomFontPref, item).value)
+    val hyphenate = rememberReaderPref(library, BookHyphenationPref, item).value && hyphenationSupported
     val style = bookStyle(
         rememberReaderPref(library, BookFontPref, item).value,
         fontSize.value,
@@ -240,6 +244,7 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
         rememberReaderPref(library, BookAlignmentPref, item).value,
         rememberReaderPref(library, BookParagraphSpacingPref, item).value,
         rememberReaderPref(library, BookColumnWidthPref, item).value,
+        (custom as? CustomFont.Ready)?.family,
     )
     val windowMode = player.platform.windowMode
     DisposableEffect(windowMode, fullscreen.value) {
@@ -259,7 +264,8 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
         awaitDispose { (result as? BookReaderLoad.Ready)?.book?.close() }
     }
     val close = { player.readingBook = null }
-    val prefs = BookDisplayPrefs(style, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
+    val language = (load as? BookReaderLoad.Ready)?.book?.document?.language
+    val prefs = BookDisplayPrefs(remember(style, language, hyphenate) { style.hyphenated(language, hyphenate) }, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
     Surface(Modifier.fillMaxSize(), color = style.background, contentColor = style.content) {
         when (val state = load) {
             is BookReaderLoad.Ready -> BookReaderReady(player, item, state.book, state.startOffset, prefs, close)
