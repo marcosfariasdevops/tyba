@@ -1,0 +1,89 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** The host's snapshot at [revision], with playback anchored at [atMillis] on its session clock. */
+@Serializable
+public data class SessionState(
+    val revision: Long,
+    val hostId: String,
+    val hostOnly: Boolean = false,
+    val item: WireItem? = null,
+    val playing: Boolean = false,
+    val positionMillis: Long = 0,
+    val atMillis: Long = 0,
+    val speed: Double = 1.0,
+    val reader: ReaderPosition? = null,
+    val participants: List<Participant> = emptyList(),
+)
+
+/** A section and offset in the open comic or book. */
+@Serializable
+public data class ReaderPosition(val section: Int, val offset: Long)
+
+/** A participant as identified by their session key, with their readiness for the current item. */
+@Serializable
+public data class Participant(val id: String, val name: String, val readiness: Readiness)
+
+/** What a participant reports while opening or following the current item. */
+@Serializable
+public sealed interface Readiness {
+    /** The participant is opening the item. */
+    @Serializable
+    @SerialName("s-loading")
+    public data object Loading : Readiness
+
+    /** The participant can follow the session. */
+    @Serializable
+    @SerialName("s-ready")
+    public data object Ready : Readiness
+
+    /** The participant is waiting for more media data. */
+    @Serializable
+    @SerialName("s-buffering")
+    public data object Buffering : Readiness
+
+    /** The participant could not load this item and waits out the item. */
+    @Serializable
+    @SerialName("s-failed")
+    public data class Failed(val reason: LoadFailure) : Readiness
+}
+
+/** Why a participant could not load the current item. */
+@Serializable
+public enum class LoadFailure { EXTENSION_MISSING, NOT_FOUND, REGION_BLOCKED, OTHER }
+
+/** Projects the playback anchor to [now] on the session clock, in milliseconds. */
+public fun SessionState.positionAt(now: Long): Long {
+    if (!playing) return positionMillis
+    // why: subtract in Double so clocks on opposite ends of the Long range still project monotonically
+    return (positionMillis + (now.toDouble() - atMillis) * speed).toLong().coerceAtLeast(0)
+}
+
+/** Participants who can still become ready for the current item. */
+public val SessionState.waitingFor: List<Participant>
+    get() = participants.filter { it.readiness == Readiness.Loading || it.readiness == Readiness.Buffering }
+
+/** Admits or replaces [peer] at [now] while preserving the playback anchor guests already have. */
+public fun SessionState.joined(peer: WatchPeer, now: Long): SessionState {
+    val readiness = if (item == null) Readiness.Ready else Readiness.Loading
+    val participant = Participant(peer.id, peer.name, readiness)
+    return copy(revision = revision + 1, participants = participants.filterNot { it.id == peer.id } + participant)
+}
+
+/** Removes a departed guest. Only the transport can end the session by removing the host. */
+public fun SessionState.left(id: String): SessionState {
+    if (id == hostId || participants.none { it.id == id }) return this
+    return copy(revision = revision + 1, participants = participants.filterNot { it.id == id })
+}
+
+/** Records [sender]'s readiness if they are still in the session. */
+public fun SessionState.report(sender: String, readiness: Readiness): SessionState {
+    if (participants.none { it.id == sender }) return this
+    return copy(
+        revision = revision + 1,
+        participants = participants.map { if (it.id == sender) it.copy(readiness = readiness) else it },
+    )
+}
