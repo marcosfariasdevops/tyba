@@ -44,7 +44,7 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
    - start one agent with the brief in `references/brief.md`, filled from the card, the issue and the user's answers.
    Start them in one message so they run in parallel. Tell the user what runs, and when you will report. Done when every agent of the wave has started.
 
-7. **Watch, do not poll per agent.** When an agent reports its pull request ready, add it to one watcher, run as a background watcher:
+7. **Watch, do not poll per agent.** When an agent reports its pull request ready, add it to one watcher running in the background (in Claude Code, under a Monitor):
 
    ```sh
    python3 scripts/watch.py <pr> [<pr> ...] [--interval 60] [--remote origin] [--settled | --once]
