@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
+private const val REJECTION_BUFFER = 16
+
 /** Follows the host's snapshots and estimates its clock until [link]'s connection ends. */
 public class SessionGuest(
     private val link: GuestLink,
@@ -23,7 +26,8 @@ public class SessionGuest(
     pingEveryMillis: Long = 30_000,
 ) {
     private val mutableState = MutableStateFlow<SessionState?>(null)
-    private val mutableRejections = MutableSharedFlow<RejectReason>()
+    // why: a slow collector must not hold up the receive loop, so the oldest unread rejection is dropped instead
+    private val mutableRejections = MutableSharedFlow<RejectReason>(extraBufferCapacity = REJECTION_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val estimator = ClockEstimator()
     private val offset = MutableStateFlow<Long?>(null)
 
@@ -79,7 +83,7 @@ public class SessionGuest(
                 if (previous == null || message.state.revision > previous.revision) mutableState.value = message.state
             }
 
-            is SessionMessage.Reject -> mutableRejections.emit(message.reason)
+            is SessionMessage.Reject -> mutableRejections.tryEmit(message.reason)
             is SessionMessage.ClockPong -> {
                 estimator.add(message.t0, message.t1, message.t2, receivedAt)
                 offset.value = estimator.offsetMillis

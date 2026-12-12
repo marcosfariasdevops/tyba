@@ -74,6 +74,8 @@ public class SessionHost(
     }
 
     private suspend fun publish(next: SessionState) {
+        // why: a report that changed nothing returns the same snapshot, and guests ignore a revision they already hold
+        if (next == state.value) return
         mutableState.value = next
         link.broadcast(SessionMessage.State(next).toFrame())
     }

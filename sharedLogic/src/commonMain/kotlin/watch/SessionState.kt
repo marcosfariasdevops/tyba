@@ -81,7 +81,7 @@ public fun SessionState.left(id: String): SessionState {
 
 /** Records [sender]'s readiness if they are still in the session. */
 public fun SessionState.report(sender: String, readiness: Readiness): SessionState {
-    if (participants.none { it.id == sender }) return this
+    if (participants.none { it.id == sender && it.readiness != readiness }) return this
     return copy(
         revision = revision + 1,
         participants = participants.map { if (it.id == sender) it.copy(readiness = readiness) else it },
