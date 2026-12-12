@@ -238,7 +238,7 @@ class WatchPlaybackTest {
         f.controller.open(book, 250)
         runCurrent()
         assertEquals(
-            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), reader = ReaderPosition(0, 250))),
+            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), positionMillis = 250)),
             f.session.commands,
         )
         assertEquals(1, f.engine.loaded.size)
