@@ -72,8 +72,11 @@ else
             esac
         fi
         # why: the words that carry the meaning, at most four, as in feat/12-seek-by-chapter
-        slug=$(printf '%s' "${title#*: }" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '\n' |
+        # why: only a Conventional Commits prefix is dropped; with --type the title may hold a colon of its own
+        words=$(printf '%s' "$title" | sed 's/^[a-z][a-z]*\(([^()]*)\)\{0,1\}!\{0,1\}: //')
+        slug=$(printf '%s' "$words" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '\n' |
             grep -vxE 'a|an|the|to|of|and|or|for|in|on|by|with|it|its|is|from|into|at|as|' | head -n 4 | paste -sd - -)
+        [ -n "$slug" ] || { echo "start.sh: the title of #$n leaves no word for the branch name ($title)" >&2; exit 1; }
         branch=$type/$n-$slug
         path=$root/$type-$n-$slug
         git worktree add -q --no-track -b "$branch" "$path" origin/dev
