@@ -75,6 +75,12 @@ sh "$start" 18 > /dev/null 2>&1 && code=0 || code=$?
 expect "a title without a type exits 1" [ "$code" = 1 ]
 out=$(sh "$start" 18 --type perf 2> /dev/null) && code=0 || code=$?
 expect "--type names the type" [ "$out" = "$tmp/repo.worktrees/perf-18-make-faster" ]
-expect "nothing else was made" [ "$(git worktree list | wc -l)" = 2 ]
+gh_rule 0 'issue view 19 *' "echo '{\"title\":\"Make it: faster\",\"state\":\"OPEN\"}'"
+out=$(sh "$start" 19 --type perf 2> /dev/null) && code=0 || code=$?
+expect "--type keeps a title's own colon" [ "$out" = "$tmp/repo.worktrees/perf-19-make-faster" ]
+gh_rule 0 'issue view 20 *' "echo '{\"title\":\"fix: the and of it\",\"state\":\"OPEN\"}'"
+sh "$start" 20 > /dev/null 2>&1 && code=0 || code=$?
+expect "a title with no word left for the slug exits 1" [ "$code" = 1 ]
+expect "nothing else was made" [ "$(git worktree list | wc -l)" = 3 ]
 
 finish_tests
