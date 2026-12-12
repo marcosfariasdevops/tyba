@@ -6,12 +6,19 @@
 finish=$scripts/dev/finish.sh
 export FINISH_INTERVAL=0
 
-# pr_json <state> <draft> <branch> <head> <first line of the latest review, empty for none> <review commit>
+# pr_json <state> <draft> <branch> <head> <first line of the latest review, empty for none> <review commit> [<review author>] [<check conclusion>]
 pr_json() {
     reviews='[]'
-    [ -z "$5" ] || reviews="[{\"body\":\"$5\\nsummary\",\"commit\":{\"oid\":\"$6\"}}]"
-    printf '{"number":9,"state":"%s","isDraft":%s,"headRefName":"%s","headRefOid":"%s","reviews":%s,"closingIssuesReferences":[{"number":9}]}' \
-        "$1" "$2" "$3" "$4" "$reviews"
+    [ -z "$5" ] || reviews="[{\"author\":{\"login\":\"${7:-me}\"},\"body\":\"$5\\\\nsummary\",\"commit\":{\"oid\":\"$6\"}}]"
+    rollup='[]'
+    [ -z "${8:-}" ] || rollup="[{\"name\":\"check\",\"status\":\"COMPLETED\",\"conclusion\":\"$8\"}]"
+    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"closingIssuesReferences":[{"number":9}]}' \
+        "$1" "$2" "$3" "$4" "$reviews" "$rollup"
+}
+
+# answer <text>: shell code that prints the text as it is (dash's echo would turn a \n in the JSON into a newline)
+answer() {
+    printf "printf '%%s\\\\n' '%s'" "$1"
 }
 approve='Verdict: approve, reviewed by M (V), round 1, risk low'
 
@@ -20,7 +27,7 @@ new_repo
 merged_branch feat/9-x "$tmp/wt"
 git push -q origin --delete feat/9-x
 git reset -q --hard HEAD~1
-gh_rule 0 'pr view 9 *' "echo '$(pr_json MERGED false feat/9-x abc '' '')'"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
 gh_rule 0 'issue view 9 *' "echo '{\"state\":\"OPEN\"}'"
 gh_rule 0 'issue close 9 *' "true"
 (cd "$tmp/wt" && sh "$finish" 9 > /dev/null 2>&1) && code=0 || code=$?
@@ -34,7 +41,7 @@ expect "merged closes the open issue" gh_called 'issue close 9 *'
 new_repo
 merged_branch feat/9-x "$tmp/wt"
 touch "$tmp/wt/notes.txt"
-gh_rule 0 'pr view 9 *' "echo '$(pr_json MERGED false feat/9-x abc '' '')'"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
 gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "a dirty worktree exits 1" [ "$code" = 1 ]
@@ -46,7 +53,7 @@ expect "a closed issue is not closed again" ! gh_called 'issue close*'
 new_repo
 merged_branch feat/9-x "$tmp/wt"
 git -C "$tmp/wt" commit -q --allow-empty -m "chore: later"
-gh_rule 0 'pr view 9 *' "echo '$(pr_json MERGED false feat/9-x abc '' '')'"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '')")"
 gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "a commit after the merge exits 1" [ "$code" = 1 ]
@@ -54,15 +61,19 @@ expect "a branch with a commit after the merge stays" git show-ref --verify --qu
 
 # Open: auto-merge only for a ready pull request whose latest review approves its head at low risk
 for case in "draft|true|$approve|head" "no review|false||head" "high risk|false|Verdict: approve, reviewed by M (V), round 1, risk high|head" \
-    "changes requested|false|Verdict: request changes, reviewed by M (V), round 1, risk low|head" "old head|false|$approve|old"; do
+    "changes requested|false|Verdict: request changes, reviewed by M (V), round 1, risk low|head" "old head|false|$approve|old" \
+    "another author|false|$approve|head|someone"; do
     name=${case%%|*}
     rest=${case#*|}
     draft=${rest%%|*}
     rest=${rest#*|}
-    review=${rest%|*}
-    commit=${rest##*|}
+    review=${rest%%|*}
+    rest=${rest#*|}
+    commit=${rest%%|*}
+    author=me
+    case $rest in *"|"*) author=${rest#*|} ;; esac
     new_repo
-    gh_rule 0 'pr view 9 *' "echo '$(pr_json OPEN "$draft" feat/9-x head "$review" "$commit")'"
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN "$draft" feat/9-x head "$review" "$commit" "$author")")"
     gh_rule 0 'pr merge *' "true"
     sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
     expect "$name exits 1" [ "$code" = 1 ]
@@ -70,7 +81,7 @@ for case in "draft|true|$approve|head" "no review|false||head" "high risk|false|
 done
 
 new_repo
-gh_rule 0 'pr view 9 *' "echo '$(pr_json OPEN false feat/9-x head "$approve" head)'"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head)")"
 gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "an approved low-risk head exits 0" [ "$code" = 0 ]
@@ -81,17 +92,24 @@ new_repo
 merged_branch feat/9-x "$tmp/wt"
 git push -q origin --delete feat/9-x
 echo OPEN > "$FAKE_GH/state"
-gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/state)\" = OPEN ]; then echo '$(pr_json OPEN false feat/9-x head "$approve" head)'; else echo '$(pr_json MERGED false feat/9-x head "$approve" head)'; fi"
+gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/state)\" = OPEN ]; then $(answer "$(pr_json OPEN false feat/9-x head "$approve" head)"); else $(answer "$(pr_json MERGED false feat/9-x head "$approve" head)"); fi"
 gh_rule 0 'pr merge *' "echo MERGED > $FAKE_GH/state"
 gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
 sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
 expect "--wait exits 0 once merged" [ "$code" = 0 ]
 expect "--wait cleans up after the merge" [ ! -d "$tmp/wt" ]
 
+# --wait stops when the check failed, since auto-merge then never merges
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head me FAILURE)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
+expect "--wait exits 1 on a failed check" [ "$code" = 1 ]
+
 # Closed without merging: nothing is touched
 new_repo
 merged_branch feat/9-x "$tmp/wt"
-gh_rule 0 'pr view 9 *' "echo '$(pr_json CLOSED false feat/9-x abc '' '')'"
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json CLOSED false feat/9-x abc '' '')")"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "closed exits 1" [ "$code" = 1 ]
 expect "closed keeps the worktree" [ -d "$tmp/wt" ]
