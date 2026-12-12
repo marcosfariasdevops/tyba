@@ -1,0 +1,36 @@
+#!/bin/sh
+# Waits for a pull request's CI and prints the result, so an agent runs one command instead of polling gh (#694).
+# Exits 0 when every check passed (or was skipped), 1 when one failed or was cancelled; for each failed job it prints the job's
+# name and link, then the end of its failed steps' log. Run it in the background (in Claude Code, under a Monitor) on a long run.
+# Usage: sh scripts/dev/ci.sh [<pr>]   (default: the current branch's pull request)
+#   CI_INTERVAL   seconds between polls (default 30)
+#   CI_LOG_LINES  log lines printed per failed job (default 60)
+set -eu
+interval=${CI_INTERVAL:-30}
+lines=${CI_LOG_LINES:-60}
+pr=${1:-}
+[ -n "$pr" ] || pr=$(gh pr view --json number | jq -r .number)
+
+said=
+while :; do
+    # why: gh exits non-zero while a check is pending or failed, and with no JSON before the first check is reported
+    checks=$(gh pr checks "$pr" --json name,bucket,link 2> /dev/null || true)
+    if printf '%s' "$checks" | jq -e 'length > 0 and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
+        break
+    fi
+    [ -n "$said" ] || { echo "ci.sh: waiting for the checks of #$pr"; said=1; }
+    sleep "$interval"
+done
+
+failed=$(printf '%s' "$checks" | jq -r '.[] | select(.bucket == "fail" or .bucket == "cancel") | "\(.name) \(.link)"')
+if [ -z "$failed" ]; then
+    echo "ci.sh: #$pr passed ($(printf '%s' "$checks" | jq -r '[.[] | select(.bucket == "pass") | .name] | join(", ")'))"
+    exit 0
+fi
+printf '%s\n' "$failed" | while read -r name link; do
+    echo "FAIL $name $link"
+    job=$(printf '%s' "$link" | sed -n 's|.*/job/\([0-9][0-9]*\).*|\1|p')
+    # why: each log line starts with the job and step names, which repeat on every line
+    [ -z "$job" ] || gh run view --job "$job" --log-failed 2>&1 | cut -f 3- | tail -n "$lines" | sed 's/^/    /'
+done
+exit 1
