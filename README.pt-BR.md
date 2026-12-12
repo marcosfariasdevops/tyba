@@ -27,7 +27,7 @@
   <img src="docs/screenshots/feed-desktop.png" alt="O feed cronológico no desktop" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/history-desktop.png" alt="Histórico" height="220" />
+  <img src="docs/screenshots/queue-desktop.png" alt="A fila de reprodução" height="220" />
   <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
   <img src="docs/screenshots/feed-phone.png" alt="O feed no celular" height="220" />
 </p>
@@ -116,7 +116,8 @@ Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz 
 
 | Tipo | Extensões |
 |---|---|
-| Seus próprios servidores | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), catálogos OPDS (Calibre-Web, Komga, Kavita), Owncast, uma instância PeerTube |
+| Seus próprios servidores | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), catálogos OPDS (Calibre-Web, Komga, Kavita) |
+| Instâncias que você escolhe | Uma instância PeerTube (só vídeos com licença aberta), um servidor Owncast que transmite abertamente |
 | Mídia em domínio público ou com licença aberta | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
 | Feeds que você adiciona | Feeds de podcast pelo endereço, com capítulos e transcrições |
 

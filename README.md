@@ -27,7 +27,7 @@
   <img src="docs/screenshots/feed-desktop.png" alt="The chronological feed on desktop" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/history-desktop.png" alt="Watch history" height="220" />
+  <img src="docs/screenshots/queue-desktop.png" alt="The playback queue" height="220" />
   <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
   <img src="docs/screenshots/feed-phone.png" alt="The feed on a phone" height="220" />
 </p>
@@ -110,7 +110,8 @@ Every source is a sandboxed, signed extension; the app itself holds no scraping 
 
 | Kind | Extensions |
 |---|---|
-| Your own servers | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), OPDS catalogs (Calibre-Web, Komga, Kavita), Owncast, a PeerTube instance |
+| Your own servers | Jellyfin, Plex, OpenSubsonic (Navidrome, gonic, Ampache, LMS), OPDS catalogs (Calibre-Web, Komga, Kavita) |
+| Instances you pick | A PeerTube instance (openly licensed videos only), an Owncast server that publishes openly |
 | Public-domain and openly licensed media | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
 | Feeds you add | Podcast feeds by address, with chapters and transcripts |
 

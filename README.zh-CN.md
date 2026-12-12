@@ -27,7 +27,7 @@
   <img src="docs/screenshots/feed-desktop.png" alt="桌面端的时间线订阅流" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/history-desktop.png" alt="观看历史" height="220" />
+  <img src="docs/screenshots/queue-desktop.png" alt="播放队列" height="220" />
   <img src="docs/screenshots/playlists-desktop.png" alt="播放列表" height="220" />
   <img src="docs/screenshots/feed-phone.png" alt="手机上的订阅流" height="220" />
 </p>
@@ -116,7 +116,8 @@
 
 | 类别 | 扩展 |
 |---|---|
-| 你自己的服务器 | Jellyfin、Plex、OpenSubsonic（Navidrome、gonic、Ampache、LMS）、OPDS 书库（Calibre-Web、Komga、Kavita）、Owncast、一个 PeerTube 实例 |
+| 你自己的服务器 | Jellyfin、Plex、OpenSubsonic（Navidrome、gonic、Ampache、LMS）、OPDS 书库（Calibre-Web、Komga、Kavita） |
+| 你选择的实例 | 一个 PeerTube 实例（仅限开放许可视频）、一个公开直播的 Owncast 服务器 |
 | 公有领域与开放许可媒体 | Project Gutenberg、Standard Ebooks、Wikisource、Open Library、Internet Archive（LibriVox、Prelinger、Old Time Radio）、NASA Image and Video Library、Wikimedia Commons、Pepper&Carrot |
 | 你添加的订阅源 | 按地址添加的播客订阅源，支持章节与文字稿 |
 
