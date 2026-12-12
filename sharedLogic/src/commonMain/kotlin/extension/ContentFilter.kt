@@ -109,7 +109,20 @@ public data class ContentGate(
 
     /** [rows] without the ones to hide, in order; blurred ones stay for the UI to blur. */
     public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
+
+    /** Why [items] show nothing under this gate: null when the list is empty or at least one item shows (or blurs), else [HiddenBy]. */
+    public fun <T> emptiedBy(items: List<T>, source: (T) -> String, rating: (T) -> ContentRating?): HiddenBy? {
+        if (items.isEmpty() || items.any { visibility(source(it), rating(it)) != ContentVisibility.HIDE }) return null
+        // why: with SFW mode off, an item that would show means SFW mode is what hides it; otherwise only the age limit does
+        val open = copy(sfwMode = false)
+        return if (sfwMode && items.any { open.visibility(source(it), rating(it)) != ContentVisibility.HIDE }) HiddenBy.SFW_MODE else HiddenBy.AGE_LIMIT
+    }
+
+    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating })
 }
+
+/** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */
+public enum class HiddenBy { SFW_MODE, AGE_LIMIT }
 
 /**
  * What the host keeps of what a source lists (docs/library.md). [maxRating]: items rated above it are dropped. [adultSource]: an unrated item

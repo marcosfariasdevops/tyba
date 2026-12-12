@@ -36,8 +36,11 @@ public const val FEED_PAGE: Int = 200
  * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
  * with hidden words set it reads more as needed to fill the page.
  */
+public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> = gated(feedBeforeGate(filter, limit, text))
+
+/** The rows [feed] reads, before the content gate drops any. */
 @OptIn(ExperimentalCoroutinesApi::class)
-public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> {
+internal fun Library.feedBeforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val scope = group.distinctUntilChanged().flatMapLatest { g ->
         if (g != null && !g.allChannels) {
@@ -47,10 +50,8 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String
         }
     }
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
-    return gated(
-        combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-            .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) },
-    )
+    return combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+        .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
 }
 
 /** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */
