@@ -15,12 +15,10 @@ public data class BookAnnotationExportEntry(
 )
 
 /** Builds an export row for each highlight, including highlights without a note. */
-public fun BookDocument.annotationExportEntries(book: String, highlights: List<BookHighlight>): List<BookAnnotationExportEntry> {
-    return highlights.map { row ->
-        val chapter = chapters.getOrNull(positionOf(row.startOffset).chapter)
-        val percent = if (length == 0) 0 else (row.startOffset.coerceIn(0, length).toLong() * 100 / length).toInt()
-        BookAnnotationExportEntry(book, chapter?.title, row.quote, row.note, row.color, percent)
-    }
+public fun BookDocument.annotationExportEntries(book: String, highlights: List<BookHighlight>): List<BookAnnotationExportEntry> = highlights.map { row ->
+    val chapter = chapters.getOrNull(positionOf(row.startOffset).chapter)
+    val percent = if (length == 0) 0 else (row.startOffset.coerceIn(0, length).toLong() * 100 / length).toInt()
+    BookAnnotationExportEntry(book, chapter?.title, row.quote, row.note, row.color, percent)
 }
 
 @Serializable

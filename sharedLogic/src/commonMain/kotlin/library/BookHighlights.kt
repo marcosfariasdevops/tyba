@@ -72,7 +72,6 @@ public suspend fun Library.addBookHighlight(
 public suspend fun Library.setBookHighlightColor(id: String, color: BookHighlightColor): Unit = db.bookHighlights().setColor(id, color)
 
 /** Saves a margin note. Blank text removes the note while keeping its highlight. */
-public suspend fun Library.setBookHighlightNote(id: String, note: String?): Unit =
-    db.bookHighlights().setNote(id, note?.trim()?.takeIf { it.isNotEmpty() })
+public suspend fun Library.setBookHighlightNote(id: String, note: String?): Unit = db.bookHighlights().setNote(id, note?.trim()?.takeIf { it.isNotEmpty() })
 
 public suspend fun Library.deleteBookHighlight(id: String): Unit = db.bookHighlights().delete(id)
