@@ -23,6 +23,16 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="The chronological feed on desktop" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/history-desktop.png" alt="Watch history" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="The feed on a phone" height="220" />
+</p>
+<p align="center"><sub>Screenshots from the seeded demo library; channel names and thumbnails are placeholders.</sub></p>
+
 ## Install
 
 Prebuilt packages for every supported platform are published on [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases).

@@ -23,6 +23,16 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="O feed cronológico no desktop" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/history-desktop.png" alt="Histórico" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="O feed no celular" height="220" />
+</p>
+<p align="center"><sub>Prints da biblioteca de demonstração; nomes de canais e miniaturas são fictícios.</sub></p>
+
 <a id="install"></a>
 
 ## Instalação

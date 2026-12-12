@@ -23,6 +23,16 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/feed-desktop.png" alt="桌面端的时间线订阅流" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/history-desktop.png" alt="观看历史" height="220" />
+  <img src="docs/screenshots/playlists-desktop.png" alt="播放列表" height="220" />
+  <img src="docs/screenshots/feed-phone.png" alt="手机上的订阅流" height="220" />
+</p>
+<p align="center"><sub>截图来自演示资料库，频道名称与缩略图均为占位内容。</sub></p>
+
 <a id="install"></a>
 
 ## 安装
