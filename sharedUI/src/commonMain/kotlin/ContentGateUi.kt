@@ -10,6 +10,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ internal fun rememberContentGate(library: Library): ContentGate {
 
 /** What the gate does with [item]: show, blur or hide it. */
 @Composable
+@ReadOnlyComposable
 internal fun rememberVisibility(item: PlayItem): ContentVisibility = LocalContentGate.current.visibility(item.source, item.contentRating)
 
 /** [this] without the items the gate hides; [source] and [rating] read them. */
@@ -80,6 +82,7 @@ internal fun String.masked(): String = map { if (it.isWhitespace()) it else '•
 
 /** The colour over blurred artwork: dense enough to cover it where [Modifier.blur] is not supported. */
 @Composable
+@ReadOnlyComposable
 internal fun sfwScrim() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
 
 /** The quick SFW switch of the top bars (docs/ui.md): shown only while the age limit is above Suggestive. */
