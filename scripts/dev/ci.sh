@@ -35,6 +35,6 @@ printf '%s\n' "$failed" | while read -r name link; do
     # why: each log line starts with the job and step names, which repeat on every line
     [ -n "$job" ] && [ "$name" != "$aggregate" ] || continue
     esc=$(printf '\033')
-    gh run view --job "$job" --log-failed 2>&1 | cut -f 3- | sed "s/$esc\\[[0-9;]*m//g" | tail -n "$lines" | sed 's/^/    /'
+    gh run view --job "$job" --log-failed 2>&1 | cut -f 3- | sed -e "s/$esc\\[[0-9;]*m//g" -e 's/\^\[\[[0-9;]*m//g' | tail -n "$lines" | sed 's/^/    /'
 done
 exit 1
