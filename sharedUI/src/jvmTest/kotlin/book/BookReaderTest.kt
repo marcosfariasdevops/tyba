@@ -16,8 +16,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -155,6 +158,45 @@ class BookReaderTest {
         open(item("b1", SOURCE))
         waitForText("Body text of the entry")
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun findJumpsToAnotherChapterAndJumpBackRestoresTheOriginalPage() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "find", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to "<p>Destination needle</p>")
+        mount(library)
+        open(item("find"))
+        waitForText("Starting passage")
+
+        onNodeWithTag("book-find").performClick()
+        onNodeWithTag("book-search-input").performTextInput("needle")
+        waitForText("Destination needle")
+        onNodeWithText("Destination needle").performClick()
+
+        waitForText("Destination needle")
+        onNodeWithTag("book-jump-back").performClick()
+        waitForText("Starting passage")
+    }
+
+    @Test fun findReportsEmptyAndLimitedResultsAndEnterOpensTheFirstMatch() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        val destination = "<p>Destination " + "needle ".repeat(501) + "</p>"
+        writeBook(library, "find-many", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to destination)
+        mount(library)
+        open(item("find-many"))
+        waitForText("Starting passage")
+
+        onNodeWithTag("book-find").performClick()
+        val input = onNodeWithTag("book-search-input")
+        input.performTextInput("missing")
+        waitForText("No matches")
+        input.performTextClearance()
+        input.performTextInput("needle")
+        waitForText("Showing the first 500 matches")
+        input.performKeyInput { pressKey(Key.Enter) }
+
+        onAllNodesWithTag("book-search-input").assertCountEquals(0)
+        waitForText("Destination")
+        onNodeWithTag("book-jump-back").assertExists()
     }
 
     @Test fun aFirstBookShowsTheTapZonesAndATapClosesThemWithoutTurningThePage() = runDesktopComposeUiTest(400, 800) {

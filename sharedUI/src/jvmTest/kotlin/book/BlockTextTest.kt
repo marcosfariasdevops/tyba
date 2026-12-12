@@ -10,6 +10,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TextMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.text
@@ -74,6 +76,27 @@ class BlockTextTest {
         assertEquals(p.text, p.annotated(style) {}.text)
         assertEquals(0, p.prefixLength())
         assertEquals("a\n b", Block.Preformatted("a\n b").annotated(style) {}.text)
+    }
+
+    @Test fun aWrappedListItemKeepsItsLineAcrossTheDrawnAndCanonicalOffsets() {
+        val item = Block.ListItem(listOf(Run("alpha beta gamma delta")), marker = "10.", depth = 0)
+        val drawnLineStart = 12 // the second wrapped line starts at "gamma" in "10. alpha beta gamma delta"
+        val canonical = item.canonicalOffset(drawnLineStart)
+        assertEquals(8, canonical)
+        assertEquals(drawnLineStart, item.drawnOffset(canonical))
+        assertEquals(0, item.canonicalOffset(2), "a drawn offset inside the marker is the block's start")
+        val p = paragraph(Run("abc"))
+        assertEquals(2, p.drawnOffset(2))
+        assertEquals(2, p.canonicalOffset(2))
+    }
+
+    @Test fun aChapterIndexIsClampedEvenForADocumentWithNoChapters() {
+        val empty = BookDocument(title = "t", chapters = emptyList())
+        assertEquals(0, empty.clampedChapter(3))
+        assertEquals(0, empty.clampedChapter(-1))
+        val two = BookDocument(title = "t", chapters = List(2) { BookChapter("c$it.xhtml", null, listOf(paragraph(Run("x")))) })
+        assertEquals(1, two.clampedChapter(5))
+        assertEquals(0, two.clampedChapter(-2))
     }
 
     @Test fun anImageAndARuleHaveNoText() {

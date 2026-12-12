@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -132,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
@@ -159,7 +162,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -374,6 +380,7 @@ private fun BookReaderReady(
     var chrome by remember { mutableStateOf(true) }
     var settingsOpen by remember { mutableStateOf(false) }
     var tocOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<BookNote?>(null) }
     val timeIndex by produceState<BookReadingTimeIndex?>(null, doc) {
         value = withContext(library.ioDispatcher) { BookReadingTimeIndex(doc) }
@@ -458,6 +465,7 @@ private fun BookReaderReady(
 
     val handleEscape = {
         when {
+            searchOpen -> searchOpen = false
             note != null -> note = null
             settingsOpen -> settingsOpen = false
             tocOpen -> tocOpen = false
@@ -470,8 +478,8 @@ private fun BookReaderReady(
     val rtl = prefs.flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
     // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    DisposableEffect(settingsOpen, tocOpen, note != null) {
-        if (!settingsOpen && !tocOpen && note == null) focus.requestFocus() else pace.reset()
+    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null) {
+        if (!settingsOpen && !tocOpen && !searchOpen && note == null) focus.requestFocus() else pace.reset()
         onDispose {}
     }
     val tapMode = when {
@@ -482,6 +490,7 @@ private fun BookReaderReady(
     val onZoom = { delta: Int -> prefs.fontSize.set(stepBookTextSize(prefs.fontSize.value, delta)) }
     Box(
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+            if (searchOpen) return@onPreviewKeyEvent false
             val volume = when (e.key) {
                 Key.VolumeUp -> true
                 Key.VolumeDown -> false
@@ -519,6 +528,8 @@ private fun BookReaderReady(
                 BookKeyAction.FONT_DECREASE -> onZoom(-BOOK_TEXT_SIZE_STEP)
 
                 BookKeyAction.FONT_RESET -> prefs.fontSize.set(BOOK_TEXT_SIZE_DEFAULT)
+
+                BookKeyAction.FIND -> searchOpen = true
 
                 BookKeyAction.TOGGLE_FULLSCREEN -> prefs.fullscreen.set(!prefs.fullscreen.value)
 
@@ -579,6 +590,7 @@ private fun BookReaderReady(
                 onJumpBack = jumpBack,
                 fullscreen = prefs.fullscreen.value,
                 onFullscreen = { prefs.fullscreen.set(!prefs.fullscreen.value) },
+                onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
             )
@@ -597,6 +609,17 @@ private fun BookReaderReady(
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
         ReaderPlayer(player, chrome)
+        if (searchOpen) {
+            BookSearch(
+                doc,
+                onDismiss = { searchOpen = false },
+                onPick = {
+                    chrome = true
+                    jumpWithHistory(doc.positionOf(it))
+                },
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
+        }
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) {
@@ -869,11 +892,18 @@ private fun BookScrollMode(
     val doc = book.document
     val starts = remember(doc) { doc.blockStarts() }
     val total = starts.last()
-    fun indexOf(p: BookPosition): Int = if (doc.chapters.isEmpty()) 0 else (starts[p.chapter.coerceIn(0, doc.chapters.lastIndex)] + p.block).coerceIn(0, total)
+    fun indexOf(p: BookPosition): Int = if (doc.chapters.isEmpty()) 0 else (starts[doc.clampedChapter(p.chapter)] + p.block).coerceIn(0, total)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = remember { indexOf(doc.positionOf(offset)) })
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val layouts = remember(doc, style) { mutableStateMapOf<Int, TextLayoutResult>() }
+    var jumpJob by remember { mutableStateOf<Job?>(null) }
+    fun topPadding(index: Int, chapter: Int, block: Int): Int = with(density) {
+        val gap = if (index == starts[chapter] && chapter > 0) style.paragraphGap * CHAPTER_BREAK_GAPS else 0.dp
+        gap.roundToPx() + style.gapBefore(doc.chapters[chapter].blocks[block]).roundToPx()
+    }
     val readNow by rememberUpdatedState(onRead)
-    LaunchedEffect(list, doc) {
+    LaunchedEffect(list, doc, style, density) {
         snapshotFlow {
             val info = list.layoutInfo
             val visible = info.visibleItemsInfo
@@ -886,8 +916,12 @@ private fun BookScrollMode(
                 else -> {
                     val chapter = starts.chapterOfItem(first.index)
                     val block = first.index - starts[chapter]
-                    val shown = doc.chapters[chapter].blocks[block]
-                    val into = if (first.size > 0) (list.firstVisibleItemScrollOffset.toFloat() / first.size * shown.length).toInt() else 0
+                    val item = doc.chapters[chapter].blocks[block]
+                    // why: the drawn text of a list item starts with its marker; a position counts only the block's own text
+                    val into = layouts[first.index]?.let { layout ->
+                        val y = list.firstVisibleItemScrollOffset - topPadding(first.index, chapter, block)
+                        item.canonicalOffset(layout.getLineStart(layout.getLineForVerticalPosition(y.toFloat())))
+                    } ?: 0
                     doc.offsetOf(BookPosition(chapter, block, into))
                 }
             }
@@ -899,25 +933,50 @@ private fun BookScrollMode(
         moves.turn = { d -> scope.launch { list.animateScrollBy(list.layoutInfo.viewportSize.height * BOOK_SCROLL_STEP * d) } }
         moves.first = { scope.launch { list.scrollToItem(0) } }
         moves.last = { scope.launch { list.scrollToItem(total) } }
-        moves.goTo = { p -> scope.launch { list.scrollToItem(indexOf(p)) } }
+        moves.goTo = { p ->
+            jumpJob?.cancel()
+            jumpJob = scope.launch {
+                val index = indexOf(p)
+                list.scrollToItem(index)
+                val chapter = doc.clampedChapter(p.chapter)
+                val block = doc.chapters.getOrNull(chapter)?.blocks?.getOrNull(p.block)
+                if (p.char > 0 && index < total && block != null && block.length > 1) {
+                    val layout = snapshotFlow { layouts[index] }.filterNotNull().first()
+                    val line = layout.getLineForOffset(block.drawnOffset(p.char).coerceAtMost(layout.layoutInput.text.length))
+                    val y = layout.getLineTop(line).toInt() + topPadding(index, chapter, p.block)
+                    list.scrollToItem(index, y)
+                }
+            }
+        }
     }
     val bottomPadding = style.margin + (if (statusBar) BookStatusBarHeight else 0.dp)
-    LazyColumn(
-        Modifier.fillMaxSize().testTag("book-scroll"),
-        list,
-        contentPadding = PaddingValues(top = style.margin, bottom = bottomPadding),
-    ) {
-        items(total, key = { i ->
-            val chapter = starts.chapterOfItem(i)
-            (chapter.toLong() shl BLOCK_KEY_SHIFT) or (i - starts[chapter]).toLong()
-        }) { i ->
-            val chapter = starts.chapterOfItem(i)
-            val block = i - starts[chapter]
-            // why: a chapter break is a larger gap before the chapter's first block
-            val gap = if (block == 0 && chapter > 0) style.paragraphGap * CHAPTER_BREAK_GAPS else 0.dp
-            BookBlock(book, doc.chapters[chapter].blocks[block], style, { run -> onLink(chapter, run) }, Modifier.padding(top = gap))
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().testTag("book-scroll"),
+            list,
+            contentPadding = PaddingValues(top = style.margin, bottom = bottomPadding),
+        ) {
+            items(total, key = { i ->
+                val chapter = starts.chapterOfItem(i)
+                (chapter.toLong() shl BLOCK_KEY_SHIFT) or (i - starts[chapter]).toLong()
+            }) { i ->
+                val chapter = starts.chapterOfItem(i)
+                val block = i - starts[chapter]
+                // why: a chapter break is a larger gap before the chapter's first block
+                val gap = if (block == 0 && chapter > 0) style.paragraphGap * CHAPTER_BREAK_GAPS else 0.dp
+                DisposableEffect(layouts, i) { onDispose { layouts.remove(i) } }
+                BookBlock(
+                    book,
+                    doc.chapters[chapter].blocks[block],
+                    style,
+                    { run -> onLink(chapter, run) },
+                    Modifier.padding(top = gap),
+                    onTextLayout = { layouts[i] = it },
+                )
+            }
+            item(key = -1L) { endPage(Modifier.fillMaxWidth().heightIn(min = BookEndMinHeight)) }
         }
-        item(key = -1L) { endPage(Modifier.fillMaxWidth().heightIn(min = BookEndMinHeight)) }
+        ListScrollbar(list, Modifier.align(Alignment.CenterEnd))
     }
 }
 

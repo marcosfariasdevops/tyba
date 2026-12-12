@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TextMark
 
@@ -58,6 +59,15 @@ private fun Block.runs(): List<Run> = when (this) {
 
 /** Characters the drawn text has before the block's own text: a list item's marker and a space. */
 internal fun Block.prefixLength(): Int = if (this is Block.ListItem) marker.length + 1 else 0
+
+/** [chapter] kept inside the document; 0 when it has no chapters. */
+internal fun BookDocument.clampedChapter(chapter: Int): Int = chapter.coerceIn(0, maxOf(0, chapters.lastIndex))
+
+/** The drawn-text offset of a character of the block's own text. */
+internal fun Block.drawnOffset(char: Int): Int = char + prefixLength()
+
+/** The block's own character for a drawn-text offset; an offset inside the marker is the block's start. */
+internal fun Block.canonicalOffset(drawn: Int): Int = (drawn - prefixLength()).coerceAtLeast(0)
 
 /** The block's text with its marks and links; the text is the block's own, after [prefixLength] characters. Links pass their run to [onLink]. */
 internal fun Block.annotated(style: BookStyle, onLink: (Run) -> Unit): AnnotatedString = buildAnnotatedString {
