@@ -124,6 +124,8 @@ class SessionStateTest {
             failed.participants,
         )
         assertEquals(listOf(joined.participants.last()), failed.waitingFor)
+        assertEquals(failed, failed.report(guest.id, Readiness.Failed(LoadFailure.REGION_BLOCKED)))
+        assertEquals(failed, failed.report("unknown", Readiness.Ready))
         assertEquals(listOf(guest, joined.participants.last()), joined.waitingFor)
         val replacement = failed.joined(peer.copy(name = "Renamed"), now = 500)
         assertEquals(
