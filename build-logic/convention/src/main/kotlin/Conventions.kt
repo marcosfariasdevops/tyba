@@ -15,6 +15,7 @@ import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 private fun Project.catalogVersion(name: String): Int = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
@@ -78,6 +79,18 @@ class KmpLibraryPlugin : Plugin<Project> {
         with(target) {
             apply<KmpPlugin>()
             pluginManager.apply("com.android.kotlin.multiplatform.library")
+            // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
+            extensions.configure<KotlinMultiplatformExtension> {
+                applyDefaultHierarchyTemplate {
+                    common {
+                        group("jvmShared") {
+                            withJvm()
+                            // why: withAndroidTarget matches only the old Android target, not the one of com.android.kotlin.multiplatform.library
+                            withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                        }
+                    }
+                }
+            }
             // why: the Kotlin Multiplatform Android library plugin registers no lint task of its own; com.android.lint adds lint to check (#348)
             pluginManager.apply("com.android.lint")
             // why: com.android.lint also lints the jvm target, where Room's generated DAOs and the JetBrains AndroidX artifacts read as restricted API; Android Lint is for the Android target (#348)
