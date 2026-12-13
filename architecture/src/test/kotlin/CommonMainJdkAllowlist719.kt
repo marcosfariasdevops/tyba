@@ -22,7 +22,6 @@ internal val commonMainJdkAllowlist719: Set<String> = setOf(
     "sharedLogic/kotlin/extension/WebViewProxy.kt",
     "sharedLogic/kotlin/extension/WebViewSession.kt",
     "sharedLogic/kotlin/network/LoopbackProxy.kt",
-    "sharedLogic/kotlin/network/WireproxyTunnel.kt",
     "sharedLogic/kotlin/sync/SyncSession.kt",
     "sharedLogic/kotlin/sync/Wire.kt",
     "sharedLogic/kotlin/watch/WatchConnection.kt",
