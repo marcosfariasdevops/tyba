@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.io.path.createTempDirectory
@@ -27,7 +28,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class CrashReportsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
-    private val store = CrashReports.open(createTempDirectory("reports").toFile()) { CrashEnvironment("1", "Linux", "pc") }
+    private val store = CrashReports.open(createTempDirectory("reports").toFile().toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }
 
     @AfterTest fun reset() {
         CrashReports.store = null

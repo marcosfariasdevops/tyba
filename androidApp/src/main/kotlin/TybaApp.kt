@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -35,7 +36,7 @@ class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : 
         val io = Executors.newSingleThreadExecutor { Thread(it, "tyba-startup-io").apply { isDaemon = true } }
         io.execute {
             val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "unknown"
-            val store = CrashReports.open(filesDir) {
+            val store = CrashReports.open(filesDir.toOkioPath()) {
                 CrashEnvironment(version, "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "${Build.MANUFACTURER} ${Build.MODEL}")
             }
             val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -46,7 +47,7 @@ class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : 
             }
             val am = getSystemService(ActivityManager::class.java)
             val ram = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem / (1024 * 1024)
-            Diagnostics.open(File(filesDir, "diagnostics"), { io.execute(it) }) {
+            Diagnostics.open(File(filesDir, "diagnostics").toOkioPath(), { io.execute(it) }) {
                 mapOf(
                     "app" to version,
                     "os" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
