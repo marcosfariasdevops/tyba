@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -164,7 +165,7 @@ class DesktopWebViewTest {
                 },
             )
             assertTrue(backend.available)
-            val storageDir = File(root, "ext-one")
+            val storageDir = File(root, "ext-one").toOkioPath()
             val outcome = WebViewProxy(policy).use { proxy ->
                 backend.loadHeadless(
                     policy = policy,
@@ -203,9 +204,9 @@ class DesktopWebViewTest {
             assertNull(cancelled.userAgent)
 
             // clearStorage removes directory
-            assertTrue(storageDir.exists())
+            assertTrue(storageDir.toFile().exists())
             backend.clearStorage("ext.one", storageDir)
-            assertFalse(storageDir.exists())
+            assertFalse(storageDir.toFile().exists())
         } finally {
             root.deleteRecursively()
         }
@@ -232,14 +233,14 @@ class DesktopWebViewTest {
                 WebViewCookie("sid", "old", ".example.org"),
             )
             val outcome = WebViewProxy(policy).use { proxy ->
-                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), seeded, root)
+                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), seeded, root.toOkioPath())
             }
             assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), outcome.result.intercepted)
             // HttpOnly cookies the page cannot see survive; the page's values replace same-named ones
             assertEquals(listOf("auth" to "secret", "sid" to "1", "theme" to "dark"), outcome.cookies.map { it.name to it.value })
 
             val interactive = WebViewProxy(policy).use { proxy ->
-                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", seeded, root)
+                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", seeded, root.toOkioPath())
             }
             assertEquals(listOf("auth", "sid", "theme"), interactive.cookies.map { it.name })
         } finally {
@@ -255,17 +256,17 @@ class DesktopWebViewTest {
             assertFalse(unavailable.available)
             WebViewProxy(policy).use { proxy ->
                 assertFailsWith<ExtensionRejected> {
-                    unavailable.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root)
+                    unavailable.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
                 }
                 assertFailsWith<ExtensionRejected> {
-                    unavailable.openInteractive(policy, proxy, "https://example.org", "Ext", emptyList(), root)
+                    unavailable.openInteractive(policy, proxy, "https://example.org", "Ext", emptyList(), root.toOkioPath())
                 }
             }
 
             val failing = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ -> HelperResult(ok = false, error = "boom") }
             WebViewProxy(policy).use { proxy ->
                 val e = assertFailsWith<ExtensionRejected> {
-                    failing.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root)
+                    failing.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
                 }
                 assertTrue("boom" in e.message.orEmpty())
             }

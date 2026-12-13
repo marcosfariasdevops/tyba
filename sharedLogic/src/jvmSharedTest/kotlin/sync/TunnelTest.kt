@@ -246,7 +246,7 @@ class TunnelTest {
         b.sync.start()
         val port = checkNotNull(b.sync.boundPort.first { it != null })
         val reply = threads.run {
-            (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
+            (syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
                 s.startHandshake()
                 s.outputStream.sink().buffer().writeMessage(Message.Tunnel("media.example", 443))

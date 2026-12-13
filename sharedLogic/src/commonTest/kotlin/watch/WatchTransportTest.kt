@@ -12,8 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Message
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.writeMessage
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -355,7 +355,7 @@ class WatchTransportTest {
     private fun raw(host: WatchHost, identity: DeviceIdentity = DeviceIdentity.generate()) = raw(assertNotNull(host.port.value), identity)
 
     private fun raw(port: Int, identity: DeviceIdentity): RawWatchPeer = RawWatchPeer(
-        syncTls(identity).syncSocket().apply {
+        syncContext(identity).syncSocket().apply {
             soTimeout = 5_000
             connect(InetSocketAddress("127.0.0.1", port), 1_000)
             startHandshake()

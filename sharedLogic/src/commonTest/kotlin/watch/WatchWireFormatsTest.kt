@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
+import okio.Buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -12,12 +10,12 @@ class WatchWireFormatsTest {
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun watchFrame(m: WatchMessage): String = hex(
-        ByteArrayOutputStream().also { DataOutputStream(it).writeWatchFrame(watchJson.encodeToString(WatchMessage.serializer(), m), 1024) }.toByteArray(),
+        Buffer().also { it.writeWatchFrame(watchJson.encodeToString(WatchMessage.serializer(), m), 1024) }.readByteArray(),
     )
 
     private fun assertWatchFrame(expected: String, message: WatchMessage) {
         assertEquals(expected, watchFrame(message))
-        val read = DataInputStream(expected.chunked(2).map { it.toInt(16).toByte() }.toByteArray().inputStream()).readWatchFrame(1024)
+        val read = Buffer().write(expected.chunked(2).map { it.toInt(16).toByte() }.toByteArray()).readWatchFrame(1024)
         assertEquals(message, watchJson.decodeFromJsonElement(WatchMessage.serializer(), read))
     }
 
