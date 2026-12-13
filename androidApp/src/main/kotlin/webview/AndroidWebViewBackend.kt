@@ -42,8 +42,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.Path
 import java.io.ByteArrayInputStream
-import java.io.File
 import java.net.URI
 import java.util.Collections
 import java.util.UUID
@@ -98,10 +98,10 @@ class AndroidWebViewBackend(
         proxy: WebViewProxy,
         request: WebViewRequest,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewLoadOutcome = sessionMutex.withLock {
         if (!available) throw ExtensionRejected("Android WebView proxy override is not supported on this device")
-        storageDir.mkdirs()
+        storageDir.toFile().mkdirs()
         val intercepted = Collections.synchronizedList(mutableListOf<InterceptedRequest>())
         val visitedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
         runCatching { URI(request.url).host }.getOrNull()?.takeIf { it.isNotBlank() }?.let { visitedHosts += it }
@@ -186,10 +186,10 @@ class AndroidWebViewBackend(
         url: String,
         title: String,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewSessionSnapshot = sessionMutex.withLock {
         if (!available) throw ExtensionRejected("Android WebView proxy override is not supported on this device")
-        storageDir.mkdirs()
+        storageDir.toFile().mkdirs()
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<WebViewSessionSnapshot>()
         val profileName = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -215,7 +215,7 @@ class AndroidWebViewBackend(
         }
     }
 
-    override suspend fun clearStorage(extensionId: String, storageDir: File) {
+    override suspend fun clearStorage(extensionId: String, storageDir: Path) {
         sessionMutex.withLock {
             withContext(mainDispatcher) {
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -224,7 +224,7 @@ class AndroidWebViewBackend(
                     clearFallbackStorage(CookieManager.getInstance(), WebStorage.getInstance())
                 }
             }
-            storageDir.deleteRecursively()
+            storageDir.toFile().deleteRecursively()
         }
     }
 

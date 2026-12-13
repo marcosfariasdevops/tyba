@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.parseAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.urlDecode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.urlEncode
-import java.net.InetSocketAddress
 
 /** Default TCP port for an open watch session. */
 public const val WATCH_PORT: Int = 47111
@@ -49,6 +49,6 @@ public data class WatchInvite(
     }
 }
 
-internal fun watchAddress(text: String): InetSocketAddress? = parseAddress(text, WATCH_PORT)?.takeIf {
+internal fun watchAddress(text: String): PeerAddress? = parseAddress(text, WATCH_PORT)?.takeIf {
     it.hostString.none { char -> char in "/?#@[]" || char.isISOControl() }
 }

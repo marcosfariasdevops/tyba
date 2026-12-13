@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.io.DataOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLSocket
@@ -75,9 +74,10 @@ class SyncServiceTest {
     private val threads = TestThreads()
 
     // why: a TLS connection to the node from a device it has never seen
-    private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
+    private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): TlsSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
-        (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
+        syncTls(identity).syncSocket().apply {
+            connect(PeerAddress("127.0.0.1", port), 5_000)
             // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
             soTimeout = 10_000
             startHandshake()
@@ -347,11 +347,11 @@ class SyncServiceTest {
         val socket = stranger(b)
         threads.run {
             assertIs<Message.Hello>(SocketChannel(socket).receive())
-            DataOutputStream(socket.outputStream).apply {
+            socket.output.apply {
                 writeInt(MAX_FRAME_BYTES)
                 flush()
             }
-            val read = runCatching { socket.inputStream.read() }
+            val read = runCatching { socket.input.readByte().toInt() }
             assertTrue(read.getOrNull() == -1 || read.exceptionOrNull().let { it is IOException && it !is SocketTimeoutException }, "still reading: $read")
         }
     }
@@ -394,12 +394,12 @@ class SyncServiceTest {
         b.sync.start()
         val port = b.sync.boundPort.first { it != null }!!
         threads.run {
-            val old = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            val old = syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
             old.soTimeout = 5_000
             old.enabledProtocols = arrayOf("TLSv1.2")
             assertFails { old.startHandshake() }
             old.close()
-            val current = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            val current = syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
             current.soTimeout = 5_000
             current.enabledProtocols = arrayOf("TLSv1.3")
             current.startHandshake()
@@ -548,6 +548,6 @@ class SyncServiceTest {
         assertEquals("fd7a::1", parseAddress("[fd7a::1]:9000")?.hostString)
         assertNull(parseAddress("a b"))
         assertNull(parseAddress("host:99999"))
-        assertIs<java.net.InetSocketAddress>(parseAddress("tyba://10.0.0.5"))
+        assertIs<PeerAddress>(parseAddress("tyba://10.0.0.5"))
     }
 }

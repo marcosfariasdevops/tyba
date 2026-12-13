@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.splice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -49,14 +48,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
-import java.net.ConnectException
-import java.net.InetSocketAddress
-import java.net.NoRouteToHostException
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import javax.net.ssl.SSLServerSocket
-import javax.net.ssl.SSLSocket
 import kotlin.concurrent.atomics.AtomicReference
 
 public const val SYNC_PORT: Int = 47110
@@ -171,7 +162,7 @@ internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOS
 }
 
 /** "host", "host:port", "[v6]:port" or "[v6]"; null when it is not one. */
-public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketAddress? {
+public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): PeerAddress? {
     val t = text.trim().removePrefix("tyba://").trimEnd('/')
     if (t.isEmpty() || t.any { it.isWhitespace() }) return null
     val (host, port) = when {
@@ -186,11 +177,11 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
     }
     val p = port?.toIntOrNull() ?: if (port == null) defaultPort else return null
     if (host.isEmpty() || p !in 1..65535) return null
-    return InetSocketAddress.createUnresolved(host, p)
+    return PeerAddress(host, p)
 }
 
 /** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
-private class Connection(val socket: SSLSocket, val dialed: Boolean, ioDispatcher: CoroutineDispatcher, onAdmitted: () -> Unit = {}) {
+private class Connection(val socket: TlsSocket, val dialed: Boolean, ioDispatcher: CoroutineDispatcher, onAdmitted: () -> Unit = {}) {
     val channel = SocketChannel(socket, ioDispatcher)
     lateinit var peerCert: DeviceCertificate
     lateinit var peerId: String
@@ -243,7 +234,7 @@ public class SyncService(
     @Volatile private var running: Job? = null
 
     @Volatile private var runScope: CoroutineScope? = null
-    private var server: SSLServerSocket? = null
+    private var server: TlsListener? = null
     private var identity: DeviceIdentity? = null
     private val sessions = concurrentMap<String, Connection>()
     private val dialing = concurrentSet<String>()
@@ -270,7 +261,7 @@ public class SyncService(
 
     /** Tunnels open through this device now, by the peer that asked for them. */
     public val tunnels: StateFlow<Map<String, Int>> = records.tunnels
-    private val tunnelSockets = concurrentMap<String, MutableSet<SSLSocket>>()
+    private val tunnelSockets = concurrentMap<String, MutableSet<TlsSocket>>()
     private val relayProxies = concurrentMap<String, RelayProxy>()
     private val pairingSession = PairingSession(library, ::name)
     public val pairing: StateFlow<PairingState?> = pairingSession.state
@@ -308,7 +299,6 @@ public class SyncService(
             store.start(me.id)
             val tls = syncTls(me)
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
-            s.needClientAuth = true
             server = s
             _boundPort.value = s.localPort
             _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
@@ -560,17 +550,17 @@ public class SyncService(
         peers.publish(p)
     }
 
-    private suspend fun acceptLoop(s: SSLServerSocket) {
+    private suspend fun acceptLoop(s: TlsListener) {
         while (scope.isActive) {
             val socket = try {
-                withContext(ioDispatcher) { s.accept() as SSLSocket }
-            } catch (ignored: SocketException) {
+                withContext(ioDispatcher) { s.accept() }
+            } catch (ignored: IOException) {
                 return
             }
             val handlers = runScope
             val held = AtomicReference<UnadmittedSlots.Slot?>(null)
             val c = Connection(socket, dialed = false, ioDispatcher) { held.load()?.let(unadmitted::release) }
-            held.store(unadmitted.hold(socket.inetAddress?.hostAddress.orEmpty().substringBefore('%')) { c.close() })
+            held.store(unadmitted.hold(socket.remoteHost.orEmpty().substringBefore('%')) { c.close() })
             if (handlers == null) c.close() else handlers.launch { handle(c, pairing = false, expect = null, address = null) }
         }
     }
@@ -624,34 +614,7 @@ public class SyncService(
     /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
     public suspend fun probe(address: String): Probe = withContext(ioDispatcher) {
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
-        val resolved = InetSocketAddress(target.hostString, target.port)
-        if (resolved.isUnresolved) return@withContext Probe(address, Reach.UNKNOWN_HOST)
-        val socket = syncTls(identity()).syncSocket()
-        try {
-            val started = System.nanoTime()
-            try {
-                socket.connect(resolved, CONNECT_TIMEOUT_MILLIS)
-            } catch (ignored: NoRouteToHostException) {
-                return@withContext Probe(address, Reach.NO_ROUTE)
-            } catch (e: ConnectException) {
-                return@withContext Probe(address, if ("unreachable" in e.message.orEmpty().lowercase()) Reach.NO_ROUTE else Reach.REFUSED)
-            } catch (ignored: SocketTimeoutException) {
-                return@withContext Probe(address, Reach.TIMED_OUT)
-            } catch (ignored: UnknownHostException) {
-                return@withContext Probe(address, Reach.UNKNOWN_HOST)
-            } catch (ignored: SocketException) {
-                return@withContext Probe(address, Reach.NO_ROUTE)
-            }
-            val millis = (System.nanoTime() - started) / 1_000_000
-            val id = runCatching {
-                socket.soTimeout = CONNECT_TIMEOUT_MILLIS
-                socket.startHandshake()
-                deviceIdOf(socket.peerCertificate())
-            }.getOrNull() ?: return@withContext Probe(address, Reach.NOT_TYBA, millis)
-            Probe(address, if (id == identity().id) Reach.THIS_DEVICE else Reach.REACHABLE, millis, id)
-        } finally {
-            runCatching { socket.close() }
-        }
+        probePeer(address, target, identity(), CONNECT_TIMEOUT_MILLIS)
     }
 
     private suspend fun dialPeer(id: String) {
@@ -671,12 +634,12 @@ public class SyncService(
         records.unreachable(id)
     }
 
-    private suspend fun connect(target: InetSocketAddress): Connection? = withContext(ioDispatcher) {
+    private suspend fun connect(target: PeerAddress): Connection? = withContext(ioDispatcher) {
         runCatching {
             val tls = syncTls(identity())
             val socket = tls.syncSocket()
             try {
-                socket.connect(InetSocketAddress(target.hostString, target.port), CONNECT_TIMEOUT_MILLIS)
+                socket.connect(target, CONNECT_TIMEOUT_MILLIS)
                 socket.soTimeout = READ_TIMEOUT_MILLIS
                 socket.startHandshake()
                 // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
@@ -771,7 +734,7 @@ public class SyncService(
             var bye: String? = null
             var threw = false
             try {
-                records.connected(c.peerId, c.dialed, address, c.socket.inetAddress?.hostAddress?.substringBefore('%'), c.peerHello)
+                records.connected(c.peerId, c.dialed, address, c.socket.remoteHost?.substringBefore('%'), c.peerHello)
                 bye = peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
             } catch (e: CancellationException) {
                 throw e
@@ -806,7 +769,7 @@ public class SyncService(
             peers.serveTunnel(c.peerId, t, c.channel, admit = c::admit) { up ->
                 withContext(ioDispatcher) {
                     c.socket.soTimeout = 0
-                    splice(c.socket, c.channel.input, up.socket, up.input)
+                    spliceTunnel(c.socket.asUpstream(), up)
                 }
             }
         } finally {
@@ -821,7 +784,7 @@ public class SyncService(
     public suspend fun openTunnel(deviceId: String, host: String, port: Int): Upstream {
         val session = sessions[deviceId] ?: throw TunnelException(BYE_NOT_CONNECTED)
         val offered = offers.value[deviceId]?.takeIf { it.relay && it.port > 0 } ?: throw TunnelException(BYE_RELAY_OFF)
-        val c = connect(InetSocketAddress(session.socket.inetAddress, offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
+        val c = connect(PeerAddress(session.socket.remoteHost ?: throw TunnelException(BYE_UNREACHABLE), offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
         try {
             if (deviceIdOf(c.socket.peerCertificate()) != deviceId) throw TunnelException(BYE_UNREACHABLE)
             c.channel.send(Message.Tunnel(host, port))
@@ -833,7 +796,7 @@ public class SyncService(
                 else -> throw TunnelException(BYE_UNREACHABLE)
             }
             c.socket.soTimeout = 0
-            return Upstream(c.socket, c.channel.input)
+            return c.socket.asUpstream()
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: cleans up, then rethrows the same exception
             c.close()

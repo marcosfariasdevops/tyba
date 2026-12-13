@@ -8,6 +8,7 @@ The product has no server and no accounts. Users run tyba on several devices in 
 ## Decision
 - Every device is a full replica. Devices of one sync group exchange what changed directly; there is no relay server, cloud or VPN-specific code.
 - Trust is per device: a self-signed key identifies it, pairing needs both users to confirm the same code, and every later connection is mutual TLS that accepts only listed devices.
+- Android and desktop use JSSE behind a common transport interface for mutual TLS 1.3. Common code checks the peer identity after the handshake.
 - Sync is row by row with last writer wins, driven by a change log that the database triggers write. Deletes are tombstones.
 - Extensions follow the group without the restore dialog, but each one still passes the signature and install rules.
 - Sync is selective per device, and the switches never travel.
@@ -18,6 +19,7 @@ The product has no server and no accounts. Users run tyba on several devices in 
 - **cr-sqlite or Automerge:** native extensions per platform or a document model that does not fit Room.
 - **A relay or cloud account:** ruled out by the product.
 - **Syncthing on the database file:** two writers corrupt SQLite.
+- **ktor-network-tls** would require revalidating the mutual authentication and self-signed certificate handling that both platforms already share through JSSE.
 - **A PIN typed on the other device:** brute-forceable offline from a relayed connection.
 - **A full VPN exit node for blocked sources:** all traffic, needs a VPN app, not per source.
 

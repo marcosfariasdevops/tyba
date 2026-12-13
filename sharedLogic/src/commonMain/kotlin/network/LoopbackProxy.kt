@@ -5,9 +5,7 @@ import okio.IOException
 import kotlin.io.encoding.Base64
 
 /** One connection a [LoopbackProxy] dialed, created by the network engine or the socket factory. Closing it closes the connection. */
-public sealed interface Upstream : AutoCloseable {
-    override fun close()
-}
+public abstract class Upstream internal constructor() : AutoCloseable
 
 /**
  * A loopback HTTP proxy: each CONNECT, or plain-http request in absolute form, goes to a connection its dialer opens for its host and port.

@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.ktor.http.Url
 import kotlinx.serialization.Serializable
-import java.io.File
+import okio.Path
 
 /** Outcome of a headless WebView load, carrying the page result plus captured cookies and UA (ADR 0003). */
 @Serializable
@@ -35,7 +35,7 @@ public interface WebViewBackend {
         proxy: WebViewProxy,
         request: WebViewRequest,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewLoadOutcome
 
     public suspend fun openInteractive(
@@ -44,10 +44,10 @@ public interface WebViewBackend {
         url: String,
         title: String,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewSessionSnapshot
 
-    public suspend fun clearStorage(extensionId: String, storageDir: File)
+    public suspend fun clearStorage(extensionId: String, storageDir: Path)
 }
 
 /** Isolated per-extension cookie jar and `User-Agent` store shared between `webview` calls and Ktor `http.fetch`. */

@@ -284,7 +284,7 @@ class ApiV39Test {
                 assertEquals("https://example.org/p", page.items.single().id)
             }
             WebViewProxy(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
-                val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir)
+                val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir.toOkioPath())
                 assertFalse(snap.cancelled)
             }
 

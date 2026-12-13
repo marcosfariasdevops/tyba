@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -99,6 +100,30 @@ class TunnelTest {
         nodes.forEach { it.sync.stop() }
         origin.close()
         threads.close()
+    }
+
+    @Test fun `the relay keeps bytes buffered past the final frame`() = runBlocking<Unit> {
+        val tls = syncTls(DeviceIdentity.generate())
+        tls.syncServerSocket(0).use { listener ->
+            tls.syncSocket().use { client ->
+                client.soTimeout = 5_000
+                client.connect(PeerAddress("127.0.0.1", listener.localPort), 5_000)
+                listener.accept().use { server ->
+                    server.soTimeout = 5_000
+                    val sent = async(threads.dispatcher) {
+                        server.startHandshake()
+                        server.output.writeMessage(Message.Bye("last frame"))
+                        server.output.writeUtf8("data").flush()
+                    }
+                    client.startHandshake()
+                    assertEquals(Message.Bye("last frame"), client.input.readMessage())
+                    // why: force read-ahead even when TLS delivered the payload in another record
+                    client.input.require(4)
+                    assertEquals("data", String(client.asUpstream().input.readNBytes(4)))
+                    sent.await()
+                }
+            }
+        }
     }
 
     @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {
@@ -246,7 +271,7 @@ class TunnelTest {
         b.sync.start()
         val port = checkNotNull(b.sync.boundPort.first { it != null })
         val reply = threads.run {
-            (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
+            (syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
                 s.startHandshake()
                 s.outputStream.sink().buffer().writeMessage(Message.Tunnel("media.example", 443))

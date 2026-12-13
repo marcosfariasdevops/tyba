@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URI
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -29,11 +30,15 @@ class LoopbackRedirectTest {
 
     @Test fun aQueryRedirectIsReturned() = runBlocking {
         val server = LoopbackRedirect(port = 0)
+        val bindings = (server as SocketLoopbackRedirect).boundAddresses
+        assertTrue(InetAddress.getByName("127.0.0.1") in bindings)
+        assertTrue(bindings.all { it == InetAddress.getByName("127.0.0.1") || it == InetAddress.getByName("::1") })
         val url = async { server.await() }
         val (code, body) = get(server.port, "/callback?code=c&state=s")
         assertEquals(200, code)
         assertTrue(body.contains("close this tab"))
         assertEquals("http://localhost:${server.port}/callback?code=c&state=s", url.await())
+        assertTrue(server.isClosed)
     }
 
     @Test fun aFragmentRedirectGoesThroughThePage() = runBlocking {
