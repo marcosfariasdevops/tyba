@@ -136,9 +136,9 @@ stateDiagram-v2
     state "Up with SOCKS5 port on 127.0.0.1" as Up
     state "Failed with a message shown in Settings" as Failed
     Off --> Connecting : tunnel on and a server chosen
-    Off --> Failed : provider filter matches no server
+    Off --> Failed : provider filter matches no server also from Up and Connecting
     Connecting --> Up : readyz answers 200
-    Connecting --> Failed : no endpoint address or process exits or 15 s pass
+    Connecting --> Failed : no endpoint address or process exits or 15 s pass or the config is refused
     Up --> Connecting : server switch and in-flight requests fail
     Failed --> Connecting : another server or settings change
     Connecting --> Off : tunnel turned off
@@ -179,18 +179,23 @@ sequenceDiagram
     participant M as Mullvad API
     participant P as Provider server list
     U->>L: addMullvadProvider(accountNumber)
+    opt an account is already stored
+        L->>M: removeProvider calls removeDevice to free its slot
+    end
     L->>M: MullvadApi.login over Route.OUTSIDE_TUNNEL
     M-->>L: device id and addresses, or MAX_DEVICES_REACHED when 5 slots are taken
     L->>P: fetchProviderServers over Route.OUTSIDE_TUNNEL
     alt list fetch failed
         L->>M: removeDevice frees the slot
     else list stored
-        L->>L: set TunnelRelaysPref and TunnelSourcePref PROVIDER
+        L->>L: set TunnelRelaysPref with the fetch time, TunnelProviderPref and TunnelSourcePref PROVIDER
     end
     Note over L,P: once the tunnel is Up later fetches go through it
     L->>L: apply(Target.Provider) once the tunnel is Up
-    L->>L: refreshProviderRelays() skips a list younger than RELAY_REFRESH_MILLIS of 24 h
-    L->>P: fetchProviderServers through the tunnel
+    L->>L: refreshProviderRelays()
+    opt the list is RELAY_REFRESH_MILLIS (24 h) old or older
+        L->>P: fetchProviderServers through the tunnel
+    end
     U->>L: removeProvider()
     L->>M: removeDevice frees the slot
 ```
