@@ -48,7 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
+import okio.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException

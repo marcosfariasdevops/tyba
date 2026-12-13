@@ -11,9 +11,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.serializer
+import okio.IOException
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 
 /** The version sent by current watch session peers. */
 public const val WATCH_PROTOCOL: Int = 1

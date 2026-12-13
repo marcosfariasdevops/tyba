@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
-import java.io.IOException
+import okio.IOException
 
 /** Peers that relay as told, and fetch with the answer given, recording each request's url. */
 public class FakePeers(public var relaying: List<String> = listOf("peer-1"), public var status: Int = 200) : RelayPeers {
