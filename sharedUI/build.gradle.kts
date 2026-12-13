@@ -51,6 +51,7 @@ kotlin {
             implementation(libs.coroutines.test)
         }
         jvmTest.dependencies {
+            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(projects.testing)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
