@@ -47,7 +47,9 @@ private const val CLOSE_WAIT_MILLIS = 1
 internal class SocketChannel(private val socket: SSLSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
     private val source = socket.inputStream.source().buffer()
-    val input = source.inputStream()
+
+    // why: readNBytes can finish with a zero-length read. The JDK buffer returns zero before Okio can block refilling from the open tunnel.
+    val input by lazy { source.inputStream().buffered() }
     private val output = socket.outputStream.sink().buffer()
     private val writeLock = Mutex()
 
