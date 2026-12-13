@@ -20,24 +20,24 @@ class GroupsTest {
 
     @Test fun createAndRenameRejectDuplicates() = runTest {
         val lib = testLibrary()
-        val id = lib.createGroup("  Music ")
+        val id = lib.groups.create("  Music ")
         assertEquals("Music", lib.db.groups().get(id)!!.name)
-        assertFailsWith<IllegalArgumentException> { lib.createGroup("music") }
-        assertFailsWith<IllegalArgumentException> { lib.createGroup("  ") }
-        val other = lib.createGroup("News")
-        assertFailsWith<IllegalArgumentException> { lib.renameGroup(other, "MUSIC") }
-        lib.renameGroup(id, "MUSIC")
+        assertFailsWith<IllegalArgumentException> { lib.groups.create("music") }
+        assertFailsWith<IllegalArgumentException> { lib.groups.create("  ") }
+        val other = lib.groups.create("News")
+        assertFailsWith<IllegalArgumentException> { lib.groups.rename(other, "MUSIC") }
+        lib.groups.rename(id, "MUSIC")
         assertEquals("MUSIC", lib.db.groups().get(id)!!.name)
     }
 
     @Test fun moveRenumbers() = runTest {
         val lib = testLibrary()
-        val x = lib.createGroup("X")
-        val y = lib.createGroup("Y")
-        val z = lib.createGroup("Z")
-        lib.moveGroup(z, 0)
+        val x = lib.groups.create("X")
+        val y = lib.groups.create("Y")
+        val z = lib.groups.create("Z")
+        lib.groups.move(z, 0)
         assertEquals(listOf(z, x, y), lib.db.groups().list().map { it.id })
-        lib.moveGroup(z, 99)
+        lib.groups.move(z, 99)
         assertEquals(listOf(x, y, z), lib.db.groups().list().map { it.id })
         assertEquals(listOf(0, 1, 2), lib.db.groups().list().map { it.position })
     }
@@ -45,23 +45,23 @@ class GroupsTest {
     @Test fun deleteCascadesMembers() = runTest {
         val lib = testLibrary()
         lib.seed()
-        val id = lib.createGroup("X", members = listOf(a.key))
+        val id = lib.groups.create("X", members = listOf(a.key))
         assertEquals(1, lib.db.groups().membersOf(id).size)
-        lib.deleteGroup(id)
+        lib.groups.delete(id)
         assertTrue(lib.db.groups().listMembers().isEmpty())
     }
 
     @Test fun channelInTwoGroupsAndAlsoIn() = runTest {
         val lib = testLibrary()
         lib.seed()
-        val x = lib.createGroup("X")
-        val y = lib.createGroup("Y")
-        lib.setGroupsOf(a.key, setOf(x, y))
+        val x = lib.groups.create("X")
+        val y = lib.groups.create("Y")
+        lib.groups.setGroupsOf(a.key, setOf(x, y))
         assertEquals(2, lib.db.groups().listMembers().size)
         val grouped = lib.groupedSubscriptions().first()
         assertEquals(listOf("Y"), grouped.alsoIn(a.key, x))
         assertEquals(listOf("X", "Y"), grouped.alsoIn(a.key, null))
-        lib.setGroupsOf(a.key, setOf(y))
+        lib.groups.setGroupsOf(a.key, setOf(y))
         assertEquals(1, lib.db.groups().listMembers().size)
     }
 
@@ -70,18 +70,18 @@ class GroupsTest {
     @Test fun ruleIsStoredTidyAndAllChannelsTakesNone() = runTest {
         val lib = testLibrary()
         lib.seed()
-        val id = lib.createGroup("Lo-fi", members = listOf(b.key), rule = GroupRule(name, " lofi , LOFI,, chill"))
+        val id = lib.groups.create("Lo-fi", members = listOf(b.key), rule = GroupRule(name, " lofi , LOFI,, chill"))
         val g = lib.db.groups().get(id)!!
         assertEquals("lofi, chill", g.ruleText)
         assertEquals(GroupRule(name, "lofi, chill"), g.rule)
         assertEquals(listOf(b.key), lib.db.groups().membersOf(id).map { SubKey(it.source, it.creatorId) })
-        assertFailsWith<IllegalArgumentException> { lib.createGroup("Both", allChannels = true, rule = GroupRule(name, "x")) }
-        val regex = lib.createGroup("Re", rule = GroupRule(name, " ^a ", regex = true))
+        assertFailsWith<IllegalArgumentException> { lib.groups.create("Both", allChannels = true, rule = GroupRule(name, "x")) }
+        val regex = lib.groups.create("Re", rule = GroupRule(name, " ^a ", regex = true))
         assertEquals(" ^a ", lib.db.groups().get(regex)!!.ruleText)
-        lib.updateGroup(g.withRule(null), listOf(a.key))
+        lib.groups.update(g.withRule(null), listOf(a.key))
         assertNull(lib.db.groups().get(id)!!.rule)
         assertEquals(emptySet(), lib.db.groups().get(id)!!.ruleFields)
-        assertNull(lib.db.groups().get(lib.createGroup("Nothing checked", rule = GroupRule(emptySet(), "a")))!!.rule)
+        assertNull(lib.db.groups().get(lib.groups.create("Nothing checked", rule = GroupRule(emptySet(), "a")))!!.rule)
     }
 
     @Test fun nameTermsSplitOnCommas() {
@@ -127,16 +127,16 @@ class GroupsTest {
         lib.db.subscriptions().insertIgnore(listOf(synth, game, other))
         lib.db.feed().upsertAll(listOf(FeedItem(game.source, "i1", game.creatorId, game.name, ContentType.VIDEO, "t", "u")))
         lib.db.itemCategories().putAll(listOf(ItemCategory(game.source, "i1", "Retro Gaming")))
-        val id = lib.createGroup("Retro", members = listOf(other.key), rule = GroupRule(setOf(RuleField.DESCRIPTION, RuleField.CATEGORIES), "synthwave, retro"))
+        val id = lib.groups.create("Retro", members = listOf(other.key), rule = GroupRule(setOf(RuleField.DESCRIPTION, RuleField.CATEGORIES), "synthwave, retro"))
         suspend fun members() = lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet()
         assertEquals(setOf(synth.key, game.key, other.key), members())
         val m = lib.groupedSubscriptions().first()
         assertEquals(GroupReason.MATCHED, m.reasonOf(id, synth.key))
         assertEquals(GroupReason.ADDED, m.reasonOf(id, other.key))
-        lib.updateGroup(lib.db.groups().get(id)!!, listOf(other.key, game.key), banned = listOf(game.key, other.key))
+        lib.groups.update(lib.db.groups().get(id)!!, listOf(other.key, game.key), banned = listOf(game.key, other.key))
         assertEquals(setOf(synth.key), members())
         assertNull(lib.groupedSubscriptions().first().reasonOf(id, game.key))
-        lib.updateGroup(lib.db.groups().get(id)!!.withRule(GroupRule(setOf(RuleField.TAGS), "music")), emptyList())
+        lib.groups.update(lib.db.groups().get(id)!!.withRule(GroupRule(setOf(RuleField.TAGS), "music")), emptyList())
         assertEquals(setOf(synth.key), members())
     }
 
@@ -150,7 +150,7 @@ class GroupsTest {
         val all = listOf(matched, matchedBanned, addedBanned, added, outside)
         lib.db.subscriptions().insertIgnore(all)
         lib.db.feed().upsertAll(all.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u", publishedAtMillis = 1) })
-        val id = lib.createGroup("G", members = listOf(added.key, addedBanned.key), rule = GroupRule(name, "lofi"), banned = listOf(matchedBanned.key, addedBanned.key))
+        val id = lib.groups.create("G", members = listOf(added.key, addedBanned.key), rule = GroupRule(name, "lofi"), banned = listOf(matchedBanned.key, addedBanned.key))
         val expected = setOf(matched.key, added.key)
         assertEquals(expected, lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet())
         assertEquals(expected.map { "i-" + it.creatorId }.toSet(), lib.feed(FeedFilter(groupId = id)).first().map { it.itemId }.toSet())
@@ -160,21 +160,21 @@ class GroupsTest {
         val lib = testLibrary()
         val lofi = Subscription(YOUTUBE_SOURCE, "l", "Lofi beats")
         lib.db.subscriptions().insertIgnore(listOf(lofi, a))
-        val rule = lib.createGroup("Lofi", rule = GroupRule(name, "lofi"))
-        val plain = lib.createGroup("Plain")
-        val all = lib.createGroup("All", allChannels = true)
-        lib.setGroupsOf(lofi.key, setOf(plain))
+        val rule = lib.groups.create("Lofi", rule = GroupRule(name, "lofi"))
+        val plain = lib.groups.create("Plain")
+        val all = lib.groups.create("All", allChannels = true)
+        lib.groups.setGroupsOf(lofi.key, setOf(plain))
         assertEquals(listOf(GroupBan(rule, lofi.source, lofi.creatorId)), lib.db.groups().bansOf(rule))
         assertEquals(listOf(GroupMember(plain, lofi.source, lofi.creatorId)), lib.db.groups().membersOf(plain))
         assertTrue(lib.db.groups().membersOf(all).isEmpty())
-        lib.setGroupsOf(lofi.key, setOf(rule))
+        lib.groups.setGroupsOf(lofi.key, setOf(rule))
         assertTrue(lib.db.groups().bansOf(rule).isEmpty())
         assertTrue(lib.db.groups().membersOf(rule).isEmpty())
         assertTrue(lib.db.groups().membersOf(plain).isEmpty())
-        lib.setGroupsOf(a.key, setOf(rule))
+        lib.groups.setGroupsOf(a.key, setOf(rule))
         assertEquals(listOf(GroupMember(rule, a.source, a.creatorId)), lib.db.groups().membersOf(rule))
         assertEquals(setOf(lofi.key, a.key), lib.groupedSubscriptions().first().membersOf(rule).map { it.key }.toSet())
-        lib.setGroupsOf(a.key, emptySet())
+        lib.groups.setGroupsOf(a.key, emptySet())
         assertTrue(lib.db.groups().membersOf(rule).isEmpty())
         assertTrue(lib.db.groups().bansOf(rule).none { it.creatorId == a.creatorId })
     }
@@ -186,14 +186,14 @@ class GroupsTest {
         lib.db.subscriptions().insertIgnore(listOf(yt, pod, a))
         val link = lib.newMediaLink(yt.asMember(), pod.asMember())
         lib.renameMediaLink(link, "Lofi Person")
-        val byRule = lib.createGroup("Lofi", rule = GroupRule(name, "lofi"))
-        val plain = lib.createGroup("Plain")
+        val byRule = lib.groups.create("Lofi", rule = GroupRule(name, "lofi"))
+        val plain = lib.groups.create("Plain")
         suspend fun members(id: Long) = lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet()
         assertEquals(setOf(yt.key), members(byRule))
-        lib.setGroupsOf(pod.key, setOf(plain))
+        lib.groups.setGroupsOf(pod.key, setOf(plain))
         assertEquals(setOf(yt.key), members(byRule))
         assertEquals(setOf(pod.key), members(plain))
-        lib.setGroupsOf(yt.key, emptySet())
+        lib.groups.setGroupsOf(yt.key, emptySet())
         assertEquals(emptySet(), members(byRule))
         assertEquals(setOf(pod.key), members(plain))
         assertEquals(listOf(GroupBan(byRule, yt.source, yt.creatorId)), lib.db.groups().bansOf(byRule))
@@ -201,9 +201,9 @@ class GroupsTest {
 
     @Test fun subscribingTicksLikeTheGroupsDialog() = runTest {
         val lib = testLibrary()
-        val rule = lib.createGroup("Beats", rule = GroupRule(name, "beats"))
-        val other = lib.createGroup("Other", rule = GroupRule(name, "beats"))
-        val plain = lib.createGroup("Plain")
+        val rule = lib.groups.create("Beats", rule = GroupRule(name, "beats"))
+        val other = lib.groups.create("Other", rule = GroupRule(name, "beats"))
+        val plain = lib.groups.create("Plain")
         val created = lib.subscriptions.subscribe("none.ext", CreatorRef("c", "Lofi Beats"), setOf(rule, plain), listOf("New"))
         val m = lib.groupedSubscriptions().first()
         val key = SubKey("none.ext", "c")
@@ -219,7 +219,7 @@ class GroupsTest {
         val y1 = Subscription(YOUTUBE_SOURCE, "UC1", "Lofi one")
         val y2 = Subscription(YOUTUBE_SOURCE, "UC2", "Lofi two")
         lib.db.subscriptions().insertIgnore(listOf(y1, y2, a))
-        lib.createGroup("Lofi", members = listOf(a.key), rule = GroupRule(name, "lofi"), banned = listOf(y2.key))
+        lib.groups.create("Lofi", members = listOf(a.key), rule = GroupRule(name, "lofi"), banned = listOf(y2.key))
         val folders = parseOpml(lib.exportOpml()).folders
         assertEquals(listOf("Lofi" to listOf("UCa", "UC1")), folders.map { (n, urls) -> n to urls.map { it.substringAfter("channel_id=") } })
     }
@@ -234,10 +234,10 @@ class GroupsTest {
     @Test fun allChannelsStoresNoMembers() = runTest {
         val lib = testLibrary()
         lib.seed()
-        val id = lib.createGroup("Pods", types = setOf(ContentType.PODCAST), allChannels = true, members = listOf(a.key))
+        val id = lib.groups.create("Pods", types = setOf(ContentType.PODCAST), allChannels = true, members = listOf(a.key))
         assertTrue(lib.db.groups().membersOf(id).isEmpty())
         val g = lib.db.groups().get(id)!!
-        lib.updateGroup(g.copy(allChannels = false), listOf(b.key))
+        lib.groups.update(g.copy(allChannels = false), listOf(b.key))
         assertEquals(listOf(b.key), lib.db.groups().membersOf(id).map { SubKey(it.source, it.creatorId) })
     }
 

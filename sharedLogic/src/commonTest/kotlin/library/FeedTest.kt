@@ -43,9 +43,9 @@ class FeedTest {
     }
 
     private suspend fun Library.ids(g: Group?, m: Set<SubKey> = emptySet(), f: FeedFilter = none): List<String> {
-        val id = g?.let { createGroup(it.name, it.types, it.sources, it.allChannels, m) }
+        val id = g?.let { groups.create(it.name, it.types, it.sources, it.allChannels, m) }
         val got = feed(f.copy(groupId = id)).first().map { it.itemId }.sorted()
-        id?.let { deleteGroup(it) }
+        id?.let { groups.delete(it) }
         return got
     }
 
@@ -105,8 +105,8 @@ class FeedTest {
 
     @Test fun nameMatchGroupFollowsSubscriptionNames() = runBlocking<Unit> {
         val l = filtered()
-        val id = l.createGroup("C1", rule = GroupRule(setOf(RuleField.NAME), "C1"))
-        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), rule = GroupRule(setOf(RuleField.NAME), "c1"))
+        val id = l.groups.create("C1", rule = GroupRule(setOf(RuleField.NAME), "C1"))
+        val narrowed = l.groups.create("C1 on b", sources = setOf("b"), rule = GroupRule(setOf(RuleField.NAME), "c1"))
         suspend fun ids(g: Long) = l.feed(none.copy(groupId = g)).first().map { it.itemId }.sorted()
         assertEquals(listOf("1", "4"), ids(id))
         assertEquals(listOf("4"), ids(narrowed))
@@ -119,12 +119,12 @@ class FeedTest {
     @Test fun feedHonoursTheLimitAndFollowsGroupEdits() = runBlocking<Unit> {
         val l = filtered()
         assertEquals(2, l.feed(none, limit = 2).first().map { it.itemId }.distinct().size)
-        val id = l.createGroup("g", members = listOf(SubKey("a", "c1")))
+        val id = l.groups.create("g", members = listOf(SubKey("a", "c1")))
         val group = l.feed(FeedFilter(groupId = id))
         assertEquals(listOf("1"), group.first().map { it.itemId })
-        l.setGroupsOf(SubKey("b", "c3"), setOf(id))
+        l.groups.setGroupsOf(SubKey("b", "c3"), setOf(id))
         assertEquals(listOf("1", "3"), group.first().map { it.itemId }.sorted())
-        l.deleteGroup(id)
+        l.groups.delete(id)
         assertEquals(4, group.first().size)
     }
 

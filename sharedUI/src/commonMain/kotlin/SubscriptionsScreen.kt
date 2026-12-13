@@ -92,13 +92,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchAvatarsOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupsOfAll
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
@@ -151,7 +149,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val filter = scopeState.scope
     val groups = filter.groups
     val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
-    val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
+    val memberships by remember { library.groups.bySubscription() }.collectAsState(emptyMap())
     val extensions = rememberInstalled(library).orEmpty()
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
@@ -329,7 +327,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             },
             confirmButton = {
                 ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                    scope.launch { library.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
+                    scope.launch { library.groups.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
                     groupsFor = null
                 })
             },

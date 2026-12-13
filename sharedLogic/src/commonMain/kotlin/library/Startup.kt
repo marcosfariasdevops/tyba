@@ -69,7 +69,7 @@ public fun Library.start(
     scope.launch {
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { seedOfficialRepo() }
-        if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
         attempt { seedTrackingOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it

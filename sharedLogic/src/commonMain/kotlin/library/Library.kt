@@ -68,6 +68,9 @@ public class Library(
 
     /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
     public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
+
+    /** Groups and categories; Koin hands the same instance to whoever asks for a [GroupRepository]. */
+    public val groups: GroupRepository by lazy { RoomGroupRepository(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
 
     /** Signing in to AniList and MyAnimeList (ADR 0005). */

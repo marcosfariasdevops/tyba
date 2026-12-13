@@ -29,7 +29,7 @@ public class Subscriptions internal constructor(private val library: Library) {
 
     /**
      * Creates [newGroups], writes the row (when missing) and ticks [groupIds] plus the new groups as the Groups dialog does
-     * ([setGroupsOfAll]: an unticked group whose rule matches bans the channel) in one transaction, then starts the uploads fetch. Returns the created group ids.
+     * ([GroupRepository.setGroupsOfAll]: an unticked group whose rule matches bans the channel) in one transaction, then starts the uploads fetch. Returns the created group ids.
      */
     public suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long> {
         val created = add(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)

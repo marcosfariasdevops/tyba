@@ -33,13 +33,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -173,7 +171,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public val subscriptions: Scenario = Scenario { f ->
         // why: Library's subscribe and import fetch uploads or stamp the time added, and these rows keep theirs
         f.db.subscriptions().insertIgnore(subs + channel)
-        groups.forEach { (n, ids) -> f.library.createGroup(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
+        groups.forEach { (n, ids) -> f.library.groups.create(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
     }
 
     /** Forty uploads with source categories, a category group per category with Travel & Events hidden, and per-video categories on. */
@@ -187,7 +185,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val id = db.groups().insert(Group(name = c, position = groups.size + i, autoCategory = c))
             db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
         }
-        f.library.setCategoryHidden("Travel & Events", true)
+        f.library.groups.setCategoryHidden("Travel & Events", true)
         f.library.set(VideoCategoriesPref, true)
         f.library.declineArchiveOffer()
     }

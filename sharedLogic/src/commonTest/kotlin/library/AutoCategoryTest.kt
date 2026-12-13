@@ -101,7 +101,7 @@ class AutoCategoryTest {
         l.subWith("a", "Gaming")
         l.categorizePending()
         val g = l.db.groups().byAutoCategory("Gaming")!!
-        l.removeFromCategory(g.id, SubKey("test.ext", "a"))
+        l.groups.removeFromCategory(g.id, SubKey("test.ext", "a"))
         l.subWith("b", "Gaming")
         assertEquals(1, l.categorizePending())
         assertEquals(emptyList(), l.groupOf("a"))
@@ -111,8 +111,8 @@ class AutoCategoryTest {
 
     @Test fun neverAdoptsAUserGroupOfTheSameName() = runBlocking<Unit> {
         val l = library()
-        val mine = l.createGroup("gaming")
-        l.createGroup("Music", allChannels = true)
+        val mine = l.groups.create("gaming")
+        l.groups.create("Music", allChannels = true)
         l.subWith("a", "Gaming")
         l.subWith("b", "Music")
         assertEquals(2, l.categorizePending())
@@ -126,8 +126,8 @@ class AutoCategoryTest {
         val l = library()
         l.subWith("a", "Gaming")
         l.categorizePending()
-        val mine = l.createGroup("Mine")
-        l.setGroupsOf(SubKey("test.ext", "a"), setOf(mine))
+        val mine = l.groups.create("Mine")
+        l.groups.setGroupsOf(SubKey("test.ext", "a"), setOf(mine))
         assertEquals(setOf("Gaming", "Mine"), l.groupOf("a").toSet())
     }
 
@@ -137,9 +137,9 @@ class AutoCategoryTest {
         l.subWith("b", "Music")
         l.subWith("c", "Music")
         l.categorizePending()
-        l.setCategoryHidden("Music", true)
+        l.groups.setCategoryHidden("Music", true)
         assertEquals(CategoryMode.CHANNEL to listOf("Gaming"), l.filterCategoriesMostUsedFirst().first())
-        l.setCategoryHidden("Music", false)
+        l.groups.setCategoryHidden("Music", false)
         assertEquals(listOf("Music", "Gaming"), l.filterCategoriesMostUsedFirst().first().second)
     }
 
@@ -147,11 +147,11 @@ class AutoCategoryTest {
         val l = library()
         l.subWith("a", "Gaming")
         l.categorizePending()
-        l.setCategoryHidden("Gaming", true)
+        l.groups.setCategoryHidden("Gaming", true)
         l.setCategoryMode(CategoryMode.OFF)
         assertEquals(CategoryMode.OFF to emptyList(), l.filterCategoriesMostUsedFirst().first())
         assertEquals(listOf("Gaming"), l.groupOf("a"))
-        l.clearCategories()
+        l.groups.clearCategories()
         assertEquals(emptyList(), l.db.groups().list())
         assertNull(l.db.subscriptions().get("test.ext", "a")!!.category)
         assertEquals(emptySet(), l.pref(HiddenCategoriesPref).first())
@@ -162,12 +162,12 @@ class AutoCategoryTest {
         l.subWith("a", "Gaming")
         l.subWith("b", "Gaming")
         l.categorizePending()
-        l.createGroup("Gaming")
+        l.groups.create("Gaming")
         val category = l.db.groups().byAutoCategory("Gaming")!!
-        val copy = l.copyCategoryToGroup(category.id).id
+        val copy = l.groups.copyCategoryToGroup(category.id).id
         assertEquals("Gaming 2", l.db.groups().get(copy)!!.name)
         assertNull(l.db.groups().get(copy)!!.autoCategory)
-        l.removeFromCategory(category.id, SubKey("test.ext", "a"))
+        l.groups.removeFromCategory(category.id, SubKey("test.ext", "a"))
         assertEquals(setOf("a", "b"), l.db.groups().membersOf(copy).map { it.creatorId }.toSet())
     }
 

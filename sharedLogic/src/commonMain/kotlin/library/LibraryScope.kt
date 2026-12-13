@@ -12,7 +12,7 @@ public data class ScopeChoices(
 )
 
 /** The Feed's and the Subscriptions list's [ScopeChoices], updated as groups, categories or the category mode change. */
-public fun Library.scopeChoices(): Flow<ScopeChoices> = combine(groups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
+public fun Library.scopeChoices(): Flow<ScopeChoices> = combine(groups.userGroups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
 
 /**
  * A library scope: the [selection] that narrows the Feed or the Subscriptions list, with every pick the [ScopeChoices]
