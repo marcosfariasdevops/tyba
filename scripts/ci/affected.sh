@@ -70,7 +70,8 @@ done <<END
 $changed
 END
 
-case " $hit " in *" buildlogic "*) buildlogic=1 ;; *) buildlogic=0 ;; esac
+# why: if a global path and the detekt config both changed, its all-modules path also needs build-logic's detekt
+case " $hit " in *" buildlogic "* | *" detekt "*) buildlogic=1 ;; *) buildlogic=0 ;; esac
 case " $hit " in
     *" all "*)
         if [ $buildlogic = 1 ]; then
