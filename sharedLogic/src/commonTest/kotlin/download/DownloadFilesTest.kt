@@ -1,17 +1,53 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import okio.IOException
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
+    val out = ByteArrayOutputStream()
+    ZipOutputStream(out).use { z ->
+        entries.forEach { (name, text) ->
+            z.putNextEntry(ZipEntry(name))
+            z.write(text.encodeToByteArray())
+            z.closeEntry()
+        }
+    }
+    return out.toByteArray()
+}
+
 class DownloadFilesTest {
     private val root: Path = Files.createTempDirectory("dlfiles").toFile().also { it.deleteOnExit() }.toOkioPath()
+
+    @Test fun writeBytesReplacesAndLastModifiedIsZeroWhenMissing() {
+        val p = root / "w.bin"
+        p.writeBytes(byteArrayOf(1, 2, 3))
+        p.writeBytes(byteArrayOf(4))
+        assertEquals(listOf<Byte>(4), p.readBytes().toList())
+        assertTrue(p.lastModifiedMillis() > 0L)
+        assertEquals(0L, (root / "gone").lastModifiedMillis())
+    }
+
+    @Test fun openZipListsTheEntriesAndRefusesAPlainFile() {
+        val p = root / "z.zip"
+        p.writeBytes(zipOf("a/b.txt" to "hi"))
+        val zip = p.openZip()
+        assertEquals("hi", zip.read("/a/b.txt".toPath()) { readUtf8() })
+        val plain = root / "plain.txt"
+        plain.writeText("not a zip")
+        assertFailsWith<IOException> { plain.openZip() }
+    }
 
     @Test fun missingPathsReadAsAbsent() {
         val p = root / "none"
