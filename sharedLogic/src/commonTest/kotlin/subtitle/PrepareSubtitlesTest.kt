@@ -89,4 +89,30 @@ class PrepareSubtitlesTest {
         assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", File(out.url).readText())
         assertEquals(listOf("$sha.vtt"), d.toFile().list().orEmpty().toList())
     }
+
+    private fun local(text: String) = File.createTempFile("local", ".sub").also { it.writeText(text) }
+
+    @Test fun aLocalPathIsReadWithoutARequest() = runBlocking {
+        val f = local(bcc)
+        val out = prepareSubtitles(listOf(Subtitle(f.path, "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
+        assertEquals("vtt", out.format)
+        assertTrue(File(out.url).readText().contains("Hi"))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun aFileUriIsReadWithoutARequest() = runBlocking {
+        val out = prepareSubtitles(listOf(Subtitle(local(bcc).toURI().toString(), "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
+        assertTrue(File(out.url).readText().contains("Hi"))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun aLocalFileOverTheCapPassesThrough() = runBlocking {
+        val s = Subtitle(local("x".repeat(10 * 1024 * 1024 + 1)).path, "zh", format = "bcc")
+        assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(), dir()))
+    }
+
+    @Test fun aMissingLocalFilePassesThrough() = runBlocking {
+        val s = Subtitle(File.createTempFile("gone", ".sub").also { it.delete() }.path, "zh", format = "bcc")
+        assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(), dir()))
+    }
 }
