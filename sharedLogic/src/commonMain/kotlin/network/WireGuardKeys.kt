@@ -12,7 +12,10 @@ public data class WireGuardKeyPair(val privateKey: String, val publicKey: String
     override fun toString(): String = "WireGuardKeyPair(publicKey=$publicKey)"
 }
 
-/** A fresh X25519 key pair; [random] is a parameter so a test can fix it. */
+/**
+ * A fresh X25519 key pair; [random] is a parameter so a test can fix it. Outside a test it must be a CSPRNG such as
+ * `secureRandom()`, never a seeded or default `Random`.
+ */
 public fun generateWireGuardKeyPair(random: Random = secureRandom()): WireGuardKeyPair {
     val k = x25519PrivateKey(random)
     return WireGuardKeyPair(Base64.getEncoder().encodeToString(k), publicOf(k))

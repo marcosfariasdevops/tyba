@@ -97,7 +97,10 @@ public class MullvadApi(private val http: HttpClient, private val base: String =
         }
     }
 
-    /** Registers a fresh key pair as a device of [accountNumber] and returns the account to store. */
+    /**
+     * Registers a fresh key pair as a device of [accountNumber] and returns the account to store. [random] makes the key pair: it must be a
+     * CSPRNG such as `secureRandom()`, never a seeded or default `Random`.
+     */
     public suspend fun login(accountNumber: String, random: Random = secureRandom()): MullvadAccount {
         val number = normalizeMullvadAccount(accountNumber) ?: throw MullvadException(MullvadError.INVALID_ACCOUNT, "Not a 16-digit account number")
         val keys = generateWireGuardKeyPair(random)
