@@ -64,21 +64,19 @@ extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
     val hostLibraries = setOf(
         libs.room.runtime.get().module.toString(),
         "androidx.sqlite:sqlite",
+        "io.kotest:kotest-framework-engine",
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
         libs.okhttp.asProvider().get().module.toString(),
     )
-    val testedModule = project.name
     onVariants { variant ->
         variant.hostTests.values.forEach { hostTest ->
             listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
-                // why: :testing exposes :sharedLogic transitively; AGP already supplies the Android classes under test
-                configuration.exclude(mapOf("module" to testedModule))
                 configuration.resolutionStrategy.dependencySubstitution {
                     all {
                         val dependency = requested as? ModuleComponentSelector
                         if (dependency != null && dependency.moduleIdentifier.toString() in hostLibraries) {
-                            // why: the fixture builders, JNI libraries and HTTP client must use the host JVM
+                            // why: use host fixture and JNI libraries, the JVM HTTP client and the engine matching kotest-property-jvm
                             useTarget(
                                 variant(dependency) {
                                     attributes {
