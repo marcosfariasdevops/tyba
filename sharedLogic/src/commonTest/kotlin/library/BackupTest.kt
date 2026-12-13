@@ -440,4 +440,27 @@ class BackupTest {
         assertEquals(DownloadStatus.MISSING, gone.status)
         assertEquals(3 to 7, gone.pagesDone to gone.pageCount)
     }
+
+    @Test fun aMalformedDownloadPathRestoresAsMissingWithoutAbortingTheRestore() = runTest {
+        val src = testLibrary()
+        src.db.downloads().upsert(download("bad", "/tmp/tyba\u0000bad.mp4"))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "bad")!!.status)
+    }
+
+    @Test fun aDownloadPathThatIsADanglingSymlinkRestoresAsMissing() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("tyba-link")
+        val link = java.nio.file.Files.createSymbolicLink(dir.resolve("video.mp4"), dir.resolve("gone.mp4"))
+        try {
+            val src = testLibrary()
+            src.db.downloads().upsert(download("dangling", link.toString()))
+            val dst = testLibrary()
+            dst.restoreBackup(src.exportBackup())
+            assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "dangling")!!.status)
+        } finally {
+            java.nio.file.Files.deleteIfExists(link)
+            java.nio.file.Files.deleteIfExists(dir)
+        }
+    }
 }
