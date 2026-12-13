@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import okio.Path
 import java.io.File
 import java.net.URI
 
@@ -62,10 +63,10 @@ internal class DesktopWebViewBackend(
         proxy: WebViewProxy,
         request: WebViewRequest,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewLoadOutcome {
         if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
-        storageDir.mkdirs()
+        storageDir.toFile().mkdirs()
         val command = HelperCommand(
             mode = "headless",
             extensionId = policy.extensionId,
@@ -83,7 +84,7 @@ internal class DesktopWebViewBackend(
             intercept = request.intercept,
             timeoutMillis = request.timeoutMillis,
             cookies = cookies.filter(policy::isCookieAllowed),
-            storageDir = storageDir.absolutePath,
+            storageDir = storageDir.toFile().absolutePath,
         )
         val res = runner.run(command, request.timeoutMillis)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView load failed")
@@ -109,10 +110,10 @@ internal class DesktopWebViewBackend(
         url: String,
         title: String,
         cookies: List<WebViewCookie>,
-        storageDir: File,
+        storageDir: Path,
     ): WebViewSessionSnapshot {
         if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
-        storageDir.mkdirs()
+        storageDir.toFile().mkdirs()
         val command = HelperCommand(
             mode = "interactive",
             extensionId = policy.extensionId,
@@ -125,7 +126,7 @@ internal class DesktopWebViewBackend(
             domains = policy.domains,
             exactHosts = policy.exactHosts,
             cookies = cookies.filter(policy::isCookieAllowed),
-            storageDir = storageDir.absolutePath,
+            storageDir = storageDir.toFile().absolutePath,
         )
         val res = runner.run(command, timeoutMillis = null)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView session failed")
@@ -137,8 +138,8 @@ internal class DesktopWebViewBackend(
         )
     }
 
-    override suspend fun clearStorage(extensionId: String, storageDir: File) {
-        storageDir.deleteRecursively()
+    override suspend fun clearStorage(extensionId: String, storageDir: Path) {
+        storageDir.toFile().deleteRecursively()
         // why: remove any legacy cache dir left under the top-level cacheDir/webview as well
         cacheDir.resolve("webview").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
     }

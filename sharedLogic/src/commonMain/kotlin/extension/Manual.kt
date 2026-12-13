@@ -1,11 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.util.zip.GZIPInputStream
-import java.util.zip.ZipInputStream
+import okio.IOException
 
 internal const val MAX_BYTES = 16 * 1024 * 1024
 
@@ -24,7 +20,7 @@ public fun parseUnsignedExtension(manifest: ByteArray, bundle: ByteArray): Unsig
 
 public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension = try {
     readArchive(bytes)
-} catch (e: java.io.IOException) {
+} catch (e: IOException) {
     // why: a truncated or corrupt archive (bad CRC, short stream) is untrusted input and reads as a refused extension
     throw ExtensionRejected("corrupt archive: ${e.message}", e)
 }
@@ -32,7 +28,7 @@ public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension = try {
 private fun readArchive(bytes: ByteArray): UnsignedExtension {
     val files = when {
         bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> unzip(bytes)
-        bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> untar(GZIPInputStream(ByteArrayInputStream(bytes)).readLimited())
+        bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> untar(inflateExtension(bytes))
         bytes.size >= 262 && bytes.copyOfRange(257, 262).decodeToString() == "ustar" -> untar(bytes)
         else -> throw ExtensionRejected("not a .zip, .jar, .tar or .tar.gz")
     }.filterKeys { "__MACOSX" !in it && !it.substringAfterLast('/').startsWith("._") }
@@ -50,30 +46,9 @@ private fun readArchive(bytes: ByteArray): UnsignedExtension {
     return parseUnsignedExtension(files.getValue(manifest), files.getValue(bundle))
 }
 
-private fun InputStream.readLimited(): ByteArray {
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(64 * 1024)
-    while (true) {
-        val n = read(buf)
-        if (n < 0) return out.toByteArray()
-        out.write(buf, 0, n)
-        if (out.size() > MAX_BYTES) throw ExtensionRejected("archive is larger than 16 MB")
-    }
-}
+internal expect fun inflateExtension(bytes: ByteArray): ByteArray
 
-private fun unzip(bytes: ByteArray): Map<String, ByteArray> = buildMap {
-    var total = 0
-    ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-        while (true) {
-            val e = zip.nextEntry ?: break
-            if (e.isDirectory) continue
-            val data = zip.readLimited()
-            total += data.size
-            if (total > MAX_BYTES) throw ExtensionRejected("archive is larger than 16 MB")
-            put(e.name, data)
-        }
-    }
-}
+internal expect fun unzip(bytes: ByteArray): Map<String, ByteArray>
 
 private fun untar(bytes: ByteArray): Map<String, ByteArray> = buildMap {
     var at = 0

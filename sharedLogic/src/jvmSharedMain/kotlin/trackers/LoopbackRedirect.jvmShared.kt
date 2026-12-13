@@ -15,7 +15,7 @@ import java.net.Socket
 
 internal actual fun openLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher): LoopbackRedirect = SocketLoopbackRedirect(port, ioDispatcher)
 
-private class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher) : LoopbackRedirect {
+internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher) : LoopbackRedirect {
     private val sockets: List<ServerSocket>
     override val port: Int
     private val result = CompletableDeferred<String?>()
@@ -65,6 +65,8 @@ private class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatche
         out.flush()
         reply.url?.let { result.complete(it) }
     }
+
+    internal val boundAddresses: List<InetAddress> get() = sockets.map { it.inetAddress }
 
     override val isClosed: Boolean get() = sockets.all { it.isClosed }
 

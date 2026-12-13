@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
@@ -16,7 +17,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.builtins.ListSerializer
-import java.io.File
+import okio.Path
 
 /** Device-only preference storing an extension's isolated WebView cookies (never synced, never backed up). */
 public fun webViewCookiesPref(extensionId: String): Pref<List<WebViewCookie>> = Pref(
@@ -46,7 +47,7 @@ public data class WebViewSessionSummary(
 
 /** Per-extension isolated disk storage directory for native WebView engines. */
 // why: under the cache dir on purpose; the saved cookie jar and User-Agent live in prefs, so the OS clearing it only drops engine caches
-public fun Library.webViewStorageDir(extensionId: String): File = File(File(cacheDir.toFile(), "webview"), sanitizedExtensionStorageName(extensionId))
+public fun Library.webViewStorageDir(extensionId: String): Path = cacheDir / "webview" / sanitizedExtensionStorageName(extensionId)
 
 /** Observes how many cookies and whether a `User-Agent` are stored for [extensionId]. */
 public fun Library.observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary> = combine(
@@ -91,7 +92,7 @@ public suspend fun Library.clearWebViewSession(extensionId: String) {
     set(webViewUserAgentPref(extensionId), null)
     val storageDir = webViewStorageDir(extensionId)
     webView?.clearStorage(extensionId, storageDir)
-    storageDir.deleteRecursively()
+    storageDir.deleteTree()
 }
 
 internal fun Library.buildWebViewPolicy(

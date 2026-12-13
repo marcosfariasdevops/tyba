@@ -40,6 +40,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.encodeToJsonElement
+import okio.Path
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.io.File
 import java.net.URLEncoder
@@ -148,7 +149,7 @@ suspend fun record(
                 proxy: WebViewProxy,
                 request: WebViewRequest,
                 cookies: List<WebViewCookie>,
-                storageDir: File,
+                storageDir: Path,
             ): WebViewLoadOutcome = backend.loadHeadless(policy, proxy, request, cookies, storageDir).also { out ->
                 synchronized(wvExchanges) { wvExchanges += WebViewExchange(request, out) }
             }
@@ -159,10 +160,10 @@ suspend fun record(
                 url: String,
                 title: String,
                 cookies: List<WebViewCookie>,
-                storageDir: File,
+                storageDir: Path,
             ): WebViewSessionSnapshot = backend.openInteractive(policy, proxy, url, title, cookies, storageDir)
 
-            override suspend fun clearStorage(extensionId: String, storageDir: File) = backend.clearStorage(extensionId, storageDir)
+            override suspend fun clearStorage(extensionId: String, storageDir: Path) = backend.clearStorage(extensionId, storageDir)
         }
     }
     val session = MemoryWebViewSessionStore(cookies, userAgent)
@@ -325,7 +326,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
             proxy: WebViewProxy,
             request: WebViewRequest,
             cookies: List<WebViewCookie>,
-            storageDir: File,
+            storageDir: Path,
         ): WebViewLoadOutcome {
             val hit = synchronized(unusedWebView) {
                 unusedWebView.firstOrNull { it.request == request }?.also { unusedWebView.remove(it) }
@@ -339,10 +340,10 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
             url: String,
             title: String,
             cookies: List<WebViewCookie>,
-            storageDir: File,
+            storageDir: Path,
         ): WebViewSessionSnapshot = throw ReplayFailure("interactive webview cannot replay offline")
 
-        override suspend fun clearStorage(extensionId: String, storageDir: File) {}
+        override suspend fun clearStorage(extensionId: String, storageDir: Path) {}
     }
     val initialCookies = rec.cookies.map { it.copy(value = restore(it.value, values)) }
     val initialUa = rec.userAgent?.let { restore(it, values) }

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGrant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
@@ -158,7 +159,7 @@ public suspend fun Library.uninstall(id: String) {
     }
     val dir = webViewStorageDir(id)
     webView?.clearStorage(id, dir)
-    dir.deleteRecursively()
+    dir.deleteTree()
 }
 
 internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
@@ -184,7 +185,7 @@ public suspend fun Library.removeRepo(url: String) {
     for (id in removedIds) {
         val dir = webViewStorageDir(id)
         webView?.clearStorage(id, dir)
-        dir.deleteRecursively()
+        dir.deleteTree()
     }
 }
 
