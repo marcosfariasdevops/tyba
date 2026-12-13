@@ -85,7 +85,7 @@
 | 图书 | EPUB 文件与 HTML 章节，在分页或滚动阅读器中阅读，支持字体、间距和七种主题；可打开设备上无 DRM 的 EPUB、FB2、Markdown 或文本文件 |
 | 有声书 | 各章作为一部作品连续播放，显示朗读者、全书剩余时间，并按书记住进度 |
 
-### 功能特性
+### 按领域
 
 | 领域 | 功能 | 说明 |
 |---|---|---|
@@ -139,7 +139,7 @@ sh scripts/package/flatpak.sh         # 构建、安装并运行 Flatpak（--bun
 sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 build/portable
 ```
 
-构建 Flatpak 需要 `org.flatpak.Builder` 以及 `org.freedesktop.Platform//26.08` 和 `Sdk//26.08` 运行时。构建 Windows MSI 需要 `msitools`（`wixl`）和 ImageMagick。
+构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。构建 Windows MSI 需要 `msitools`（`wixl`）和 ImageMagick。
 
 `./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
 
