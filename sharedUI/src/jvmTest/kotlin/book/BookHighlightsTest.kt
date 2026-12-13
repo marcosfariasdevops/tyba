@@ -53,7 +53,7 @@ class BookHighlightsTest {
 
     /** Opens the book with the chrome hidden, so no bar covers the text the tests press on. */
     private fun SkikoComposeUiTest.openBook(library: Library, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
-        library.localBookFile(hash).writeBytes(testEpub(chapters = chapters.toList()))
+        library.localBookFile(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
         runBlocking { library.set(TapZonesSeenPref, true) }
         val book = item(hash)
         lateinit var ui: PlayerUi

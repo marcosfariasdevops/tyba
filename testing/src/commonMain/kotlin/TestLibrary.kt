@@ -16,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okio.FileSystem
 import okio.Path
-import okio.Path.Companion.toOkioPath
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
@@ -33,4 +32,4 @@ public fun testLibrary(
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     booksDir: Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books-${Random.nextLong().toULong()}").also { FileSystem.SYSTEM.createDirectories(it) },
     webView: WebViewBackend? = null,
-): Library = Library(db, http, extensionHttp, CoroutineScope(dispatcher), clock, syncHost = syncHost, tunnel = tunnel, booksDir = booksDir.toFile(), webView = webView)
+): Library = Library(db, http, extensionHttp, CoroutineScope(dispatcher), clock, syncHost = syncHost, tunnel = tunnel, booksDir = booksDir, webView = webView)

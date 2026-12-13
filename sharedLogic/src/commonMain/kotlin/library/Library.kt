@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import okio.FileSystem
+import okio.Path
 
 public class Library(
     internal val db: TybaDatabase,
@@ -43,9 +45,9 @@ public class Library(
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (docs/network.md). */
-    public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
+    public val cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
     /** The app's own copies of books opened from this device (docs/reader.md); never a downloads location. */
-    public val booksDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-books"),
+    public val booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0009). */

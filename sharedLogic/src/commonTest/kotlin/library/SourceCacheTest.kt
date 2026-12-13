@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -57,7 +58,7 @@ class SourceCacheTest {
         val dir = Files.createTempDirectory("tyba-cache-test").toFile()
         try {
             var now = CACHE_KEEP_MILLIS * 2
-            val l = Library(testDatabase(), clock = { now }, cacheDir = dir)
+            val l = Library(testDatabase(), clock = { now }, cacheDir = dir.toOkioPath())
             l.write(CacheEntry.channelHeader("s", "old"), Creator("old", "O", "u"))
             val subs = File(dir, SUBTITLES_DIR).apply { mkdirs() }
             val oldFile = File(subs, "old.vtt").apply {

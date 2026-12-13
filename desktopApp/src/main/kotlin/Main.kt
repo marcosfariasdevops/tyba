@@ -104,7 +104,7 @@ fun main() {
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.toString()) }
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
     val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
-        it.webView = DesktopWebViewBackend(it.cacheDir)
+        it.webView = DesktopWebViewBackend(it.cacheDir.toFile())
     }
     // why: a process exit can bypass Compose's window and tray quit actions
     Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { library.endWatchForQuit() } }, "tyba-watch-shutdown"))

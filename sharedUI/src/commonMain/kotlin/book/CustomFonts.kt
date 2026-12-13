@@ -21,13 +21,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importCustomFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.io.File
+import okio.Path
 
 /** Whether the file loads as a font on this platform. */
-internal expect fun customFontLoads(file: File): Boolean
+internal expect fun customFontLoads(file: Path): Boolean
 
 /** The family for a stored font file; the file passed [customFontLoads] when it was imported. */
-internal expect fun customFontFamily(file: File): FontFamily
+internal expect fun customFontFamily(file: Path): FontFamily
 
 /** Whether this platform's text layout honours automatic hyphenation (Android; the desktop's Skia paragraph ignores it). */
 internal expect val hyphenationSupported: Boolean

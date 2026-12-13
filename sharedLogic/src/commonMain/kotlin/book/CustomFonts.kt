@@ -1,9 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.withContext
-import java.io.File
+import okio.Path
 import kotlin.uuid.Uuid
 
 private const val CUSTOM_PREFIX = "custom:"
@@ -34,28 +39,28 @@ public fun isFontData(bytes: ByteArray): Boolean {
 }
 
 /** Where the imported fonts live: beside [Library.booksDir], never inside it, so pruning books cannot touch them. */
-public val Library.fontsDir: File get() = File(booksDir.parentFile ?: booksDir, "custom-fonts")
+public val Library.fontsDir: Path get() = (booksDir.parent ?: booksDir) / "custom-fonts"
 
 /** The stored file of [ref], or null when [ref] is not a [customFontRef] or this device does not have the file (it was imported elsewhere). */
-public fun Library.customFontFile(ref: String): File? = parseCustomFontRef(ref)?.let { File(fontsDir, it + FONT_SUFFIX) }?.takeIf { it.isFile }
+public fun Library.customFontFile(ref: String): Path? = parseCustomFontRef(ref)?.let { fontsDir / (it + FONT_SUFFIX) }?.takeIf { it.isFile() }
 
 /**
  * Copies [bytes] into [fontsDir] named by their SHA-256 and returns the [customFontRef]; the same file twice is stored once. [loads] is the
  * platform's check that the stored file really loads as a font; a file that fails it is removed again. Throws [InvalidFont] for either failure.
  */
-public suspend fun Library.importCustomFont(bytes: ByteArray, loads: (File) -> Boolean): String = withContext(ioDispatcher) {
+public suspend fun Library.importCustomFont(bytes: ByteArray, loads: (Path) -> Boolean): String = withContext(ioDispatcher) {
     if (bytes.size > MAX_FONT_BYTES || !isFontData(bytes)) throw InvalidFont()
     val hash = sha256Of(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     fontsDir.mkdirs()
-    val target = File(fontsDir, hash + FONT_SUFFIX)
-    if (!target.isFile) {
-        val part = File(fontsDir, Uuid.random().toString() + PART_SUFFIX)
+    val target = fontsDir / (hash + FONT_SUFFIX)
+    if (!target.isFile()) {
+        val part = fontsDir / (Uuid.random().toString() + PART_SUFFIX)
         try {
             part.writeBytes(bytes)
             if (!loads(part)) throw InvalidFont()
-            check(part.renameTo(target)) { "could not store the font" }
+            check(part.renameOver(target)) { "could not store the font" }
         } finally {
-            part.delete()
+            part.deleteQuietly()
         }
     }
     customFontRef(hash)

@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import okio.Buffer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -382,7 +383,7 @@ internal class BookFileImport(val message: String, val hash: String?, val title:
 
 /** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
 internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
-    val book = library.importLocalBook(bytes.inputStream(), fileName)
+    val book = library.importLocalBook(Buffer().write(bytes), fileName)
     BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
 } catch (e: BookRejected) {
     val reason = when (e.reason) {

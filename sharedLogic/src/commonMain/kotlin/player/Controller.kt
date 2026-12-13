@@ -69,7 +69,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.Path
-import okio.Path.Companion.toOkioPath
 import kotlin.math.roundToInt
 
 public const val SPEED_SETTING: String = "player.speed"
@@ -177,7 +176,7 @@ public class PlayerController internal constructor(
         engine: PlayerEngine,
         scope: CoroutineScope,
         systemLanguage: () -> String = { java.util.Locale.getDefault().language },
-        subtitleDir: Path = library.cacheDir.toOkioPath() / SUBTITLES_DIR,
+        subtitleDir: Path = library.cacheDir / SUBTITLES_DIR,
     ) : this(library, engine, scope, systemLanguage, subtitleDir, LibraryNavigation(library))
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
