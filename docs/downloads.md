@@ -23,8 +23,8 @@ flowchart TD
     T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook:<br/>pages, content or streams resolved"]
     T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
     S --> U{"DownloadChoice"}
-    U -->|"Unavailable"| F["FAILED, error unavailable"]
-    O -->|"no pages"| F
+    U -->|"Unavailable: error unavailable"| F["FAILED"]
+    O -->|"nothing to fetch, or book rejected"| F
     U -->|"Single, Separate, Manifest"| P1["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     P1 --> FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
@@ -54,7 +54,9 @@ flowchart TD
     PL -->|"NEVER"| X
     PL -->|"ARCHIVE, AUDIO_ONLY, MAX_QUALITY"| ROW["downloads row<br/>kind ARCHIVE, QUEUED"]
     ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process: evictArchive<br/>(no skip) before the type branch,<br/>status DONE"]
-    RUN --> EV{"evictArchive again after DONE<br/>with skip = e.key: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
+    RUN --> EV{"evictArchive: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
+    RUN --> AF["video, music, podcast only:<br/>evictArchive again after DONE,<br/>skip = e.key"]
+    AF --> EV
     EV -->|"yes"| EP["evictionPlan: oldest watched first,<br/>isEvictable only, never the skipped new file"]
     EP --> DEL["delete: files removed,<br/>key added to RemovedDownloadsPref"]
 ```
@@ -76,7 +78,7 @@ flowchart TD
     AC -->|"ARCHIVE"| A0
     AC -->|"NEVER"| N["null: not archived,<br/>not on the removed list"]
     AC -->|"AUDIO_ONLY"| A1["ArchivePlan: audioOnly true"]
-    AC -->|"MAX_QUALITY"| A2["ArchivePlan: min of height and maxHeight"]
+    AC -->|"MAX_QUALITY"| A2["ArchivePlan: min of height and maxHeight,<br/>maxHeight when height is unknown,<br/>height kept when maxHeight is unset"]
 ```
 
 ## Comic chapters
