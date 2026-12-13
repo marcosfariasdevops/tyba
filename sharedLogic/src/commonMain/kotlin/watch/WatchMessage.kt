@@ -11,9 +11,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.serializer
+import okio.BufferedSink
+import okio.BufferedSource
 import okio.IOException
-import java.io.DataInputStream
-import java.io.DataOutputStream
 
 /** The version sent by current watch session peers. */
 public const val WATCH_PROTOCOL: Int = 2
@@ -70,13 +70,13 @@ internal val syncTypes = Message.serializer().descriptor.getElementDescriptor(1)
 internal val JsonObject.watchType: String?
     get() = (get("type") as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-internal fun DataInputStream.readWatchFrame(maxBytes: Int): JsonObject {
+internal fun BufferedSource.readWatchFrame(maxBytes: Int): JsonObject {
     val size = readInt()
     if (size !in 1..maxBytes) throw IOException("Invalid watch frame size: $size")
-    return watchJson.decodeFromString<JsonObject>(ByteArray(size).also { readFully(it) }.decodeToString())
+    return watchJson.decodeFromString<JsonObject>(readByteArray(size.toLong()).decodeToString())
 }
 
-internal fun DataOutputStream.writeWatchFrame(text: String, maxBytes: Int) {
+internal fun BufferedSink.writeWatchFrame(text: String, maxBytes: Int) {
     val bytes = text.encodeToByteArray()
     if (bytes.size > maxBytes) throw IOException("Watch frame too large: ${bytes.size}")
     writeInt(bytes.size)

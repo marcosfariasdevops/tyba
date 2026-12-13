@@ -5,11 +5,8 @@ import java.io.OutputStream
 import java.net.Socket
 import kotlin.concurrent.thread
 
-// why: SyncService still bridges its SSLSocket tunnels with these until the sync slice of #714 gives it a TLS socket interface;
-// then this file moves to jvmSharedMain unchanged and leaves the CommonMainJdkAllowlist714 and 719 lists
-
 /** An [Upstream] on [socket]; [input] is the stream to read it from (it may hold bytes already read past a reply). */
-public class SocketUpstream(public val socket: Socket, public val input: InputStream) : Upstream {
+public class SocketUpstream(public val socket: Socket, public val input: InputStream) : Upstream() {
     override fun close(): Unit = socket.close()
 }
 

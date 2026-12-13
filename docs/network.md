@@ -11,6 +11,12 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 [Watch together](watch-together.md) uses direct LAN or VPN connections on its own listener.
 
+## Peer connections
+
+[Device sync](sync.md) and Watch together share the `SyncTls` listener and socket interfaces. The Android and desktop implementation in `jvmSharedMain` uses JSSE. Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
+
+Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
+
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.

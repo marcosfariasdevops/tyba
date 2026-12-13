@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import okio.IOException
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.decrementAndFetch
 
@@ -132,7 +133,7 @@ internal class AdmittedPeers(
                     tunnelDial(request.host, request.port)
                 } catch (e: TunnelException) {
                     null.also { channel.send(Message.Bye(e.reason)) }
-                } catch (ignored: java.io.IOException) {
+                } catch (ignored: IOException) {
                     null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
                 }
             } ?: return

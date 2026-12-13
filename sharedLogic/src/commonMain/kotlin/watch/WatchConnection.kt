@@ -2,11 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.pairingCode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.peerCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.sha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,9 +22,6 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import okio.IOException
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import javax.net.ssl.SSLSocket
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
@@ -54,9 +51,9 @@ internal fun String.watchName(): String = filterNot { it.category == CharCategor
 
 private const val GOODBYE_MILLIS = 500L
 
-internal class WatchConnection(private val socket: SSLSocket) {
-    private val input by lazy { DataInputStream(socket.inputStream) }
-    private val output by lazy { DataOutputStream(socket.outputStream) }
+internal class WatchConnection(private val socket: TlsSocket) {
+    private val input get() = socket.input
+    private val output get() = socket.output
     private val writeLock = Any()
     private val finishing = AtomicBoolean(false)
     val closed = CompletableDeferred<Unit>()
