@@ -199,8 +199,8 @@ flowchart TD
   B -- "yes" --> X{"route Auto, no ProxyPref or TunnelOnPref,<br/>and a connected peer with device.sync.relay<br/>that has the extension?"}
   X -- "no" --> F2["The failure stands"]
   X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
-  RR --> V
-  V -- "the retry fails too" --> D
+  RR --> V2["Through that peer"]
+  V2 -- "the retry fails too" --> D2["Direct again: the source is forgotten"]
 ```
 
 How a tunnel is opened on the sync port, and where the relaying device can refuse it.
@@ -221,6 +221,7 @@ sequenceDiagram
     Note over L: only ports in RELAY_PORTS (80 and 443), every resolved address public<br/>and outside this device's own networks
   else the target is dialed
     L->>S: dial by dialPublic
+    Note over L: an IOException while dialing also ends in Message.Bye with unreachable
     L-->>Q: Message.TunnelOpen
     Q->>S: bytes of the request, spliced through the tunnel
     S-->>Q: bytes of the response, spliced back
