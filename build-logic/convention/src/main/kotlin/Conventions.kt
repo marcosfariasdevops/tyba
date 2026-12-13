@@ -64,6 +64,7 @@ class KmpPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
             appVersion()
+            dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
                 sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
@@ -128,6 +129,7 @@ class JvmPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             kotlinToolchain()
             appVersion()
+            dependencyFloors()
             extensions.configure<KotlinProjectExtension>("kotlin") {
                 sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
@@ -142,6 +144,7 @@ class AndroidApplicationPlugin : Plugin<Project> {
             pluginManager.apply("com.android.application")
             kotlinToolchain()
             appVersion()
+            dependencyFloors()
             extensions.configure<ApplicationExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig {
@@ -161,6 +164,7 @@ class AndroidTestPlugin : Plugin<Project> {
             pluginManager.apply("com.android.test")
             kotlinToolchain()
             appVersion()
+            dependencyFloors()
             extensions.configure<TestExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }

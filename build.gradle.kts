@@ -1,3 +1,15 @@
+// why: ADR 0018, the plugins below bring versions with advisories onto the build script classpath (the Android Gradle Plugin, Android lint,
+// Kover's reporter), which the convention plugins' floors do not reach; the same file raises them here, each line's comment as its reason
+buildscript {
+    var reason = ""
+    val floors = file("gradle/dependency-floors.txt").readLines().map(String::trim).filter(String::isNotEmpty).mapNotNull { line ->
+        if (line.startsWith("#")) null.also { reason = line.removePrefix("#").trim() } else line to reason
+    }
+    dependencies {
+        constraints { floors.forEach { (floor, why) -> classpath(floor) { because("ADR 0018: $why") } } }
+    }
+}
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
