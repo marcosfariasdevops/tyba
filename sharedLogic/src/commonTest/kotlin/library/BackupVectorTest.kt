@@ -17,8 +17,14 @@ class BackupVectorTest {
         assertEquals("tyba backup vector", decryptBackup(vector, "correct horse battery").decodeToString())
     }
 
-    @Test fun aWrongPasswordOrAChangedHeaderByteIsRejected() {
+    @Test fun aWrongPasswordOrAChangedSaltByteFailsAuthentication() {
         assertFailsWith<WrongBackupPassword> { decryptBackup(vector, "correct horse batterz") }
+        // why: header layout is magic 0-7, version 8, KDF id 9, iterations 10-13, memory 14-17, lanes 18, salt 19-34, nonce 35-46
+        val tampered = vector.copyOf().also { it[19] = (it[19] + 1).toByte() }
+        assertFailsWith<WrongBackupPassword> { decryptBackup(tampered, "correct horse battery") }
+    }
+
+    @Test fun aHeaderWithIterationsOutOfBoundsIsRejectedBeforeTheKeyIsDerived() {
         val tampered = vector.copyOf().also { it[10] = 2 }
         assertFailsWith<BackupRejected> { decryptBackup(tampered, "correct horse battery") }
     }
