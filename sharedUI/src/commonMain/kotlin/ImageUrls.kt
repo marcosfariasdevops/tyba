@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
-import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -42,7 +42,7 @@ private fun Path.segmentsOnRoot() = root to segments
 // why: Okio's canonicalize needs the path to exist, so the path is walked one component at a time: an existing component is resolved (symlinks included) before the next one is read, so ".." after a link
 // steps up from the link's target as the OS does, and never folds lexically across an existing component; a missing component is kept as it is
 private fun canonical(p: Path): Path {
-    val fs = FileSystem.SYSTEM
+    val fs = systemFileSystem()
     var current = fs.canonicalize(if (p.isAbsolute) checkNotNull(p.root) else ".".toPath())
     for (c in p.segments) {
         when (c) {

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
@@ -15,7 +16,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -51,7 +51,7 @@ private suspend fun prepareOne(
     timeoutMillis: Long,
 ): Subtitle {
     resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }?.let { return s.withFormat(it) }
-    val fs = FileSystem.SYSTEM
+    val fs = systemFileSystem()
     val cached = dir / (sha1(s.url) + ".vtt")
     if (fs.metadataOrNull(cached)?.isRegularFile == true) return s.copy(url = cached.toString(), format = "vtt")
     return try {
@@ -84,8 +84,9 @@ private suspend fun prepareOne(
 private const val MAX_SUBTITLE_BYTES = 10L * 1024 * 1024
 
 private fun readLocal(f: Path): String {
-    check((FileSystem.SYSTEM.metadata(f).size ?: 0L) <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
-    return FileSystem.SYSTEM.read(f) { readUtf8() }
+    val fs = systemFileSystem()
+    check((fs.metadata(f).size ?: 0L) <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
+    return fs.read(f) { readUtf8() }
 }
 
 private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {

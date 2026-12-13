@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.crashDiagnosticsFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,7 +31,7 @@ public object Diagnostics {
 
     @Volatile private var dir: Path? = null
 
-    private val fs = crashDiagnosticsFileSystem()
+    private val fs = systemFileSystem()
 
     /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. File writes go through [writer]. */
     public fun open(dir: Path, writer: (() -> Unit) -> Unit = { it() }, environment: () -> Map<String, String>): MemoryHistory {
