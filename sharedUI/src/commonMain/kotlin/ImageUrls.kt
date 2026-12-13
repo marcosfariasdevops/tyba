@@ -46,9 +46,11 @@ private fun under(f: Path, roots: List<Path>): Boolean = runCatching {
 
 private fun Path.segmentsOnRoot() = root to segments
 
-// why: a root or an image that does not exist yet has no canonical form in Okio, so the nearest existing parent is resolved and the rest appended
+// why: a root or an image that does not exist yet has no canonical form in Okio, so ".." is folded lexically (as File.canonicalPath does) and the nearest existing parent is resolved
 private fun canonical(p: Path): Path = try {
     FileSystem.SYSTEM.canonicalize(p)
 } catch (_: okio.IOException) {
-    canonical(p.parent ?: ".".toPath()) / p.name
+    val absolute = if (p.isAbsolute) p else FileSystem.SYSTEM.canonicalize(".".toPath()) / p
+    val folded = absolute.normalized()
+    folded.parent?.let { canonical(it) / folded.name } ?: folded
 }
