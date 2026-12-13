@@ -89,6 +89,21 @@ class SessionStateTest {
     }
 
     @Test
+    fun aGuestCannotChangePermissionsOrTransferTheHost() {
+        val other = WatchPeer("other", "Other")
+        val withOther = opened.joined(other, 300)
+        val commands = listOf(
+            Command.SetGuestPermissions(guest.id, GuestPermissions(playback = true, changeItem = true)),
+            Command.SetGuestPermissions(other.id, GuestPermissions(playback = true)),
+            Command.TransferHost(guest.id),
+            Command.TransferHost(other.id),
+        )
+        commands.forEach { command ->
+            assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), withOther.apply(guest.id, command, 300), command.toString())
+        }
+    }
+
+    @Test
     fun transferringHostKeepsPlaybackAndGuestPermissionsAndMovesAuthority() {
         val other = WatchPeer("other", "Other")
         val withOther = opened.joined(other, 300)
