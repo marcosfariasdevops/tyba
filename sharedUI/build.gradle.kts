@@ -75,6 +75,12 @@ kotlin {
     }
 }
 
+// why: the Compose resources of commonMain are Android assets in the AAR, which the JVM variant of the resources library cannot read; the host run
+// reads them from the classpath, as the JVM target does
+kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
+    resources.srcDir(tasks.named("prepareComposeResourcesTaskForCommonMain"))
+}
+
 // why: the host run is a hybrid. Compose, Skiko, Coil, savedstate, lifecycle and navigation resolve to their JVM variants, the only UI host that needs no device or
 // Robolectric, while the androidMain actuals (SystemTheme, SystemMotion, TextCopier, ...) compile against android.jar and run with its stubbed classes
 androidHostTestOnJvmVariants(
