@@ -1,8 +1,8 @@
 name: release
 
 # A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
-# gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs and the portable Windows and macOS
-# packages, and the flatpak jobs the Linux bundles (x64 and arm64).
+# gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs, the desktop jobs the Windows MSI and
+# the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS) and the flatpak jobs the Linux bundles (x64 and arm64).
 on:
   push:
     tags: ['v*']
@@ -74,10 +74,6 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           cache: 'false'
-      - name: tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends p7zip-full wixl imagemagick librsvg2-bin >/dev/null
       - name: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -91,10 +87,59 @@ jobs:
           TYBA_APK_ALIAS=$(keytool -list -keystore "$ks" -storepass "$TYBA_APK_PASS" | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
           TYBA_APK_KS="$ks" TYBA_APK_ALIAS="$TYBA_APK_ALIAS" ./gradlew -q -PappVersion="$(sh scripts/release/version.sh)" :androidApp:releaseApks
           mkdir -p dist && cp androidApp/build/apk/*.apk dist/
-      - name: windows-macos
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # why: jpackage packages only for the OS it runs on, so each package is built on a runner of its own OS
+  # (packageReleaseDistributionForCurrentOS); unsigned until certificates exist, which github.sh's release notes say
+  desktop:
+    needs: gate
+    name: desktop-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      # why: one package failing must not cancel the others, and a rerun of the failed job alone uploads its file
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, runner: windows-2025, format: msi }
+          - { target: macos-arm64, runner: macos-15, format: dmg }
+          - { target: macos-x64, runner: macos-15-intel, format: dmg }
+    # why: Git Bash on Windows, so the steps and the scripts they call are the same sh on every runner
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # why: Windows runners check out with CRLF line ends, which sh and gradlew cannot run
+      - name: line-ends
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      # why: no Android SDK of its own: the desktop build compiles no Android code, and configuring the Android modules takes the one the
+      # runner image carries (ANDROID_HOME)
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      - name: package
+        env:
+          TARGET: ${{ matrix.target }}
+          FORMAT: ${{ matrix.format }}
         run: |
-          sh scripts/package/portable.sh
-          cp build/portable/tyba-*.zip build/portable/tyba-*.msi build/portable/tyba-*.tar.gz dist/
+          version=$(sh scripts/release/version.sh)
+          ./gradlew -q -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
+          mkdir -p dist
+          cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
       - name: upload
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,7 +148,7 @@ jobs:
 
   # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
   # bubblewrap needs the privileged container, which GitHub's runners allow. The digest is a multi-arch index, so the arm64 runner pulls
-  # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages job
+  # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages and desktop jobs
   flatpak:
     needs: gate
     name: flatpak-${{ matrix.arch }}
