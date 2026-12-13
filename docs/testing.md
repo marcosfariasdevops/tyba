@@ -19,8 +19,8 @@ flowchart TD
     push["push to a pull request, dev or master"] --> checks
     subgraph checks["checks job"]
         direction TB
-        c1["commit lint<br/>scripts/check/commits.sh"]
-        c2["test-commit lint<br/>scripts/check/test-commits.sh"]
+        c1["commit lint, on a pull request only<br/>scripts/check/commits.sh"]
+        c2["test-commit lint, on a pull request only<br/>scripts/check/test-commits.sh"]
         c3["gitleaks"]
         c4["scripts/check/docs.sh"]
         c5["scripts/check/agents.sh"]

@@ -43,7 +43,6 @@ flowchart TD
     ready --> finish["sh scripts/dev/finish.sh n<br/>auto-merge into dev"]
 ```
 
-
 - Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`.
 - Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The hooks the setup script enables check them, and so does CI; the release notes are made from them.
 - Keep a pull request to one change, and say in its description which issue it closes (`Closes #12`).
