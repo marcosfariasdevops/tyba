@@ -74,7 +74,7 @@ public class WireproxyTunnel(
             conf.setReadable(true, true)
             conf.setWritable(false, false)
             conf.setWritable(true, true)
-            conf.writeText(server.wireproxyConfig(endpoint, socksPort, user, password))
+            conf.writeText(server.wireproxyConfig(endpoint.hostAddress!!, socksPort, user, password))
             val proc = ProcessBuilder(command(bin, conf, "127.0.0.1:$infoPort")).redirectErrorStream(true).start()
             started = proc
             process = proc
