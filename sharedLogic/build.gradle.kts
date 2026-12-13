@@ -63,7 +63,6 @@ extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
     val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
     val hostLibraries = setOf(
         libs.room.runtime.get().module.toString(),
-        "androidx.sqlite:sqlite",
         "io.kotest:kotest-framework-engine",
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
