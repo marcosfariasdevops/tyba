@@ -99,6 +99,11 @@ class DownloadFilesTest {
         assertEquals(root.toFile().canonicalFile.toOkioPath() / "real" / "missing" / "file", p.canonical())
     }
 
+    @Test fun canonicalOfAMissingRelativeNameIsItself() {
+        val name = "tyba-missing-relative-name".toPath()
+        assertEquals(name, name.canonical())
+    }
+
     @Test fun isUnderIncludesTheBaseItself() {
         val base = root / "base"
         assertTrue(base.isUnder(base))
