@@ -9,7 +9,7 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 - Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
 - Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
 
-How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used):
+How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used for app traffic):
 
 ```mermaid
 flowchart TD
@@ -59,7 +59,7 @@ flowchart LR
     L["LAN peers"] --> SY["Device sync: SyncTls listener"]
     L --> MD["mDNS discovery: _tyba._tcp.local."]
     L --> RL["Relay connections between paired devices"]
-    L --> WT["Watch together connections"]
+    LV["LAN or VPN peers"] --> WT["Watch together connections"]
     SY --> BY["Direct sockets, not AppNetwork"]
     MD --> BY
     RL --> BY
@@ -96,7 +96,7 @@ sequenceDiagram
     participant P as Peer or restore
     participant L as Library prefs
     participant W as watchNetwork<br/>resolveDoh
-    participant U as Settings, Network
+    participant U as Settings Network
     P->>L: net.doh is CUSTOM and net.doh.url is the new URL
     L->>W: dohResolution()
     W->>W: URL differs from device.net.doh.trusted, so it is pending
@@ -115,13 +115,100 @@ sequenceDiagram
 
 - An optional userspace tunnel (`wireproxy`, pinned, run as a child process) replaces the proxy as the upstream through its local SOCKS5 port (random login per run). App traffic only: no system VPN, no TUN device. Names resolve inside the tunnel; only the server endpoint name is resolved by the app (DoH or system).
 - Sources: imported `.conf` files, or every server of one Mullvad account (registered as a device through the API) or one Windscribe account (from one imported generated config). One source is active (`device.net.tunnel.source`).
-- Block detection: 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry once.
-- Filter by country or city (`device.net.tunnel.filter`); a filter matching nothing fails closed. Optional rotation (all off by default): each new playback session, every N minutes (waits until no video is open), a random server at start.
+- Block detection (`BlockSwitch`): 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry the request once (a request with a one-shot body keeps its refusal; only later calls use the new server). Any other response resets that host's count.
+- Filter by country or city (`device.net.tunnel.filter`) applies to a provider source only; imported `.conf` servers are used as listed. A filter matching nothing fails closed. Optional rotation (all off by default): each new playback session (`device.net.tunnel.rotate.video`), every N minutes (`device.net.tunnel.rotate.minutes`, waits until no video is open), a random server at start (`device.net.tunnel.rotate.start`). A new-session or timed rotation picks a random other server and only runs while the tunnel is up; the pick at start is random, and on imported files may be the current server.
 - Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
+- The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), verified by sha256.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
+
+How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    [*] --> Unavailable
+    state "Off with no server or the tunnel off" as Off
+    state "Unavailable with no executable wireproxy in this build" as Unavailable
+    state "Connecting while wireproxy starts with a random SOCKS5 login" as Connecting
+    state "Up with SOCKS5 port on 127.0.0.1" as Up
+    state "Failed with a message shown in Settings" as Failed
+    Off --> Connecting : tunnel on and a server chosen
+    Off --> Failed : provider filter matches no server also from Up and Connecting
+    Connecting --> Up : readyz answers 200
+    Connecting --> Failed : no endpoint address or process exits or 15 s pass or the config is refused
+    Up --> Connecting : server switch and in-flight requests fail
+    Failed --> Connecting : another server or settings change
+    Connecting --> Off : tunnel turned off
+    Up --> Off : tunnel turned off
+    Failed --> Off : tunnel turned off
+    note right of Connecting
+        A request waits for Up
+        and gives up after 20 s while still Connecting
+        Failed or Unavailable fail it at once
+        with TunnelDownException
+    end note
+```
+
+How the active server is chosen and what moves it (`TunnelControl`; the prefs are `device.net.tunnel.*`):
+
+```mermaid
+flowchart TD
+    SRC{"device.net.tunnel.source"} -- FILES --> FILES["Imported .conf files<br/>device.net.tunnel.servers"]
+    SRC -- PROVIDER --> PROV["Mullvad or Windscribe account<br/>device.net.tunnel.provider and .relays"]
+    PROV --> FLT["ServerFilter by country or city<br/>device.net.tunnel.filter"]
+    FLT --> MATCH{"Any server matches?"}
+    MATCH -- no --> FAIL["Target.NoMatch<br/>TunnelState.Failed, requests fail closed"]
+    MATCH -- yes --> CUR
+    FILES --> CUR["Current server<br/>FILES: device.net.tunnel.current<br/>PROVIDER: device.net.tunnel.provider.current"]
+    CUR --> START["Tunnel.start(WireGuardConfig)"]
+    R1["App start<br/>device.net.tunnel.rotate.start"] -- random server --> CUR
+    R2["New playback session<br/>device.net.tunnel.rotate.video"] -- random other server --> CUR
+    R3["Every N minutes, once no video is open<br/>device.net.tunnel.rotate.minutes"] -- random other server --> CUR
+    R4["3 consecutive 429 or 403 from one host<br/>BlockSwitch"] -- "next server, round robin, retry once" --> CUR
+```
+
+How the provider server list is fetched, and how a Mullvad device takes and frees one of the 5 slots:
+
+```mermaid
+sequenceDiagram
+    participant U as Settings Network
+    participant L as Library
+    participant M as Mullvad API
+    participant P as Provider server list
+    U->>L: addMullvadProvider(accountNumber)
+    opt an account is already stored
+        L->>M: removeProvider calls removeDevice to free its slot
+    end
+    L->>M: MullvadApi.login over Route.OUTSIDE_TUNNEL
+    M-->>L: device id and addresses, or MAX_DEVICES_REACHED when 5 slots are taken
+    L->>P: fetchProviderServers over Route.OUTSIDE_TUNNEL
+    alt list fetch failed
+        L->>M: removeDevice frees the slot
+    else list stored
+        L->>L: set TunnelRelaysPref with the fetch time, TunnelProviderPref and TunnelSourcePref PROVIDER
+    end
+    Note over L,P: once the tunnel is Up later fetches go through it
+    L->>L: apply(Target.Provider) once the tunnel is Up
+    L->>L: refreshProviderRelays()
+    opt the list is RELAY_REFRESH_MILLIS (24 h) old or older
+        L->>P: fetchProviderServers through the tunnel
+    end
+    U->>L: removeProvider()
+    L->>M: removeDevice frees the slot
+```
+
+Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, and `available` is true when that file is executable):
+
+| Platform | Source | Found at run time |
+| --- | --- | --- |
+| Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
+| Portable Windows | `scripts/package/portable.sh`, `WIREPROXY_WIN_SHA` | `lib\wireproxy.exe` through `-Dtyba.wireproxy` |
+| Portable macOS | `scripts/package/portable.sh`, `WIREPROXY_MAC_ARM64_SHA` or `WIREPROXY_MAC_AMD64_SHA` | `Tyba.app/Contents/MacOS/wireproxy` through `-Dtyba.wireproxy` |
+| Android | `FetchWireproxy` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
+| Dev run | none | `wireproxy` on `PATH` |
 
 ## Cache instead of the source
 
