@@ -16,7 +16,7 @@ Prefix `GRADLE-`. The settings in Gradle's own performance guide, and what they 
 - Level: must
 - Source: https://github.com/gradle/actions/blob/main/docs/setup-gradle.md
 
-Exactly one thing saves the Gradle user home (dependencies, wrapper, build cache), and only a push to the integration branch does; pull requests restore it and never save (CACHE-01). `gradle/actions/setup-gradle` is the usual owner: it caches and prunes the home, and writes only from the default branch by default; when the integration branch is another (`dev`), set `cache-read-only: ${{ github.ref != 'refs/heads/dev' }}`. Two owners of the same paths (setup-gradle's cache plus a hand-written `actions/cache` of `~/.gradle`) race for one entry and double the quota use.
+Exactly one thing saves the Gradle user home (dependencies, wrapper, build cache), and only a push to the integration branch does; pull requests restore it and never save (CACHE-01). `uses: gradle/actions/setup-gradle` is the usual owner: it caches and prunes the home, and writes only from the default branch by default; when the integration branch is another (`dev`), set `cache-read-only: ${{ github.ref != 'refs/heads/dev' }}`. Two owners of the same paths (setup-gradle's cache plus a hand-written `actions/cache` of `~/.gradle`) race for one entry and double the quota use.
 **Pitfall:** `setup-gradle`'s default cache provider is proprietary. A repository that wants a free-software cache sets `cache-provider: basic` with `cache-disabled: true` (it then only installs Gradle) and owns the paths itself with `actions/cache/restore` and a save step on the integration branch only; that is as valid as the default, as long as it stays the single owner.
 
 ### GRADLE-03: Keep the configuration cache between CI runs.
