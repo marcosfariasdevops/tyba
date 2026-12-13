@@ -5,7 +5,7 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-stack-and-platforms.md) | One Kotlin and Compose Multiplatform app for Android, Linux, Windows and macOS | Accepted |
-| [0002](0002-module-layout-and-no-di.md) | Modules follow the recommended KMP layout, with no DI framework | Accepted |
+| [0002](0002-module-layout-and-di.md) | Modules follow the recommended KMP layout, with Koin for dependency injection | Accepted |
 | [0003](0003-extensions-are-sandboxed-scripts.md) | Sources are sandboxed JavaScript extensions with a versioned API | Accepted |
 | [0004](0004-extension-trust.md) | No default scrapers; repos are signed, trusted on first use, and the user controls domains | Accepted |
 | [0005](0005-opt-in-integrations.md) | Third-party services are built-in, off by default and as private as the API allows | Accepted |

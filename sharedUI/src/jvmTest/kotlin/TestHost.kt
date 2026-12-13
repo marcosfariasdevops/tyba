@@ -18,7 +18,9 @@ import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -29,6 +31,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.koin.compose.KoinIsolatedContext
+import org.koin.core.module.Module
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import java.util.Collections
 import java.util.WeakHashMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
@@ -44,7 +50,7 @@ internal fun testFixture(
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
-private class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
+internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
         Box(modifier.background(Color(0xFF101014)))
     }
@@ -71,6 +77,20 @@ internal class TestWindowMode : WindowMode {
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
     val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
     return PlayerUi(library, f.controller, TestPlatform(f.engine, levels), f.downloads)
+}
+
+/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
+internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
+    single { library }
+    single { player }
+    single { TrackerConfig(null, null, loopback = false) }
+}
+
+/** [App] on an isolated Koin graph of [library] and [player], so tests never share the global one. */
+@Composable
+internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
+    val koin = remember(library, player) { koinApplication { modules(testAppModule(library, player)) } }
+    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */

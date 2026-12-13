@@ -27,6 +27,8 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.koin.test)
+    testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)

@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -23,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 
 /** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0007). */
 object Reachable {
@@ -77,13 +78,15 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
 }
 
 /** Starts the service again after a reboot when both switches are on. */
-class BootReceiver : BroadcastReceiver() {
+class BootReceiver :
+    BroadcastReceiver(),
+    KoinComponent {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val pending = goAsync()
         MainScope().launch {
             try {
-                val lib = AndroidDownloads.library(context)
+                val lib = get<Library>()
                 if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
             } finally {
                 pending.finish()

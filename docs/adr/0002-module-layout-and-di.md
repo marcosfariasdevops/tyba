@@ -1,4 +1,4 @@
-# 0002: Modules follow the recommended KMP layout, with no DI framework
+# 0002: Modules follow the recommended KMP layout, with Koin for dependency injection
 
 Status: accepted
 
@@ -11,16 +11,18 @@ AGP 9 no longer lets the Kotlin Multiplatform plugin share a module with `com.an
 - The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` that is byte for byte the same on both. The measured duplication was 13 pairs in `:sharedLogic` (589 lines) and 1 in `:sharedUI` (18 lines), moved with the Android copies deleted. `commonMain` stays platform-neutral and `jvmSharedMain` may use JDK API. A pair that differs stays in `jvmMain` and `androidMain`.
 - Directories are relative to the module's base package, not the full package chain.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin; `tyba.compose` adds Compose to a module that draws UI.
-- No DI container: entry points build the graph once and pass it down as parameters or a `CompositionLocal`. Tests build the same graph with fakes.
+- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, the UI module in `sharedUI`, a platform module per app. The entry points call `startKoin`; `App` takes the graph with `koinInject` and passes it down, and no other composable reaches the container.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Alternatives
 - **Mirror the full package path in directories:** a mechanical move of about 600 files for no compile-time or runtime difference.
-- **Koin or another container:** a service locator over a graph of one `Library`, resolved at runtime where the compiler cannot check it.
+- **A hand-built graph:** it grew with each platform object, ran through `App`'s parameters and `CompositionLocal`s, and ViewModels would need hand-written factories.
+- **Hilt or Koin Annotations:** compile-time checks, but Hilt is Android-only and both need annotation processing.
 
 ## Consequences
 - JDK-backed code needs a multiplatform library or an `expect`/`actual` pair before it can be shared.
 - IDE new-package helpers do not line up with the package; navigation goes through the declaration or file name.
-- `App` carries the union of what the entry points provide, with defaults; a screen's needs show in its signature.
+- A missing definition fails at runtime; the module tests catch it in CI.
+- `App` keeps as parameters only what an Activity or window provides; a screen's needs show in its signature.
 - Nothing persisted depends on package names.

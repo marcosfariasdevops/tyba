@@ -13,7 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.Job
@@ -21,6 +21,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import java.util.UUID
 
 internal class WatchNotificationTarget(val session: ActiveWatch) {
@@ -37,7 +38,7 @@ class WatchSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val watch = AndroidDownloads.library(applicationContext).watchTogether
+        val watch = get<Library>().watchTogether
         val target = notificationTarget?.takeIf { it.session === watch.active.value }
         if (intent?.action == ACTION_LEAVE) {
             val expected = target?.match(intent.identifier, watch.active.value) as? ActiveWatch.Guesting

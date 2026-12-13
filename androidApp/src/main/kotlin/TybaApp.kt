@@ -7,13 +7,17 @@ import android.os.Build
 import android.os.Debug
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okio.Path.Companion.toOkioPath
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -32,6 +36,11 @@ private val androidProbe = MemoryProbe {
 class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Application() {
     override fun onCreate() {
         super.onCreate()
+        // why: ADR 0002, the graph comes from Koin; its definitions are lazy, so nothing here touches disk on the main thread (#306)
+        startKoin {
+            androidContext(this@TybaApp)
+            modules(listOf(androidModule) + sharedLogicModules + uiModule)
+        }
         // why: filesDir, the crash store and the history all touch disk, which StrictMode forbids on the main thread (#306)
         val io = Executors.newSingleThreadExecutor { Thread(it, "tyba-startup-io").apply { isDaemon = true } }
         io.execute {

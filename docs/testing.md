@@ -18,7 +18,7 @@ CI is the only gate: it runs the full gate (`.github/workflows/ci.yml`: the comm
 | Compiler | Kotlin, `allWarningsAsErrors` | Deprecated APIs, dead conditions |
 | Formatting | ktlint through Spotless, every standard rule, whole tree | Style drift |
 | Static analysis | detekt with type resolution and the Compose rules; Android Lint, warnings as errors (`config/lint/lint.xml`) | Bugs; API levels against minSdk 29, manifest and resource errors |
-| Architecture | Konsist (`:architecture`) | Module layering, `sharedLogic` free of Compose, source directories without the package prefix, fakes only in `testing`, no mocking library, no function that only forwards to a public `Pref` |
+| Architecture | Konsist (`:architecture`) | Module layering, `sharedLogic` free of Compose, source directories without the package prefix, fakes only in `testing`, no mocking library, no function that only forwards to a public `Pref`, Koin reached only through `koinInject` or `koinViewModel` at a destination ([ADR 0002](adr/0002-module-layout-and-di.md)) |
 | Unit, flows, properties | kotlin.test, Turbine, kotest-property, fakes in `testing` | Logic, emissions, edge cases |
 | UI | Compose `runComposeUiTest` | Screen behaviour, headless |
 | Visual | Roborazzi goldens, 1% pixel tolerance | Layout regressions across the adaptive breakpoints |
