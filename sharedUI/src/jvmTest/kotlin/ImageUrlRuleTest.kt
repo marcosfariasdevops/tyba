@@ -6,6 +6,7 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
@@ -19,7 +20,7 @@ import kotlin.test.assertTrue
 class ImageUrlRuleTest {
     private val root = Files.createTempDirectory("img-root").toFile()
     private val outside = Files.createTempDirectory("img-out").toFile()
-    private val roots = listOf(root)
+    private val roots = listOf(root.toOkioPath())
 
     private fun png(dir: File) = File(dir, "a.png").also { ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", it) }
 

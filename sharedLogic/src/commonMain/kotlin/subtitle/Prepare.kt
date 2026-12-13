@@ -14,7 +14,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 import java.net.URI
 
 /**
@@ -27,7 +29,7 @@ public suspend fun prepareSubtitles(
     headers: Map<String, String>,
     readable: Set<SubtitleFormat>,
     http: HttpClient,
-    dir: File,
+    dir: Path,
     parallelism: Int = 4,
     timeoutMillis: Long = 10_000,
     io: CoroutineDispatcher = Dispatchers.IO,
@@ -45,12 +47,13 @@ private suspend fun prepareOne(
     headers: Map<String, String>,
     readable: Set<SubtitleFormat>,
     http: HttpClient,
-    dir: File,
+    dir: Path,
     timeoutMillis: Long,
 ): Subtitle {
     resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }?.let { return s.withFormat(it) }
-    val cached = File(dir, sha1(s.url) + ".vtt")
-    if (cached.isFile) return s.copy(url = cached.path, format = "vtt")
+    val fs = FileSystem.SYSTEM
+    val cached = dir / (sha1(s.url) + ".vtt")
+    if (fs.metadataOrNull(cached)?.isRegularFile == true) return s.copy(url = cached.toString(), format = "vtt")
     return try {
         withTimeoutOrNull(timeoutMillis) {
             val text = read(s.url, headers, http)
@@ -58,16 +61,16 @@ private suspend fun prepareOne(
             if (sniffed != null && sniffed in readable) {
                 s.withFormat(sniffed)
             } else {
-                dir.mkdirs()
+                fs.createDirectories(dir)
                 // why: an interrupted write must never leave a truncated file that the cache check would reuse
-                val tmp = File(dir, cached.name + ".tmp")
+                val tmp = dir / (cached.name + ".tmp")
                 try {
-                    tmp.writeText(forEngine(text, s.format, s.url, readable).text)
-                    check(tmp.renameTo(cached)) { "cannot move the converted subtitle into place" }
+                    fs.write(tmp) { writeUtf8(forEngine(text, s.format, s.url, readable).text) }
+                    fs.atomicMove(tmp, cached)
                 } finally {
-                    tmp.delete()
+                    runCatching { fs.delete(tmp, mustExist = false) }
                 }
-                s.copy(url = cached.path, format = "vtt")
+                s.copy(url = cached.toString(), format = "vtt")
             }
         } ?: s
     } catch (e: CancellationException) {
@@ -80,14 +83,21 @@ private suspend fun prepareOne(
 // why: a subtitle is a few hundred KB at most; a larger body is a mistake or an attack and must not be read whole into memory
 private const val MAX_SUBTITLE_BYTES = 10L * 1024 * 1024
 
-private fun readLocal(f: File): String {
-    check(f.length() <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
-    return f.readText()
+private fun readLocal(f: Path): String {
+    check((FileSystem.SYSTEM.metadata(f).size ?: 0L) <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
+    return FileSystem.SYSTEM.read(f) { readUtf8() }
+}
+
+// why: only a plain absolute file: URI names a local file, as with File(URI)
+private fun fileUriPath(url: String): Path {
+    val uri = URI(url)
+    require(uri.scheme.equals("file", ignoreCase = true) && !uri.isOpaque && uri.rawAuthority == null && uri.rawQuery == null && uri.rawFragment == null && uri.path.startsWith("/")) { "not a file URI" }
+    return uri.path.toPath()
 }
 
 private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {
-    url.startsWith("file:") -> readLocal(File(URI(url)))
-    !url.contains("://") -> readLocal(File(url))
+    url.startsWith("file:") -> readLocal(fileUriPath(url))
+    !url.contains("://") -> readLocal(url.toPath())
     else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
 }
 

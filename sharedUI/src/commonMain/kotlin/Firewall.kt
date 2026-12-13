@@ -43,9 +43,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_windows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_moved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_tcp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_udp
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import java.io.File
 
 /** The UDP port mDNS discovery uses; fixed by the protocol. */
 internal const val MDNS_PORT = 5353
@@ -78,7 +79,7 @@ internal fun hostFirewall(osName: String, vmName: String, osRelease: String?): H
 }
 
 // why: inside the Flatpak /etc is the runtime's, and the host's os-release is mounted at /run/host
-private fun readOsRelease(): String? = listOf("/run/host/os-release", "/etc/os-release").map(::File).firstOrNull { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }
+private fun readOsRelease(): String? = listOf("/run/host/os-release", "/etc/os-release").map { it.toPath() }.firstOrNull { FileSystem.SYSTEM.metadataOrNull(it)?.isRegularFile == true }?.let { runCatching { FileSystem.SYSTEM.read(it) { readUtf8() } }.getOrNull() }
 
 private fun thisHostFirewall(): HostFirewall = hostFirewall(System.getProperty("os.name").orEmpty(), System.getProperty("java.vm.name").orEmpty(), readOsRelease())
 
