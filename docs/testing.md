@@ -12,6 +12,33 @@ All CI (builds, tests, spotless, detekt, Android lint, coverage) runs on GitHub 
 
 CI is the only gate: it runs the full gate (`.github/workflows/ci.yml`: the commit lint, gitleaks, `scripts/check/docs.sh`, then `./gradlew --continue spotlessCheck`, `./gradlew --continue detektChecks` and `./gradlew --continue check coverageRatchet`) on every pull request, drafts included, and on every push to `dev` and `master`, with the same checks for every module ([ADR 0015](adr/0015-zero-findings-gate.md)). `static`, `tests` and `lint` run side by side ([ADR 0016](adr/0016-ci-pipeline.md)), and `configure` exercises the full `check` task graph under Isolated Projects on every run ([docs/build-performance.md](build-performance.md)). The required `check` job passes when all required jobs pass or are skipped. A change that lifts a module's coverage raises its floor in `config/coverage/floors.properties`. A branch need not be up to date with `dev` to merge (#464): merge `dev` in only on a conflict, since the push run on `dev` tests the combined tree. The `checks` job also runs `scripts/check/test-commits.sh` (a `test(...)` commit may change only tests), `scripts/dev/tests/*-test.sh` (the dev scripts, `fast.sh --fix` and the SessionStart hook, against a throwaway repository and a fake `gh`, when `scripts/dev`, `scripts/check` or `.claude/hooks` changed) and `scripts/check/agents.sh` (skills, their symlinks and the Claude deny list agree with `.agents/skills` and `.antigravityignore`). On a pull request the Gradle steps cover only the modules it touches, the modules that depend on them and `:architecture` (Konsist; `:testing` no longer runs on every Kotlin change, only when it or something it depends on changes), and are skipped for a change Gradle does not read; a change to a root build file, `gradle/`, `build-logic/` or `config/` runs every module, and so does a push to `dev` or `master` ([ADR 0016](adr/0016-ci-pipeline.md)). `build-logic` is its own build, so none of that reaches it: a change to `build-logic/`, `gradle/`, `.editorconfig` or the root `build.gradle.kts` also adds `:build-logic:convention:spotlessCheck`, `:build-logic:convention:detektChecks` and `:build-logic:convention:test` to the static and tests jobs, and a change to `config/detekt/` adds its detekt task. Its JUnit 5 tests (`build-logic/convention/src/test`) run the task types and pure functions through Gradle's `ProjectBuilder`, and `DependencyFloorsParityTest` runs the root build script's copy of the floors parser through TestKit and compares it with `parseDependencyFloors`; both are held to the same ktlint and detekt rules, with no baseline (`scripts/check/fast.sh` formats them too). `scripts/ci/affected.sh` holds the mapping and `scripts/ci/affected-test.sh` its cases ([ADR 0016](adr/0016-ci-pipeline.md)). A module build file that reads another module's files without a project dependency needs a rule there. The nightly workflow (`.github/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page (`gh workflow run nightly.yml`). A push to `dev` or `master` also submits the Gradle dependency graph for Dependabot alerts (the `dependency-submission` job, outside the gate); GitHub's automatic dependency submission is off, since it ran on every branch. The hooks run only the checks that take seconds (`scripts/check/fast.sh` before a push), so don't run the gate or a whole module's tests locally.
 
+How a pull request reaches the required `check` job (`.github/workflows/ci.yml`):
+
+```mermaid
+flowchart TD
+    push["push to a pull request, dev or master"] --> checks
+    subgraph checks["checks job"]
+        direction TB
+        c1["commit lint, on a pull request only<br/>scripts/check/commits.sh"]
+        c2["test-commit lint, on a pull request only<br/>scripts/check/test-commits.sh"]
+        c3["gitleaks"]
+        c4["scripts/check/docs.sh"]
+        c5["scripts/check/agents.sh"]
+        c6["scripts/ci/affected.sh<br/>touched modules"]
+    end
+    checks --> static["static<br/>spotlessCheck, detektChecks"]
+    checks --> tests["tests<br/>check, coverageRatchet"]
+    checks --> lint["lint<br/>Android Lint"]
+    push --> configure["configure<br/>Isolated Projects dry run"]
+    static --> check{{"check (required)"}}
+    tests --> check
+    lint --> check
+    configure --> check
+    checks --> check
+```
+
+On a pull request `static`, `tests` and `lint` run Gradle only for the modules `affected.sh` names and are skipped when none applies; a push to `dev` or `master` runs every module.
+
 ## Layers
 | Layer | Tool | Catches |
 |---|---|---|
