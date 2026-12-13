@@ -37,11 +37,8 @@ The app's layout and navigation: destinations, bars, panes, dialogs, Settings an
 
 ## The player page
 
-- The page sits on the chrome colour under the window buttons, with no rail column; the panes take the content card's place, inset as it is. The main pane is a rounded card: the video (rounded corners, up to 85% of the pane's height), then the title, channel row and actions (Like | Dislike, Watch later, Save to playlist, Download as a split button with audio only, then the overflow).
-- The back arrow sits on the video's top bar before the title, hides with the controls, and is the collapse arrow in fullscreen. Escape and the system Back collapse the player.
-- The description is collapsed under the title with an expand arrow at the end of the title row (it opens by itself only when the item is known to have no comments: none offered, live, or comments turned off in Settings or the source). Comments are the only content below, under a Comments heading, with a loading indicator until the source is known and "No comments" when empty. With Autoload > Comments off, a Load comments button holds their place.
+- The page sits on the chrome colour under the window buttons, with no rail column; the panes take the content card's place, inset as it is. The main pane is a rounded card: the video (rounded corners, up to 85% of the pane's height), then the details. The back arrow, the description, the action row, the comments and the frame that goes under 600 dp wide or 480 dp tall are in [docs/player.md](player.md#video-page).
 - The side panel (Comments or Chat, Parts, Chapters, Transcript, Bookmarks, Up next, Queue; tabs the item has nothing in are left out) is the supporting pane of `SupportingPaneScaffold`. From expanded (840 dp) it sits beside the video, starts open, and drags between 360, 480 and 640 dp; theater and fullscreen show the main pane only so the one video surface survives. On one pane it is a levitated sheet under the video with no scrim, starts closed, drags taller, and Back or Esc close it before leaving the player.
-- A window under 600 dp wide or under 480 dp tall drops the frame: no pane margins, no rounded corners, the video fills the width, the details below inside the system bar and cutout insets.
 - The floating mini-player is a card over the content from medium width. Player controls, the HUD and fullscreen drawer are in [docs/player.md](player.md).
 
 ## Overlays and dialogs
@@ -54,11 +51,7 @@ The app's layout and navigation: destinations, bars, panes, dialogs, Settings an
 
 ## Watch together
 
-The player and both readers offer **Watch together** in their overflow menus. The host's invite sheet shows a QR code, a link to copy, the expiry time and **New invite**. Join requests appear one at a time in a dialog with the guest's name and the comparison code.
-
-**Settings > Devices > Join a watch session** accepts a pasted or typed link and offers QR scanning on Android. The app asks whether to join the named host before connecting, then shows connection progress, the comparison code and any join error. After admission it opens the session's player or reader.
-
-The session chip in the media controls opens a participants sheet with readiness labels, the host role and pending control requests. The host manages permissions, transfers the role and responds to requests from each participant's menu. Ending the session from the creating device requires confirmation. While playback is held, the chip names a participant the session is waiting for. Command refusals and session end appear in snackbars over the current screen. See [Using a session](watch-together.md#using-a-session).
+The player and both readers offer **Watch together** in their overflow menus, and **Settings > Devices > Join a watch session** joins one by link. The invite sheet, the join dialogs, the session chip and the participants sheet are in [Using a session](watch-together.md#using-a-session).
 
 ## Settings
 
@@ -112,8 +105,9 @@ Ten categories, one per intent, in four rounded groups with no titles (content: 
 ## Rules for new screens
 
 - A new screen picks a canonical layout and a Material component before drawing its own, one pattern per concern (filters are chips, View holds only layout, create actions are FABs, the overflow holds rarer actions), and is checked against the `m3-compliance` skill.
-- Medium windows show one pane in Settings and Library, so switching Library sections on a phone is Back then a tap.
 
 ## Decisions
 
+- [0012: App lock gates the UI only](adr/0012-app-lock-gates-ui.md)
+- [0013: Color correction is an accessibility setting that corrects the app's colors and media](adr/0013-color-correction.md)
 - [0014: Layout follows Material 3 Adaptive, with Material's components](adr/0014-material3-adaptive.md)
