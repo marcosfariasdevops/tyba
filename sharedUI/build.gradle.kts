@@ -75,7 +75,7 @@ kotlin {
     }
 }
 
-// why: the host run is a hybrid. Compose, Skiko, Coil and savedstate resolve to their JVM variants, the only UI host that needs no device or
+// why: the host run is a hybrid. Compose, Skiko, Coil, savedstate, lifecycle and navigation resolve to their JVM variants, the only UI host that needs no device or
 // Robolectric, while the androidMain actuals (SystemTheme, SystemMotion, TextCopier, ...) compile against android.jar and run with its stubbed classes
 androidHostTestOnJvmVariants(
     libraries = setOf(
@@ -84,9 +84,15 @@ androidHostTestOnJvmVariants(
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
     ),
-    groups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "androidx.savedstate", "org.jetbrains.skiko", "io.coil-kt.coil3"),
+    groups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "androidx.savedstate", "androidx.lifecycle", "androidx.navigation", "org.jetbrains.skiko", "io.coil-kt.coil3"),
     // why: same as jvmTest, zoomimage's coroutines-swing would make Swing the Main of every test
-    excludes = listOf("org.jetbrains.kotlinx" to "kotlinx-coroutines-swing"),
+    excludes = listOf(
+        "org.jetbrains.kotlinx" to "kotlinx-coroutines-swing",
+        // why: Android-only shims of the lifecycle modules; the JVM variants hold the same classes
+        "androidx.lifecycle" to "lifecycle-runtime-ktx",
+        "androidx.lifecycle" to "lifecycle-viewmodel-ktx",
+        "androidx.lifecycle" to "lifecycle-livedata-ktx",
+    ),
 )
 
 extensions.configure<KoverProjectExtension> {
