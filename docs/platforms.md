@@ -7,7 +7,7 @@ What Tyba runs on, how each build is made, and how the interface differs between
 | Platform | Needs | Architectures | Package | Player | Signed |
 |---|---|---|---|---|---|
 | Android | Android 10 (API 29) or later | arm64-v8a, armeabi-v7a, x86_64, x86 | `.apk`, universal or one per architecture | Media3 | Yes, with the key in a CI secret |
-| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
+| Linux | Flatpak, runtime `org.gnome.Platform//51` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
 | Windows | Windows 10 or later | x64 | `.msi` installer and portable `.zip` | libmpv, bundled | No |
 | macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.tar.gz` with `Tyba.app` | libmpv from Homebrew (`brew install mpv`) | No |
 
@@ -16,6 +16,12 @@ What Tyba runs on, how each build is made, and how the interface differs between
 - The desktop app runs on JDK 25 (the Temurin build named by `jdkBuild` in `desktopApp/build.gradle.kts`); building from source needs JDK 25 and the Android SDK ([README](../README.md)).
 - Updates: Android through Obtainium or the GitHub release; Linux, Windows and macOS by installing the new package. There is no in-app update, no Flathub or F-Droid listing yet, and the extensions index is checked daily ([PRD](PRD.md)).
 - Not supported: iOS and Android TV.
+
+## Build details
+
+- Version: the packaging scripts and the release pipeline pass the release version (`-PappVersion`); every other build, `:desktopApp:run` included, shows `0.0.0-dev` in Settings > About.
+- Releases are built on GitHub, not locally: a `v*` tag runs `.github/workflows/release.yml` and attaches every package to the tag's GitHub release; the signed extension repo comes from `tyba-official-extensions`' own release the same way.
+- Android baseline profile: regenerate it with `./gradlew :androidApp:generateBaselineProfile` (Gradle managed device `pixel6Api34`, needs KVM; add `-Pandroid.testoptions.manageddevices.emulator.gpu=guest` where the emulator crashes on start, as in a VM) and commit `androidApp/src/release/generated/baselineProfiles/`. The emulator has an empty library, so `androidApp/src/main/baseline-prof.txt` adds all of `sharedui` by hand. Measure it with `./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`.
 
 ## Stack
 
