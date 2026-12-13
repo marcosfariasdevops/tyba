@@ -17,8 +17,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
-private fun Project.catalogVersion(name: String): Int =
-    extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
+private fun Project.catalogVersion(name: String): Int = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
 
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {

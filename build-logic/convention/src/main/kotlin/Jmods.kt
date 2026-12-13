@@ -11,6 +11,7 @@ import org.gradle.api.tasks.TaskAction
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
 import javax.inject.Inject
 
 /** Downloads a Temurin jmods archive from [url], checks it against the release's `.sha256.txt` and extracts its `*.jmod` files flat into [into]. */
@@ -32,7 +33,7 @@ abstract class Jmods : DefaultTask() {
             val part = File(archive.path + ".part")
             URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
             val want = URI(url.get() + ".sha256.txt").toURL().readText().trim().substringBefore(' ')
-            val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
+            val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(Locale.ROOT, it) }
             check(want == got) { "jmods checksum mismatch for ${url.get()}: $got, want $want" }
             part.renameTo(archive)
         }

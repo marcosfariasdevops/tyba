@@ -11,6 +11,7 @@ import org.gradle.api.tasks.TaskAction
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -43,7 +44,7 @@ abstract class FetchWireproxy : DefaultTask() {
                 val url = "https://github.com/windtf/wireproxy/releases/download/${version.get()}/wireproxy_$asset.tar.gz"
                 val part = File(archive.path + ".part")
                 URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-                val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
+                val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(Locale.ROOT, it) }
                 check(got == shas.get().getValue(abi)) { "wireproxy checksum mismatch for $url: $got" }
                 part.renameTo(archive)
             }

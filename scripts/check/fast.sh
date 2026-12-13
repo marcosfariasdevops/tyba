@@ -47,12 +47,12 @@ run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
 
-# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts); build-logic and
-# spikes are no subprojects, so CI formats neither
+# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), and in build-logic's convention
+# project (#756); spikes are no subprojects, so CI formats nothing there
 modules=$(sed -n 's/^include(\(.*\))$/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' '|')
 [ -n "$modules" ] || { echo "fast.sh: found no one-line include(...) in settings.gradle.kts, so it cannot tell which Kotlin files Spotless checks" >&2; exit 1; }
 files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
-    grep -E "^($(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
+    grep -E "^(build-logic/convention|$(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
 
 ktlint() {
     if [ "$version" != "$pinned" ]; then
