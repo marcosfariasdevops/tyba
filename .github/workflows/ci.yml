@@ -16,8 +16,8 @@ concurrency:
 permissions:
   contents: read
 
-# why: the Gradle work runs as three jobs side by side, static, tests and Android lint, each on its own 4-core runner (ADR 0016, #546):
-# one job ran them one after the other in 12 to 21 min. Branch protection requires the check job, which passes only when all passed
+# why: four Gradle jobs run in parallel on separate 4-core runners. Static, tests and lint follow checks (ADR 0016, #546), and
+# configure starts beside checks. The old sequential job took 12 to 21 min. Branch protection requires the aggregate check job.
 jobs:
   # The checks that take seconds, and the Gradle tasks for the jobs after them
   checks:
@@ -115,6 +115,22 @@ jobs:
           else
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
+
+  # why: a Gradle invocation can miss violations in lazily configured tasks outside its graph. A dry run of every project's
+  # check task covers those graphs under Isolated Projects without executing their task actions (docs/build-performance.md). It runs beside
+  # checks even when affected.sh selects no tasks.
+  configure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - name: isolated-projects
+        run: ./gradlew --dry-run check coverageRatchet
 
   # why: formatting fails in seconds, before detekt compiles for type resolution (#482)
   static:
@@ -244,10 +260,13 @@ jobs:
         with:
           cache-provider: basic
           cache-disabled: true
+          # why: its ForceDependencyResolutionPlugin makes the root project's task depend on every subproject's, which Isolated
+          # Projects refuses (gradle/github-dependency-graph-gradle-plugin#109, open); this job only reads the dependency graph
+          additional-arguments: -Dorg.gradle.isolated-projects=false
 
   # why: the one check branch protection requires; a job skipped because the change does not affect it counts as passed
   check:
-    needs: [checks, static, tests, lint]
+    needs: [checks, configure, static, tests, lint]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -256,7 +275,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "checks static tests lint: $RESULTS"
+          echo "checks configure static tests lint: $RESULTS"
           for r in $RESULTS; do
             case $r in success | skipped) ;; *) exit 1 ;; esac
           done
