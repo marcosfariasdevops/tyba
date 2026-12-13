@@ -87,7 +87,7 @@ class KmpLibraryPlugin : Plugin<Project> {
 
 /**
  * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
- * (`compose-stability.conf` in the module, when it has one) and the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
+ * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
  */
 class ComposePlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -98,11 +98,14 @@ class ComposePlugin : Plugin<Project> {
             extensions.configure<ComposeCompilerGradlePluginExtension> {
                 if (stability.asFile.exists()) stabilityConfigurationFiles.add(stability)
             }
-            extensions.configure<KotlinProjectExtension> {
-                sourceSets.configureEach {
-                    languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
-                    // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
-                    languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+                extensions.configure<KotlinMultiplatformExtension> {
+                    sourceSets.configureEach {
+                        languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+                        // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
+                        languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
+                    }
                 }
             }
         }
