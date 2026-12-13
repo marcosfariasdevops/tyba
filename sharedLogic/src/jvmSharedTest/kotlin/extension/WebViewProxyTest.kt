@@ -61,7 +61,7 @@ class WebViewProxyTest {
         var seenAuth: String? = null
         thread(isDaemon = true) {
             upstream.accept().use { s ->
-                val head = readHead(s.getInputStream())!!
+                val head = checkNotNull(readHead(s.getInputStream()))
                 seenConnect = head.lineSequence().firstOrNull()
                 seenAuth = head.lines().firstOrNull { it.startsWith("Proxy-Authorization:") }?.substringAfter(':')?.trim()
                 s.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())

@@ -91,7 +91,7 @@ class TunnelRouteTest {
             }
         }
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message!!.contains("not up"))
+        assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message.orEmpty().contains("not up"))
         assertEquals(0, connections)
         origin.close()
     }

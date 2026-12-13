@@ -203,7 +203,7 @@ class TunnelTest {
         var head = ""
         thread(isDaemon = true) {
             web.accept().use { s ->
-                head = readHead(s.getInputStream())!!
+                head = checkNotNull(readHead(s.getInputStream()))
                 s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray())
             }
         }
@@ -241,7 +241,7 @@ class TunnelTest {
         val b = node("Desktop")
         b.library.set(RelayOnPref, true)
         b.sync.start()
-        val port = b.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(b.sync.boundPort.first { it != null })
         val reply = threads.run {
             (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
