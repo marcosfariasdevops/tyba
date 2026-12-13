@@ -1,4 +1,7 @@
-plugins { id("tyba.kmp") }
+plugins {
+    id("tyba.kmp")
+    id("tyba.kover")
+}
 
 kotlin {
     sourceSets {

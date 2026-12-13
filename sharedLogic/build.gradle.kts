@@ -4,6 +4,7 @@ import java.util.Properties
 
 plugins {
     id("tyba.kmp.library")
+    id("tyba.kover")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)

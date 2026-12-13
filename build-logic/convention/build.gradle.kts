@@ -6,11 +6,15 @@ dependencies {
     compileOnly(libs.kotlin.compose.gradle.plugin)
     compileOnly(libs.android.gradle.plugin)
     compileOnly(libs.detekt.gradle.plugin)
+    compileOnly("com.diffplug.spotless:spotless-plugin-gradle:${libs.versions.spotless.get()}")
+    compileOnly("org.jetbrains.kotlinx:kover-gradle-plugin:${libs.versions.kover.get()}")
 }
 
 gradlePlugin {
     plugins {
         register("detekt") { id = "tyba.detekt"; implementationClass = "DetektPlugin" }
+        register("spotless") { id = "tyba.spotless"; implementationClass = "SpotlessPlugin" }
+        register("kover") { id = "tyba.kover"; implementationClass = "KoverPlugin" }
         register("kmp") { id = "tyba.kmp"; implementationClass = "KmpPlugin" }
         register("kmpLibrary") { id = "tyba.kmp.library"; implementationClass = "KmpLibraryPlugin" }
         register("compose") { id = "tyba.compose"; implementationClass = "ComposePlugin" }
