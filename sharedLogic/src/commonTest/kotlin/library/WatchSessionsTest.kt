@@ -60,9 +60,9 @@ class WatchSessionsTest {
         assertEquals(listOf("a" to 40_000L, "old" to 50_000L), lib.db.watchSessions().list().map { it.itemId to it.watchedMillis }.sortedBy { it.first })
         assertEquals(40_000, lib.watchStats(StatsPeriod.WEEK).first().watchedMillis)
         assertEquals(90_000, lib.watchStats(StatsPeriod.ALL).first().watchedMillis)
-        lib.removeFromHistory("rss", "a")
+        lib.history.remove("rss", "a")
         assertEquals(listOf("old"), lib.db.watchSessions().list().map { it.itemId })
-        lib.clearHistory()
+        lib.history.clear()
         assertTrue(lib.db.watchSessions().list().isEmpty())
     }
 }

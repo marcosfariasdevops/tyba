@@ -70,18 +70,18 @@ class ProgressTest {
     @Test fun markWatchedOnAComicWithoutARowIsFinished() = runBlocking {
         val l = testLibrary()
         val comic = PlayItem("a", "c1", ContentType.COMIC, "Ch. 1", "u", "c", "n")
-        l.markWatched(comic)
+        l.history.markWatched(comic)
         val row = l.db.history().get("a", "c1")!!
         assertTrue(row.progress.finished)
         assertNull(row.pageCount)
-        assertEquals(0, l.resumePage(comic))
+        assertEquals(0, l.history.resumePage(comic))
     }
 
     @Test fun markWatchedKeepsAComicsKnownPageCount() = runBlocking {
         val l = testLibrary()
         val comic = PlayItem("a", "c1", ContentType.COMIC, "Ch. 1", "u", "c", "n")
-        l.recordPageProgress(comic, 3, 20)
-        l.markWatched(comic)
+        l.history.recordPageProgress(comic, 3, 20)
+        l.history.markWatched(comic)
         val row = l.db.history().get("a", "c1")!!
         assertTrue(row.progress.finished)
         assertEquals(20, row.pageCount)

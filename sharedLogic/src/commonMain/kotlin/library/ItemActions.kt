@@ -184,7 +184,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
 
         is ItemAction.Watched -> {
-            if (action.on) library.markUnwatched(item.source, item.itemId) else library.markWatched(item)
+            if (action.on) library.history.markUnwatched(item.source, item.itemId) else library.history.markWatched(item)
             null
         }
 

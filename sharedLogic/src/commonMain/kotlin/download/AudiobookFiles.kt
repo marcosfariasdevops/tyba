@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pullProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
@@ -90,7 +89,7 @@ internal suspend fun Library.localAudiobookMedia(item: PlayItem, part: Int?): Re
         }
     }
     val ids = parts.map { it.id }
-    val i = part?.takeIf { it in parts.indices } ?: resumePart(item, ids)?.let(ids::indexOf) ?: 0
+    val i = part?.takeIf { it in parts.indices } ?: history.resumePart(item, ids)?.let(ids::indexOf) ?: 0
     val file = book.files[i]
     val local = LocalMedia(file.toString(), book.audioOnly, book.detail, emptyList())
     return ResolvedMedia(book.detail, Streams(listOf(Stream(file.toString(), StreamKind.PROGRESSIVE))), i, local)

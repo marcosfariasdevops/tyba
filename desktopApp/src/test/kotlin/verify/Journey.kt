@@ -65,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
@@ -239,7 +238,7 @@ class Journey {
                 db.feed().upsertAll(bulk)
                 // why: History's grid needs as many rows as a year of use for its scroll timings to mean anything
                 val now = System.currentTimeMillis()
-                bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
+                bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { history.recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
             }
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }

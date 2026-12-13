@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -1110,7 +1109,7 @@ class ControllerTest {
                 e.loadCount.await { it == 2 }
             }
             assertEquals("https://e/p2@vid", e.loaded.last().url)
-            assertEquals(true, l.partProgress("pt.ext", "v1")["p1"]?.finished)
+            assertEquals(true, l.history.partProgress("pt.ext", "v1")["p1"]?.finished)
             assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
 
             e.state.update { it.copy(positionMillis = 1_000) }

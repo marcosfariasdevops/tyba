@@ -118,7 +118,7 @@ class ChapterVisitTest {
 
     @Test fun skipReadPassesOverAnEntryWhoseOpenedTranslationIsFinished() = runBlocking<Unit> {
         val l = library()
-        l.recordPageProgress(PlayItem(SOURCE, "c2a", ContentType.COMIC, "Chapter 2", "u", entry = EntryRef("cm", "Comic", "v1", 1, 2.0)), 4, 5)
+        l.history.recordPageProgress(PlayItem(SOURCE, "c2a", ContentType.COMIC, "Chapter 2", "u", entry = EntryRef("cm", "Comic", "v1", 1, 2.0)), 4, 5)
         assertEquals("c3a", l.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
         assertEquals("c2a", l.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
         l.scope.cancel()

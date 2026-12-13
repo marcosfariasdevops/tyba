@@ -49,25 +49,25 @@ class AudiobooksTest {
 
     @Test fun aHeardChapterIsSkippedOnResume() = runTest {
         val lib = testLibrary()
-        lib.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         lib.markPartHeard(book(), parts[0], heard = true)
-        assertEquals("c2", lib.resumePart(book(), parts.map { it.id }))
+        assertEquals("c2", lib.history.resumePart(book(), parts.map { it.id }))
     }
 
     @Test fun aNewerRemotePlaceIsAdopted() = runTest {
         val lib = testLibrary(now = 5_000)
-        lib.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         assertTrue(lib.adoptProgress(book(), parts, ListeningProgress("c2", 90.0, 6_000, listOf("c1"))))
-        assertEquals("c2", lib.resumePart(book(), parts.map { it.id }))
-        assertEquals(90_000, lib.resumePartPosition(book(), "c2"))
+        assertEquals("c2", lib.history.resumePart(book(), parts.map { it.id }))
+        assertEquals(90_000, lib.history.resumePartPosition(book(), "c2"))
         assertTrue(lib.db.partProgress().get("rss", "b", "c1")!!.finished)
     }
 
     @Test fun anOlderRemotePlaceIsIgnored() = runTest {
         val lib = testLibrary(now = 5_000)
-        lib.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book(), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         assertFalse(lib.adoptProgress(book(), parts, ListeningProgress("c3", 90.0, 5_000, listOf("c1", "c2"))))
-        assertEquals("c1", lib.resumePart(book(), parts.map { it.id }))
+        assertEquals("c1", lib.history.resumePart(book(), parts.map { it.id }))
         assertNull(lib.db.partProgress().get("rss", "b", "c2"))
     }
 
@@ -85,16 +85,16 @@ class AudiobooksTest {
         source("""globalThis.extension = { progress: () => ({ partId: "c3", positionSeconds: 30, updatedAtMillis: 2000000 }), setProgress: () => {} };""").use {
             lib.pullProgress(it, book("ext"), parts)
         }
-        assertEquals("c3", lib.resumePart(book("ext"), parts.map { it.id }))
+        assertEquals("c3", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
 
     @Test fun aFailingPullLeavesTheLocalPlace() = runTest {
         val lib = testLibrary()
-        lib.recordPartProgress(book("ext"), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book("ext"), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         source("""globalThis.extension = { progress: () => { throw new Error("server down"); }, setProgress: () => {} };""").use {
             lib.pullProgress(it, book("ext"), parts)
         }
-        assertEquals("c1", lib.resumePart(book("ext"), parts.map { it.id }))
+        assertEquals("c1", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
 
     @Test fun onlyAudiobooksPull() = runTest {

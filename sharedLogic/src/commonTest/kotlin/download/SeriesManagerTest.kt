@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
@@ -235,7 +234,7 @@ class SeriesManagerTest {
         t.lib.set(DownloadAheadPref, 1)
         t.m.start()
         t.lib.db.history().upsert(t.opened(3).copy(deviceId = "another", lastWatchedAtMillis = 5))
-        t.lib.recordPageProgress(chapter(1), 0, 10)
+        t.lib.history.recordPageProgress(chapter(1), 0, 10)
         threads.use {
             it.run { withTimeout(10_000) { t.dao.observe().first { rows -> rows.any { r -> r.itemId == "c2" } } } }
             assertNull(t.dao.get(SRC, "c4"), "the row synced from another device starts nothing")

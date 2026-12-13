@@ -175,8 +175,8 @@ class MediaLinkPageTest {
         lib.db.subscriptions().insertIgnore(listOf(seriesA, seriesC))
         val id = lib.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesC.memberKey, "Show C", type = ContentType.VIDEO))
         lib.addToMediaLink(id, NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
-        lib.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
-        lib.recordProgress(watch(seriesB, "b1", 1.0), 30_000, 60_000, live = false)
+        lib.history.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
+        lib.history.recordProgress(watch(seriesB, "b1", 1.0), 30_000, 60_000, live = false)
         val page = lib.settled(id) { it.continues.size == 2 }
         assertEquals(listOf(seriesA.memberKey, seriesB.memberKey), page.continues.map { it.key })
         assertEquals(listOf("a1", "b1"), page.continues.map { it.next.item.itemId })
@@ -251,7 +251,7 @@ class MediaLinkPageTest {
         val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
         lib.addToMediaLink(id, NewMember(ref, "Not on your sources"))
         lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
-        lib.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
+        lib.history.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
         val page = lib.settled(id) { it.continues.size == 1 }
         assertEquals(listOf("y1"), page.ids())
         val refState = page.members.first { it.view.key == ref }

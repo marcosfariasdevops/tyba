@@ -229,15 +229,15 @@ class CopiesTest {
         val k1 = entry(animeB, "k1", 1.0, type = ContentType.VIDEO, duration = 900)
         val n2 = entry(animeA, "n2", 2.0, type = ContentType.VIDEO, duration = 1400)
         lib.storeFeed(listOf(n1, k1, n2))
-        lib.recordProgress(n1.toPlayItem(), 120_000, 1_400_000, live = false)
+        lib.history.recordProgress(n1.toPlayItem(), 120_000, 1_400_000, live = false)
         assertEquals(0, lib.db.history().get(animeB.source, "k1")?.positionMillis ?: 0)
         assertTrue(lib.db.history().get(animeB.source, "k1")?.finished != true)
-        lib.markWatched(n1.toPlayItem())
+        lib.history.markWatched(n1.toPlayItem())
         val copy = lib.db.history().get(animeB.source, "k1")!!
         assertEquals(true, copy.finished)
         assertEquals(0, copy.positionMillis)
         assertNull(lib.db.history().get(animeA.source, "n2"))
-        lib.markUnwatched(animeB.source, "k1")
+        lib.history.markUnwatched(animeB.source, "k1")
         // why: a series copy shares only the mark, so unmarking keeps the other copy's own position
         assertEquals(false, lib.db.history().get(animeA.source, "n1")?.finished)
         assertNull(lib.db.history().get(animeB.source, "k1"))
@@ -248,7 +248,7 @@ class CopiesTest {
         val a3 = entry(mangaA, "a3", 3.0, section = 1)
         val b3 = entry(mangaB, "b3", 3.0, section = 2)
         lib.storeFeed(listOf(a3, b3))
-        lib.markWatched(b3.toPlayItem())
+        lib.history.markWatched(b3.toPlayItem())
         val copy = lib.db.history().get(mangaA.source, "a3")!!
         assertEquals(true, copy.finished)
         assertEquals(0, copy.positionMillis)
@@ -261,9 +261,9 @@ class CopiesTest {
         val ya = video(yt, "ya")
         val pa = video(pt, "pa", at = t0 + day, duration = 601)
         lib.storeFeed(listOf(ya, pa))
-        lib.recordProgress(ya.toPlayItem(), 120_000, 600_000, live = false)
+        lib.history.recordProgress(ya.toPlayItem(), 120_000, 600_000, live = false)
         assertEquals(120_000, lib.db.history().get(pt.source, "pa")?.positionMillis)
-        lib.markWatched(pa.toPlayItem())
+        lib.history.markWatched(pa.toPlayItem())
         assertEquals(true, lib.db.history().get(yt.source, "ya")?.finished)
     }
 

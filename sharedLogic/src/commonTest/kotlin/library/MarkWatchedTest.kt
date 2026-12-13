@@ -14,17 +14,17 @@ class MarkWatchedTest {
     @Test fun markingWatchedFinishesTheItemEvenWithHistoryPaused() = runBlocking {
         val l = testLibrary()
         l.set(HistoryPausedPref, true)
-        l.markWatched(video)
+        l.history.markWatched(video)
         val row = l.db.history().get("a", "v1")!!
         assertTrue(row.finished)
         assertEquals(100_000, row.durationMillis)
-        assertEquals(0, l.resumePosition(video))
+        assertEquals(0, l.history.resumePosition(video))
     }
 
     @Test fun markingWatchedKeepsAnEarlierRowsDetails() = runBlocking {
         val l = testLibrary()
-        l.recordProgress(video, 40_000, 200_000, live = false)
-        l.markWatched(video)
+        l.history.recordProgress(video, 40_000, 200_000, live = false)
+        l.history.markWatched(video)
         val row = l.db.history().get("a", "v1")!!
         assertTrue(row.finished)
         assertEquals(200_000, row.positionMillis)
@@ -32,9 +32,9 @@ class MarkWatchedTest {
 
     @Test fun markingUnwatchedLeavesHistoryButKeepsWatchTime() = runBlocking {
         val l = testLibrary()
-        l.recordProgress(video, 40_000, 100_000, live = false)
+        l.history.recordProgress(video, 40_000, 100_000, live = false)
         l.db.watchSessions().insertAll(listOf(WatchSession("a", "v1", ContentType.VIDEO, "Video", "c", "n", startedAtMillis = 1, endedAtMillis = 2, watchedMillis = 30_000)))
-        l.markUnwatched("a", "v1")
+        l.history.markUnwatched("a", "v1")
         assertNull(l.db.history().get("a", "v1"))
         assertEquals(1, l.db.watchSessions().list().size)
     }
@@ -48,8 +48,8 @@ class MarkWatchedTest {
                 FeedItem("a", "v2", "c", "n", ContentType.VIDEO, "two", "u", publishedAtMillis = 1),
             ),
         )
-        l.markWatched(video)
-        l.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)
+        l.history.markWatched(video)
+        l.history.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)
         suspend fun ids() = l.feed(FeedFilter()).first().map { it.itemId }
         assertEquals(listOf("v1", "v2"), ids())
         l.set(HideWatchedPref, true)

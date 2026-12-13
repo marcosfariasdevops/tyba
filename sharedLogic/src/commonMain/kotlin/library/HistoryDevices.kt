@@ -65,9 +65,3 @@ public fun deviceChoices(me: String, paired: List<Pair<String, String>>, seen: L
     if (devices.size < 2) return emptyList()
     return if (seen.any { it.deviceId == null }) devices + DeviceChoice(DeviceFilter.Unknown, null) else devices
 }
-
-/** The device chips of History and Stats, kept current (docs/sync.md). */
-public fun Library.deviceChoices(): Flow<List<DeviceChoice>> = flow {
-    val me = deviceSync.identity().id
-    emitAll(combine(db.sync().observeDevices(), db.history().observeDevices()) { paired, seen -> deviceChoices(me, paired.map { it.id to it.name }, seen) })
-}

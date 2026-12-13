@@ -29,7 +29,7 @@ class HistoryRetentionTest {
     @Test fun foreverDeletesNothing() = runTest {
         val lib = testLibrary(now = now)
         lib.db.history().insertAll(listOf(row("a", "old", 4000)))
-        assertEquals(0, lib.pruneHistory())
+        assertEquals(0, lib.history.prune(lib.clock()))
         assertNotNull(lib.db.history().get("a", "old"))
     }
 
@@ -43,7 +43,7 @@ class HistoryRetentionTest {
         lib.set(historyKeepPref("b"), Retention.DAYS_90)
         lib.set(historyKeepPref("c"), Retention.FOREVER)
 
-        assertEquals(2, lib.pruneHistory())
+        assertEquals(2, lib.history.prune(lib.clock()))
 
         assertEquals(setOf("a/fresh", "b/stale", "c/old"), lib.db.history().list().map { "${it.source}/${it.itemId}" }.toSet())
         assertNull(lib.db.partProgress().get("a", "stale", "p1"))
@@ -54,13 +54,13 @@ class HistoryRetentionTest {
     @Test fun recordOffStopsNewRowsForThatSourceOnly() = runTest {
         val lib = testLibrary(now = now)
         lib.set(historyRecordPref("a"), false)
-        lib.recordProgress(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
-        lib.recordProgress(PlayItem("b", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
+        lib.history.recordProgress(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
+        lib.history.recordProgress(PlayItem("b", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
         lib.recordWatch(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 1, 60_000)
         assertNull(lib.db.history().get("a", "v"))
         assertNotNull(lib.db.history().get("b", "v"))
         assertEquals(0, lib.db.watchSessions().list().count { it.source == "a" })
-        lib.markWatched(PlayItem("a", "w", ContentType.VIDEO, "W", "u", durationSeconds = 10))
+        lib.history.markWatched(PlayItem("a", "w", ContentType.VIDEO, "W", "u", durationSeconds = 10))
         assertNotNull(lib.db.history().get("a", "w"))
     }
 
@@ -68,7 +68,7 @@ class HistoryRetentionTest {
         val lib = testLibrary(now = now)
         lib.db.history().insertAll(listOf(row("a", "x", 1), row("b", "y", 1)))
         lib.db.partProgress().upsert(PartProgress("a", "x", "p", 1, 2, false, 1))
-        lib.clearHistory("a")
+        lib.history.clear("a")
         assertEquals(listOf("b/y"), lib.db.history().list().map { "${it.source}/${it.itemId}" })
         assertNull(lib.db.partProgress().get("a", "x", "p"))
     }

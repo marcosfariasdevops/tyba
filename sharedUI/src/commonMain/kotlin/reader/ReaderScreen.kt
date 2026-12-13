@@ -137,8 +137,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerPrevious
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -262,7 +260,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
         value = try {
-            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), startPage ?: library.resumePage(chapter))
+            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), startPage ?: library.history.resumePage(chapter))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: PagesUnsupported) {
@@ -455,10 +453,10 @@ private fun Pages(
     val seenNow by rememberUpdatedState(seen)
     LaunchedEffect(seen) {
         delay(PROGRESS_DEBOUNCE_MS)
-        if (count > 0) library.recordPageProgress(chapter, seen, count)
+        if (count > 0) library.history.recordPageProgress(chapter, seen, count)
     }
     // why: leaving inside the debounce would lose the last page, so it is written once more on the library's scope, which outlives this screen
-    DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.recordPageProgress(chapter, seenNow, count) } } }
+    DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.history.recordPageProgress(chapter, seenNow, count) } } }
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect

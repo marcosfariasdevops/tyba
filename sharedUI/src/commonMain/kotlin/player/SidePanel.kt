@@ -52,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markPartHeard
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
@@ -186,7 +185,7 @@ internal fun SidePanel(
                 val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
                 EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
-                val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
+                val progress by remember(n.item) { player.library.history.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
                 val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
                     null

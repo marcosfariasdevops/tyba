@@ -84,7 +84,7 @@ public suspend fun Library.adoptProgress(item: PlayItem, parts: List<Part>, remo
     val at = parts.indexOfFirst { it.id == remote.partId }
     if (at >= 0) {
         val p = parts[at]
-        recordPartProgress(item, PartRef(p.id, at + 1, parts.size, "parts"), (remote.positionSeconds * MILLIS).toLong().coerceAtLeast(0), p.durationSeconds?.times(MILLIS))
+        history.recordPartProgress(item, PartRef(p.id, at + 1, parts.size, "parts"), (remote.positionSeconds * MILLIS).toLong().coerceAtLeast(0), p.durationSeconds?.times(MILLIS))
     }
     val now = clock()
     parts.filter { it.id in remote.finishedPartIds }.forEach { p ->

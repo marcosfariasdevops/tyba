@@ -29,7 +29,7 @@ class ContentRatingRowsTest {
 
     private suspend fun Library.feedIds() = feed(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
 
-    private suspend fun Library.historyIds() = history().first().map { it.itemId }.sorted()
+    private suspend fun Library.historyIds() = history.entries().first().map { it.itemId }.sorted()
 
     private val mixed = arrayOf("safe" to ContentRating.SAFE, "ero" to ContentRating.EROTICA)
 
