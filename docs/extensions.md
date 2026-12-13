@@ -19,17 +19,20 @@ sequenceDiagram
     participant L as Library
     participant Q as ExtensionRuntime in QuickJS
     participant A as AllowlistedHttp
+    participant R as RateLimitedHttp
     participant K as KtorFetcher
     participant H as Remote host
-    L->>L: openRuntime verifies the stored signature again
+    L->>L: openRuntime re-verifies the signature for repo installs
     L->>Q: callSource runs search, detail or streams
     Q->>A: http.fetch with a request
     A->>A: isAllowed against domains, grants and server host
     Note over A: a host outside the list throws ExtensionRejected
-    A->>K: fetchWithoutRedirects via SourceRelay.fetcher and RateLimitedHttp
+    A->>R: fetchWithoutRedirects
+    Note over R: SourceRelay.fetcher may send it through a paired device instead
+    R->>K: fetchWithoutRedirects
     K->>H: appHttpClient with publicOnlyDns
     H-->>K: response up to 20 MB
-    K-->>A: HttpResponse
+    K-->>A: HttpResponse back through RateLimitedHttp
     Note over A: a redirect repeats the check, 5 hops at most
     A-->>Q: HttpResponse text or base64
     Q-->>L: plain JSON
@@ -80,11 +83,11 @@ flowchart TD
     F -->|"valid"| G{"checkInstall: id from another repo?"}
     M["Install manually: installUnsigned"] --> G
     G -->|"yes"| R
-    G -->|"no"| H{"repo install older than installed?"}
+    G -->|"no"| H{"repo install older than installed? (manual install skips this)"}
     H -->|"yes"| R
     H -->|"no"| I{"domains not yet approved?"}
-    I -->|"yes"| N["NeedsApproval: user approves, install runs again"]
-    N --> I
+    I -->|"yes"| N["NeedsApproval: user approves, the whole install runs again"]
+    N --> E
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
@@ -143,22 +146,35 @@ Settings has a **Third-party integrations** page. Every integration is off by de
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 - **YouTube Piped.** The `youtube` extension (in `tyba-extensions`) extracts locally by default, calling only `youtube.com` through the ANDROID_VR player client. It sets `userDomains: true`; a Piped API host the user adds is their opt-in to route through it, tried in order with local extraction as the fallback. Ids stay bare YouTube ids. Through Piped the instance sees what the user watches; locally, YouTube does.
 
-How an opt-in integration is reached. The call is a built-in client on `Library.http` (`appHttpClient` without `publicOnlyDns`), not an extension, and nothing leaves the device while its switch is off:
+How the two YouTube-keyed integrations are reached. Both are built-in clients on `Library.http` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `Library.fetchSegments`:
 
 ```mermaid
 sequenceDiagram
-    participant P as Player Controller
+    participant P as fetchSegments
     participant L as Library
-    participant S as Integration server
-    P->>L: sponsorBlockSegments or dislikeVotes with the PlayItem
-    L->>L: IntegrationSwitch pref, off returns empty with no request
-    L->>L: youtubeVideoId of item.url, null returns empty
+    participant S as SponsorBlock server
+    P->>L: sponsorBlockSegments with the PlayItem
+    L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
+    L->>L: youtubeVideoId of item.url, null returns an empty list
     L->>S: GET skipSegments with hashPrefix, the first 4 hex characters of the id hash
     S-->>L: segments of every video under the prefix
     L->>L: parseSponsorBlock keeps the matching videoID
-    L->>S: GET votes with the full videoId for RYD
+    L-->>P: Segment list, empty on any failure
+```
+
+Return YouTube Dislike runs from the `produceState` in `PlayerActions.kt` (sharedUI) for the open item:
+
+```mermaid
+sequenceDiagram
+    participant U as PlayerActions
+    participant L as Library
+    participant S as RYD server
+    U->>L: dislikeVotes with the PlayItem
+    L->>L: IntegrationSwitch.RYD off returns null with no request
+    L->>L: youtubeVideoId of item.url, null returns null
+    L->>S: GET votes with the full videoId
     S-->>L: likes and dislikes
-    L-->>P: Segment list or Votes, empty or null on any failure
+    L-->>U: Votes, null on any failure
 ```
 
 ## Decisions
