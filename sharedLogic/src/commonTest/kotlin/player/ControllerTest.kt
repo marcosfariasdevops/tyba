@@ -67,6 +67,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
@@ -326,7 +327,7 @@ class ControllerTest {
     @Test fun anInterruptedNextKeepsThePointerOnThePlayingItem() = runTest {
         val items = listOf(rss("a"), rss("b"), rss("c"))
         val source = GatedSource(items, pointer = 0).also { it.gateAdvance = true }
-        val c = PlayerController(testLibrary(), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile(), source)
+        val c = PlayerController(testLibrary(), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         val next = backgroundScope.launch { c.next() }
         source.moved.await()
@@ -343,7 +344,7 @@ class ControllerTest {
         val items = listOf(rss("a"), rss("b"))
         val source = GatedSource(items, pointer = -1).also { it.gateRetreat = true }
         val e = FakeEngine()
-        val c = PlayerController(testLibrary(), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile(), source)
+        val c = PlayerController(testLibrary(), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         c.play(items[1])
         val first = backgroundScope.launch { c.previous() }
@@ -704,7 +705,7 @@ class ControllerTest {
             override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>()
         }
         val realScope = CoroutineScope(threads.dispatcher + Job())
-        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile().toOkioPath())
         try {
             l.install("lang.ext", LANG_BUNDLE, setOf(Capability.STREAMS))
             threads.run { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
@@ -979,7 +980,7 @@ class ControllerTest {
         val e = FakeEngine()
         val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
         val realScope = CoroutineScope(threads.dispatcher + Job())
-        val c = PlayerController(l, e, realScope, subtitleDir = dir)
+        val c = PlayerController(l, e, realScope, subtitleDir = dir.toOkioPath())
         try {
             val keys = Keys()
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
