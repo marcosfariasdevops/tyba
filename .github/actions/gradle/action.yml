@@ -86,6 +86,13 @@ runs:
           build-logic/.gradle/*/executionHistory
         key: gradle-build-${{ github.job }}-${{ github.sha }}
         restore-keys: gradle-build-${{ github.job }}-
+    # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
+    # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
+    # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the
+    # job never saved a new home and failed on every run. cache-hit is empty only when no entry matched; configure from scratch then
+    - if: ${{ inputs.cache == 'true' && steps.home.outputs.cache-hit == '' }}
+      shell: sh
+      run: rm -rf .gradle/configuration-cache
     # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0016); empty
     # leaves Gradle its own key per Gradle home, which a new runner does not have
     - name: encryption-key
