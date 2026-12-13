@@ -116,7 +116,7 @@ sequenceDiagram
 - An optional userspace tunnel (`wireproxy`, pinned, run as a child process) replaces the proxy as the upstream through its local SOCKS5 port (random login per run). App traffic only: no system VPN, no TUN device. Names resolve inside the tunnel; only the server endpoint name is resolved by the app (DoH or system).
 - Sources: imported `.conf` files, or every server of one Mullvad account (registered as a device through the API) or one Windscribe account (from one imported generated config). One source is active (`device.net.tunnel.source`).
 - Block detection (`BlockSwitch`): 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry the request once (a request with a one-shot body keeps its refusal; only later calls use the new server). Any other response resets that host's count.
-- Filter by country or city (`device.net.tunnel.filter`) applies to a provider source only; imported `.conf` servers are used as listed. A filter matching nothing fails closed. Optional rotation (all off by default): each new playback session (`device.net.tunnel.rotate.video`), every N minutes (`device.net.tunnel.rotate.minutes`, waits until no video is open), a random server at start (`device.net.tunnel.rotate.start`). Rotation picks a random other server and only runs while the tunnel is up.
+- Filter by country or city (`device.net.tunnel.filter`) applies to a provider source only; imported `.conf` servers are used as listed. A filter matching nothing fails closed. Optional rotation (all off by default): each new playback session (`device.net.tunnel.rotate.video`), every N minutes (`device.net.tunnel.rotate.minutes`, waits until no video is open), a random server at start (`device.net.tunnel.rotate.start`). A new-session or timed rotation picks a random other server and only runs while the tunnel is up; the pick at start is random, and on imported files may be the current server.
 - Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
@@ -124,29 +124,31 @@ sequenceDiagram
 - The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
-How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` starts it, `WireproxyTunnel.launch` runs the child process):
+How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
 
 ```mermaid
 stateDiagram-v2
     [*] --> Off
-    state "Off (no server or tunnel off)" as Off
-    state "Connecting wireproxy child process with a random SOCKS5 login" as Connecting
-    state "Polling /readyz every 250 ms, up to 15 s" as Polling
+    [*] --> Unavailable
+    state "Off with no server or the tunnel off" as Off
+    state "Unavailable with no executable wireproxy in this build" as Unavailable
+    state "Connecting while wireproxy starts with a random SOCKS5 login" as Connecting
     state "Up with SOCKS5 port on 127.0.0.1" as Up
     state "Failed with a message shown in Settings" as Failed
     Off --> Connecting : tunnel on and a server chosen
-    Connecting --> Polling : process started
-    Polling --> Up : readyz answers 200
-    Polling --> Failed : process exits or 15 s pass
+    Off --> Failed : provider filter matches no server
+    Connecting --> Up : readyz answers 200
+    Connecting --> Failed : no endpoint address or process exits or 15 s pass
     Up --> Connecting : server switch and in-flight requests fail
     Failed --> Connecting : another server or settings change
+    Connecting --> Off : tunnel turned off
     Up --> Off : tunnel turned off
     Failed --> Off : tunnel turned off
-    Connecting --> Off : tunnel turned off
     note right of Connecting
-        Requests wait up to 20 s for Up
-        then fail with TunnelDownException
-        and never leave directly
+        A request waits for Up
+        and gives up after 20 s while still Connecting
+        Failed or Unavailable fail it at once
+        with TunnelDownException
     end note
 ```
 
@@ -162,7 +164,7 @@ flowchart TD
     MATCH -- yes --> CUR
     FILES --> CUR["Current server<br/>FILES: device.net.tunnel.current<br/>PROVIDER: device.net.tunnel.provider.current"]
     CUR --> START["Tunnel.start(WireGuardConfig)"]
-    R1["App start<br/>device.net.tunnel.rotate.start"] -- random other server --> CUR
+    R1["App start<br/>device.net.tunnel.rotate.start"] -- random server --> CUR
     R2["New playback session<br/>device.net.tunnel.rotate.video"] -- random other server --> CUR
     R3["Every N minutes, once no video is open<br/>device.net.tunnel.rotate.minutes"] -- random other server --> CUR
     R4["3 consecutive 429 or 403 from one host<br/>BlockSwitch"] -- "next server, round robin, retry once" --> CUR
