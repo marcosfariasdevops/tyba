@@ -72,7 +72,11 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
     if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(AUTH_REQUIRED)
     val connect = method == "CONNECT"
     val uri = if (connect) null else parseUri(target)?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
-    val endpoint = if (connect) hostPort(target, 443) else uri?.let { it.host!!.removeSurrounding("[", "]") to (if (it.port > 0) it.port else 80) }
+    val endpoint = when {
+        connect -> hostPort(target, 443)
+        uri != null -> uri.host.orEmpty().removeSurrounding("[", "]") to (if (uri.port > 0) uri.port else 80)
+        else -> null
+    }
     if (endpoint == null) return ProxyStep.Refuse(gatewayFailure(IOException("not a proxy request")))
     if (!allowHost(endpoint.first)) return ProxyStep.Refuse(FORBIDDEN)
     val forward = uri?.let {
