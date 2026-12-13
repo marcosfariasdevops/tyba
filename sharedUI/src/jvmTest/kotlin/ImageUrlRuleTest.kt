@@ -44,6 +44,30 @@ class ImageUrlRuleTest {
         assertTrue(imageAllowed(File(root, "missing/../a.png").path, roots))
     }
 
+    private fun symlinkOutside(): File? {
+        val link = File(root, "link")
+        return try {
+            Files.createSymbolicLink(link.toPath(), outside.toPath())
+            link
+        } catch (_: UnsupportedOperationException) {
+            null
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
+    @Test fun dotDotAfterASymlinkResolvesInTheLinkTarget() {
+        val link = symlinkOutside() ?: return
+        assertFalse(imageAllowed(File(link, "../x").path, roots))
+        assertFalse(imageAllowed(File(root, "missing/../link/../x").path, roots))
+        assertFalse(imageAllowed(File(link, "y").path, roots))
+    }
+
+    @Test fun dotDotWithoutSymlinksStaysUnderTheRoot() {
+        assertTrue(imageAllowed(File(root, "a/../b/c").path, roots))
+        assertTrue(imageAllowed(File(root, "../" + root.name + "/x").path, roots))
+    }
+
     @Test fun otherSchemesAndRelativePathsAreRefused() {
         listOf("content://x", "data:image/png;base64,AAAA", "jar:file:/x.jar!/a.png", "ftp://h/x.png", "x.png", "C:\\x.png", "C:/x.png")
             .forEach { assertFalse(imageAllowed(it, roots), it) }
