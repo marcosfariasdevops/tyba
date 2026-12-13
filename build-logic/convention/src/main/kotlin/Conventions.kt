@@ -20,8 +20,17 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 private fun Project.catalogVersion(name: String): Int =
     extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
 
+/** Sets the module's version to the app version. */
+private fun Project.appVersion() {
+    // why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
+    // -PappVersion=$(sh scripts/release/version.sh) (scripts/package/*.sh, release.yml); every other build is 0.0.0-dev, so a new tag
+    // changes no input of the tests, lint and detekt (#438)
+    version = providers.gradleProperty("appVersion").getOrElse("0.0.0-dev")
+}
+
 private fun Project.kotlinToolchain() {
     pluginManager.apply("tyba.detekt")
+    pluginManager.apply("tyba.spotless")
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
@@ -42,7 +51,7 @@ private fun Project.kotlinToolchain() {
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
-    lintConfig = project.rootProject.file("config/lint/lint.xml")
+    lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
 }
 
 // why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
@@ -54,10 +63,9 @@ class KmpPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
+            appVersion()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
-                // why: Room's KSP-generated database constructor is an expect/actual class, which is still Beta
-                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
                 sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
         }
@@ -119,6 +127,7 @@ class JvmPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             kotlinToolchain()
+            appVersion()
             extensions.configure<KotlinProjectExtension>("kotlin") {
                 sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
@@ -132,6 +141,7 @@ class AndroidApplicationPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.application")
             kotlinToolchain()
+            appVersion()
             extensions.configure<ApplicationExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig {
@@ -150,6 +160,7 @@ class AndroidTestPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.test")
             kotlinToolchain()
+            appVersion()
             extensions.configure<TestExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }

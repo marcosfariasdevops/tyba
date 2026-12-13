@@ -4,12 +4,15 @@ import java.util.Properties
 
 plugins {
     id("tyba.kmp.library")
+    id("tyba.kover")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
 
 kotlin {
+    // why: Room KMP needs TybaDatabaseConstructor as an expect object whose actuals KSP generates, and expect/actual classes are still Beta
+    compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
     explicitApi()
     sourceSets {

@@ -6,6 +6,7 @@ import java.util.zip.ZipOutputStream
 
 plugins {
     id("tyba.jvm")
+    id("tyba.kover")
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
     // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
