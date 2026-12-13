@@ -16,8 +16,8 @@ concurrency:
 permissions:
   contents: read
 
-# why: the Gradle work runs as three jobs side by side, static, tests and Android lint, each on its own 4-core runner (ADR 0016, #546):
-# one job ran them one after the other in 12 to 21 min. Branch protection requires the check job, which passes only when all passed
+# why: four Gradle jobs run in parallel on separate 4-core runners. Static, tests and lint follow checks (ADR 0016, #546), and
+# configure starts beside checks. The old sequential job took 12 to 21 min. Branch protection requires the aggregate check job.
 jobs:
   # The checks that take seconds, and the Gradle tasks for the jobs after them
   checks:
@@ -118,8 +118,8 @@ jobs:
 
   # why: gradle.properties turns Isolated Projects on, and with it Gradle configures only the projects the requested tasks need, so
   # the jobs below miss a violation in a module a change leaves alone, and a change Gradle does not run for misses it entirely. A
-  # dry run of every project's check configures them all, fails on any violation (docs/build-performance.md) and runs no task. It
-  # needs nothing, so it runs beside checks; its own configuration cache entry makes a run whose build files did not change take seconds
+  # dry run of every project's check configures them all, fails on any violation (docs/build-performance.md) and runs no task.
+  # The dry run does not use the affected task list, so it can start beside checks.
   configure:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
