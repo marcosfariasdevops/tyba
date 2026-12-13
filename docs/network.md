@@ -15,17 +15,17 @@ How one request picks its route, resolver and upstream (the tunnel replaces the 
 flowchart TD
     C["Callers: appHttpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
     E --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
-    T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits 20 s"}
+    T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
     U -- no --> X1["TunnelDownException<br/>no direct fallback"]
     U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
     T -- "no, or Route.OUTSIDE_TUNNEL" --> P{"Proxy on?<br/>device.net.proxy"}
     P -- yes --> PX["HTTP or SOCKS5 proxy<br/>SOCKS5 gets the name unresolved<br/>DoH not used"]
     PX -- "407 or rejected SOCKS5 login" --> X2["ProxyAuthException<br/>no retry without credentials"]
     P -- no --> D{"Name"}
-    D -- "no dot or local suffix" --> SYS["System resolver"]
+    D -- "IP literal, no dot or local suffix" --> SYS["System resolver"]
     D -- "public name" --> R{"net.doh preset or custom URL?"}
     R -- Off --> SYS
-    R -- "preset or custom" --> DOH["DnsOverHttps<br/>bootstrap addresses"]
+    R -- "preset or custom" --> DOH["DnsOverHttps<br/>presets carry bootstrap addresses"]
     SYS --> F["publicOnly filter<br/>only when publicOnlyDns is set"]
     DOH --> F
     F --> SRC["Source"]
@@ -44,7 +44,6 @@ sequenceDiagram
     M->>B: CONNECT host:443
     B-->>M: 407 Proxy Authentication Required
     M->>B: CONNECT host:443 with Proxy-Authorization (random password per run)
-    B->>B: allowHost check, 403 Forbidden when refused
     B->>N: dial(host, 443)
     N->>U: connect the way AppNetwork does
     U-->>N: connected
@@ -79,7 +78,7 @@ Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. 
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
-- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced, never in a backup. The login is plain text in the local table; the field is masked.
+- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is plain text in the local table; the field is masked.
 - Fails closed: an unreachable proxy fails the request, a 407 or rejected SOCKS5 login raises a `ProxyAuthException`. There is no direct fallback and no retry without credentials.
 
 ## DNS-over-HTTPS
