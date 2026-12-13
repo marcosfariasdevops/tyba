@@ -4,7 +4,8 @@
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
 # Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
-# (#546); all are empty when Gradle need not run. The tests job runs check without detekt and Android lint, which the other two
+# (#546); all are empty when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
+# a path it reads is in the change. The tests job runs check without detekt and Android lint, which the other two
 # run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
 # tasks, so each adds that task alone.
 set -euf
@@ -23,7 +24,11 @@ touches() {
         harness/fixtures/*) echo harness desktopApp ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
-        # why: only coverageRatchet reads the floors, and only detekt reads its config (#545)
+        # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
+        # the floors parser) and the floors file (#758), so a change to either runs them too
+        # why: build-logic's Gradle version, version catalog and ktlint rules come from gradle/ and .editorconfig
+        build-logic/* | build.gradle.kts | gradle/* | .editorconfig) echo all buildlogic ;;
+        # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
         scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml) echo none ;;
@@ -65,21 +70,28 @@ done <<END
 $changed
 END
 
+case " $hit " in *" buildlogic "*) buildlogic=1 ;; *) buildlogic=0 ;; esac
 case " $hit " in
     *" all "*)
-        echo "spotless=spotlessCheck"
-        echo "static=detektChecks"
-        echo "check=check coverageRatchet"
+        if [ $buildlogic = 1 ]; then
+            echo "spotless=spotlessCheck :build-logic:convention:spotlessCheck"
+            echo "static=detektChecks :build-logic:convention:detektChecks"
+            echo "check=check coverageRatchet :build-logic:convention:test"
+        else
+            echo "spotless=spotlessCheck"
+            echo "static=detektChecks"
+            echo "check=check coverageRatchet"
+        fi
         echo "lint=lint"
         exit 0
         ;;
 esac
 case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
 case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
-touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e '' | sort -u | tr '\n' ' ' || true)
+touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="
-    if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static="; fi
+    if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static="; fi
     if [ $ratchet = 1 ]; then echo "check=coverageRatchet"; else echo "check="; fi
     echo "lint="
     exit 0
@@ -113,7 +125,7 @@ for m in $modules; do
     grep -qE 'id\("tyba\.(kmp\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
 echo "spotless=${spotless# }"
-if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static=${static# }"; fi
+if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static=${static# }"; fi
 # why: Kover's merged report credits a module's classes with every module's tests, so coverageRatchet always reads them all; the
 # modules a change leaves alone take their test results from the build cache
 echo "check=${check# } coverageRatchet"

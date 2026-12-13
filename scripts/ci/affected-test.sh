@@ -15,6 +15,8 @@ expect() {
 }
 
 all="check coverageRatchet"
+# why: build-logic is its own build, so its tests (and spotless and detekt) run only when a path it reads changes (#756, #758)
+bl="check coverageRatchet :build-logic:convention:test"
 
 # Nothing Gradle reads
 expect "docs/testing.md" ""
@@ -36,20 +38,24 @@ expect ".github/ISSUE_TEMPLATE/bug_report.yml
 .github/pull_request_template.md
 CODE_OF_CONDUCT.md" ""
 
-# Global files run everything
-expect "build.gradle.kts" "$all"
+# Global files run everything; the ones build-logic reads also run its tests
+expect "build.gradle.kts" "$bl"
 expect "settings.gradle.kts" "$all"
 expect "gradle.properties" "$all"
-expect "gradle/libs.versions.toml" "$all"
-expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$all"
+expect "gradle/libs.versions.toml" "$bl"
+expect "gradle/dependency-floors.txt" "$bl"
+expect "gradle/wrapper/gradle-wrapper.properties" "$bl"
+expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$bl"
+expect "build-logic/convention/src/test/kotlin/JmodsTest.kt" "$bl"
+expect "build-logic/convention/build.gradle.kts" "$bl"
 expect "config/lint/lint.xml" "$all"
-expect ".editorconfig" "$all"
+expect ".editorconfig" "$bl"
 expect ".github/workflows/ci.yml" "$all"
 expect ".github/actions/gradle/action.yml" "$all"
 expect "scripts/ci/affected.sh" "$all"
 expect "some-new-dir/file" "$all"
 expect "docs/a.md
-gradle/libs.versions.toml" "$all"
+gradle/libs.versions.toml" "$bl"
 
 # A module, the modules that depend on it, and :architecture for ArchitectureTest
 expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
@@ -74,15 +80,15 @@ expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
 desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
 out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
+[ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
+[ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
+[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
 out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|check=check coverageRatchet|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
 expect "docs/a b.md" ""
@@ -100,7 +106,7 @@ rm -rf "$tmp"
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
 out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
 out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
 
