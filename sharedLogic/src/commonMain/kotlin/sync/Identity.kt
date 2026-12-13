@@ -18,27 +18,35 @@ import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.io.encoding.Base64
 
 /** A device's self-signed X.509 certificate as DER (ADR 0007). Bytes that are no certificate throw here, as a parse would. */
-public class DeviceCertificate(public val der: ByteArray) {
+public class DeviceCertificate(der: ByteArray) {
+    private val certificateBytes = der.copyOf()
+    private val spki = spkiOf(certificateBytes)
+
+    public val der: ByteArray get() = certificateBytes.copyOf()
+
     /** The certificate's SubjectPublicKeyInfo, DER. */
-    public val publicKey: ByteArray = spkiOf(der)
+    public val publicKey: ByteArray get() = spki.copyOf()
 
-    override fun equals(other: Any?): Boolean = other is DeviceCertificate && der.contentEquals(other.der)
+    override fun equals(other: Any?): Boolean = other is DeviceCertificate && certificateBytes.contentEquals(other.certificateBytes)
 
-    override fun hashCode(): Int = der.contentHashCode()
+    override fun hashCode(): Int = certificateBytes.contentHashCode()
 }
 
 /** The SubjectPublicKeyInfo DER of the X.509 certificate [der]; throws when [der] is no certificate. */
 internal expect fun spkiOf(der: ByteArray): ByteArray
 
 /** A device's key and self-signed certificate (ADR 0007). Its [id] is the fingerprint of the public key, so a certificate cannot claim another device's id. */
-public class DeviceIdentity(public val keyPkcs8: ByteArray, public val certificate: DeviceCertificate) {
+public class DeviceIdentity(keyPkcs8: ByteArray, public val certificate: DeviceCertificate) {
+    private val keyBytes = keyPkcs8.copyOf()
+
+    public val keyPkcs8: ByteArray get() = keyBytes.copyOf()
     public val id: String = deviceIdOf(certificate)
 
     /** base64 DER of the certificate, as `sync_devices` stores it. */
     public val certificateText: String get() = Base64.encode(certificate.der)
 
     /** Stored as one device setting: the PKCS#8 key and the certificate, base64, joined by a dot. */
-    public fun encode(): String = Base64.encode(keyPkcs8) + "." + certificateText
+    public fun encode(): String = Base64.encode(keyBytes) + "." + certificateText
 
     public companion object {
         public fun generate(): DeviceIdentity = generateDeviceIdentity()
