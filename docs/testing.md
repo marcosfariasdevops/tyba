@@ -57,7 +57,9 @@ The CI `tests` job runs `:sharedLogic:testAndroidHostTest` through `:sharedLogic
 
 Cost: `:sharedLogic:testAndroidHostTest` runs in parallel with `:sharedLogic:jvmTest` and took about 67 s (11:41:15 to 11:42:22 UTC), so the `tests` job's critical path stays near that of `jvmTest` (about 87 s, ending 11:42:42). The source is the `tests` job of CI run 49104733329 (PR #766 head, job 8m11s in total). No earlier run with the same test set exists to compare against.
 
-`sharedUI/src/commonTest` compiles for Android but runs only on the JVM: `sharedUI` has no `androidHostTest` ([#768](https://github.com/marcosfariasdevops/tyba/issues/768) tracks it).
+`:sharedUI:testAndroidHostTest` runs `sharedUI/src/commonTest` the same way, through `:sharedUI:check`. The Compose UI tests need a UI host, so on the Android host Compose, Skiko, Coil and Roborazzi resolve to their JVM variants (`compose.desktop.currentOs` on the test classpath), as in `jvmTest`; no Robolectric. The screen goldens and the desktop-only tests stay in `sharedUI/src/jvmTest`. Kover skips the host task, so the JVM coverage is unchanged.
+
+SharedUI cost: not measured yet; fill in from the `tests` job of this pull request's CI run (`:sharedUI:testAndroidHostTest` against `:sharedUI:jvmTest`).
 
 ## Screen goldens
 `./gradlew :sharedUI:verifyScreenshots` (part of `check`, [ADR 0015](adr/0015-zero-findings-gate.md)) renders Feed, Library, Browse, Subscriptions, Settings and Settings › About › What's new at 411, 840 and 1440 dp, light and dark, and compares them with `sharedUI/src/jvmTest/screenshots/golden`. A failure writes the reference, the new image and a diff to `sharedUI/build/outputs/roborazzi`. After an intended change to a screen run `./gradlew :sharedUI:recordScreenshots`, look at the changed PNGs and commit them. To cover another screen add a test to `ScreenshotTest` that calls `every("name") { ...navigate... }`. Fonts, zone, locale and clock are pinned (`screenshots/fonts.conf`, the task's JVM arguments), so a golden is the same on every machine; `UiShots` (`./gradlew :desktopApp:shots`) remains the tool for looking at every screen by eye, it compares nothing.
