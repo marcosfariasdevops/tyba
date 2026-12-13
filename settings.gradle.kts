@@ -1,7 +1,8 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
-        // why: Google serves only the Android, Google and AndroidX groups, so no other group can resolve from it.
+        // why: Google serves only the Android, Google and AndroidX groups, so no other group can resolve from it. Keep this block equal to
+        // the google() blocks below and in build-logic/settings.gradle.kts (docs/build-performance.md); nothing checks it.
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -21,6 +22,7 @@ dependencyResolutionManagement {
     // why: every repository is declared here, so no module adds one that skips the content filters
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // why: same filter as the pluginManagement block above
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
