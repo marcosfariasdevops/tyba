@@ -25,11 +25,13 @@ internal fun Path.readBytes(): ByteArray = disk.read(this) { readByteArray() }
 internal fun Path.writeText(text: String) = disk.write(this) { writeUtf8(text) }
 
 /** Creates this folder and the missing ones above it; true when it is a folder afterwards, false (never throws) when a file is in the way, like java.io.File.mkdirs. */
-internal fun Path.mkdirs(): Boolean = try {
-    disk.createDirectories(this, mustCreate = false)
-    true
-} catch (_: IOException) {
-    false
+internal fun Path.mkdirs(): Boolean {
+    try {
+        disk.createDirectories(this, mustCreate = false)
+    } catch (_: IOException) {
+        // why: a file in the way is reported by the result below, as java.io.File.mkdirs does
+    }
+    return isDirectory()
 }
 
 /** The names of the entries in this folder, empty when it is not one. */
