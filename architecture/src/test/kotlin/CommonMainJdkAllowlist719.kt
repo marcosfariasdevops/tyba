@@ -20,8 +20,6 @@ internal val commonMainJdkAllowlist719: Set<String> = setOf(
     "sharedLogic/kotlin/player/Controller.kt",
     "sharedLogic/kotlin/player/Resolve.kt",
     "sharedLogic/kotlin/subtitle/Prepare.kt",
-    "sharedLogic/kotlin/sync/SyncSession.kt",
-    "sharedLogic/kotlin/sync/Wire.kt",
     "sharedLogic/kotlin/watch/WatchConnection.kt",
     "sharedLogic/kotlin/watch/WatchMessage.kt",
     "sharedUI/kotlin/Firewall.kt",

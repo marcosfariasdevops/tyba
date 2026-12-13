@@ -23,6 +23,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okio.buffer
+import okio.sink
+import okio.source
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -114,12 +117,12 @@ class WatchTransportTest {
             val before = syncRows(library)
             for (message in syncMessages) {
                 raw(host).use { peer ->
-                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.socket.outputStream.sink().buffer().writeMessage(message)
                     peer.assertClosed()
                 }
                 raw(host).use { peer ->
                     admitRaw(host, peer)
-                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.socket.outputStream.sink().buffer().writeMessage(message)
                     peer.assertClosed()
                     host.participants.first { it.isEmpty() }
                 }
@@ -154,7 +157,7 @@ class WatchTransportTest {
         sync.start()
         try {
             raw(host, sync.identity()).use { peer ->
-                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Sync", DB_VERSION))
+                peer.socket.outputStream.sink().buffer().writeMessage(Message.Hello("Sync", DB_VERSION))
                 peer.assertClosed()
             }
             val watchIdentity = DeviceIdentity.generate()
@@ -162,8 +165,8 @@ class WatchTransportTest {
             assertTrue(library.db.sync().devices().none { it.id == watchIdentity.id })
             val syncPort = assertNotNull(sync.boundPort.value)
             raw(syncPort, watchIdentity).use { peer ->
-                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Watch", DB_VERSION))
-                val input = DataInputStream(peer.socket.inputStream)
+                peer.socket.outputStream.sink().buffer().writeMessage(Message.Hello("Watch", DB_VERSION))
+                val input = peer.socket.inputStream.source().buffer()
                 assertIs<Message.Hello>(input.readMessage(MAX_GREETING_FRAME_BYTES))
                 assertEquals(Message.Bye(BYE_NOT_PAIRED), input.readMessage(MAX_GREETING_FRAME_BYTES))
             }
