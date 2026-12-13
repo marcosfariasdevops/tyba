@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import java.io.File
-import java.net.URI
 
 /** Thrown for an image URL the app does not load. It extends [IllegalStateException] so the thumbnail ladder treats it as permanent and moves on. */
 internal class BlockedImageUrl(data: String) : IllegalStateException("image URL not allowed: $data")
@@ -24,7 +24,7 @@ private fun urlAllowed(s: String, roots: List<File>): Boolean {
     val drive = scheme?.length == 1 && s.getOrNull(2).let { it == '\\' || it == '/' }
     return when {
         scheme == "http" || scheme == "https" -> true
-        scheme == "file" -> runCatching { File(URI(s)) }.getOrNull()?.let { under(it, roots) } ?: false
+        scheme == "file" -> runCatching { File(fileUriPath(s)) }.getOrNull()?.let { under(it, roots) } ?: false
         scheme == null || drive -> (s.startsWith("/") || drive) && under(File(s), roots)
         else -> false
     }
