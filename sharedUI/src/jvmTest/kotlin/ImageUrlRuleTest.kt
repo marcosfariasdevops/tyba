@@ -38,6 +38,12 @@ class ImageUrlRuleTest {
         assertFalse(imageAllowed(File(root, "../" + outside.name + "/a.png").path, roots))
     }
 
+    @Test fun dotDotInAPathThatDoesNotExistCannotEscapeARoot() {
+        assertFalse(imageAllowed(File(root, "missing/../../" + outside.name + "/a.png").path, roots))
+        assertFalse(imageAllowed(File(root, "missing/../../" + outside.name + "/a.png").toURI().toString(), roots))
+        assertTrue(imageAllowed(File(root, "missing/../a.png").path, roots))
+    }
+
     @Test fun otherSchemesAndRelativePathsAreRefused() {
         listOf("content://x", "data:image/png;base64,AAAA", "jar:file:/x.jar!/a.png", "ftp://h/x.png", "x.png", "C:\\x.png", "C:/x.png")
             .forEach { assertFalse(imageAllowed(it, roots), it) }
