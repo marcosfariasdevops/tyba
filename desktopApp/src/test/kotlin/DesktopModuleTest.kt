@@ -18,8 +18,11 @@ class DesktopModuleTest {
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), "test") { null }) + sharedLogicModules + uiModule) }.verify(
-            // why: built inside a definition (the database by openLibrary, the clients from the build's ids) or a plain value, not taken from the graph
-            extraTypes = listOf(TybaDatabase::class, TrackerClient::class, CoroutineScope::class, Function0::class),
+            // why: the plain values the definitions supply themselves, not from the graph: Library's db (openLibrary opens it),
+            // DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients (from the
+            // build's ids) and loopback (the literal true). DownloadManager, PlayerController and PlayerUi take only graph types, the
+            // interface definitions have no constructor, and parameters with defaults are skipped.
+            extraTypes = listOf(TybaDatabase::class, Function0::class, TrackerClient::class, Boolean::class),
         )
     }
 }
