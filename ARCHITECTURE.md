@@ -55,7 +55,7 @@ flowchart LR
     sync <--> other[("Database of a paired device")]
 ```
 
-## Dependency graph
+## Koin graph
 
 The graph shows which Koin modules `startKoin` loads and what each provides; the platform module is the only one that differs per app.
 
@@ -67,12 +67,13 @@ flowchart LR
     main --> sharedLogicModules
     tyba --> uiModule
     main --> uiModule
-    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository"]
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository (Library.history)"]
     sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
     sharedLogicModules --> playerModule["playerModule<br/>PlayerController"]
     uiModule --> playerUi["PlayerUi"]
     androidModule --> platform["Library, PlayerEngine, PlayerPlatform,<br/>DownloadHost, TrackerConfig, AppScope"]
     desktopModule --> platform
+    platform -->|"Library.history"| repositoryModule
     platform --> app["App takes Library, PlayerUi and TrackerConfig with koinInject"]
     playerUi --> app
 ```
