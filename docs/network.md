@@ -234,7 +234,7 @@ flowchart TD
     WIN -- "channel tab or explore:feed:section" --> PGS["cache.reusePages<br/>ReusePagesPref"]
     HDR --> AGE
     PGS --> AGE
-    AGE{"isFresh: age = now - fetchedAtMillis<br/>is not negative and under the window,<br/>and the row is newer than titlesStaleBefore?"}
+    AGE{"isFresh: age = now - fetchedAtMillis<br/>is not negative and under the window,<br/>and the row is not older than titlesStaleBefore?"}
     AGE -- "yes" --> SERVE["Serve the row, no call to the source"]
     AGE -- "no: older, Never, or stamped ahead of the clock" --> DRAW["Draw the cached row<br/>Cached.fresh is false"]
     DRAW --> SRC

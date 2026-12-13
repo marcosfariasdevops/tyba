@@ -90,7 +90,7 @@ A media link joins two or more channels or series, on any source and of any type
 A refresh round fills the Feed with new uploads. Smart updates choose which subscriptions are due; the refresh lease (`refresh_lease`, one synced row) decides which device of a sync group runs a background round. [Sync > Battery](sync.md#battery) has the rule in one line, and [Network and cache](network.md#cache-instead-of-the-source) has the page cache that channel pages use.
 
 - A round the user starts (pull to refresh, Refresh all, a new subscription: `RefreshTrigger.USER`) always runs. A background round (`RefreshTrigger.BACKGROUND`: start-up and the periodic check) is skipped while another device's lease has not run out (`untilMillis`, 15 min after the claim), and on battery (`Library.onBattery`) also when the group's last complete round (`finishedAtMillis`) ended less than the background-check interval (`BackgroundCheckPref`) ago.
-- Before the claim, a device with sync on waits up to 5 s (`REFRESH_SYNC_WAIT_MILLIS`) for the peers' latest rows (`deviceSync.catchUp`), so channels another device refreshed a moment ago are skipped. The lease and the catch-up exist only when sync is on and the feed sync type is on (`SyncOnPref`, `SyncType.FEED.onPref`), and the catch-up also needs `deviceSync.isRunning`; with sync off every round runs. The claim is read, checked and written in one transaction; when the round ends or is stopped, the lease is released (`untilMillis` set to now) and `finishedAtMillis` moves only when the round completed.
+- Before the claim, a device with sync on waits up to 5 s (`REFRESH_SYNC_WAIT_MILLIS`) for the peers' latest rows (`deviceSync.catchUp`), so channels another device refreshed a moment ago are skipped. The catch-up needs sync on and running (`SyncOnPref`, `deviceSync.isRunning`); the lease also needs the feed sync type on (`SyncType.FEED.onPref`), and without it every round runs. The claim is read, checked and written in one transaction; when the round ends or is stopped, the lease is released (`untilMillis` set to now) and `finishedAtMillis` moves only when the round completed.
 
 How a background refresh round is shared between devices (`Refresh.round`, `leaseAllows`):
 
@@ -100,13 +100,17 @@ sequenceDiagram
     participant L as refresh_lease
     participant S as Sync feed type
     participant B as Device B
+    opt SyncOnPref and deviceSync.isRunning
+        A->>S: catchUp up to 5 s before the round
+        S-->>A: rows other devices wrote
+    end
     opt SyncOnPref and the feed type on
-        opt deviceSync.isRunning
-            A->>S: catchUp up to 5 s before the round
-            S-->>A: rows other devices wrote
-        end
-        A->>L: read and check in one transaction
-        alt trigger is USER or the lease is free
+        A->>L: read and check in one transaction with leaseAllows
+        alt BACKGROUND and another device holds a valid lease
+            Note over A: leftToPeer is true, no claim and no fetch
+        else BACKGROUND and on battery and finishedAtMillis is within BackgroundCheckPref
+            Note over A: leftToPeer is true, no claim and no fetch
+        else USER, or no rule above refused
             A->>L: put deviceId A and untilMillis now plus 15 min
             L-->>B: lease syncs
             Note over B: a BACKGROUND round is skipped while the lease is valid
@@ -114,10 +118,6 @@ sequenceDiagram
             A->>L: put untilMillis now and finishedAtMillis when complete
             A-->>S: feed_items and channel_cache rows
             S-->>B: feed cache sync type serves B without a fetch
-        else another device holds a valid lease
-            Note over A: leftToPeer is true, no claim and no fetch
-        else on battery and finishedAtMillis is within BackgroundCheckPref
-            Note over A: leftToPeer is true, no claim and no fetch
         end
     end
 ```
