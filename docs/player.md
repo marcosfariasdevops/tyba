@@ -2,6 +2,47 @@
 
 How playback, its controls, the video page, previews, gestures, comments, subtitles, live rewind and the readers' audio behave.
 
+## Pipeline
+
+From a picked item to playback, history and sync. `PlayerController.open` starts a load, `resolveMedia` picks the source of the media, the engine plays it and the controller writes the place back through `HistoryRepository`.
+
+```mermaid
+sequenceDiagram
+    participant UI as sharedUI
+    participant PC as PlayerController
+    participant Lib as Library.resolveMedia
+    participant Ext as Extension
+    participant HR as HistoryRepository
+    participant Eng as PlayerEngine
+    participant Sync as SyncService
+    UI->>PC: open(PlayItem, startMillis)
+    PC->>Lib: resolveMedia(item, partIndex)
+    Lib->>Ext: detail(itemId) and streams(itemId)
+    Ext-->>PC: ResolvedMedia (LocalMedia first when a download or archive exists)
+    PC->>HR: resumePosition(item)
+    PC->>Eng: load(MediaSource) then play()
+    Note over Eng: Media3 uses AppNetwork.okHttp, mpv uses http-proxy through ProxyBridge while AppNetwork.settings.routed
+    Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
+    PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
+    HR->>HR: upsert row in history (part_progress for parts)
+    HR-->>Sync: triggers write sync_log, peers pull by seq
+```
+
+`resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
+
+The controller owns the queue and talks to the engine only through `PlayerEngine`; each platform and the tests supply one.
+
+```mermaid
+flowchart TB
+    PC["PlayerController<br/>(sharedLogic, player)"] --> PE["PlayerEngine<br/>(sharedLogic, Engine.kt)"]
+    PE --> M3["Media3Engine<br/>(androidApp)"]
+    PE --> Mpv["MpvEngine<br/>(desktopApp, libmpv)"]
+    PE --> Fake["FakeEngine<br/>(testing)"]
+    Contract["EngineContract<br/>(testing)"] -.-> Mpv
+    Contract -.-> Fake
+    PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine, frames, levels"| PE
+```
+
 ## Controls
 
 - Edge-to-edge top and bottom gradient scrims (solid black under high contrast) host Material 3 Expressive controls: a `FilledIconButton` Play/Pause whose corners morph between circle and rounded square, tonal Previous/Next, a `secondaryContainer` chapter pill (it opens Chapters) and tonal status pills. The bottom bar leaves its overflow unclipped, so seek-bar frames, moment cards and comment heat draw above the track. Code: `PlayerHud.kt` in `sharedUI`.
@@ -59,6 +100,27 @@ While playing, the player checks drift from the session position every 500 ms. U
 - The URL must be `wss` and its host must pass the `http` allowlist. Frames are batched (up to 100 or 250 ms); `reply` frames are sent back. `ChatEndpoint.binary` passes frames base64-encoded both ways.
 - An extension that needs a socket host other than its own lists it in `domains`, which the user approves on update.
 - Reconnect backoff 1, 2, 5, 10, 30 s, calling `chat` again each time; gives up after 8 failures in a row and stops when the player leaves the item. `{ unavailable }` shows its reason and opens no socket.
+
+## Where the pieces come from
+
+Subtitles, comments, live chat and seek bar frames each have their own source; only the first three come from the extension.
+
+```mermaid
+flowchart LR
+    Ext["Extension"] -->|"streams(id).subtitles"| Prep["prepareSubtitles<br/>(WebVTT when the engine lacks the format)"]
+    Prep --> MS["MediaSource.subtitles"]
+    MS --> Eng["PlayerEngine"]
+    Ext -->|"comments(id, cursor, order)"| Sort["host sorts<br/>(player.commentOrder)"]
+    Sort --> Page["video page, Comments"]
+    Ext -->|"timedComments(id, fromSeconds)"| Track["TimedCommentsTrack"]
+    Ext -->|"chat(id)"| Conn["KtorChatConnector (wss)"]
+    Conn -->|"frames, batched"| Parse["chatParse(frames)"]
+    Parse --> Msg["ChatEvent.Messages"]
+    Track --> Mode["player.comments<br/>Off, Side panel, Over the video"]
+    Msg --> Mode
+    Eng -->|"buffered bytes"| Grab["FrameGrabber<br/>(PlayerPlatform.frames)"]
+    Grab --> Seek["SeekPreview, seek bar"]
+```
 
 ## Subtitles
 
