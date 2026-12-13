@@ -12,6 +12,50 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
 - **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS). Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data".
 
+The call path of one extension request, from `Library` through the QuickJS sandbox to the network and back:
+
+```mermaid
+sequenceDiagram
+    participant L as Library
+    participant Q as ExtensionRuntime in QuickJS
+    participant A as AllowlistedHttp
+    participant K as KtorFetcher
+    participant H as Remote host
+    L->>L: openRuntime verifies the stored signature again
+    L->>Q: callSource runs search, detail or streams
+    Q->>A: http.fetch with a request
+    A->>A: isAllowed against domains, grants and server host
+    Note over A: a host outside the list throws ExtensionRejected
+    A->>K: fetchWithoutRedirects via SourceRelay.fetcher and RateLimitedHttp
+    K->>H: appHttpClient with publicOnlyDns
+    H-->>K: response up to 20 MB
+    K-->>A: HttpResponse
+    Note over A: a redirect repeats the check, 5 hops at most
+    A-->>Q: HttpResponse text or base64
+    Q-->>L: plain JSON
+```
+
+The WebView runtime joins the same call for extensions with the `webview` capability. The engine never reaches the network on its own: it dials a per-session loopback proxy that applies the allowlist and then the app's network.
+
+```mermaid
+sequenceDiagram
+    participant Q as ExtensionRuntime in QuickJS
+    participant B as WebViewBackend
+    participant P as WebViewProxy
+    participant N as AppNetwork
+    participant S as WebViewSessionStore
+    Q->>B: webview.load as loadHeadless with WebViewPolicy
+    B->>P: page and sub-resource requests with the proxy credential
+    P->>P: policy.isHostAllowed
+    Note over P: a disallowed host gets 403 Forbidden
+    P->>N: engine.dial with publicOnly
+    N-->>P: upstream connection or TunnelDownException
+    P-->>B: bytes of the page
+    B-->>Q: WebViewLoadOutcome with cookies and User-Agent
+    Q->>S: replace cookies and userAgent for this extension
+    Note over S: CookieJarHttp reuses them for http.fetch
+```
+
 ## Repos and signing
 
 - A repo publishes `index.json` (`{publicKey, extensions: [{id, name, version, manifest, bundle, signature}]}`) and an Ed25519 key.
@@ -20,6 +64,29 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - When adding a repo the user sees the key fingerprint (first 16 bytes of `sha256(publicKey)`, hex in groups of 4) and trusts it once.
 - An update signed with another key is refused; rotation means removing and re-adding the repo. A version that asks for more domains needs approval again.
 - A first run without the official repo has nothing installed until the user adds a repo.
+
+How a repo install is trusted and checked. A manual install joins at `checkInstall` through the `local:` repo and skips the key and the signature:
+
+```mermaid
+flowchart TD
+    A["Add repo: previewRepo"] --> B["Fetch index.json"]
+    B --> C{"checkRepoKey"}
+    C -->|"Mismatch"| R["ExtensionRejected"]
+    C -->|"FirstUse"| D["User trusts the fingerprint: trustRepo stores the Repo key"]
+    C -->|"Trusted"| E["install: fetch manifest and bundle"]
+    D --> E
+    E --> F{"verifyExtension: Ed25519 over sha256 of manifest and bundle"}
+    F -->|"signature check failed"| R
+    F -->|"valid"| G{"checkInstall: id from another repo?"}
+    M["Install manually: installUnsigned"] --> G
+    G -->|"yes"| R
+    G -->|"no"| H{"repo install older than installed?"}
+    H -->|"yes"| R
+    H -->|"no"| I{"domains not yet approved?"}
+    I -->|"yes"| N["NeedsApproval: user approves, install runs again"]
+    N --> I
+    I -->|"no"| J["upsertInstalled: Installed"]
+```
 
 ## Domains
 
@@ -41,6 +108,24 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - Bad grants are dropped and counted. A grant for a not-yet-installed extension stays pending until a trusted repo installs it and its signed manifest accepts it; a manual install never inherits pending grants.
 - `Trust.kt` is the only writer of the repos, extensions and grants tables.
 
+How a restore decides which repos to trust again:
+
+```mermaid
+flowchart TD
+    A["Restore a backup"] --> B["compareRepos: RestoreRepo per repo"]
+    B --> C{"RepoRestore status"}
+    C -->|"SAME_KEY"| D["Ticked by default"]
+    C -->|"NEW or OTHER_KEY"| E["Unticked by default"]
+    D --> F{"User ticks the repo?"}
+    E --> F
+    F -->|"no"| G["Repo not restored: grants of its extensions dropped"]
+    F -->|"yes"| H["restoreTrust: repo pinned, OTHER_KEY replaces the old key and extensions"]
+    H --> I{"requireDomain and signed manifest accept the grant?"}
+    I -->|"no"| J["Grant dropped and counted"]
+    I -->|"extension not installed yet"| K["Grant pending until a trusted repo installs it"]
+    I -->|"yes"| L["Grant kept"]
+```
+
 ## Official repo
 
 - `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Extensions. A leak of its key needs an app release with a new key.
@@ -57,6 +142,24 @@ Settings has a **Third-party integrations** page. Every integration is off by de
 - **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 - **YouTube Piped.** The `youtube` extension (in `tyba-extensions`) extracts locally by default, calling only `youtube.com` through the ANDROID_VR player client. It sets `userDomains: true`; a Piped API host the user adds is their opt-in to route through it, tried in order with local extraction as the fallback. Ids stay bare YouTube ids. Through Piped the instance sees what the user watches; locally, YouTube does.
+
+How an opt-in integration is reached. The call is a built-in client on `Library.http` (`appHttpClient` without `publicOnlyDns`), not an extension, and nothing leaves the device while its switch is off:
+
+```mermaid
+sequenceDiagram
+    participant P as Player Controller
+    participant L as Library
+    participant S as Integration server
+    P->>L: sponsorBlockSegments or dislikeVotes with the PlayItem
+    L->>L: IntegrationSwitch pref, off returns empty with no request
+    L->>L: youtubeVideoId of item.url, null returns empty
+    L->>S: GET skipSegments with hashPrefix, the first 4 hex characters of the id hash
+    S-->>L: segments of every video under the prefix
+    L->>L: parseSponsorBlock keeps the matching videoID
+    L->>S: GET votes with the full videoId for RYD
+    S-->>L: likes and dislikes
+    L-->>P: Segment list or Votes, empty or null on any failure
+```
 
 ## Decisions
 
