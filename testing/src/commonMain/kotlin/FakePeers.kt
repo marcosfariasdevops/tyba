@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
-import java.io.IOException
+import okio.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Peers that relay as told, and fetch with the answer given, recording each request's url. */
