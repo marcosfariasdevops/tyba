@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.architecture
 
-// why: files whose commonMain import of java.util (concurrent included), and the leftovers (java.math) is still to migrate (#720); only #720 edits this list, and the rule fails on a stale entry, so it only shrinks
+// why: this list holds the files whose commonMain imports of java.util and java.util.concurrent still need migrating, plus java.math.BigInteger, which has no common Kotlin equivalent; #720 owns it, and the rule fails on a stale entry, so the list only shrinks
 internal val commonMainJdkAllowlist720: Set<String> = setOf(
     "sharedLogic/kotlin/book/CustomFonts.kt",
     "sharedLogic/kotlin/book/Fb2Book.kt",
