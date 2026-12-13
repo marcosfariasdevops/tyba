@@ -116,10 +116,9 @@ jobs:
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
 
-  # why: gradle.properties turns Isolated Projects on, and with it Gradle configures only the projects the requested tasks need, so
-  # the jobs below miss a violation in a module a change leaves alone, and a change Gradle does not run for misses it entirely. A
-  # dry run of every project's check configures them all, fails on any violation (docs/build-performance.md) and runs no task.
-  # The dry run does not use the affected task list, so it can start beside checks.
+  # why: a Gradle invocation can miss violations in lazily configured tasks outside its graph. A dry run of every project's
+  # check task covers those graphs under Isolated Projects without executing their task actions (docs/build-performance.md). It runs beside
+  # checks even when affected.sh selects no tasks.
   configure:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
