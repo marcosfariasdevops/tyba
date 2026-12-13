@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
@@ -136,7 +137,7 @@ class BookDownloadTest {
         val r = t.row("h1")
         assertEquals(DownloadStatus.DONE, r.status)
         val folder = File(r.path!!)
-        assertTrue(folder.isBookDir())
+        assertTrue(folder.toOkioPath().isBookDir())
         assertEquals(setOf("chapter.html", "book.json", "img-001.png"), folder.list()!!.toSet())
         assertEquals(1 to 1, r.pagesDone to r.pageCount)
         assertEquals(folder.listFiles()!!.sumOf { it.length() }, r.sizeBytes)
@@ -195,8 +196,8 @@ class BookDownloadTest {
         File(folder, BOOK_INDEX).writeText("{}")
         val store = DownloadStore(t.lib, FakeDownloadHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
-        store.deleteFiles(row(epub.path), "T", t.a)
-        store.deleteFiles(row(folder.path), "T", t.a)
+        store.deleteFiles(row(epub.path), "T", t.a.toOkioPath())
+        store.deleteFiles(row(folder.path), "T", t.a.toOkioPath())
         assertTrue(epub.exists())
         assertTrue(folder.exists())
     }
@@ -210,9 +211,9 @@ class BookDownloadTest {
         val target = File(t.dir, "target").apply { mkdirs() }
         val store = DownloadStore(t.lib, FakeDownloadHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
-        val copy = store.copyTo(row(folder.path), target)!!
+        val copy = store.copyTo(row(folder.path), target.toOkioPath())!!
         assertEquals("<p>x</p>", File(copy.path!!, BOOK_HTML).readText())
-        assertEquals(null, store.copyTo(row(bare.path), target))
+        assertEquals(null, store.copyTo(row(bare.path), target.toOkioPath()))
     }
 
     @Test fun bookRowsGroupBySeries() {

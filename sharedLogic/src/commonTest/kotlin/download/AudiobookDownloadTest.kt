@@ -31,6 +31,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -130,7 +131,7 @@ class AudiobookDownloadTest {
         val folder = File(r.path!!)
         assertEquals(t.a.path, folder.parent)
         assertEquals(setOf("001.mp3", "002.mp3", "003.mp3", "parts.json"), folder.list()!!.toSet())
-        val index = readAudiobookIndex(folder)!!
+        val index = readAudiobookIndex(folder.toOkioPath())!!
         assertEquals(listOf("c1", "c2", "c3"), index.parts.map { it.id })
         assertEquals(listOf("001.mp3", "002.mp3", "003.mp3"), index.parts.map { it.file })
         assertEquals(listOf(60L, 120L, 180L), index.parts.map { it.durationSeconds })
@@ -171,7 +172,7 @@ class AudiobookDownloadTest {
         t.parts = """["x1","c2"]"""
         assertTrue(t.runAgain())
         assertEquals(listOf("x1", "c2").map(t::audio), t.requests)
-        assertEquals(listOf("x1", "c2"), readAudiobookIndex(File(t.row().path!!))!!.parts.map { it.id })
+        assertEquals(listOf("x1", "c2"), readAudiobookIndex(File(t.row().path!!).toOkioPath())!!.parts.map { it.id })
     }
 
     @Test fun deleteRemovesTheBookAsOne() = runBlocking<Unit> {
@@ -201,7 +202,7 @@ class AudiobookDownloadTest {
         t.m.moveTo(t.m.locations()[1])
         val moved = File(t.row().path!!)
         assertEquals(File(t.dir, "b").path, moved.parent)
-        assertTrue(moved.isAudiobookDir())
+        assertTrue(moved.toOkioPath().isAudiobookDir())
         assertEquals(4, moved.list()!!.size)
         assertFalse(old.exists())
     }
