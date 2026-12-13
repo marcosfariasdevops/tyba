@@ -12,7 +12,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-include(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
+include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
 
 // why: ADR 0018, plugins and test libraries bring versions with known vulnerabilities; every configuration of every project, the
 // plugin classpath included, resolves at least the version gradle/dependency-floors.txt names

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.testing
+package io.gitlab.marcosfariasdev.tyba.architecture
 
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
@@ -72,7 +72,7 @@ class ArchitectureTest {
     /** ADR 0002: a source file's directory is its package relative to the module's base package. */
     @Test fun sourceDirectoriesOmitThePackagePrefix() {
         val base = "io.gitlab.marcosfariasdev.tyba"
-        // why: :testing declares the packages of the code it fakes, to reach its internal members
+        // why: :testing declares the packages of the code it fakes, to reach its internal members; :architecture is not listed, its tests sit in no module's package
         val modulePackages = mapOf(
             "extension-api" to "$base.extensionapi",
             "sharedLogic" to "$base.sharedlogic",

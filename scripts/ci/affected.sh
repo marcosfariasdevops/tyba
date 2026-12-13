@@ -98,9 +98,9 @@ while [ $grew = 1 ]; do
     done
 done
 
-# why: ArchitectureTest (Konsist, in :testing) reads every module's sources, so :testing always runs; it joins after the closure, since
-# sharedLogic's tests depend on :testing and would otherwise pull in every module
-affected="$affected testing "
+# why: ArchitectureTest (Konsist, in :architecture) reads every module's sources, so :architecture always runs; it joins after the
+# closure, since no module's build file names it
+affected="$affected architecture "
 
 # In settings.gradle.kts order, so the output is stable
 spotless='' static='' check='' lint=''

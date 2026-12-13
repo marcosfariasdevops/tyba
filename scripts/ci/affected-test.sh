@@ -51,34 +51,34 @@ expect "some-new-dir/file" "$all"
 expect "docs/a.md
 gradle/libs.versions.toml" "$all"
 
-# A module, the modules that depend on it, and :testing for ArchitectureTest
-expect "desktopApp/src/main/kotlin/Main.kt" ":testing:check :desktopApp:check coverageRatchet"
-expect "harness/src/main/kotlin/A.kt" ":testing:check :harness:check coverageRatchet"
-expect "harness/fixtures/fake-channel/manifest.json" ":testing:check :desktopApp:check :harness:check coverageRatchet"
-expect "androidApp/src/main/AndroidManifest.xml" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
-expect "baselineprofile/build.gradle.kts" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
-ui=":testing:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+# A module, the modules that depend on it, and :architecture for ArchitectureTest
+expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
+expect "harness/src/main/kotlin/A.kt" ":architecture:check :harness:check coverageRatchet"
+expect "harness/fixtures/fake-channel/manifest.json" ":architecture:check :desktopApp:check :harness:check coverageRatchet"
+expect "androidApp/src/main/AndroidManifest.xml" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"
+expect "baselineprofile/build.gradle.kts" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"
+ui=":architecture:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
 expect "sharedUI/src/commonMain/kotlin/App.kt" "$ui"
 expect "CHANGELOG.md" "$ui"
 expect "LICENSE" "$ui"
 expect "scripts/release/changelog.sh" "$ui"
-logic=":sharedLogic:check :testing:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
+logic=":sharedLogic:check :testing:check :architecture:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
 expect "sharedLogic/src/commonMain/kotlin/A.kt" "$logic"
 expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
 expect "desktopApp/x.kt
-docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
+docs/a.md" ":architecture:check :desktopApp:check coverageRatchet"
 
 # Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
 expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
-desktopApp/x.kt" ":testing:check :desktopApp:check coverageRatchet"
+desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
 out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:testing:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
+[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
 out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
@@ -94,11 +94,11 @@ git -C "$tmp" add . && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm
 git -C "$tmp" mv harness/A.kt desktopApp/A.kt && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm b --no-verify
 moved=$(git -C "$tmp" diff --no-renames --name-only HEAD~1 HEAD | sh scripts/ci/affected.sh - | sed -n 's/^check=//p')
 rm -rf "$tmp"
-[ "$moved" = ":testing:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
+[ "$moved" = ":architecture:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
 
 # The spotless and static steps name the same modules
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=:testing:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
+[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
 out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck|static=detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
 out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')

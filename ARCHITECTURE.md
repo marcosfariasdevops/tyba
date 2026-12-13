@@ -12,6 +12,7 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | `androidApp` | The Android shell: activity, Media3 player engine, foreground services, notifications, QR scanner, background work. |
 | `desktopApp` | The desktop shell: window frame, libmpv player engine, tray, notifications, picture-in-picture, packaging for Flatpak, Windows and macOS. |
 | `testing` | Fakes shared by the tests: a fake player engine and its contract, a test `Library`, a fake tunnel, fixtures. |
+| `architecture` | The Konsist rules (`ArchitectureTest`) that hold the module layering and source conventions over every module's Kotlin files; the repo-wide input of its test task lives here. |
 | `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
@@ -41,6 +42,7 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 | `extension-api` | - |
 | `sharedLogic` | `extension-api`, `testing` |
 | `testing` | `extension-api`, `sharedLogic` |
+| `architecture` | - |
 | `sharedUI` | `extension-api`, `sharedLogic`, `testing` |
 | `androidApp` | `extension-api`, `sharedLogic`, `sharedUI` |
 | `desktopApp` | `extension-api`, `sharedLogic`, `sharedUI`, `testing` |
