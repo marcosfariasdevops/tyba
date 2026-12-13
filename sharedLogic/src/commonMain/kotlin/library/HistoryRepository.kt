@@ -92,6 +92,7 @@ public interface HistoryRepository {
 }
 
 /** [HistoryRepository] over the Room history, part progress and watch session tables of [library]. */
+// why: history writes still need prefs, this device, copies, tracking and gating from Library; the dependency goes once those domains are repositories too (#724)
 internal class RoomHistoryRepository(private val library: Library) : HistoryRepository {
     private val db get() = library.db
 
