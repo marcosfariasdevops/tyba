@@ -1,7 +1,7 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
-        // why: Gradle's repository content filtering, Google serves only the Android, Google and AndroidX groups, so no other group resolves from it
+        // why: Google serves only the Android, Google and AndroidX groups, so no other group can resolve from it.
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
