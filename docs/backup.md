@@ -37,12 +37,49 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
 
+How a picked file reaches `restoreBackup`: which step asks the user, and which input is trusted.
+
+```mermaid
+flowchart TD
+    A["Library.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
+    B -->|"yes"| M["ImportOutcome.Mihon: see Importing a Mihon backup"]
+    B -->|"no"| C{"isEncryptedBackup(bytes)?"}
+    C -->|"yes"| L["ImportOutcome.Locked: ask for the password"]
+    C -->|"no"| D{"gzip header?"}
+    D -->|"no"| S["importFile: subscription file"]
+    D -->|"yes"| P["previewRestore(bytes, password)"]
+    L --> P
+    P --> E["decode: version check, bad known table rejects the file, unknown table ignored"]
+    E --> F{"file encrypted?"}
+    F -->|"no"| G["SECRETS dropped from sections and tables"]
+    F -->|"yes"| H["Secrets kept"]
+    G --> R["RestorePreview: user ticks sections, trusts repos, picks RestoreMode"]
+    H --> R
+    R --> T["restoreBackup: tables in order, MergeRule per table, then installs from trusted repos"]
+```
+
 ## Encryption and Secrets
 - A backup may have a password (at least 8 characters, typed twice, never stored). The file is then `TYBA-ENC` with a header and AES-256-GCM over the gzip payload; the header is the associated data. The key comes from Argon2id (3 passes, 64 MiB, 4 lanes), and the cost is stored in the file. Restore refuses a header asking for more than 10 passes, 256 MiB or 16 lanes.
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
 - Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for. A restored lock starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
 - A forgotten password loses the file.
+
+How `exportBackup` builds a file, from the ticked sections to the optional encryption.
+
+```mermaid
+flowchart TD
+    A["Library.exportBackup(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
+    B -->|"yes, no password"| X["refused: secrets go only in an encrypted backup"]
+    B -->|"no, or password set"| C["readBackup: each BackupTable in BackupTables.all order, parents first"]
+    C --> D["Backup(version, createdAtMillis, sections, tables) as JSON"]
+    D --> E["gzip"]
+    E --> F{"password?"}
+    F -->|"no"| G["plain gzip file"]
+    F -->|"yes"| H["Argon2id key (3 passes, 64 MiB, 4 lanes), AES-256-GCM, header TYBA-ENC as associated data"]
+    I["auto-backup"] --> J["AutoBackupSectionsPref minus SECRETS, never encrypted"]
+    J --> A
+```
 
 ## Importing a Mihon backup
 - The app reads a Mihon `.tachibk` file (gzip protobuf) with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
@@ -56,6 +93,59 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - No chapter list loads at import. Read chapters, and unread ones with a page, go to `pending_progress` keyed by work and chapter link, and are matched to history whenever the work's chapters load (by link, or by number when exactly one entry has it). Library shows Mihon's read count from the start, and applying pending rows never moves a work's status.
 - Tracker links become `external_ids` rows (`mal`, `anilist`, `mangaupdates`) and the record is kept in `tracker_records`. Nothing is sent to a tracker. Mihon's reading history dates are not imported.
 - An extension without `resolveUrl` cannot take imported works.
+
+How a Mihon file becomes tracked works. Nothing is written until the last step.
+
+```mermaid
+flowchart TD
+    A["previewMihon(bytes): decodeMihonBackup, capped at MIHON_MAX_BYTES"] --> B["MihonPreview: categories, sources, works, repos"]
+    B --> C["user maps each category: defaultCategoryTargets, a tag, a status or nowhere"]
+    B --> D{"consent: Fetch source lists?"}
+    D -->|"yes"| E["fetchMihonSourceHosts: index maps source id to base URL"]
+    D -->|"no"| F["matchMihonSources"]
+    E --> F
+    F --> G["matchByHost, then matchByName, else the user picks or skips"]
+    C --> H["importMihon(preview, mapping)"]
+    G --> H
+    H --> I{"extension resolveUrl claims the work link?"}
+    I -->|"no"| N["listed as not imported"]
+    I -->|"yes"| J["merge into tracked works, subscribe if Follow new chapters"]
+    J --> K["pending_progress, external_ids, tracker_records"]
+```
+
+## Where each kind of data goes
+Synced to paired devices, in a backup, both or neither, by the code that decides it: `backupSectionOf` for a settings key, the `Tables.kt` registry (`BackupRole`, `SyncRole`) for a table.
+
+```mermaid
+flowchart TD
+    K["a settings key"] --> Q1{"in PROXY_LOGIN_KEYS, LOCK_KEYS or isExtensionSecretKey?"}
+    Q1 -->|"yes"| S["Secrets: encrypted backups only, never synced"]
+    Q1 -->|"no"| Q2{"no device. prefix, PrefScope.SYNCED?"}
+    Q2 -->|"yes"| T["App settings: synced and backed up"]
+    Q2 -->|"no"| Q3{"in PERSONALIZATION_KEYS?"}
+    Q3 -->|"yes"| U["Personalization: backed up, never synced"]
+    Q3 -->|"no"| Q4{"device.net.proxy or device.relay.*?"}
+    Q4 -->|"yes"| V["Network: backed up, never synced"]
+    Q4 -->|"no"| W["device-only: neither synced nor backed up"]
+```
+
+| Data | Synced | In a backup |
+|---|---|---|
+| Synced settings (no `device.` prefix) | yes, `SyncType.SETTINGS` | App settings |
+| Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
+| Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
+| Proxy login `device.net.proxy.user` and `.password`, app lock (`device.lock.*`), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
+| Tunnel configs, accounts and keys (`device.net.tunnel.*`) | no | no |
+| Sync identity key and certificate (`device.sync.identity`), sync switches, `device.autobackup.*` | no | no |
+| Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
+| Titles (subscriptions, groups, media links, tracked works) | `SyncType.SUBSCRIPTIONS` | Titles |
+| History, part progress, watch sessions, Updates, `pending_progress` | `SyncType.HISTORY` | History and progress |
+| Downloads rows | no | History and progress (rows only) |
+| Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |
+| Queue | `SyncType.QUEUE` | Playlists and bookmarks |
+| Repos, extensions, grants | `SyncType.EXTENSIONS` | Extensions (never code) |
+| `extension_store` | no | Secrets, encrypted file only |
+| Feed and channel caches, `item_categories` | `SyncType.FEED` | no |
 
 ## Decisions
 - [Backup](adr/0008-backup.md) explains the file design, merge default and encryption.
