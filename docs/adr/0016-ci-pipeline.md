@@ -7,7 +7,7 @@ Checks that nobody runs locally and a gate that takes 20 minutes both fail: cont
 
 ## Decision
 - `.github/workflows/ci.yml` is the gate, for every pull request (drafts included) and every push to `dev` and `master`. Branch protection requires one `check` job. Gradle checks never run locally; hooks run only second-long checks.
-- Seconds-long checks run first for static analysis, tests and Android lint, which run in parallel. The Isolated Projects configuration gate starts beside the seconds-long checks and always configures the full check task graph and skips its task actions.
+- The `checks` job runs the seconds-long checks first; static analysis, tests and Android lint start once it passes and run side by side. The Isolated Projects configuration job runs beside `checks` and always configures the full check task graph, skipping its task actions.
 - `check` passes when every other job passed or was skipped, so a job that a change does not affect never blocks.
 - On a pull request only the modules a change affects are built, mapped from the changed files by a script with its own tests; an unknown path counts as global and runs everything. A push runs every module.
 - Gradle state is cached in the Actions cache; slow checks (fuzzing, mutation testing, release builds) run nightly instead of in the gate.

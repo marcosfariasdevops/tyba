@@ -16,18 +16,16 @@ The product has no server and no accounts. Users run tyba on several devices in 
 
 ## Alternatives
 - **Backup file exchange:** replaces instead of merging, no live state.
-- **cr-sqlite or Automerge:** native extensions per platform or a document model that does not fit Room.
+- **cr-sqlite or Automerge:** native extensions or a document model that does not fit Room.
 - **A relay or cloud account:** ruled out by the product.
 - **Syncthing on the database file:** two writers corrupt SQLite.
-- **ktor-network-tls** would require revalidating the mutual authentication and self-signed certificate handling that both platforms already share through JSSE.
+- **ktor-network-tls:** it would need the mutual authentication and self-signed certificate handling revalidated, which both platforms already share through JSSE.
 - **A PIN typed on the other device:** brute-forceable offline from a relayed connection.
 - **A full VPN exit node for blocked sources:** all traffic, needs a VPN app, not per source.
 
 ## Consequences
 - A device whose clock runs far ahead wins every conflict until the others catch up.
-- Two offline edits of one row keep the later.
 - A device away for long can bring back a row deleted meanwhile; review catches it for turned-off types.
 - A restore on one device propagates to the group.
-- While sync is on, a device announces itself and listens on its port.
 - A reachable phone costs battery; the notification shows it.
 - Devices on different database versions or protocols must update together.

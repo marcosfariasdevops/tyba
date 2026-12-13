@@ -3,7 +3,7 @@
 Status: accepted
 
 ## Context
-The app has to run on Android and Linux, and must not be Electron or a web app. One consistent UI is preferred over per-platform looks. Windows and macOS are reachable at little cost because the desktop app is plain Compose for Desktop on the JVM. Every release is built on one Linux runner.
+The app has to run on Android and Linux, and must not be Electron or a web app. One consistent UI is preferred over per-platform looks. Windows and macOS are reachable at little cost because the desktop app is plain Compose for Desktop on the JVM. Every release is built on Linux runners (x64 and arm64), with no Windows or macOS runner.
 
 ## Decision
 - One Compose Multiplatform UI in Material 3 for Android and the JVM desktop; no per-platform look.
@@ -11,7 +11,7 @@ The app has to run on Android and Linux, and must not be Electron or a web app. 
 - Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions that work; tools that would escape the sandbox stay out.
 - Windows and macOS ship as unsigned portable packages built on Linux, without `jpackage`.
 - Android 10 is the minimum, so device-sync sockets can require TLS 1.3.
-- One pinned Temurin JDK everywhere.
+- One JDK line, 25, everywhere: a pinned Temurin build for Gradle in CI and for the portable runtimes.
 
 Libraries, flags, permissions and package formats are in [docs/platforms.md](../platforms.md).
 
