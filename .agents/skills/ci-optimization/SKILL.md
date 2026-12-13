@@ -73,7 +73,7 @@ A ledger kept outside the repository by an older version of this skill (`~/.clau
 
    ```
    | # | Rule | Where | Now | Change | Saves (est.) |
-   | 1 | IMG-01 | release.yml package/tools (x86_64) | 15 min apt-get update | tools in the image | ~15 min per release |
+   | 1 | IMG-01 | build.yml package/tools | 15 min apt-get update | tools in the image | ~15 min per release |
    ```
 
    then what is already done well (so it is not "fixed" later), and the measurements behind each estimate. If the user wants changes, file one issue per change (the repo's own process), each with its numbers and rule source.
@@ -81,7 +81,7 @@ A ledger kept outside the repository by an older version of this skill (`~/.clau
 6. **Record a baseline for every change that goes ahead**, with the same filters you measured it with:
 
    ```sh
-   python3 scripts/ledger.py record --rule IMG-01 --workflow release.yml --job "package (x86_64, ubuntu-24.04)" --step tools \
+   python3 scripts/ledger.py record --rule IMG-01 --workflow build.yml --job "package" --step tools \
        --change "package tools in the image" --expect 900 --ref <issue> [--pr N] [--event pull_request] [--min-runs 5] [--load runs.json]
    python3 scripts/ledger.py link <id> --pr N            # once the pull request exists; verify reads its merge time
    ```
