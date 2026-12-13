@@ -31,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_decline_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_grant_playback
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_make_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_manage_participant
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permission_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permission_change
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permission_playback
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permissions
@@ -130,9 +129,6 @@ private fun WatchPermissionsDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SwitchRow(stringResource(Res.string.watch_permission_playback), checked = permissions.playback) {
                     permissions = permissions.copy(playback = it)
-                }
-                SwitchRow(stringResource(Res.string.watch_permission_add), checked = permissions.addToQueue) {
-                    permissions = permissions.copy(addToQueue = it)
                 }
                 SwitchRow(stringResource(Res.string.watch_permission_change), checked = permissions.changeItem) {
                     permissions = permissions.copy(changeItem = it)

@@ -140,7 +140,6 @@
     <string name="watch_permissions">Permissions</string>
     <string name="watch_permissions_for">Permissions for %1$s</string>
     <string name="watch_permission_playback">Play, pause and seek</string>
-    <string name="watch_permission_add">Add to the session queue</string>
     <string name="watch_permission_change">Change the current item</string>
     <string name="watch_make_host">Make host</string>
     <string name="watch_transfer_host_title">Make %1$s the host?</string>

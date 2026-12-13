@@ -40,6 +40,7 @@ public data class Participant(
 @Serializable
 public data class GuestPermissions(
     val playback: Boolean = false,
+    /** Reserved for the shared queue (#664); `apply` enforces it once queue commands exist. */
     val addToQueue: Boolean = false,
     val changeItem: Boolean = false,
 )
