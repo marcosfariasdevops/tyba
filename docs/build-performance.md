@@ -72,7 +72,7 @@ Measured on 2026-12-13 (Gradle 9.9.1, 10 cores, 12 GB, one network): a cold reso
 | Run 3 | without | 95.7 s | 232 s |
 | **Median** | **without** | **95.7 s** | **232 s** |
 
-The filters cut cold resolution by about 30 s (30 %) and the build by about 20 s: without them, Gradle asks Google's repository (and JitPack) for every module that Maven Central serves, and the misses cost a request each. A warm cache resolves nothing again, so a build that already has its dependencies does not see this; it matters for a new machine, a cleared cache and a CI job that starts without a Gradle home (#771).
+The filters cut cold resolution by about 30 s (30 %) and the build by about 20 s: without them, Gradle asks Google's repository (and JitPack) for every module that Maven Central serves, and the misses cost a request each. A warm cache resolves nothing again, so a build that already has its dependencies does not see this; it matters for a new machine, a cleared cache and a CI job that starts without a Gradle home, where Maven Central answered the extra requests with HTTP 429.
 
 A dependency from a Google group outside the three patterns (an `android.arch` artifact, say) needs the filter widened in both settings files.
 
