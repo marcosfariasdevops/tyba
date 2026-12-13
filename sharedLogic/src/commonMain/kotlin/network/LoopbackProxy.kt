@@ -13,8 +13,8 @@ import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
-import java.util.Base64
 import kotlin.concurrent.thread
+import kotlin.io.encoding.Base64
 
 /** One connection a [LoopbackProxy] dialed: the socket, and the stream to read it from (it may hold bytes already read past a reply). */
 public class Upstream(public val socket: Socket, public val input: InputStream)
@@ -31,8 +31,8 @@ public class LoopbackProxy(
     public val user: String = "tyba"
 
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
-    public val password: String = secureRandom().nextBytes(18).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
-    private val expected = "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())
+    public val password: String = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+    private val expected = "Basic " + Base64.encode("$user:$password".toByteArray())
     private val server by lazy {
         ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { s ->
             thread(isDaemon = true, name = "loopback-proxy") { while (!s.isClosed) runCatching { s.accept() }.onSuccess { c -> thread(isDaemon = true) { serve(c) } } }
@@ -180,7 +180,7 @@ private fun tunnel(proxy: Proxy, host: String, port: Int): Upstream {
     val socket = Socket().apply { connect(proxy.address(), CONNECT_TIMEOUT) }
     val authority = if (':' in host) "[$host]:$port" else "$host:$port"
     val login = AppNetwork.settings.proxy?.takeIf { it.type == ProxyType.HTTP && it.hasCredentials }
-        ?.let { "Proxy-Authorization: Basic " + Base64.getEncoder().encodeToString("${it.user}:${it.password}".toByteArray()) + "\r\n" }.orEmpty()
+        ?.let { "Proxy-Authorization: Basic " + Base64.encode("${it.user}:${it.password}".toByteArray()) + "\r\n" }.orEmpty()
     socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
     val input = BufferedInputStream(socket.getInputStream())
     val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)

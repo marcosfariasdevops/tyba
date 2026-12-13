@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -8,9 +10,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executor
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -22,15 +21,15 @@ public const val SAMPLE_EVERY_MILLIS: Long = 10_000
  */
 public object Diagnostics {
     @Volatile public var memory: MemoryHistory? = null
-    private val probes = CopyOnWriteArrayList<MemoryProbe>(listOf(procStatusProbe(), heapProbe()))
-    private val facts = ConcurrentHashMap<String, String>()
+    private val probes = copyOnWriteList<MemoryProbe>(listOf(procStatusProbe(), heapProbe()))
+    private val facts = concurrentMap<String, String>()
 
     @Volatile private var setup: () -> Map<String, String> = { emptyMap() }
 
     @Volatile private var dir: File? = null
 
     /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. File writes go through [writer]. */
-    public fun open(dir: File, writer: Executor = Executor { it.run() }, environment: () -> Map<String, String>): MemoryHistory {
+    public fun open(dir: File, writer: (() -> Unit) -> Unit = { it() }, environment: () -> Map<String, String>): MemoryHistory {
         this.dir = dir
         setup = environment
         return MemoryHistory(File(dir, "memory.log"), writer = writer).also {

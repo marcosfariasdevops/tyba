@@ -33,13 +33,12 @@ class CommonMainJdkImportsTest {
 
     @Test fun filesAndArchivesImportsOnlyWhereListed() = check(719, commonMainJdkAllowlist719) { it.under("java.io", "java.nio", "java.util.zip") }
 
-    @Test fun utilImportsOnlyWhereListed() = check(720, commonMainJdkAllowlist720) {
-        !it.under("java.util.zip") && it.under("java.util", "java.math", "java.lang", "java.awt", "javax.swing")
-    }
-
     @Test fun networkImportsOnlyWhereListed() = check(714, commonMainJdkAllowlist714) { it.under("java.net", "javax.net", "javax.jmdns", "okhttp3") }
 
-    @Test fun cryptoImportsOnlyWhereListed() = check(721, commonMainJdkAllowlist721) { it.under("java.security", "javax.crypto") }
+    // why: #720 moved java.util, java.math, java.lang, java.awt and javax.swing out of commonMain except the BigInteger and Date in Identity's X.509 code, which leaves with #721, so this rule holds both families
+    @Test fun cryptoAndUtilImportsOnlyWhereListed() = check(721, commonMainJdkAllowlist721) {
+        it.under("java.security", "javax.crypto") || (!it.under("java.util.zip") && it.under("java.util", "java.math", "java.lang", "java.awt", "javax.swing"))
+    }
 
     // why: BouncyCastle is JVM-only too; its code sits behind expect/actual, so no commonMain file imports it and there is no list
     @Test fun noBouncyCastleImportInCommonMain() {

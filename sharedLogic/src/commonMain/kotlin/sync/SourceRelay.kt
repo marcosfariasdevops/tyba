@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -17,8 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import okio.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
@@ -82,7 +83,7 @@ public interface RelayPeers {
 
 /** [RelayPeers] backed by device sync. */
 public class SyncRelayPeers(private val sync: () -> SyncService) : RelayPeers {
-    private val fetchers = ConcurrentHashMap<String, HttpFetcher>()
+    private val fetchers = concurrentMap<String, HttpFetcher>()
 
     override fun relaying(source: String): List<String> = sync().offers.value.filter { (_, o) -> o.relay && source in o.extensions }.keys.sorted()
     override fun relays(deviceId: String): Boolean = sync().offers.value[deviceId]?.relay == true
@@ -91,7 +92,7 @@ public class SyncRelayPeers(private val sync: () -> SyncService) : RelayPeers {
     override suspend fun fetcher(deviceId: String): HttpFetcher {
         fetchers[deviceId]?.let { return it }
         val p = proxy(deviceId)
-        return fetchers.getOrPut(deviceId) {
+        return fetchers.getOrCreate(deviceId) {
             KtorFetcher(
                 p.httpClient {
                     followRedirects = false
@@ -117,9 +118,9 @@ public class RelayContext(public val proxy: RelayProxy?) : AbstractCoroutineCont
  * automatic route moved a source to this run, and the block detection that moves it.
  */
 public class SourceRelay(private val library: Library, private val peers: RelayPeers) {
-    private val active = ConcurrentHashMap<String, String>()
-    private val lastWorked = ConcurrentHashMap<String, String>()
-    private val blocks = ConcurrentHashMap<String, AtomicLong>()
+    private val active = concurrentMap<String, String>()
+    private val lastWorked = concurrentMap<String, String>()
+    private val blocks = concurrentMap<String, AtomicLong>()
     private val _moved = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** The sources the automatic route sent through a peer this run, with that peer's id. */
@@ -143,14 +144,14 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
     public fun fetcher(source: String, direct: HttpFetcher): HttpFetcher = HttpFetcher { request: HttpRequest ->
         val peer = peerFor(source)
         val res: HttpResponse = (peer?.let { peers.fetcher(it) } ?: direct).fetchWithoutRedirects(request)
-        if (isBlockStatus(res.status)) blocks.getOrPut(source) { AtomicLong() }.incrementAndGet()
+        if (isBlockStatus(res.status)) blocks.getOrCreate(source) { AtomicLong(0) }.incrementAndFetch()
         res
     }
 
     /** Starts watching one operation of [source]; throws [RelayUnavailable] first when its route cannot be followed now. */
     public suspend fun watch(source: String): RelayWatch {
         peerFor(source)
-        return RelayWatch(source, blocks[source]?.get() ?: 0)
+        return RelayWatch(source, blocks[source]?.load() ?: 0)
     }
 
     /**
@@ -165,7 +166,7 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
             return false
         }
         if (library.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
-        if ((blocks[w.source]?.get() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
+        if ((blocks[w.source]?.load() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
         if (proxySet()) return false
         val candidates = peers.relaying(w.source)
         val peer = lastWorked[w.source]?.takeIf { it in candidates } ?: candidates.firstOrNull() ?: return false
@@ -184,6 +185,6 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
     private suspend fun proxySet(): Boolean = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
 
     private fun forget(source: String, peer: String) {
-        if (active.remove(source, peer)) _moved.update { it - source }
+        if (active.removeIf(source, peer)) _moved.update { it - source }
     }
 }

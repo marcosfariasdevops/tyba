@@ -46,7 +46,7 @@ class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : 
             }
             val am = getSystemService(ActivityManager::class.java)
             val ram = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem / (1024 * 1024)
-            Diagnostics.open(File(filesDir, "diagnostics"), io) {
+            Diagnostics.open(File(filesDir, "diagnostics"), { io.execute(it) }) {
                 mapOf(
                     "app" to version,
                     "os" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",

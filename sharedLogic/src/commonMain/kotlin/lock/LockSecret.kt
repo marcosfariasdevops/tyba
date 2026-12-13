@@ -11,7 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.withContext
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** What the desktop lock asks for. */
 public enum class SecretKind {
@@ -53,8 +53,8 @@ private val random = secureRandom()
 
 internal fun hashSecret(secret: String, iterations: Int = PBKDF2_ITERATIONS): String {
     val salt = random.nextBytes(SALT_BYTES)
-    val b64 = Base64.getEncoder()
-    return "$HASH_SCHEME\$$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS))}"
+    val b64 = Base64
+    return "$HASH_SCHEME\$$iterations\$${b64.encode(salt)}\$${b64.encode(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS))}"
 }
 
 // why: a stored value it cannot read is false, never an exception, so a damaged hash cannot open the lock
@@ -62,7 +62,7 @@ internal fun verifySecret(secret: String, stored: String?): Boolean {
     val parts = stored?.split('$') ?: return false
     if (parts.size != 4 || parts[0] != HASH_SCHEME) return false
     val iterations = parts[1].toIntOrNull()?.takeIf { it > 0 } ?: return false
-    val b64 = Base64.getDecoder()
+    val b64 = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
     val (salt, expected) = runCatching { b64.decode(parts[2]) to b64.decode(parts[3]) }.getOrNull() ?: return false
     return constantTimeEquals(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS), expected)
 }

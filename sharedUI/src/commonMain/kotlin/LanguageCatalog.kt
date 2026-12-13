@@ -1,14 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
-import java.util.Locale
 
 /** The regional variants sources publish under, beside the plain ISO 639-1 codes (docs/ui.md). */
 internal val REGIONAL_LANGUAGES = listOf("pt-BR", "pt-PT", "es-419", "zh-Hans", "zh-Hant")
 
 /** What a content picker (audio, captions, titles, reading, a work) offers: every ISO 639-1 language and [REGIONAL_LANGUAGES]. */
 // why: Java still lists the withdrawn codes (iw, in, ji); forLanguageTag maps each to its current one, which the list already holds
-internal val CONTENT_LANGUAGES: List<String> by lazy { (Locale.getISOLanguages().map { Locale.forLanguageTag(it).language } + REGIONAL_LANGUAGES).distinct() }
+internal val CONTENT_LANGUAGES: List<String> by lazy { (isoLanguageCodes().map(::currentLanguageCode) + REGIONAL_LANGUAGES).distinct() }
 
 /** The languages most platforms caption, translate or dub into, listed before the rest. */
 internal val COMMON_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
@@ -16,13 +15,10 @@ internal val COMMON_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id",
 /** The app's own translations, the only choices of App › Language. */
 internal val APP_LANGUAGES = listOf("en", "pt-BR", "zh-CN")
 
-private fun localeOf(tag: String): Locale = Locale.forLanguageTag(tag.replace('_', '-').let { if (it.equals("es-la", true)) "es-419" else it })
+private fun normalizedTag(tag: String): String = tag.replace('_', '-').let { if (it.equals("es-la", true)) "es-419" else it }
 
 /** [tag]'s name in its own language ("日本語"), or null when Java does not know it. */
-internal fun nativeLanguageName(tag: String): String? {
-    val locale = localeOf(tag)
-    return locale.getDisplayName(locale).takeIf { it.isNotEmpty() && !it.equals(tag, ignoreCase = true) }?.replaceFirstChar { it.titlecase(locale) }
-}
+internal fun nativeLanguageName(tag: String): String? = nativeNameOf(normalizedTag(tag)).takeIf { it.isNotEmpty() && !it.equals(tag, ignoreCase = true) }
 
 /** A picker entry's text: the name in the app's language and the native name, "Japanese · 日本語"; the name alone when both read the same. */
 internal fun languageEntryLabel(tag: String): String {

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import java.net.InetAddress
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** A WireGuard client config with one server, reduced to what a userspace tunnel needs. */
 public data class WireGuardConfig(
@@ -32,7 +32,7 @@ public class WireGuardConfigException(public val problem: ConfigProblem) : Illeg
 private const val MAX_CONFIG_BYTES = 16 * 1024
 private const val DEFAULT_KEEPALIVE = 25
 
-private fun validKey(text: String): Boolean = runCatching { Base64.getDecoder().decode(text).size == 32 }.getOrDefault(false)
+private fun validKey(text: String): Boolean = runCatching { Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(text).size == 32 }.getOrDefault(false)
 
 private fun Map<String, List<String>>.list(key: String): List<String> = this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
 

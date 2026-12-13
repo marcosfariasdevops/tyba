@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
@@ -76,7 +77,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 
 private const val PROGRESS_EVERY_MILLIS = 500L
 private const val WAKE_EVERY_MILLIS = 30_000L
@@ -90,7 +91,7 @@ public class DownloadManager(
     /** No request timeout on purpose: downloads run for minutes. */
     private val http: HttpClient = appHttpClient(),
     private val scope: CoroutineScope = library.scope,
-    private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+    private val systemLanguage: () -> String = ::deviceLanguage,
     /** Detail + streams for an item; tests replace it. */
     internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it

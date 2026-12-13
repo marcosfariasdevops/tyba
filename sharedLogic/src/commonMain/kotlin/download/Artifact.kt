@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import java.io.File
-import java.util.Locale
 
 /** What a finished fetch wrote: the media file and the subtitles kept (urls are local paths). */
 internal data class Artifact(val file: File, val subtitles: List<Subtitle>)
@@ -133,6 +132,6 @@ private fun String.truncateUtf8(maxBytes: Int): String {
 
 internal fun fileBase(e: DownloadEntry): String {
     val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().truncateUtf8(MAX_TITLE_BYTES)
-    val hash = sha1Of(e.key.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }.take(8)
+    val hash = sha1Of(e.key.encodeToByteArray()).toHexString().take(8)
     return "$title [$hash]"
 }

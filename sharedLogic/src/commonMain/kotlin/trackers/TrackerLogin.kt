@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
 import kotlinx.coroutines.CancellationException
-import java.util.concurrent.ConcurrentHashMap
 
 /** A service's OAuth client id and the redirect registered for it in this build. */
 public data class TrackerClient(val clientId: String, val redirect: String)
@@ -31,7 +31,7 @@ private class Pending(val client: TrackerClient, val verifier: String?, val stat
 
 /** Signs in to AniList and MyAnimeList (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
 public class TrackerLogin internal constructor(private val library: Library) {
-    private val pending = ConcurrentHashMap<TrackerService, Pending>()
+    private val pending = concurrentMap<TrackerService, Pending>()
 
     /** Starts a sign-in to [service] (replacing one that waits) and returns the authorize URL to open. */
     public fun begin(service: TrackerService, client: TrackerClient): String = when (service) {
