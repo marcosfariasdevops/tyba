@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.pairingCode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.peerCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.sha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,7 +24,6 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import okio.IOException
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.security.cert.X509Certificate
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
@@ -45,11 +46,11 @@ public const val IDLE_TIMEOUT_MILLIS: Long = 30 * 60 * 1_000L
 
 internal class WatchFailure(val reason: WatchEnd) : IOException(reason.name)
 
-internal fun watchFingerprint(certificate: X509Certificate): String = sha256(certificate.publicKey.encoded)
+internal fun watchFingerprint(certificate: DeviceCertificate): String = sha256(certificate.publicKey)
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 // why: a name is shown in the host's accept dialog; control and direction-override characters could disguise who asks
-internal fun String.watchName(): String = filterNot { Character.getType(it).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } }.trim().take(64)
+internal fun String.watchName(): String = filterNot { it.category == CharCategory.CONTROL || it.category == CharCategory.FORMAT }.trim().take(64)
 
 private const val GOODBYE_MILLIS = 500L
 
@@ -63,8 +64,8 @@ internal class WatchConnection(private val socket: SSLSocket) {
 
     @Volatile private var ready = false
 
-    val certificate: X509Certificate
-        get() = socket.session.peerCertificates.single() as X509Certificate
+    val certificate: DeviceCertificate
+        get() = socket.peerCertificate()
 
     val id: String get() = deviceIdOf(certificate)
 
@@ -179,7 +180,7 @@ internal class WatchConnection(private val socket: SSLSocket) {
     }
 }
 
-internal fun WatchConnection.dialerCode(mine: X509Certificate): String {
+internal fun WatchConnection.dialerCode(mine: DeviceCertificate): String {
     val nonce = newNonce()
     write(WatchMessage.Commit(commitment(nonce)))
     val other = decodeNonce(expect<WatchMessage.Nonce>().nonce)
@@ -187,7 +188,7 @@ internal fun WatchConnection.dialerCode(mine: X509Certificate): String {
     return pairingCode(mine, certificate, nonce, other)
 }
 
-internal fun WatchConnection.listenerCode(mine: X509Certificate): String {
+internal fun WatchConnection.listenerCode(mine: DeviceCertificate): String {
     val hash = expect<WatchMessage.Commit>().hash
     val nonce = newNonce()
     write(WatchMessage.Nonce(Base64.encode(nonce)))
