@@ -19,7 +19,12 @@ class PlatformUriTest {
 
     @Test fun badSyntaxIsNull() = assertNull(parseUri("http://bad host"))
 
-    @Test fun fileUriNamesItsPath() = assertEquals("/tmp/a b.srt", fileUriPath("file:///tmp/a%20b.srt").replace('\\', '/').let { if (it.length > 2 && it[1] == ':') it.substring(2) else it })
+    @Test fun fileUriNamesItsPath() {
+        val slashes = fileUriPath("file:///tmp/a%20b.srt").replace('\\', '/')
+        // why: Windows prefixes a drive letter ("C:/tmp/...")
+        val withoutDrive = if (slashes.getOrNull(1) == ':') slashes.substring(2) else slashes
+        assertEquals("/tmp/a b.srt", withoutDrive)
+    }
 
     @Test fun nonFileUriIsRejected() {
         assertFailsWith<IllegalArgumentException> { fileUriPath("http://x/y") }
