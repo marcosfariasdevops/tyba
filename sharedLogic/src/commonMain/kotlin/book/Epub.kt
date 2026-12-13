@@ -58,7 +58,8 @@ private fun Source.readCapped(max: Long): ByteArray {
 
 internal fun missingEntry(name: String) = BookRejected(BookRejection.BROKEN, "missing entry $name")
 
-// why: Okio reads a zip's central directory once and opens the file again for each entry, so the closed flag keeps the old contract that reads after close fail
+// why: Okio reads a zip's central directory once and opens the file again for each entry, so the closed flag keeps the old contract that reads after close fail;
+// it also means a copy deleted while its book is open fails the next chapter read as BROKEN (and an image read as null), where an open ZipFile read on
 internal class FileZip(path: Path) : ZipSource {
     private val zip: FileSystem
     private val sizes: Map<String, Long?>
