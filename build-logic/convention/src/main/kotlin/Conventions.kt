@@ -61,8 +61,6 @@ class KmpPlugin : Plugin<Project> {
             kotlinToolchain()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
-                // why: Room's KSP-generated database constructor is an expect/actual class, which is still Beta
-                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
                 sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
         }
