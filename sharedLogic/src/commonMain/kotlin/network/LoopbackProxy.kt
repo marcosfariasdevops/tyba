@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
+import okio.Closeable
+import okio.IOException
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
-import java.io.Closeable
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress

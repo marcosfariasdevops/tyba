@@ -129,10 +129,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import okio.IOException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.io.IOException
 
 internal fun parseWatchInvite(link: String): WatchInvite? = WatchInvite.parse(link)
 

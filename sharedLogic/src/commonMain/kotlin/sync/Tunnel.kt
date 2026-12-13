@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
-import java.io.IOException
+import okio.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress

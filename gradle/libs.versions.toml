@@ -60,6 +60,8 @@ fragment = "1.9.1"
 aboutlibraries = "15.3.0"
 # why: the version ktor-client-okhttp already brings, so the DNS-over-HTTPS module matches it
 okhttp = "5.5.1"
+# why: #719, files, streams and gzip in commonMain go through Okio (Apache-2.0, Kotlin Multiplatform); the version okhttp and Coil already bring
+okio = "3.17.0"
 zxing = "3.5.4"
 camerax = "1.4.2"
 navigationevent = "1.1.0"
@@ -98,6 +100,7 @@ material-icons-extended = { module = "org.jetbrains.compose.material:material-ic
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-doh = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }

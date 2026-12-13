@@ -36,7 +36,7 @@ class CommonMainJdkImportsTest {
         !it.under("java.util.zip") && it.under("java.util", "java.math", "java.lang", "java.awt", "javax.swing")
     }
 
-    @Test fun networkImportsOnlyWhereListed() = check(714, commonMainJdkAllowlist714) { it.under("java.net", "javax.net", "javax.jmdns") }
+    @Test fun networkImportsOnlyWhereListed() = check(714, commonMainJdkAllowlist714) { it.under("java.net", "javax.net", "javax.jmdns", "okhttp3") }
 
     @Test fun cryptoImportsOnlyWhereListed() = check(721, commonMainJdkAllowlist721) { it.under("java.security", "javax.crypto") }
 
