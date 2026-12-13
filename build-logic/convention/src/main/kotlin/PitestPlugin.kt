@@ -43,6 +43,9 @@ class PitestPlugin : Plugin<Project> {
                     mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
                     dependsOn(test.compileTaskProvider)
                     jvmArgs("-Xmx768m")
+                    val tmpDir = layout.buildDirectory.dir("tmp/pitest")
+                    // why: PIT's minions take it as java.io.tmpdir and need it to exist; the argument provider only reads it
+                    doFirst { tmpDir.get().asFile.mkdirs() }
                     argumentProviders.add(
                         PitestArguments(
                             classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
@@ -52,7 +55,7 @@ class PitestPlugin : Plugin<Project> {
                             tests = providers.gradleProperty("pitest.targetTests").orElse("$basePackage.*"),
                             threshold = providers.gradleProperty("pitest.threshold").orElse("0").map { it.toInt() },
                             reportDir = layout.buildDirectory.dir("reports/pitest"),
-                            tmpDir = layout.buildDirectory.dir("tmp/pitest"),
+                            tmpDir = tmpDir,
                         ),
                     )
                 }
@@ -87,7 +90,7 @@ class PitestArguments(
         "--outputFormats", "HTML,XML",
         "--timestampedReports", "false",
         "--threads", "2",
-        "--jvmArgs", "-Xmx768m,-Djava.io.tmpdir=${tmpDir.get().asFile.apply { mkdirs() }.path}",
+        "--jvmArgs", "-Xmx768m,-Djava.io.tmpdir=${tmpDir.get().asFile.path}",
         "--mutationThreshold", threshold.get().toString(),
     )
 }
