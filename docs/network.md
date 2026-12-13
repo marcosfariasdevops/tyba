@@ -174,7 +174,7 @@ How the provider server list is fetched, and how a Mullvad device takes and free
 
 ```mermaid
 sequenceDiagram
-    participant U as Settings, Network
+    participant U as Settings Network
     participant L as Library
     participant M as Mullvad API
     participant P as Provider server list
