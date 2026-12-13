@@ -13,7 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import java.io.File
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
 
 /** How long a cached channel tab or Explore page stands in for the source (docs/network.md); OFF always asks it. */
 public enum class ReusePages(public val minutes: Long) { OFF(0), MIN_15(15), MIN_30(30), HOUR_1(60), HOURS_3(180) }
@@ -125,7 +126,11 @@ public suspend fun Library.pruneCaches(nowMillis: Long = clock()) {
     db.channelCache().deleteFetchedBefore(before)
     withContext(ioDispatcher) {
         for (dir in listOf(SUBTITLES_DIR, TRANSCRIPTS_DIR)) {
-            File(cacheDir, dir).listFiles()?.filter { it.isFile && it.lastModified() < before }?.forEach { it.delete() }
+            val fs = FileSystem.SYSTEM
+            fs.listOrNull(cacheDir.toOkioPath() / dir)?.forEach { f ->
+                val meta = fs.metadataOrNull(f)
+                if (meta?.isRegularFile == true && (meta.lastModifiedAtMillis ?: 0L) < before) runCatching { fs.delete(f, mustExist = false) }
+            }
         }
     }
 }

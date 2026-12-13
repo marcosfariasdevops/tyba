@@ -6,10 +6,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -156,34 +154,27 @@ fun main() {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
         val watchQuit = remember { MutableStateFlow<ActiveWatch.Hosting?>(null) }
-        var quitting by remember { mutableStateOf(false) }
-        val finishQuit: suspend (ActiveWatch?) -> Unit = { expected ->
-            if (!quitting && library.watchTogether.active.value === expected) {
-                quitting = true
-                if (expected != null) library.endWatchForQuit(expected)
-                // why: the session may have been replaced while sending its goodbye
-                val remaining = library.watchTogether.active.value
-                if (remaining == null || remaining === expected) {
-                    platform.engine.release()
-                    exitApplication()
-                } else {
-                    quitting = false
-                }
+        val quitSequence = remember {
+            QuitSequence(
+                active = { library.watchTogether.active.value },
+                ask = { active ->
+                    if (active is ActiveWatch.Hosting) {
+                        platform.windowMode.exitPictureInPicture()
+                        visibility.raise()
+                        watchQuit.value = active
+                        true
+                    } else {
+                        false
+                    }
+                },
+                end = { library.endWatchForQuit(it) },
+            ) {
+                platform.engine.release()
+                exitApplication()
             }
         }
-        val quit: () -> Unit = {
-            scope.launch {
-                val active = library.watchTogether.active.value
-                if (active is ActiveWatch.Hosting) {
-                    platform.windowMode.exitPictureInPicture()
-                    visibility.raise()
-                    watchQuit.value = active
-                } else {
-                    finishQuit(active)
-                }
-            }
-        }
-        val confirmWatchQuit: (ActiveWatch.Hosting) -> Unit = { expected -> scope.launch { finishQuit(expected) } }
+        val quit: () -> Unit = { scope.launch { quitSequence.quit() } }
+        val confirmWatchQuit: (ActiveWatch.Hosting) -> Unit = { expected -> scope.launch { quitSequence.finish(expected) } }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
         val shown by visibility.state.collectAsState()
         val visible = shown.visible
