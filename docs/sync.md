@@ -8,7 +8,8 @@ For sessions with other people, see [Watch together](watch-together.md).
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
-- After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side. The handshake itself accepts any valid self-signed certificate (`AnyCertificate`); right after it the device id is read from the certificate, and a connection from a device that is not in `sync_devices` gets `Bye(BYE_NOT_PAIRED)` and is closed unless both devices are open for pairing.
+- After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side. The handshake itself accepts any valid self-signed certificate (`AnyCertificate`); right after it the device id is read from the certificate, and a connection from a device that is not in `sync_devices` gets `Bye(BYE_NOT_PAIRED)` and is closed, unless this connection is a pairing and both devices are open for it.
+- Repos (with their pinned key), extensions and grants sync without the restore dialog, since a paired device is trusted. An extension row applies only if its signature verifies against its repo's pinned key and it passes the install rules: id and version are the signed manifest's, no move to another repo, not older than installed. Manual installs stay local.
 
 What a later connection accepts:
 
@@ -22,15 +23,16 @@ flowchart TD
     D -- no --> E["Hello exchange"]
     E --> F{"versions match?"}
     F -- no --> M["Admission.Mismatch<br/>update this or the peer"]
-    F -- yes --> G{"both open for pairing?"}
-    G -- yes --> P["Admission.Pair<br/>pairing exchange"]
+    F -- yes --> G{"pairing asked?"}
+    G -- yes --> O{"open for pairing<br/>on both sides?"}
+    O -- yes --> P["Admission.Pair<br/>pairing exchange"]
+    O -- no --> Y["Bye BYE_PAIRING_CLOSED<br/>or PairingFailure.CLOSED for the dialer"]
     G -- no --> H{"id in sync_devices?"}
     H -- no --> R["Bye BYE_NOT_PAIRED"]
     H -- yes --> I["Admission.Admit<br/>sync session"]
 ```
 
-A removed device stays out: its `sync_removed` row is synced, so every member refuses its `sync_devices` row until it is paired again.
-- Repos (with their pinned key), extensions and grants sync without the restore dialog, since a paired device is trusted. An extension row applies only if its signature verifies against its repo's pinned key and it passes the install rules: id and version are the signed manifest's, no move to another repo, not older than installed. Manual installs stay local.
+A removed device stays out: its `sync_removed` row is synced, so every member drops its `sync_devices` row until it is paired again.
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
@@ -42,7 +44,7 @@ A removed device stays out: its `sync_removed` row is synced, so every member re
 
 ## Pairing and reach
 - Devices discover each other with mDNS (`_tyba._tcp`) on the local network. For a VPN that does not forward mDNS, a paired device can carry a manual address (host or host:port; a MagicDNS name works). The default port is 47110; a busy port falls back to a free one.
-- Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match. Both devices must be open for pairing (`PairingState.Open`); a device that is not answers `Bye(BYE_PAIRING_CLOSED)` and the dialer fails with `PairingFailure.CLOSED`.
+- Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match. Both devices must be open for pairing (`PairingState.Open`); a listener that is not answers `Bye(BYE_PAIRING_CLOSED)` and the dialer fails with `PairingFailure.CLOSED`.
 
 How two devices pair:
 
@@ -73,15 +75,19 @@ How the app treats a link:
 ```mermaid
 flowchart TD
     L["tyba://pair link"] --> S{"from where?"}
-    S -- "outside the app<br/>PairRequest scanned = false" --> P{"PairLink.parse ok?"}
-    S -- "scanner or address field<br/>PairRequest scanned = true" --> P
+    S -- "opened from outside the app<br/>PairRequest scanned = false" --> P{"PairLink.parse ok?"}
+    S -- "in-app scanner<br/>PairRequest scanned = true" --> P
+    S -- "typed or pasted in the address field" --> T["SyncService.pairTo"]
     P -- no --> E["error dialog, nothing starts"]
     P -- yes --> Q{"opened from outside?"}
     Q -- yes --> C["ask: Pair with name at address?"]
     C -- cancel --> Z["nothing happens"]
     C -- agree --> O["SyncService.openPairing"]
     Q -- no --> O
-    O --> D["SyncService.pairTo dials the addresses<br/>and pairs only with the id in the link"]
+    O --> T
+    T --> U{"text is a PairLink?"}
+    U -- yes --> D["dial its addresses, pair only with its id"]
+    U -- no --> V["dial the address, no pin"]
 ```
 - Removing a device removes it for every member; pairing with it again clears the removal.
 
