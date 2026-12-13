@@ -19,17 +19,18 @@ flowchart TD
     A["DownloadManager.download (MANUAL)<br/>or archive (ARCHIVE)"] --> Q["downloads row, status QUEUED"]
     Q --> C["claim: oldest runnable row<br/>MAX_PARALLEL_DOWNLOADS = 2"]
     C --> R["status RUNNING, process"]
-    R --> P["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
-    P --> T{"entry type"}
-    T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook"]
+    R --> T{"entry type"}
+    T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook:<br/>pages, content or streams resolved"]
     T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
     S --> U{"DownloadChoice"}
-    U -->|"Single, Separate, Manifest"| FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
     U -->|"Unavailable"| F["FAILED, error unavailable"]
     O -->|"no pages"| F
-    O --> D["file or directory in the download location"]
+    U -->|"Single, Separate, Manifest"| P1["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    O --> P2["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    P1 --> FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
+    P2 --> D["fetch into the download location"]
     FE --> D
-    D --> DONE["status DONE: completeIfRunning,<br/>completeChapterIfRunning for paged<br/>with pagesDone and pageCount"]
+    D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
 ```
 
 ## Archive as you go
@@ -52,9 +53,9 @@ flowchart TD
     G -->|"yes"| PL["archivePlan:<br/>ArchiveRulesPref downloads.archiveRules<br/>first match wins"]
     PL -->|"NEVER"| X
     PL -->|"ARCHIVE, AUDIO_ONLY, MAX_QUALITY"| ROW["downloads row<br/>kind ARCHIVE, QUEUED"]
-    ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process:<br/>evictArchive before the fetch, status DONE"]
-    RUN --> EV{"evictArchive: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
-    EV -->|"yes"| EP["evictionPlan: oldest watched first,<br/>isEvictable only, skip the new file"]
+    ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process: evictArchive<br/>(no skip) before the type branch,<br/>status DONE"]
+    RUN --> EV{"evictArchive again after DONE<br/>with skip = e.key: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
+    EV -->|"yes"| EP["evictionPlan: oldest watched first,<br/>isEvictable only, never the skipped new file"]
     EP --> DEL["delete: files removed,<br/>key added to RemovedDownloadsPref"]
 ```
 
@@ -101,16 +102,15 @@ The life of a comic chapter row, from the walk of the reader's Next to its delet
 ```mermaid
 flowchart TD
     O["followReading:<br/>latest history row of this device<br/>names a paged chapter"] --> RA["readAlong"]
-    RA --> CFG{"DownloadAheadPref downloads.ahead<br/>DeleteReadPref downloads.deleteRead"}
-    CFG -->|"0 and off"| X["nothing"]
-    CFG -->|"ahead over 0"| WK["aheadOf: chaptersAhead<br/>nextEntry or nextUnreadEntry"]
-    WK --> SK{"row exists or<br/>key in RemovedDownloadsPref"}
+    RA --> CFG{"DownloadAheadPref downloads.ahead is 0<br/>and DeleteReadPref downloads.deleteRead is off"}
+    CFG -->|"yes"| X["nothing"]
+    CFG -->|"no"| WK["ahead over 0: aheadOf, chaptersAhead<br/>nextEntry or nextUnreadEntry"]
+    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead,<br/>then removeRow, not on RemovedDownloadsPref"]
+    RT --> SK{"for each chapter ahead:<br/>row exists or key in RemovedDownloadsPref"}
     SK -->|"yes"| X
     SK -->|"no"| Q["downloads row<br/>type COMIC, kind ARCHIVE, QUEUED"]
     Q --> PC["processChapter:<br/>pages into fileBase.chapter.part,<br/>pagesDone of pageCount"]
     PC --> DN["rename to the chapter directory with pages.json,<br/>status DONE"]
-    CFG -->|"deleteRead on"| RT["readToDelete: DONE, not pinned,<br/>history finished, not open, not ahead"]
-    RT --> RM["removeRow:<br/>not added to RemovedDownloadsPref"]
 ```
 
 ## Decisions
