@@ -349,7 +349,8 @@ class WatchTransportTest {
     private fun assertClosedPort(port: Int) {
         // why: a connect to a closed loopback port can pick that same port as its source and connect to itself (TCP simultaneous open), so it may succeed; binding the port proves nothing listens on it
         ServerSocket().use {
-            it.reuseAddress = true
+            // why: SO_REUSEADDR lets a Windows bind succeed over a live listener, which would make this check unable to fail; elsewhere it only skips TIME_WAIT leftovers
+            it.reuseAddress = System.getProperty("os.name")?.startsWith("Windows") != true
             it.bind(InetSocketAddress("127.0.0.1", port))
         }
     }
