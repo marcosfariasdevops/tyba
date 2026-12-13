@@ -112,6 +112,8 @@ class TunnelTest {
         val up = a.sync.openTunnel(bid, "media.example", 443)
         up.socket.use { s ->
             threads.run {
+                // why: readNBytes(8) must finish after eight bytes even while the peer keeps the tunnel open
+                s.soTimeout = 5_000
                 s.getOutputStream().write("abcdwxyz".toByteArray())
                 s.getOutputStream().flush()
                 assertEquals("dcbazyxw", String(up.input.readNBytes(8)))
