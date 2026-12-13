@@ -19,17 +19,17 @@ flowchart TD
     A["DownloadManager.download (MANUAL)<br/>or archive (ARCHIVE)"] --> Q["downloads row, status QUEUED"]
     Q --> C["claim: oldest runnable row<br/>MAX_PARALLEL_DOWNLOADS = 2"]
     C --> R["status RUNNING, process"]
-    R --> T{"entry type"}
+    R --> P["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    P --> T{"entry type"}
     T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook"]
     T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
     S --> U{"DownloadChoice"}
+    U -->|"Single, Separate, Manifest"| FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
     U -->|"Unavailable"| F["FAILED, error unavailable"]
-    U -->|"Single, Separate, Manifest"| P{"library.sourceRelay.proxyFor"}
-    P -->|"null: direct http"| FE["ArtifactFetcher.fetch"]
-    P -->|"RelayProxy: relay.http<br/>and RelayContext for ffmpeg"| FE
+    O -->|"no pages"| F
     O --> D["file or directory in the download location"]
     FE --> D
-    D --> DONE["completeIfRunning: status DONE,<br/>path, sizeBytes"]
+    D --> DONE["status DONE: completeIfRunning,<br/>completeChapterIfRunning for paged<br/>with pagesDone and pageCount"]
 ```
 
 ## Archive as you go
@@ -52,9 +52,9 @@ flowchart TD
     G -->|"yes"| PL["archivePlan:<br/>ArchiveRulesPref downloads.archiveRules<br/>first match wins"]
     PL -->|"NEVER"| X
     PL -->|"ARCHIVE, AUDIO_ONLY, MAX_QUALITY"| ROW["downloads row<br/>kind ARCHIVE, QUEUED"]
-    ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process, status DONE"]
-    RUN --> EV{"archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
-    EV -->|"yes"| EP["evictionPlan: oldest watched first<br/>isEvictable only"]
+    ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process:<br/>evictArchive before the fetch, status DONE"]
+    RUN --> EV{"evictArchive: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
+    EV -->|"yes"| EP["evictionPlan: oldest watched first,<br/>isEvictable only, skip the new file"]
     EP --> DEL["delete: files removed,<br/>key added to RemovedDownloadsPref"]
 ```
 
