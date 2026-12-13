@@ -1,4 +1,6 @@
 dependencyResolutionManagement {
+    // why: every repository is declared here, so the convention plugins add none that skips the content filters
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         // why: Google serves only the Android, Google and AndroidX groups, so no other group can resolve from it.
         google {
