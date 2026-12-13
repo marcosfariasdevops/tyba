@@ -69,6 +69,7 @@ internal class FileZip(path: Path) : ZipSource {
     init {
         if (path.size() > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
         zip = try {
+            if (fileZipEntryCount(path) > MAX_ENTRIES) throw BookRejected(BookRejection.TOO_LARGE, "more than $MAX_ENTRIES entries")
             path.openZip()
         } catch (e: IOException) {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
@@ -76,11 +77,10 @@ internal class FileZip(path: Path) : ZipSource {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
         }
         val entries = try {
-            zip.listRecursively(ZIP_ROOT).take(MAX_ENTRIES + 1).toList()
+            zip.listRecursively(ZIP_ROOT).toList()
         } catch (e: IOException) {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
         }
-        if (entries.size > MAX_ENTRIES) throw BookRejected(BookRejection.TOO_LARGE, "more than $MAX_ENTRIES entries")
         sizes = entries.mapNotNull { p -> zip.metadataOrNull(p)?.takeIf { it.isRegularFile }?.let { p.relativeTo(ZIP_ROOT).toString() to it.size?.takeIf { s -> s >= 0 } } }.toMap()
     }
 
@@ -107,6 +107,8 @@ internal class FileZip(path: Path) : ZipSource {
         closed = true
     }
 }
+
+internal expect fun fileZipEntryCount(path: Path): Int
 
 /** An EPUB held in memory, read entry by entry; [BookRejected] for a file it refuses. */
 internal expect fun bytesZip(bytes: ByteArray): ZipSource
