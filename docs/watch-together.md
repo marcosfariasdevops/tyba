@@ -15,11 +15,11 @@ A watch session connects people following the same media. The creating device li
 
 Every device, the host included, drives its player from the session state and sends play, pause, seek and speed as commands. Each device corrects its own drift against the shared position; [the player doc](player.md#watch-together) gives the thresholds and what stays local.
 
-A command goes to the creator, which decides and publishes the state every device follows.
+A guest's command goes to the creator, which decides and publishes the state every device follows. The host's own commands skip the frame: `SessionHost.command` applies them locally, and a refusal returns to the caller instead of arriving as `s-reject`.
 
 ```mermaid
 sequenceDiagram
-    participant S as Sender (guest or host)
+    participant S as Guest (SessionGuest)
     participant C as Creator (SessionHost)
     participant A as Every device
     S->>C: Command Play, Pause, Seek or Speed in an s-command frame (SessionMessage.Propose)
@@ -70,8 +70,9 @@ sequenceDiagram
     loop each address in WatchInvite.addresses
         G->>H: TCP connect with a 5 s limit
         G->>H: mutual TLS 1.3 handshake
-        Note over G: watchFingerprint of the host key must equal the invite fingerprint, otherwise WRONG_HOST
+        Note over G: watchFingerprint of the host key must equal the invite fingerprint, otherwise this address is closed and the next one is tried
     end
+    Note over G: the loop stops at the first address that passes, and WRONG_HOST ends the join only if none passed and one had a wrong key
     G->>H: w-hello with protocol, name and token
     alt guest protocol below MIN_WATCH_PROTOCOL
         H-->>G: w-bye version
@@ -91,6 +92,7 @@ The second diagram covers the code comparison and admission. The whole exchange,
 sequenceDiagram
     participant G as Guest (WatchGuest)
     participant H as Creator (WatchHost)
+    participant X as Creator (SessionHost)
     G->>H: w-commit with the hash of the guest nonce
     H->>G: w-nonce with the host nonce
     G->>H: w-reveal with the guest nonce
@@ -105,7 +107,8 @@ sequenceDiagram
     end
     Note over G,H: a refusal is a w-confirm with accepted false, and both ends then finish with DECLINED or MISMATCH
     H->>G: w-admitted with hostId and hostName
-    H->>H: SessionHost receives HostEvent.Joined and adds the guest to SessionState.participants
+    H->>X: HostEvent.Joined
+    X->>X: adds the guest to SessionState.participants
 ```
 
 - Each side generates a temporary EC P-256 key and self-signed certificate. The guest tries the invite's addresses with a five-second connection limit per address and checks the host's public key against the invite after mutual TLS 1.3.
