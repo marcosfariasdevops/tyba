@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.time.ZoneOffset
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -156,7 +156,7 @@ class GroupMediaLinksTest {
         fun s(source: String, item: String, creator: String, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         val stats = watchStats(
             listOf(s(yt.source, "a", yt.creatorId, 0, 60_000), s(pt.source, "b", pt.creatorId, 10, 30_000), s(rss.source, "c", rss.creatorId, 20, 10_000), s(bob.source, "d", bob.creatorId, 30, 100_000)),
-            ZoneOffset.UTC,
+            TimeZone.UTC,
             lib.mediaLinks().first(),
         )
         assertEquals(stats.watchedMillis, stats.channels.sumOf { it.watchedMillis })
@@ -181,11 +181,11 @@ class GroupMediaLinksTest {
         lib.db.watchSessions().upsert(s(ghost.key.source, "m", ghost.key.refId, 400, 7_000))
         lib.db.watchSessions().upsert(s(rss.source, "c", rss.creatorId, 500, 9_000))
         lib.db.watchSessions().upsert(s(bob.source, "d", bob.creatorId, 600, 1_000))
-        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, ZoneOffset.UTC).first()
+        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(102_000, t.watchedMillis)
         assertEquals(3, t.items)
         assertEquals(60_100, t.lastAtMillis)
-        val o = lib.mediaLinkTotals(other, StatsPeriod.ALL, ZoneOffset.UTC).first()
+        val o = lib.mediaLinkTotals(other, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(74_000, o.watchedMillis)
         assertEquals(2, o.items)
     }
@@ -193,7 +193,7 @@ class GroupMediaLinksTest {
     @Test fun mediaLinkTotalsOfALinkWithNoSessionsAreEmpty() = runTest {
         val lib = seeded()
         val link = lib.newMediaLink(yt.asMember(), pt.asMember())
-        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, ZoneOffset.UTC).first()
+        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(MediaLinkTotals(0, 0, null), t)
     }
 }

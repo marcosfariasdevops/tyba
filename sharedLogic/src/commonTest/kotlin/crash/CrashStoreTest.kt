@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
 import java.io.File
-import java.time.Instant
 import java.util.zip.ZipInputStream
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -9,6 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class CrashStoreTest {
     private val dir = createTempDirectory("crashes").toFile()
@@ -25,7 +26,7 @@ class CrashStoreTest {
 
     @Test fun reportsListNewestFirstWithTimeAndFirstLine() {
         store.record("a", RuntimeException("first"))
-        now = now.plusSeconds(5)
+        now = now + 5.seconds
         store.record("b", RuntimeException("second"))
         val list = store.reports()
         assertEquals(listOf("java.lang.RuntimeException: second", "java.lang.RuntimeException: first"), list.map { it.summary })
@@ -40,7 +41,7 @@ class CrashStoreTest {
 
     @Test fun onlyTheNewestTwentyAreKept() {
         repeat(25) { i ->
-            now = now.plusSeconds(1)
+            now = now + 1.seconds
             store.record("t", RuntimeException("crash $i"))
         }
         val list = store.reports()
@@ -64,7 +65,7 @@ class CrashStoreTest {
 
     @Test fun zipHoldsTheChosenReportsAndExtraFiles() {
         val a = checkNotNull(store.record("a", RuntimeException("a")))
-        now = now.plusSeconds(1)
+        now = now + 1.seconds
         store.record("b", RuntimeException("b"))
         val extra = File(dir, "errors.log").apply { writeText("[sync] x") }
         fun names(bytes: ByteArray) = ZipInputStream(bytes.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
@@ -82,11 +83,11 @@ class CrashStoreTest {
         log.log("sync", "same")
         log.log("sync", "same")
         assertEquals(1, log.current.readText().lines().count { it.contains("[sync] same") })
-        now = now.plusSeconds(61)
+        now = now + 61.seconds
         log.log("sync", "same")
         assertEquals(2, log.current.readText().lines().count { it.contains("[sync] same") })
         repeat(20) { i ->
-            now = now.plusSeconds(61)
+            now = now + 61.seconds
             log.log("ext", "failure number $i " + "x".repeat(50))
         }
         assertTrue(log.previous.isFile)

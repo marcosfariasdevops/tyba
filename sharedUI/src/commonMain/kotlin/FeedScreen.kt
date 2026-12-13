@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
@@ -141,11 +142,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
@@ -344,7 +347,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                     }
 
                     FeedView.ITEMS -> if (current != null) {
-                        val zone = remember { ZoneId.systemDefault() }
+                        val zone = remember { TimeZone.currentSystemDefault() }
                         val today by produceState(dayOf(library, zone), library, zone) {
                             while (true) {
                                 value = dayOf(library, zone)
@@ -585,9 +588,9 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
     }
 }
 
-private fun dayOf(library: Library, zone: ZoneId): LocalDate = Instant.ofEpochMilli(library.clock()).atZone(zone).toLocalDate()
+private fun dayOf(library: Library, zone: TimeZone): LocalDate = localDateOf(library.clock(), zone)
 
-private fun untilMidnight(library: Library, zone: ZoneId): Long {
-    val now = Instant.ofEpochMilli(library.clock()).atZone(zone)
-    return (now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now.toInstant().toEpochMilli()).coerceAtLeast(1)
+private fun untilMidnight(library: Library, zone: TimeZone): Long {
+    val now = library.clock()
+    return (dayOf(library, zone).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds() - now).coerceAtLeast(1)
 }

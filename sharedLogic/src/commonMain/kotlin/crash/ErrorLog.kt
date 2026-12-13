@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
 import java.io.File
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private const val ERROR_LOG_FILE_BYTES: Long = 256 * 1024
 private const val REPEAT_SILENCE_MILLIS = 60_000L
@@ -13,7 +14,7 @@ private const val REPEAT_SILENCE_MILLIS = 60_000L
 public class ErrorLog(
     private val dir: File,
     private val maxBytes: Long = ERROR_LOG_FILE_BYTES,
-    private val clock: () -> Instant = Instant::now,
+    private val clock: () -> Instant = { Clock.System.now() },
 ) {
     public val current: File get() = File(dir, "errors.log")
     public val previous: File get() = File(dir, "errors.1.log")
@@ -26,9 +27,9 @@ public class ErrorLog(
         try {
             val now = clock()
             val key = "$tag|$message|${e?.javaClass?.name}"
-            if (key == lastKey && now.toEpochMilli() - lastAt < REPEAT_SILENCE_MILLIS) return
+            if (key == lastKey && now.toEpochMilliseconds() - lastAt < REPEAT_SILENCE_MILLIS) return
             lastKey = key
-            lastAt = now.toEpochMilli()
+            lastAt = now.toEpochMilliseconds()
             dir.mkdirs()
             if (current.length() > maxBytes) {
                 previous.delete()

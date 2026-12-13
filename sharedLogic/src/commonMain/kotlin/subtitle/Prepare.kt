@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -15,7 +16,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.URI
-import java.security.MessageDigest
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -91,4 +91,4 @@ private suspend fun read(url: String, headers: Map<String, String>, http: HttpCl
     else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
 }
 
-private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).toHexString()
+private fun sha1(s: String) = sha1Of(s.encodeToByteArray()).toHexString()

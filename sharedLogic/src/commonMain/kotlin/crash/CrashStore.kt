@@ -1,12 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** What a report says about the app and the device it ran on. */
 public data class CrashEnvironment(val appVersion: String, val os: String, val device: String)
@@ -16,14 +21,24 @@ public data class CrashReport(val name: String, val time: Instant, val summary: 
 
 public const val CRASH_REPORTS_KEPT: Int = 20
 
-private val stamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssSSS'Z'").withZone(ZoneOffset.UTC)
+private val stamp = LocalDateTime.Format {
+    year()
+    monthNumber()
+    day()
+    char('T')
+    hour()
+    minute()
+    second()
+    secondFraction(3)
+    char('Z')
+}
 private const val PENDING = "pending"
 
 /**
  * One text file per crash in [dir], named by its time, keeping the newest [CRASH_REPORTS_KEPT]. Nothing here leaves the device: the user exports reports.
  * [environment] is read at each crash, so a value that loads late (the app version) is used once it is there.
  */
-public class CrashStore(private val dir: File, private val environment: () -> CrashEnvironment, private val clock: () -> Instant = Instant::now) {
+public class CrashStore(private val dir: File, private val environment: () -> CrashEnvironment, private val clock: () -> Instant = { Clock.System.now() }) {
     public val directory: File get() = dir
 
     /** Writes [e] as a new report and marks it as not yet shown to the user. Returns its name, or null when the disk refuses. Never throws. */
@@ -31,9 +46,9 @@ public class CrashStore(private val dir: File, private val environment: () -> Cr
         dir.mkdirs()
         val now = clock()
         val env = environment()
-        var file = File(dir, "crash-${stamp.format(now)}.txt")
+        var file = File(dir, "crash-${now.toLocalDateTime(TimeZone.UTC).format(stamp)}.txt")
         var n = 1
-        while (file.exists()) file = File(dir, "crash-${stamp.format(now)}-${n++}.txt")
+        while (file.exists()) file = File(dir, "crash-${now.toLocalDateTime(TimeZone.UTC).format(stamp)}-${n++}.txt")
         file.writeText(
             "tyba crash report\ntime: $now\napp: ${env.appVersion}\nos: ${env.os}\ndevice: ${env.device}\nthread: $thread\nheap cap: $heapCapMb MB\n\n${e.stackTraceToString()}",
         )
@@ -48,7 +63,7 @@ public class CrashStore(private val dir: File, private val environment: () -> Cr
     /** The saved reports, newest first. */
     public fun reports(): List<CrashReport> = files().mapNotNull { f ->
         runCatching {
-            val time = Instant.from(stamp.parse(f.name.removePrefix("crash-").substringBefore('.').substringBefore('-')))
+            val time = LocalDateTime.parse(f.name.removePrefix("crash-").substringBefore('.').substringBefore('-'), stamp).toInstant(TimeZone.UTC)
             CrashReport(f.name, time, summaryOf(f.readText()))
         }.getOrNull()
     }

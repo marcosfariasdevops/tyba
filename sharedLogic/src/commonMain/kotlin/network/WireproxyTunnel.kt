@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.waitForExit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -14,7 +15,6 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.ServerSocket
-import java.security.SecureRandom
 import kotlin.concurrent.thread
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -63,9 +63,9 @@ public class WireproxyTunnel(
         val socksPort = freePort()
         val infoPort = freePort()
         val user = "tyba"
-        val password = ByteArray(18).also(SecureRandom()::nextBytes).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+        val password = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
         workDir.mkdirs()
-        val conf = File(workDir, "wg-${Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(ByteArray(9).also(SecureRandom()::nextBytes))}.conf")
+        val conf = File(workDir, "wg-${Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(secureRandom().nextBytes(9))}.conf")
         var started: Process? = null
         try {
             // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0009)

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import java.text.Normalizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 
 /** The regional variants sources publish under, beside the plain ISO 639-1 codes (docs/ui.md). */
 internal val REGIONAL_LANGUAGES = listOf("pt-BR", "pt-PT", "es-419", "zh-Hans", "zh-Hant")
@@ -27,7 +27,7 @@ internal fun languageEntryLabel(tag: String): String {
     return if (native == null || native.equals(name, ignoreCase = true)) name else "$name · $native"
 }
 
-private fun folded(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+private fun folded(text: String): String = decomposeNfd(text).replace(Regex("\\p{M}+"), "").lowercase()
 
 /** Whether [query] finds [tag] by its [label] (any part, accents ignored) or by the tag itself. */
 internal fun languageMatches(tag: String, label: String, query: String): Boolean {

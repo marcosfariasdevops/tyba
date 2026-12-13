@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.time.ZoneOffset
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -293,7 +293,7 @@ class MediaLinksTest {
                 s(yt2.source, "b", yt2.creatorId, 20, 100_000),
                 s(RSS_SOURCE, "c", null, 30, 10_000),
             ),
-            ZoneOffset.UTC,
+            TimeZone.UTC,
             lib.links(),
         )
         assertEquals(listOf("Alice", yt2.creatorId, null), stats.channels.map { it.name })
@@ -314,7 +314,7 @@ class MediaLinksTest {
         val links = mediaLinks(listOf(newer, older), listOf(m(newer, yt, 0), m(newer, rss, 1), m(older, yt, 0), m(older, pt, 1)), listOf(yt, pt, rss))
         val stats = watchStats(
             listOf(WatchSession(yt.source, "a", ContentType.VIDEO, "a", yt.creatorId, "Alice", 0, 60_000, 60_000)),
-            ZoneOffset.UTC,
+            TimeZone.UTC,
             links,
         )
         assertEquals(1, stats.channels.size)

@@ -174,6 +174,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_live
@@ -247,13 +250,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
 
@@ -269,7 +269,7 @@ internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()):
         days < 1 -> stringResource(Res.string.time_hours, hours)
         days < 7 -> stringResource(Res.string.time_days, days)
         days < 56 -> stringResource(Res.string.time_weeks, days / 7)
-        else -> Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        else -> localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
     }
 }
 
