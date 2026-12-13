@@ -2,10 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.architecture
 
 // why: files whose commonMain import of java.io, java.nio, java.util.zip is still to migrate (#719); only #719 edits this list, and the rule fails on a stale entry, so it only shrinks
 internal val commonMainJdkAllowlist719: Set<String> = setOf(
-    "sharedLogic/kotlin/book/BookFormat.kt",
     "sharedLogic/kotlin/book/CustomFonts.kt",
     "sharedLogic/kotlin/book/Epub.kt",
-    "sharedLogic/kotlin/book/Fb2Book.kt",
     "sharedLogic/kotlin/book/Load.kt",
     "sharedLogic/kotlin/book/LocalBooks.kt",
     "sharedLogic/kotlin/book/LocalFormats.kt",
@@ -29,7 +27,6 @@ internal val commonMainJdkAllowlist719: Set<String> = setOf(
     "sharedLogic/kotlin/extension/WebViewProxy.kt",
     "sharedLogic/kotlin/extension/WebViewSession.kt",
     "sharedLogic/kotlin/library/Backup.kt",
-    "sharedLogic/kotlin/library/BackupCrypto.kt",
     "sharedLogic/kotlin/library/Imports.kt",
     "sharedLogic/kotlin/library/MihonBackup.kt",
     "sharedLogic/kotlin/library/SourceCache.kt",
