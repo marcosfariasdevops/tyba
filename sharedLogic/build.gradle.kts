@@ -66,7 +66,7 @@ extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
         "androidx.sqlite:sqlite",
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
-        libs.okhttp.get().module.toString(),
+        libs.okhttp.asProvider().get().module.toString(),
     )
     val testedModule = project.name
     onVariants { variant ->
@@ -91,7 +91,7 @@ extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
                     }
                 }
             }
-            hostTest.configureTestTask { useJUnitPlatform() }
+            hostTest.configureTestTask { testTask -> testTask.useJUnitPlatform() }
         }
     }
 }
