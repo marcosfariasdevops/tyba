@@ -1,8 +1,4 @@
-import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
-import org.gradle.api.artifacts.component.ModuleComponentSelector
-import org.gradle.api.attributes.java.TargetJvmEnvironment
-import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     id("tyba.kmp.library")
@@ -79,42 +75,19 @@ kotlin {
     }
 }
 
-extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
-    val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
-    val hostLibraries = setOf(
+// why: the host run is a hybrid. Compose, Skiko, Coil and savedstate resolve to their JVM variants, the only UI host that needs no device or
+// Robolectric, while the androidMain actuals (SystemTheme, SystemMotion, TextCopier, ...) compile against android.jar and run with its stubbed classes
+androidHostTestOnJvmVariants(
+    libraries = setOf(
         libs.room.runtime.get().module.toString(),
         "androidx.sqlite:sqlite",
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
-    )
-    // why: Compose UI tests and the Roborazzi desktop capture need a UI host; on the Android host they run the JVM (Skiko) variants of Compose, as the sharedUI jvmTest does
-    val hostGroups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "org.jetbrains.skiko", "io.coil-kt.coil3", "io.github.takahirom.roborazzi")
-    onVariants { variant ->
-        variant.hostTests.values.forEach { hostTest ->
-            listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
-                configuration.resolutionStrategy.dependencySubstitution {
-                    all {
-                        val dependency = requested as? ModuleComponentSelector
-                        if (dependency != null && (dependency.moduleIdentifier.toString() in hostLibraries || hostGroups.any { dependency.group.startsWith(it) })) {
-                            // why: use the JVM variant of a library whose Android variant needs a device or Robolectric
-                            useTarget(
-                                variant(dependency) {
-                                    attributes {
-                                        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
-                                        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            // why: same as jvmTest, zoomimage's coroutines-swing would make Swing the Main of every test
-            listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { it.exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
-            hostTest.configureTestTask { testTask -> testTask.useJUnitPlatform() }
-        }
-    }
-}
+    ),
+    groups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "androidx.savedstate", "org.jetbrains.skiko", "io.coil-kt.coil3"),
+    // why: same as jvmTest, zoomimage's coroutines-swing would make Swing the Main of every test
+    excludes = listOf("org.jetbrains.kotlinx" to "kotlinx-coroutines-swing"),
+)
 
 extensions.configure<KoverProjectExtension> {
     // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
