@@ -9,7 +9,7 @@ AGP 9 no longer lets the Kotlin Multiplatform plugin share a module with `com.an
 - Each entry point is its own module over shared KMP libraries.
 - The shared modules target the JVM and Android only, and `commonMain` may use JDK APIs. A non-JVM target is its own decision that first moves JDK-backed code behind `expect`/`actual`.
 - Directories are relative to the module's base package, not the full package chain.
-- Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
+- Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin; `tyba.compose` adds Compose to a module that draws UI.
 - No DI container: entry points build the graph once and pass it down as parameters or a `CompositionLocal`. Tests build the same graph with fakes.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).

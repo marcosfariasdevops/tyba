@@ -12,6 +12,7 @@ import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
@@ -79,6 +80,34 @@ class KmpLibraryPlugin : Plugin<Project> {
                 compileSdk = catalogVersion("android-compileSdk")
                 minSdk = catalogVersion("android-minSdk")
                 lint { strictLint(project) }
+            }
+        }
+    }
+}
+
+/**
+ * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
+ * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
+ */
+class ComposePlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+            pluginManager.apply("org.jetbrains.compose")
+            // why: only :sharedUI has a compose-stability.conf; the file is looked up when the plugin applies, because the compiler extension takes the file list at configuration and a missing file would fail the build
+            val stability = layout.projectDirectory.file("compose-stability.conf")
+            extensions.configure<ComposeCompilerGradlePluginExtension> {
+                if (stability.asFile.exists()) stabilityConfigurationFiles.add(stability)
+            }
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+                extensions.configure<KotlinMultiplatformExtension> {
+                    sourceSets.configureEach {
+                        languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+                        // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
+                        languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
+                    }
+                }
             }
         }
     }

@@ -5,7 +5,7 @@ import java.security.MessageDigest
 
 plugins {
     id("tyba.android.application")
-    alias(libs.plugins.kotlin.compose)
+    id("tyba.compose")
     alias(libs.plugins.baselineprofile)
 }
 
