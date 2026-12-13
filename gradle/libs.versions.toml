@@ -32,6 +32,10 @@ coroutines = "1.11.0"
 slf4j = "2.0.17"
 room = "2.8.5"
 sqlite = "2.7.1"
+# why: #767, androidApp's unit tests run Android Room and SQLite on Robolectric's Android framework; 4.18.1 is the newest stable
+robolectric = "4.18.1"
+# why: #767, Robolectric's runner and its @Test are JUnit 4 (Robolectric does not export it); 4.13.2 is the last release of that line
+junit4 = "4.13.2"
 ksp = "2.3.14"
 filekit = "0.17.0"
 media3 = "1.11.1"
@@ -129,6 +133,9 @@ coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", 
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+# why: #767, its host natives (Linux, macOS, Windows) back the Android bundled driver in androidApp's unit tests
+androidx-sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-dash", version.ref = "media3" }
@@ -164,6 +171,9 @@ junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", vers
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+# why: #767, Robolectric's runner is a JUnit 4 runner, and the vintage engine runs it on the JUnit Platform beside Jupiter
+junit4 = { module = "junit:junit", version.ref = "junit4" }
+junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
