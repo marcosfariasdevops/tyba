@@ -1,13 +1,8 @@
 plugins {
     id("tyba.kmp.library")
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.compose)
+    id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
-}
-
-composeCompiler {
-    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
 kotlin {
@@ -15,11 +10,6 @@ kotlin {
         androidResources { enable = true }
     }
     sourceSets {
-        all {
-            languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
-            // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
-            languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
-        }
         commonMain.dependencies {
             api(projects.sharedLogic)
             implementation(libs.compose.runtime)

@@ -6,8 +6,7 @@ import java.util.zip.ZipOutputStream
 
 plugins {
     id("tyba.jvm")
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.compose)
+    id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
 }
 
