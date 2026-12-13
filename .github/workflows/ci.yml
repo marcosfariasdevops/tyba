@@ -116,6 +116,23 @@ jobs:
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
 
+  # why: gradle.properties turns Isolated Projects on, and with it Gradle configures only the projects the requested tasks need, so
+  # the jobs below miss a violation in a module a change leaves alone, and a change Gradle does not run for misses it entirely. A
+  # dry run of every project's check configures them all, fails on any violation (docs/build-performance.md) and runs no task. It
+  # needs nothing, so it runs beside checks; its own configuration cache entry makes a run whose build files did not change take seconds
+  configure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - name: isolated-projects
+        run: ./gradlew --dry-run check coverageRatchet
+
   # why: formatting fails in seconds, before detekt compiles for type resolution (#482)
   static:
     needs: checks
@@ -244,10 +261,13 @@ jobs:
         with:
           cache-provider: basic
           cache-disabled: true
+          # why: its ForceDependencyResolutionPlugin makes the root project's task depend on every subproject's, which Isolated
+          # Projects refuses (gradle/github-dependency-graph-gradle-plugin#109, open); this job only reads the dependency graph
+          additional-arguments: -Dorg.gradle.isolated-projects=false
 
   # why: the one check branch protection requires; a job skipped because the change does not affect it counts as passed
   check:
-    needs: [checks, static, tests, lint]
+    needs: [checks, configure, static, tests, lint]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -256,7 +276,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "checks static tests lint: $RESULTS"
+          echo "checks configure static tests lint: $RESULTS"
           for r in $RESULTS; do
             case $r in success | skipped) ;; *) exit 1 ;; esac
           done
