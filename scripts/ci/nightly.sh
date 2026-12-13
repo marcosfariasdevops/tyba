@@ -12,13 +12,14 @@ set -eu
 cd "$(dirname "$0")/../.."
 state=${NIGHTLY_STATE:-${RUNNER_TEMP:-/tmp}/tyba-nightly}
 
-# why: the threshold is each group's percentage of killed mutants with the tests of its own packages (docs/testing.md); raise it when a
-# group's score rises, never lower it; it sits 2 points under the measured score, since timed-out mutants vary a little. sync.* and library.* are left out because their mutation runs do not finish within the budget
-# (docs/testing.md).
+# why: the threshold is each group's percentage of killed mutants (docs/testing.md). Raise it when a group's score rises, never lower
+# it. It sits 2 points under the measured score, since timed-out mutants vary a little. sync.* and library.* are left out because their
+# mutation runs do not finish within the budget (docs/testing.md).
+# why: WatchPlaybackTest exercises PlayerController during a watch session. The optional last column adds tests without mutating their packages.
 groups='
 subtitle-lock-crash subtitle.*,lock.*,crash.* 67
 trackers trackers.* 59
-player player.* 65
+player player.* 65 watch.WatchPlaybackTest
 rest network.*,extension.*,download.*,diagnostics.*,integrations.* 0
 '
 
@@ -50,12 +51,12 @@ pitest() {
     # why: the groups tried longest ago first, so a group the budget leaves out or cuts off goes first the next night and one that never
     # fits cannot take every night's budget
     mkdir -p "$state"
-    order=$(echo "$groups" | while read -r name packages threshold; do
+    order=$(echo "$groups" | while read -r name packages threshold extra; do
         [ -n "$name" ] || continue
         f="$state/pitest-$name.tried"
-        echo "$( [ -f "$f" ] && stat -c %Y "$f" || echo 0 ) $name $packages $threshold"
+        echo "$( [ -f "$f" ] && stat -c %Y "$f" || echo 0 ) $name $packages $threshold $extra"
     done | sort -n | cut -d' ' -f2-)
-    while read -r name packages threshold; do
+    while read -r name packages threshold extra; do
         case " ${PIT_GROUPS:-$name} " in *" $name "*) ;; *) continue ;; esac
         if ! changed "pitest-$name" sharedLogic; then
             echo "pitest $name: sharedLogic unchanged since $(cat "$state/pitest-$name.sha"), skipped"
@@ -66,7 +67,7 @@ pitest() {
             echo "pitest $name: budget spent, left for the next night"
             continue
         fi
-        tests=$(echo "$packages" | tr ',' '\n' | sed 's/^/io.gitlab.marcosfariasdev.tyba.sharedlogic./; s/\.[A-Z]\*$/.*/' | sort -u | paste -sd,)
+        tests=$(echo "$packages${extra:+,$extra}" | tr ',' '\n' | sed 's/^/io.gitlab.marcosfariasdev.tyba.sharedlogic./; s/\.[A-Z]\*$/.*/' | sort -u | paste -sd,)
         echo "pitest $name: $packages (tests $tests, threshold $threshold, ${left}s left)"
         touch "$state/pitest-$name.tried"
         t0=$(date +%s)
