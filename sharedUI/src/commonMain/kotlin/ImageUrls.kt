@@ -39,11 +39,26 @@ private fun under(f: Path, roots: List<Path>): Boolean = runCatching {
 
 private fun Path.segmentsOnRoot() = root to segments
 
-// why: a root or an image that does not exist yet has no canonical form in Okio, so ".." is folded lexically (as File.canonicalPath does) and the nearest existing parent is resolved
-private fun canonical(p: Path): Path = try {
-    FileSystem.SYSTEM.canonicalize(p)
-} catch (_: okio.IOException) {
-    val absolute = if (p.isAbsolute) p else FileSystem.SYSTEM.canonicalize(".".toPath()) / p
-    val folded = absolute.normalized()
-    folded.parent?.let { canonical(it) / folded.name } ?: folded
+// why: Okio's canonicalize needs the path to exist, so the path is walked one component at a time: an existing component is resolved (symlinks included) before the next one is read, so ".." after a link
+// steps up from the link's target as the OS does, and never folds lexically across an existing component; a missing component is kept as it is
+private fun canonical(p: Path): Path {
+    val fs = FileSystem.SYSTEM
+    var current = fs.canonicalize(if (p.isAbsolute) checkNotNull(p.root) else ".".toPath())
+    for (c in p.segments) {
+        when (c) {
+            "", "." -> Unit
+
+            ".." -> current = current.parent ?: current
+
+            else -> {
+                val candidate = current / c
+                current = when {
+                    fs.exists(candidate) -> fs.canonicalize(candidate)
+                    fs.metadataOrNull(candidate)?.symlinkTarget != null -> throw okio.IOException("dangling link")
+                    else -> candidate
+                }
+            }
+        }
+    }
+    return current
 }
