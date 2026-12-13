@@ -31,6 +31,8 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
             implementation(libs.markdown)
+            // why: gzip and a byte cap wrap the backup JSON as Okio sinks and sources, with no java.io stream in commonMain
+            implementation(libs.serialization.json.okio)
             implementation(libs.serialization.protobuf)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)

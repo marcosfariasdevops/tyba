@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import okio.Path.Companion.toOkioPath
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -379,7 +380,7 @@ class WatchPlaybackTest {
             engine,
             backgroundScope,
             { "en" },
-            library.cacheDir,
+            library.cacheDir.toOkioPath(),
             LibraryNavigation(library),
             watchSessions = active,
             watchDispatcher = StandardTestDispatcher(testScheduler),
