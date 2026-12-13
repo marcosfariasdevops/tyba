@@ -23,7 +23,7 @@ class TrackingTest {
 
     private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
 
-    private suspend fun Library.finish(n: Int) = recordProgress(ep(n), 100_000, 100_000, live = false)
+    private suspend fun Library.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
     private suspend fun Library.row() = db.tracked().get("x", "s1")
 
     @Test fun finishingAnEpisodeTracksTheSeriesAsInProgress() = runBlocking {
@@ -39,7 +39,7 @@ class TrackingTest {
 
     @Test fun watchingWithoutFinishingTracksNothing() = runBlocking {
         val l = lib()
-        l.recordProgress(ep(1), 30_000, 100_000, live = false)
+        l.history.recordProgress(ep(1), 30_000, 100_000, live = false)
         assertNull(l.row())
     }
 
@@ -78,9 +78,9 @@ class TrackingTest {
         val l = lib()
         (1..3).forEach { l.finish(it) }
         l.setTrackStatus("x", "s1", TrackStatus.REPEATING, utc)
-        l.markWatched(ep(1).copy(itemId = "e1b"))
+        l.history.markWatched(ep(1).copy(itemId = "e1b"))
         assertEquals(TrackStatus.REPEATING, l.row()!!.status)
-        l.markUnwatched("x", "e3")
+        l.history.markUnwatched("x", "e3")
         l.finish(3)
         val r = l.row()!!
         assertEquals(TrackStatus.COMPLETED, r.status)
@@ -125,7 +125,7 @@ class TrackingTest {
         val l = lib()
         l.finish(1)
         l.finish(2)
-        l.markUnwatched("x", "e2")
+        l.history.markUnwatched("x", "e2")
         val r = l.row()!!
         assertEquals(1, r.progress)
         assertEquals(TrackStatus.CURRENT, r.status)

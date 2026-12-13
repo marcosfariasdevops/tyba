@@ -9,10 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -146,13 +143,13 @@ class SyncServiceTest {
         val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
         // why: the library's own service reads the identity the node's service stored, so both name the same device
         assertEquals(a.id(), a.library.deviceSync.identity().id)
-        a.library.recordProgress(item, 30_000, 100_000, live = false)
+        a.library.history.recordProgress(item, 30_000, 100_000, live = false)
         a.library.recordWatch(item, 1, 30_000)
         val row = eventually { b.library.db.history().get("yt", "v") }
         assertEquals(a.id() to "Desktop", row.deviceId to row.deviceName)
         val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
         assertEquals(a.id(), session.deviceId)
-        assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
+        assertEquals(listOf("v"), b.library.history.entries(device = DeviceFilter.On(a.id())).first().map { it.itemId })
     }
 
     @Test fun prunedHistoryRowsStayOnThePeer() = runBlocking<Unit> {
@@ -165,7 +162,7 @@ class SyncServiceTest {
         eventually { b.library.db.history().get("yt", "old") }
         eventually { b.library.db.history().get("yt", "new") }
         a.library.set(HistoryKeepPref, Retention.DAYS_30)
-        assertEquals(1, a.library.pruneHistory(nowMillis = 401 * day))
+        assertEquals(1, a.library.history.prune(nowMillis = 401 * day))
         a.library.db.history().upsert(HistoryEntry("yt", "marker", ContentType.VIDEO, "marker", "u", lastWatchedAtMillis = 401 * day))
         eventually { b.library.db.history().get("yt", "marker") }
         assertNotNull(b.library.db.history().get("yt", "old"))

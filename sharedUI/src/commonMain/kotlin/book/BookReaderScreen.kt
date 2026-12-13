@@ -133,8 +133,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -332,7 +330,7 @@ private suspend fun openForReading(library: Library, item: PlayItem, start: Int?
         val length = doc.chapterStart(chapter + 1) - doc.chapterStart(chapter)
         doc.chapterStart(chapter) + position.offset.coerceIn(0L, length.toLong()).toInt()
     }
-    BookReaderLoad.Ready(book, sessionOffset ?: start ?: library.resumeOffset(item))
+    BookReaderLoad.Ready(book, sessionOffset ?: start ?: library.history.resumeOffset(item))
 } catch (e: CancellationException) {
     throw e
 } catch (ignored: BookUnsupported) {
@@ -464,10 +462,10 @@ private fun BookReaderReady(
     val offsetNow by rememberUpdatedState(offset)
     val atEndNow by rememberUpdatedState(atEnd)
     LaunchedEffect(library, item) {
-        snapshotFlow { offset to atEnd }.debounce(BOOK_PROGRESS_DEBOUNCE_MS).collect { (at, end) -> library.recordBookProgress(item, at, length, end) }
+        snapshotFlow { offset to atEnd }.debounce(BOOK_PROGRESS_DEBOUNCE_MS).collect { (at, end) -> library.history.recordBookProgress(item, at, length, end) }
     }
     // why: leaving inside the debounce would lose the last place, so it is written once more on the library's scope, which outlives this screen
-    DisposableEffect(library, item) { onDispose { library.scope.launch { library.recordBookProgress(item, offsetNow, length, atEndNow) } } }
+    DisposableEffect(library, item) { onDispose { library.scope.launch { library.history.recordBookProgress(item, offsetNow, length, atEndNow) } } }
 
     val jumpWithHistory = { target: BookPosition ->
         val targetOffset = doc.offsetOf(target)

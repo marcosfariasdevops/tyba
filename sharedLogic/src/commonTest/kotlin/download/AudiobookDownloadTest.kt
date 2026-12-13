@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -231,7 +230,7 @@ class AudiobookDownloadTest {
         assertEquals(listOf("Reader"), first.detail.narrators)
         val third = t.lib.resolveMedia(t.book, part = 2, reuse = first.detail)
         assertEquals(File(folder, "003.mp3").path, third.streams.streams.single().url)
-        t.lib.recordPartProgress(t.book, PartRef("c2", 2, 3, "parts"), 30_000, 120_000)
+        t.lib.history.recordPartProgress(t.book, PartRef("c2", 2, 3, "parts"), 30_000, 120_000)
         assertEquals(1, t.lib.resolveMedia(t.book).partIndex)
         assertNull(t.lib.localMedia(t.book.source, t.book.itemId), "a folder is not one media file")
     }

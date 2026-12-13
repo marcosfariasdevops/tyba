@@ -65,6 +65,9 @@ public class Library(
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
+
+    /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
+    public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
 
     /** Signing in to AniList and MyAnimeList (ADR 0005). */

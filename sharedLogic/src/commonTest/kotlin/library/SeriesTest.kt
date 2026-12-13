@@ -286,11 +286,11 @@ class SeriesTest {
     @Test fun seriesProgressReadsHistoryOfTheEntries() = runBlocking<Unit> {
         val l = library()
         val item = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "https://example.org/e21", entry = ref("s2"))
-        l.recordProgress(item, 30_000, 60_000, live = false)
+        l.history.recordProgress(item, 30_000, 60_000, live = false)
         val progress = l.seriesProgress(SOURCE, listOf("e21", "e22")).first()
         assertEquals(setOf("e21"), progress.keys)
         assertEquals(ref("s2"), progress.getValue("e21").entry)
-        assertEquals(ref("s2"), l.history().first().single().toPlayItem().entry)
+        assertEquals(ref("s2"), l.history.entries().first().single().toPlayItem().entry)
         l.scope.cancel()
     }
 
@@ -299,16 +299,16 @@ class SeriesTest {
         val l = library(clock = { now.incrementAndGet().toLong() })
         assertNull(l.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first entry")
         val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", entry = ref("s1").copy(number = 1.0))
-        l.recordProgress(e11, 30_000, 60_000, live = false)
+        l.history.recordProgress(e11, 30_000, 60_000, live = false)
         assertEquals("e11" to true, l.seriesContinue(SOURCE, "sr").first()!!.let { it.item.itemId to it.resume }, "unfinished: resume it")
-        l.recordProgress(e11, 60_000, 60_000, live = false)
+        l.history.recordProgress(e11, 60_000, 60_000, live = false)
         assertEquals("e12", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "finished: the next one")
         val e22 = PlayItem(SOURCE, "e22", ContentType.VIDEO, "S2E2", "u", entry = ref("s2").copy(number = 2.0))
-        l.recordProgress(e22, 60_000, 60_000, live = false)
+        l.history.recordProgress(e22, 60_000, 60_000, live = false)
         val next = l.seriesContinue(SOURCE, "sr").first()!!
         assertEquals("e23", next.item.itemId, "past a page the screen never loaded")
         assertEquals("sr", next.item.entry?.seriesId)
-        l.recordProgress(PlayItem(SOURCE, "other", ContentType.VIDEO, "X", "u", entry = EntryRef("zz", "Other")), 1_000, 60_000, live = false)
+        l.history.recordProgress(PlayItem(SOURCE, "other", ContentType.VIDEO, "X", "u", entry = EntryRef("zz", "Other")), 1_000, 60_000, live = false)
         assertEquals("e23", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "another series' history is ignored")
         l.scope.cancel()
     }
@@ -317,7 +317,7 @@ class SeriesTest {
         val from = library()
         from.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
         from.db.subscriptions().upsert(Subscription(SOURCE, "ch", "Chan"))
-        from.recordProgress(PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", entry = ref("s2")), 1_000, 60_000, live = false)
+        from.history.recordProgress(PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", entry = ref("s2")), 1_000, 60_000, live = false)
         val bytes = from.exportBackup()
 
         val to = library()

@@ -40,8 +40,8 @@ class AudiobookSyncTest {
     private suspend fun pull() = lib.callSource(book.source) { lib.pullProgress(it, book, parts) }
 
     private suspend fun resumesAt(): Pair<String?, Long> {
-        val id = lib.resumePart(book, parts.map { it.id })
-        return id to (id?.let { lib.resumePartPosition(book, it) } ?: 0)
+        val id = lib.history.resumePart(book, parts.map { it.id })
+        return id to (id?.let { lib.history.resumePartPosition(book, it) } ?: 0)
     }
 
     @Test fun thePushReachesTheSourceWithTheItemChapterPositionAndFinished() = runBlocking {
@@ -68,7 +68,7 @@ class AudiobookSyncTest {
 
     @Test fun aSourceClockBehindStillWinsOnceItsPlaceChanges() = runBlocking {
         install()
-        lib.recordPartProgress(book, PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book, PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         server.clock = 10
         server.write("c2", 60.0)
         pull()
@@ -85,7 +85,7 @@ class AudiobookSyncTest {
         server.write("c2", 60.0)
         pull()
         assertEquals("c2" to 60_000L, resumesAt())
-        lib.recordPartProgress(book, PartRef("c3", 3, 3, "parts"), 40_000, 300_000)
+        lib.history.recordPartProgress(book, PartRef("c3", 3, 3, "parts"), 40_000, 300_000)
         pull()
         assertEquals("c3" to 40_000L, resumesAt())
     }
@@ -94,7 +94,7 @@ class AudiobookSyncTest {
         install()
         server.clock = 5
         lib.pushProgress(book, "c2", 100_000, finished = false)
-        lib.recordPartProgress(book, PartRef("c2", 2, 3, "parts"), 200_000, 1_200_000)
+        lib.history.recordPartProgress(book, PartRef("c2", 2, 3, "parts"), 200_000, 1_200_000)
         pull()
         assertEquals("c2" to 200_000L, resumesAt())
         assertTrue(server.calls.last().startsWith("progress/"))

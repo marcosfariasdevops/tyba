@@ -61,7 +61,7 @@ public fun Library.start(
     prefsLoaded
     scope.launch {
         while (true) {
-            attempt { pruneHistory() }
+            attempt { history.prune(clock()) }
             attempt { pruneCaches() }
             delay(1.days)
         }

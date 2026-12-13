@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import org.koin.core.module.Module
 import org.koin.core.qualifier.Qualifier
@@ -9,6 +11,14 @@ import org.koin.dsl.module
 
 /** The app's process-wide `CoroutineScope` on the main thread, which the platform module binds (ADR 0002). */
 public val AppScope: Qualifier = named("appScope")
+
+/**
+ * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). They live on the
+ * platform's `Library` while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
+ */
+public val repositoryModule: Module = module {
+    single<HistoryRepository> { get<Library>().history }
+}
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
 public val downloadModule: Module = module {
@@ -24,4 +34,4 @@ public val playerModule: Module = module {
  * The Koin modules of the graph below the UI, one per domain (ADR 0002). `Library` (the database, network, extensions and
  * sync it holds), the `PlayerEngine`, the `DownloadHost` and [AppScope] come from the entry point's platform module.
  */
-public val sharedLogicModules: List<Module> = listOf(downloadModule, playerModule)
+public val sharedLogicModules: List<Module> = listOf(repositoryModule, downloadModule, playerModule)
