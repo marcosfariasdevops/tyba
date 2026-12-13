@@ -26,7 +26,6 @@ internal val commonMainJdkAllowlist719: Set<String> = setOf(
     "sharedLogic/kotlin/library/MihonBackup.kt",
     "sharedLogic/kotlin/library/SourceCache.kt",
     "sharedLogic/kotlin/network/LoopbackProxy.kt",
-    "sharedLogic/kotlin/network/WireproxyTunnel.kt",
     "sharedLogic/kotlin/player/Controller.kt",
     "sharedLogic/kotlin/player/Resolve.kt",
     "sharedLogic/kotlin/subtitle/Prepare.kt",
