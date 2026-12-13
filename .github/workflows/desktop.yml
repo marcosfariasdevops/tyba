@@ -17,7 +17,9 @@ on:
       - 'build-logic/**'
       - 'packaging/**'
       - 'scripts/ci/**'
-      - 'scripts/release/version.sh'
+      - 'scripts/release/**'
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
@@ -30,7 +32,9 @@ on:
       - 'build-logic/**'
       - 'packaging/**'
       - 'scripts/ci/**'
-      - 'scripts/release/version.sh'
+      - 'scripts/release/**'
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
@@ -88,7 +92,11 @@ jobs:
           FORMAT: ${{ matrix.format }}
         run: |
           version=$(sh scripts/release/version.sh)
-          ./gradlew -q -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
+          # why: Compose's MSI setup (WixToolset.kt) registers downloadWix in the root project and reads its build directory, which
+          # Isolated Projects refuses (docs/build-performance.md, What cannot comply); only the Windows package turns it off
+          isolated=
+          [ "$RUNNER_OS" = Windows ] && isolated=-Dorg.gradle.isolated-projects=false
+          ./gradlew -q $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
           mkdir -p dist
           cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
