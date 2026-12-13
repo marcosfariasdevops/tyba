@@ -109,8 +109,9 @@ flowchart TD
     G --> H
     H --> I{"extension resolveUrl claims the work link?"}
     I -->|"no"| N["listed as not imported"]
-    I -->|"yes"| J["merge into tracked works, subscribe if Follow new chapters"]
+    I -->|"yes"| J["one transaction: merge into tracked works"]
     J --> K["pending_progress, external_ids, tracker_records"]
+    K --> O["after it: subscriptions.importAll, if Follow new chapters"]
 ```
 
 ## Where each kind of data goes
@@ -134,7 +135,7 @@ flowchart TD
 | Synced settings (no `device.` prefix) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
-| Proxy login `device.net.proxy.user` and `.password`, app lock (`device.lock.*`), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
+| Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
 | Tunnel configs, accounts and keys (`device.net.tunnel.*`), tracker accounts (`device.trackers.*`) | no | no |
 | Sync identity key and certificate (`device.sync.identity`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
