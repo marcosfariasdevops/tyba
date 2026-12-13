@@ -82,7 +82,7 @@ public class MemoryHistory(
                 lineCount = entries.size
                 writer {
                     runCatching {
-                        file.parent?.let(fs::createDirectories)
+                        file.parent?.let { fs.createDirectories(it) }
                         fs.writeText(file, all)
                     }
                 }
@@ -90,7 +90,7 @@ public class MemoryHistory(
                 val line = lineOf(entry) + "\n"
                 writer {
                     runCatching {
-                        file.parent?.let(fs::createDirectories)
+                        file.parent?.let { fs.createDirectories(it) }
                         fs.appendText(file, line)
                     }
                 }

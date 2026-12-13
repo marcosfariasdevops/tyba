@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
 import okio.FileSystem
 import okio.Path
-import okio.Path.Companion.div
 import kotlin.time.Clock
 import kotlin.time.Instant
 

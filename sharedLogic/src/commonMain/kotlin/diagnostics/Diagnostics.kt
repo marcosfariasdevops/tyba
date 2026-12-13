@@ -13,7 +13,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import okio.Path
-import okio.Path.Companion.div
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -97,7 +96,7 @@ public object Diagnostics {
             val f = trackingFlag ?: return
             runCatching {
                 if (on) {
-                    f.parent?.let(fs::createDirectories)
+                    f.parent?.let { fs.createDirectories(it) }
                     fs.writeText(f, "")
                 } else {
                     fs.deleteQuietly(f)
