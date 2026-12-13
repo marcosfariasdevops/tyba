@@ -40,7 +40,7 @@ Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. 
 - Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), verified by sha256.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), verified by sha256.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
 ## Cache instead of the source

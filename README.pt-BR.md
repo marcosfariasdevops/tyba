@@ -64,8 +64,8 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Plataforma | Pacote e instalação |
 |---|---|
 | Linux | `tyba-<versão>-linux-x64.flatpak` ou `tyba-<versão>-linux-arm64.flatpak` — instale com `flatpak install --user tyba-*.flatpak` |
-| Windows 10+ (x64) | instalador `.msi` ou `.zip` portátil |
-| macOS 11+ | `.tar.gz` com o `Tyba.app` (`macos-arm64` para Apple Silicon ou `macos-x64` para Intel). A reprodução precisa do mpv do Homebrew: `brew install mpv` |
+| Windows 10+ (x64) | instalador `.msi` |
+| macOS 11+ | `.dmg` com o `Tyba.app` (`macos-arm64` para Apple Silicon ou `macos-x64` para Intel). A reprodução precisa do mpv do Homebrew: `brew install mpv` |
 
 > [!NOTE]
 > Os pacotes de Windows e macOS ainda não são assinados, então o sistema exibe um aviso de segurança na primeira vez que você os abre.
@@ -136,10 +136,10 @@ Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
 ./gradlew :desktopApp:run             # app desktop
 ./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
-sh scripts/package/portable.sh        # pacotes de Windows e macOS em build/portable
+./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # no Windows ou no macOS: o MSI ou o DMG desse sistema
 ```
 
-O build do Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows precisa do `msitools` (`wixl`) e do ImageMagick.
+O build do Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows e o DMG de macOS são gerados no próprio sistema; o Gradle baixa o WiX de que o MSI precisa.
 
 `./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP de uma extensão e assina o `index.json` de um repositório.
 
