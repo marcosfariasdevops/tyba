@@ -10,7 +10,6 @@ internal val commonMainJdkAllowlist714: Set<String> = setOf(
     "sharedLogic/kotlin/network/WireGuardConfig.kt",
     "sharedLogic/kotlin/network/WireproxyTunnel.kt",
     "sharedLogic/kotlin/sync/Addresses.kt",
-    "sharedLogic/kotlin/sync/Discovery.kt",
     "sharedLogic/kotlin/sync/Identity.kt",
     "sharedLogic/kotlin/sync/RelayProxy.kt",
     "sharedLogic/kotlin/sync/SyncService.kt",
