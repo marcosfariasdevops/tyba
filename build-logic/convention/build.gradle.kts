@@ -21,5 +21,6 @@ gradlePlugin {
         register("jvm") { id = "tyba.jvm"; implementationClass = "JvmPlugin" }
         register("androidApplication") { id = "tyba.android.application"; implementationClass = "AndroidApplicationPlugin" }
         register("androidTest") { id = "tyba.android.test"; implementationClass = "AndroidTestPlugin" }
+        register("pitest") { id = "tyba.pitest"; implementationClass = "PitestPlugin" }
     }
 }
