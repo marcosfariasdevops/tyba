@@ -60,7 +60,7 @@ flowchart TD
   N -- "no" --> D["Done"]
   L --> Q{"ts is -1<br/>(REVIEW_TS)?"}
   Q -- "yes" --> V["Waits unsent for review"]
-  Q -- "no" --> P
+  Q -- "no, sent when a peer pulls" --> P
 ```
 
 ## Pairing and reach
@@ -162,7 +162,7 @@ stateDiagram-v2
   Connected --> Backoff: Bye or error within 30 s
   Connected --> Idle: Bye restart or a longer session
   Backoff --> Dialing: wait over, 15 s doubling to 15 min
-  Backoff --> Idle: reset: network change, mDNS find, member list change, Sync now
+  Backoff --> Idle: reset by a network change, an mDNS find, a member list change or Sync now
   Connected --> Paused: device.sync.paused
   Paused --> Idle: unpaused, continues from the cursors
   Idle --> Outside: outside device.sync.network policy
