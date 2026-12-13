@@ -5,9 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
 import okhttp3.Dns
+import okio.Closeable
+import okio.IOException
 import java.io.BufferedInputStream
-import java.io.Closeable
-import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 

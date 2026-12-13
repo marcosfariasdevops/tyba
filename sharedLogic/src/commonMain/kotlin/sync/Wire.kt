@@ -9,9 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okio.EOFException
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
 
 /** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0007). 3: tunnels and relay offers (ADR 0007). 4: pace (docs/sync.md). */
 public const val SYNC_PROTOCOL: Int = 4

@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import java.io.IOException
+import okio.IOException
 import java.net.InetSocketAddress
 import kotlin.time.TimeSource
 
