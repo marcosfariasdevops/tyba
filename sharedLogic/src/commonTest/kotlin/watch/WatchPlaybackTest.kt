@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -23,6 +25,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -296,7 +300,8 @@ class WatchPlaybackTest {
         val f = fixture()
         follow(f)
         f.session.state.update { it?.copy(item = track.copy(source = "missing").toWire()) }
-        runCurrent()
+        // why: the load runs off the test scheduler, so the failure lands after runCurrent; wait for it instead of reading early
+        settleUntil { f.session.reports.lastOrNull() is Readiness.Failed }
 
         assertEquals(
             listOf(Readiness.Loading, Readiness.Ready, Readiness.Loading, Readiness.Failed(LoadFailure.EXTENSION_MISSING)),
@@ -343,6 +348,18 @@ class WatchPlaybackTest {
             watchDispatcher = StandardTestDispatcher(testScheduler),
         )
         return Fixture(library, controller, engine, session, active)
+    }
+
+    private suspend fun TestScope.settleUntil(done: () -> Boolean) {
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) {
+                while (true) {
+                    testScheduler.runCurrent()
+                    if (done()) break
+                    delay(5)
+                }
+            }
+        }
     }
 
     private fun TestScope.follow(f: Fixture, playing: Boolean = false) {
