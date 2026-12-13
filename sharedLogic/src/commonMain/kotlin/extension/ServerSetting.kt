@@ -3,27 +3,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
-import java.net.InetAddress
-import java.net.URI
-import java.net.URISyntaxException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isPrivateIpLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
 
 private val SINGLE_LABEL = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 private const val MAX_PORT = 65535
 private const val HTTP_PORT = 80
 private const val HTTPS_PORT = 443
-private const val ULA_MASK = 0xfe
-private const val ULA_PREFIX = 0xfc
 
 /**
  * The canonical form of a `server` setting value (ADR 0003): lowercase scheme and host, default port dropped, no query, fragment or trailing slash.
  * Only http and https, no user info; the host is an IP literal, a DNS name or a single label. Throws [ExtensionRejected] otherwise.
  */
 public fun normalizeServerUrl(input: String): String {
-    val uri = try {
-        URI(input.trim())
-    } catch (e: URISyntaxException) {
-        throw ExtensionRejected("bad server address", e)
-    }
+    val uri = parseUri(input.trim()) ?: throw ExtensionRejected("bad server address")
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") throw ExtensionRejected("bad server address")
     if (uri.userInfo != null) throw ExtensionRejected("bad server address")
@@ -42,7 +35,7 @@ public fun normalizeServerUrl(input: String): String {
 }
 
 /** The host of a [normalizeServerUrl] result: lowercase, without IPv6 brackets (ADR 0003). */
-internal fun serverHost(normalizedUrl: String): String = URI(normalizedUrl).host.lowercase().removeSurrounding("[", "]")
+internal fun serverHost(normalizedUrl: String): String = checkNotNull(parseUri(normalizedUrl)?.host).lowercase().removeSurrounding("[", "]")
 
 /**
  * Whether [host] is on a private network (ADR 0003): RFC 1918, loopback, link-local, `fc00::/7`, a single label, `localhost` or `.local`.
@@ -51,9 +44,7 @@ internal fun serverHost(normalizedUrl: String): String = URI(normalizedUrl).host
 public fun isPrivateNetworkHost(host: String): Boolean {
     val h = host.lowercase().removeSurrounding("[", "]").trimEnd('.')
     if (!isIpLiteral(h)) return '.' !in h || h == "localhost" || h.endsWith(".local")
-    val address = InetAddress.getByName(h)
-    return address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress ||
-        (address.address.size == 16 && (address.address[0].toInt() and ULA_MASK) == ULA_PREFIX)
+    return isPrivateIpLiteral(h)
 }
 
 /** Whether a `secret` sent to [serverUrl] would travel in clear over a public network: http to a host that is not private (ADR 0003). */

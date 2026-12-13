@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
-import java.net.URI
 
 /** Thrown for an image URL the app does not load. It extends [IllegalStateException] so the thumbnail ladder treats it as permanent and moves on. */
 internal class BlockedImageUrl(data: String) : IllegalStateException("image URL not allowed: $data")
@@ -25,17 +25,10 @@ private fun urlAllowed(s: String, roots: List<Path>): Boolean {
     val drive = scheme?.length == 1 && s.getOrNull(2).let { it == '\\' || it == '/' }
     return when {
         scheme == "http" || scheme == "https" -> true
-        scheme == "file" -> runCatching { fileUriPath(s) }.getOrNull()?.let { under(it, roots) } ?: false
+        scheme == "file" -> runCatching { fileUriPath(s).toPath() }.getOrNull()?.let { under(it, roots) } ?: false
         scheme == null || drive -> (s.startsWith("/") || drive) && under(s.toPath(), roots)
         else -> false
     }
-}
-
-// why: a file: URI names a local file only when it is a plain absolute one, as File(URI) requires
-private fun fileUriPath(s: String): Path {
-    val uri = URI(s)
-    require(!uri.isOpaque && uri.rawAuthority == null && uri.rawQuery == null && uri.rawFragment == null && uri.path.startsWith("/")) { "not a file URI" }
-    return uri.path.toPath()
 }
 
 // why: canonical paths stop ".." and symlink escapes, as in DownloadStore.managed

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -17,7 +18,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
-import java.net.URI
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -88,15 +88,8 @@ private fun readLocal(f: Path): String {
     return FileSystem.SYSTEM.read(f) { readUtf8() }
 }
 
-// why: only a plain absolute file: URI names a local file, as with File(URI)
-private fun fileUriPath(url: String): Path {
-    val uri = URI(url)
-    require(uri.scheme.equals("file", ignoreCase = true) && !uri.isOpaque && uri.rawAuthority == null && uri.rawQuery == null && uri.rawFragment == null && uri.path.startsWith("/")) { "not a file URI" }
-    return uri.path.toPath()
-}
-
 private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {
-    url.startsWith("file:") -> readLocal(fileUriPath(url))
+    url.startsWith("file:") -> readLocal(fileUriPath(url).toPath())
     !url.contains("://") -> readLocal(url.toPath())
     else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
 }
