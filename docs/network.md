@@ -136,7 +136,7 @@ stateDiagram-v2
     state "Up with SOCKS5 port on 127.0.0.1" as Up
     state "Failed with a message shown in Settings" as Failed
     Off --> Connecting : tunnel on and a server chosen
-    Off --> Failed : provider filter matches no server also from Up and Connecting
+    Off --> Failed : provider filter matches no server, also from Unavailable or Up or Connecting
     Connecting --> Up : readyz answers 200
     Connecting --> Failed : no endpoint address or process exits or 15 s pass or the config is refused
     Up --> Connecting : server switch and in-flight requests fail
@@ -176,6 +176,7 @@ How the provider server list is fetched, and how a Mullvad device takes and free
 sequenceDiagram
     participant U as Settings Network
     participant L as Library
+    participant T as TunnelControl
     participant M as Mullvad API
     participant P as Provider server list
     U->>L: addMullvadProvider(accountNumber)
@@ -191,8 +192,8 @@ sequenceDiagram
         L->>L: set TunnelRelaysPref with the fetch time, TunnelProviderPref and TunnelSourcePref PROVIDER
     end
     Note over L,P: once the tunnel is Up later fetches go through it
-    L->>L: apply(Target.Provider) once the tunnel is Up
-    L->>L: refreshProviderRelays()
+    T->>T: apply(Target.Provider) once the tunnel is Up
+    T->>L: refreshProviderRelays()
     opt the list is RELAY_REFRESH_MILLIS (24 h) old or older
         L->>P: fetchProviderServers through the tunnel
     end
@@ -217,8 +218,29 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
 - Rebuildable files go to the platform cache dir (`Library.cacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- Once a day, `channel_cache` rows and cache files older than 30 days are pruned. Search stays in memory (10 min), bounded to the last 64 lists.
+- At start and then once a day (`Library.pruneCaches`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
+
+How opening a channel or Explore page decides between the cache and the source (`read` and `isFresh` in `SourceCache.kt`; `Library.cachedOrFetch` for the one-read case):
+
+```mermaid
+flowchart TD
+    OPEN["Open a channel or Explore page"] --> KIND{"How is it asked?"}
+    KIND -- "pull-style refresh or a page after the first" --> SRC["Call the source"]
+    KIND -- "first page" --> ROW{"channel_cache row for<br/>source, owner and key?"}
+    ROW -- "none or JSON no longer decodes" --> SRC
+    ROW -- "found" --> WIN{"Which window?"}
+    WIN -- "channel header or explore:sections" --> HDR["cache.reuseHeaders<br/>ReuseHeadersPref"]
+    WIN -- "channel tab or explore:feed:section" --> PGS["cache.reusePages<br/>ReusePagesPref"]
+    HDR --> AGE
+    PGS --> AGE
+    AGE{"isFresh: age = now - fetchedAtMillis<br/>is not negative and under the window,<br/>and the row is newer than titlesStaleBefore?"}
+    AGE -- "yes" --> SERVE["Serve the row, no call to the source"]
+    AGE -- "no: older, Never, or stamped ahead of the clock" --> DRAW["Draw the cached row<br/>Cached.fresh is false"]
+    DRAW --> SRC
+    SRC --> STORE["write: channel_cache put with Library.clock"]
+    STORE --> SHOW["Replace the drawn page in place"]
+```
 
 ## Decisions
 
