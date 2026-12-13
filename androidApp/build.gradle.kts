@@ -43,7 +43,7 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    // why: androidApp has no test sources (only src/main and src/debug), so lint's unit-test and android-test analyses of the debug variant read nothing of ours (#438)
+    // why: #438, lint checks the app's code, not its unit tests (src/test, plain JVM and Robolectric), so lint's unit-test and android-test analyses of the debug variant are skipped
     lint { ignoreTestSources = true }
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
@@ -129,6 +129,12 @@ baselineProfile {
     saveInSrc = true
 }
 
+val hostSqliteNatives = configurations.dependencyScope("hostSqliteNatives")
+val hostSqlite = configurations.resolvable("hostSqlite") {
+    extendsFrom(hostSqliteNatives.get())
+    isTransitive = false
+}
+
 dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
@@ -164,6 +170,41 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+    // why: #767, AndroidRoomTest opens the database with Android Room and the Android bundled driver on Robolectric
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testImplementation(libs.room.runtime)
+    testImplementation(libs.sqlite.bundled)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    add(hostSqliteNatives.name, libs.androidx.sqlite.bundled.jvm)
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+// why: #767, the Android bundled driver ships only Android ABIs, and it loads androidx.sqlite.driver.bundled.path/name before its own
+// library, so the unit tests point it at the same version's natives for the host from the JVM artifact
+val hostSqliteDir = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    when {
+        "windows" in os -> "windows_$arch"
+        "mac" in os -> "osx_$arch"
+        else -> "linux_$arch"
+    }
+}
+val unpackHostSqlite = tasks.register<Sync>("unpackHostSqlite") {
+    description = "Unpacks the host's bundled SQLite natives for the unit tests."
+    from({ hostSqlite.get().files.map { zipTree(it) } }) {
+        include("natives/$hostSqliteDir/*")
+        eachFile { path = name }
+    }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("host-sqlite"))
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    val natives = layout.buildDirectory.dir("host-sqlite")
+    inputs.files(unpackHostSqlite).withPropertyName("hostSqlite").withPathSensitivity(PathSensitivity.NONE)
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf("-Dandroidx.sqlite.driver.bundled.path=${natives.get().asFile}", "-Dandroidx.sqlite.driver.bundled.name=${System.mapLibraryName("sqliteJni")}")
+    }
+}
