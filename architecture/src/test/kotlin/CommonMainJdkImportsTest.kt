@@ -28,7 +28,8 @@ class CommonMainJdkImportsTest {
 
     private fun String.under(vararg packages: String) = packages.any { this == it || startsWith("$it.") }
 
-    @Test fun timeAndTextImportsOnlyWhereListed() = check(718, commonMainJdkAllowlist718) { it.under("java.time", "java.text") }
+    // why: #718 moved every use to kotlinx-datetime and the expect/actual functions in sharedLogic `time`, so no list is left for this family
+    @Test fun timeAndTextImportsNowhere() = check(718, emptySet()) { it.under("java.time", "java.text") }
 
     @Test fun filesAndArchivesImportsOnlyWhereListed() = check(719, commonMainJdkAllowlist719) { it.under("java.io", "java.nio", "java.util.zip") }
 

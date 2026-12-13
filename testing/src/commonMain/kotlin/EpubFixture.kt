@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toJavaLocalDateTime
 import java.io.ByteArrayOutputStream
-import java.time.LocalDateTime
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -17,10 +18,10 @@ public val TINY_PNG: ByteArray = (
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-private val TEST_EPUB_ENTRY_TIME: LocalDateTime = LocalDateTime.of(2020, 1, 1, 0, 0)
+private val TEST_EPUB_ENTRY_TIME: LocalDateTime = LocalDateTime(2020, 1, 1, 0, 0)
 
 // why: a ZipEntry with no time takes the clock's, so two calls a 2-second tick apart gave different bytes and a different book hash (#518)
-private fun entry(name: String) = ZipEntry(name).apply { timeLocal = TEST_EPUB_ENTRY_TIME }
+private fun entry(name: String) = ZipEntry(name).apply { timeLocal = TEST_EPUB_ENTRY_TIME.toJavaLocalDateTime() }
 
 private fun ZipOutputStream.put(name: String, data: ByteArray) {
     putNextEntry(entry(name))

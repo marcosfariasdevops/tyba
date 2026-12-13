@@ -4,8 +4,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
-import java.time.Instant
 import java.util.concurrent.Executor
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** One line of the memory history: a [Sample] of named values or an [Event] that marks what happened. */
 public sealed interface HistoryEntry {
@@ -29,7 +30,7 @@ public const val APP_START: String = "app start"
 public class MemoryHistory(
     private val file: File,
     private val keep: Int = 2500,
-    private val clock: () -> Instant = Instant::now,
+    private val clock: () -> Instant = { Clock.System.now() },
     private val writer: Executor = Executor { it.run() },
 ) {
     private val entries = ArrayDeque<HistoryEntry>()
@@ -78,14 +79,14 @@ public class MemoryHistory(
 }
 
 internal fun lineOf(e: HistoryEntry): String = when (e) {
-    is HistoryEntry.Sample -> "s " + e.time.toEpochMilli() + " " + e.values.entries.joinToString(" ") { "${it.key}=${it.value}" }
-    is HistoryEntry.Event -> "e " + e.time.toEpochMilli() + " " + e.text
+    is HistoryEntry.Sample -> "s " + e.time.toEpochMilliseconds() + " " + e.values.entries.joinToString(" ") { "${it.key}=${it.value}" }
+    is HistoryEntry.Event -> "e " + e.time.toEpochMilliseconds() + " " + e.text
 }
 
 internal fun parseLine(line: String): HistoryEntry? {
     val parts = line.split(' ', limit = 3)
     if (parts.size < 2) return null
-    val time = parts[1].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
+    val time = parts[1].toLongOrNull()?.let(Instant::fromEpochMilliseconds) ?: return null
     val rest = parts.getOrElse(2) { "" }
     return when (parts[0]) {
         "s" -> HistoryEntry.Sample(

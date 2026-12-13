@@ -5,15 +5,8 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.parseFeedDateMillis
 import io.ktor.client.request.get
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.util.Locale
 
 public data class ParsedFeed(val title: String, val link: String?, val image: String?, val items: List<FeedItem>)
 
@@ -31,38 +24,7 @@ private fun parseDate(s: String?, now: Long): Long? {
     val v = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val rfc = zones.entries.fold(v) { acc, (z, off) -> if (acc.endsWith(" $z")) acc.removeSuffix(z) + off else acc }
     // why: a future date would sort first forever and push the next check out
-    return parseInstant(v, rfc)?.coerceAtMost(now)
-}
-
-private fun parseInstant(v: String, rfc: String): Long? = runCatching { java.time.ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
-    ?: runCatching { OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
-    ?: runCatching { Instant.parse(v).toEpochMilli() }.getOrNull()
-    ?: parseLenient(v)
-
-private val lenientDateTime: DateTimeFormatter = DateTimeFormatterBuilder().parseCaseInsensitive()
-    .appendPattern("d ").appendPattern("[MMMM][MMM]").appendPattern(" yyyy HH:mm[:ss]")
-    .toFormatter(Locale.ENGLISH)
-private val lenientDate: DateTimeFormatter = DateTimeFormatterBuilder().parseCaseInsensitive()
-    .appendPattern("d ").appendPattern("[MMMM][MMM]").appendPattern(" yyyy")
-    .toFormatter(Locale.ENGLISH)
-private val isoLocal: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd['T'][' ']HH:mm[:ss]", Locale.ROOT)
-private val trailingZone = Regex("""\s*(Z|UTC|GMT|UT|[+-]\d{2}:?\d{2}|[A-Za-z]{2,4})$""", RegexOption.IGNORE_CASE)
-
-private fun zoneOffset(token: String): ZoneOffset? = when {
-    token.uppercase() in setOf("Z", "UT", "UTC", "GMT") -> ZoneOffset.UTC
-    token[0] == '+' || token[0] == '-' -> runCatching { ZoneOffset.of(if (token.length == 5) token.substring(0, 3) + ":" + token.substring(3) else token) }.getOrNull()
-    else -> zones[token.uppercase()]?.let { ZoneOffset.of(it.substring(0, 3) + ":" + it.substring(3)) }
-}
-
-private fun parseLenient(raw: String): Long? {
-    // why: a wrong or missing weekday is common in hand-written feeds and must not drop the date
-    val v = raw.replace(Regex("^[A-Za-z]{3,9},\\s*"), "").trim()
-    val zone = trailingZone.find(v)?.takeIf { v.length > it.value.length }?.let { m -> zoneOffset(m.groupValues[1])?.let { it to v.substring(0, m.range.first).trim() } }
-    val (offset, body) = zone ?: (ZoneOffset.UTC to v)
-    return runCatching { LocalDateTime.parse(body, lenientDateTime).toInstant(offset).toEpochMilli() }.getOrNull()
-        ?: runCatching { LocalDateTime.parse(body, isoLocal).toInstant(offset).toEpochMilli() }.getOrNull()
-        ?: runCatching { LocalDate.parse(body, lenientDate).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
-        ?: runCatching { LocalDate.parse(body).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
+    return parseFeedDateMillis(v, rfc, zones)?.coerceAtMost(now)
 }
 
 private fun parseDuration(s: String?): Long? {

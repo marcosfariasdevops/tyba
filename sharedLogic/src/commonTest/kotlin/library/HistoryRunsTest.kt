@@ -2,8 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import java.time.LocalDate
-import java.time.ZoneOffset
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -55,9 +56,9 @@ class HistoryRunsTest {
 
     @Test fun runsAcrossDaysStaySplit() {
         val day = 86_400_000L
-        val base = LocalDate.of(2026, 5, 10).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 3_600_000
+        val base = LocalDate(2026, 5, 10).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 3_600_000
         val entries = listOf(ch("a", 4, at = base + day + 2), ch("a", 3, at = base + day + 1), ch("a", 2, at = base + 2), ch("a", 1, at = base + 1))
-        val perDay = groupByDay(entries, LocalDate.of(2026, 6, 1), ZoneOffset.UTC) { it.lastWatchedAtMillis }
+        val perDay = groupByDay(entries, LocalDate(2026, 6, 1), TimeZone.UTC) { it.lastWatchedAtMillis }
             .map { (_, rows) -> collapseRuns(rows) }
         assertEquals(2, perDay.size)
         assertEquals(true, perDay.all { it.single() is HistoryRow.Run })

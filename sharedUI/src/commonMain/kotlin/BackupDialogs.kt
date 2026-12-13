@@ -50,6 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -96,10 +98,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_settings_h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles_hint
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import java.text.DateFormat
-import java.util.Date
+import kotlin.time.Instant
 
 internal val BackupSection.label: StringResource get() = when (this) {
     BackupSection.TITLES -> Res.string.data_section_titles
@@ -237,7 +239,7 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
         title = { Text(stringResource(Res.string.data_restore_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.data_restore_body, DateFormat.getDateTimeInstance().format(Date(preview.createdAtMillis))))
+                Text(stringResource(Res.string.data_restore_body, localizedDateTime(Instant.fromEpochMilliseconds(preview.createdAtMillis), TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.MEDIUM)))
                 SectionChecks(offered, picked)
                 Text(stringResource(Res.string.data_restore_mode), style = MaterialTheme.typography.titleSmall)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

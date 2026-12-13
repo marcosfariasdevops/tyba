@@ -7,12 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.text.Normalizer
 
 /** A [setting] with its strings in the current language, and the names of the category and section it sits under. */
 internal class SettingText(val setting: Setting, val title: String, val hint: String?, val category: String, val section: String?, val help: String? = null) {
@@ -21,7 +21,7 @@ internal class SettingText(val setting: Setting, val title: String, val hint: St
 }
 
 /** Lower case with accents removed, so "audio" finds "Áudio" and "ÁUDIO". */
-internal fun searchKey(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+internal fun searchKey(text: String): String = decomposeNfd(text).replace(MARKS, "").lowercase()
 
 private val MARKS = Regex("\\p{M}+")
 

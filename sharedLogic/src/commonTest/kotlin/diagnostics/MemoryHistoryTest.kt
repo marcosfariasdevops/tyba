@@ -1,18 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import kotlinx.datetime.TimeZone
 import java.io.File
-import java.time.Instant
-import java.time.ZoneOffset
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class MemoryHistoryTest {
     private val file = File(createTempDirectory("memory").toFile(), "diagnostics/memory.log")
     private var now = Instant.parse("2026-11-23T10:00:00Z")
     private fun tick(seconds: Long = 10) {
-        now = now.plusSeconds(seconds)
+        now = now + seconds.seconds
     }
 
     @Test fun samplesAndMarkersOutliveAReopenInOrder() {
@@ -91,7 +92,7 @@ class MemoryHistoryTest {
         h.add(mapOf("rss" to 700 * 1024L, "heap" to 64 * 1024L))
         tick()
         h.add(mapOf("rss" to 850 * 1024L, "heap" to 62 * 1024L))
-        val report = memoryReport(h.entries(), mapOf("render" to "SOFTWARE_FAST"), now, ZoneOffset.UTC)
+        val report = memoryReport(h.entries(), mapOf("render" to "SOFTWARE_FAST"), now, TimeZone.UTC)
         assertTrue("render: SOFTWARE_FAST" in report, report)
         assertTrue("3 samples" in report, report)
         assertTrue(Regex("""rss\s+850\s+500\s+850\s+10:00:50""").containsMatchIn(report), report)
@@ -113,7 +114,7 @@ class MemoryHistoryTest {
         h.mark("playback opened")
         tick()
         h.add(mapOf("rss" to 900 * 1024L))
-        val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
+        val report = memoryReport(h.entries(), emptyMap(), now, TimeZone.UTC)
         assertTrue(Regex("""screen feed\s+100 -> 300 \(\+200\)""").containsMatchIn(report), report)
         assertTrue(Regex("""playback opened\s+300 -> 900 \(\+600\)""").containsMatchIn(report), report)
     }
@@ -123,7 +124,7 @@ class MemoryHistoryTest {
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 600 * 1024L, "swap" to 300 * 1024L))
-        val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
+        val report = memoryReport(h.entries(), emptyMap(), now, TimeZone.UTC)
         assertTrue(Regex("""time\s+rss\s+swap\s+rss\+swap""").containsMatchIn(report), report)
         assertTrue(Regex("""10:00\s+600\s+300\s+900""").containsMatchIn(report), report)
     }
@@ -134,7 +135,7 @@ class MemoryHistoryTest {
         tick()
         h.add(mapOf("rss" to 1024L))
         val out = memoryExport(h.entries(), emptyMap(), now)
-        assertTrue(out.endsWith("e ${Instant.parse("2026-11-23T10:00:00Z").toEpochMilli()} app start\ns ${now.toEpochMilli()} rss=1024\n"), out)
+        assertTrue(out.endsWith("e ${Instant.parse("2026-11-23T10:00:00Z").toEpochMilliseconds()} app start\ns ${now.toEpochMilliseconds()} rss=1024\n"), out)
     }
 
     @Test fun writesGoThroughTheWriterInOrderAndTheEntriesAreKeptMeanwhile() {

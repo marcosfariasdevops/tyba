@@ -1,17 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import java.time.DayOfWeek
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private val SP = ZoneId.of("America/Sao_Paulo")
-private val UTC = ZoneId.of("UTC")
+private val SP = TimeZone.of("America/Sao_Paulo")
+private val UTC = TimeZone.of("UTC")
 private const val MIN = 60_000L
 
-private fun at(zone: ZoneId, month: Int, day: Int, hour: Int, minute: Int = 0): Long = ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
+private fun at(zone: TimeZone, month: Int, day: Int, hour: Int, minute: Int = 0): Long = LocalDateTime(2026, month, day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
 // why: 2026-03-03 is a Tuesday
 private val TUESDAYS = listOf(3 to 3, 3 to 10, 3 to 17, 3 to 24, 3 to 31, 4 to 7)
@@ -62,10 +63,10 @@ class WeeklySlotTest {
     @Test fun afterTheSafetyCheckTheNextWindowIsDue() = assertEquals(S + 7 * DAY_MILLIS + 30 * MIN, nextSlotCheckAt(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, S + 10 * MIN, SLOT, UTC))
 
     @Test fun aDstChangeWeekKeepsSixPmLocal() {
-        val ny = ZoneId.of("America/New_York")
-        val lastCheck = ZonedDateTime.of(2026, 3, 8, 12, 0, 0, 0, ny).toInstant().toEpochMilli()
-        val upload = ZonedDateTime.of(2026, 3, 3, 18, 5, 0, 0, ny).toInstant().toEpochMilli()
-        assertEquals(ZonedDateTime.of(2026, 3, 10, 18, 30, 0, 0, ny).toInstant().toEpochMilli(), nextSlotCheckAt(lastCheck, upload, SLOT, ny))
+        val ny = TimeZone.of("America/New_York")
+        val lastCheck = LocalDateTime(2026, 3, 8, 12, 0).toInstant(ny).toEpochMilliseconds()
+        val upload = LocalDateTime(2026, 3, 3, 18, 5).toInstant(ny).toEpochMilliseconds()
+        assertEquals(LocalDateTime(2026, 3, 10, 18, 30).toInstant(ny).toEpochMilliseconds(), nextSlotCheckAt(lastCheck, upload, SLOT, ny))
     }
 
     private fun slotSub(lastCheck: Long) = Subscription("a", "c", "c", lastRefreshMillis = lastCheck)

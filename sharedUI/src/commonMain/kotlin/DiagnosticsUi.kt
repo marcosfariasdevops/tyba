@@ -68,12 +68,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_peak
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_threads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_title
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlin.time.Instant
 
-private val markerTime = DateTimeFormatter.ofPattern("HH:mm:ss")
+private val markerTime = LocalDateTime.Format {
+    hour()
+    char(':')
+    minute()
+    char(':')
+    second()
+}
+
+private fun markerText(time: Instant): String = time.toLocalDateTime(TimeZone.currentSystemDefault()).format(markerTime)
 private const val MARKERS_SHOWN = 40
 private const val NATIVE_TRACKING = "native memory tracking"
 
@@ -148,7 +160,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
                 val total = if ("rss" in last.values) "rss" else "pss"
                 val peak = samples.maxBy { it.values[total] ?: 0 }
                 Figure(stringResource(Res.string.memory_now), "${mb(last.values[total])} MB")
-                Figure(stringResource(Res.string.memory_peak), "${mb(peak.values[total])} MB · ${markerTime.format(peak.time.atZone(ZoneId.systemDefault()))}")
+                Figure(stringResource(Res.string.memory_peak), "${mb(peak.values[total])} MB · ${markerText(peak.time)}")
                 Figure(stringResource(Res.string.memory_heap), "${mb(last.values["heap"])} / ${mb(last.values["heap-max"])} MB")
                 last.values[THREADS]?.let { Figure(stringResource(Res.string.memory_threads), it.toString()) }
                 MemoryChart(samples, markers, total, Modifier.padding(top = Spacing.md))
@@ -167,7 +179,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
             if (markers.isNotEmpty()) {
                 SectionHeader(stringResource(Res.string.memory_markers))
                 markers.takeLast(MARKERS_SHOWN).asReversed().forEach { e ->
-                    Text("${markerTime.format(e.time.atZone(ZoneId.systemDefault()))}  ${e.text}", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                    Text("${markerText(e.time)}  ${e.text}", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
                 }
             }
             SectionHeader(stringResource(Res.string.memory_environment))
@@ -204,18 +216,18 @@ private fun MemoryChart(samples: List<HistoryEntry.Sample>, markers: List<Histor
     val description = stringResource(Res.string.memory_chart, mb(samples.last().values[total]), mb(samples.maxOf { it.values[total] ?: 0 }))
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = description }) {
-            val start = samples.first().time.toEpochMilli()
-            val span = (samples.last().time.toEpochMilli() - start).coerceAtLeast(1).toFloat()
+            val start = samples.first().time.toEpochMilliseconds()
+            val span = (samples.last().time.toEpochMilliseconds() - start).coerceAtLeast(1).toFloat()
             val top = (samples.maxOf { it.values[total] ?: 0 } * 1.1f).coerceAtLeast(1f)
             fun x(ms: Long) = (ms - start) / span * size.width
             fun y(kb: Long) = size.height - kb / top * size.height
-            markers.forEach { m -> if (m.time.toEpochMilli() >= start) x(m.time.toEpochMilli()).let { drawLine(markerColor, Offset(it, 0f), Offset(it, size.height), 1.dp.toPx()) } }
+            markers.forEach { m -> if (m.time.toEpochMilliseconds() >= start) x(m.time.toEpochMilliseconds()).let { drawLine(markerColor, Offset(it, 0f), Offset(it, size.height), 1.dp.toPx()) } }
             fun line(key: String, color: Color) {
                 val path = Path()
                 var started = false
                 samples.forEach { s ->
                     val v = s.values[key] ?: return@forEach
-                    val px = x(s.time.toEpochMilli())
+                    val px = x(s.time.toEpochMilliseconds())
                     if (started) {
                         path.lineTo(px, y(v))
                     } else {

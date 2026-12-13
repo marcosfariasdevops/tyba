@@ -8,11 +8,11 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 /** One stretch of real playback of an item: from loading it until another item, close or end. [watchedMillis] counts only time the picture moved. */
 @Entity(tableName = "watch_sessions", primaryKeys = ["source", "itemId", "startedAtMillis"], indices = [Index("startedAtMillis")])
@@ -119,7 +119,7 @@ public data class WatchStats(
  * [sessions] summed per channel and per day in [zone]. A subscription in media links counts under the oldest of them ([links], by creation
  * time then id), so each session counts once and the shares add up to the whole (ADR 0006).
  */
-public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
+public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: MediaLinks = MediaLinks.EMPTY): WatchStats {
     // why: MediaLinks keeps its links ordered by creation time then id, so the first one a key is in is its oldest
     fun creatorOf(s: WatchSession) = s.creatorId?.let { links.of(SubKey(s.source, it)).firstOrNull() }
     val channels = sessions.groupBy { s -> creatorOf(s)?.id ?: (s.source to s.creatorId) }.map { (_, rows) ->
@@ -135,13 +135,13 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLi
             creator?.id,
         )
     }.sortedWith(compareByDescending<ChannelStats> { it.watchedMillis }.thenByDescending { it.lastWatchedAtMillis })
-    val days = sessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).toLocalDate() }
+    val days = sessions.groupBy { localDateOf(it.startedAtMillis, zone) }
         .map { (day, rows) -> day to rows.sumOf { it.watchedMillis } }.sortedBy { it.first }
     return WatchStats(sessions.sumOf { it.watchedMillis }, sessions.distinctBy { it.source to it.itemId }.size, channels, days)
 }
 
 /** Stats of [period], of the sessions [device] played (docs/sync.md). */
-public fun Library.watchStats(period: StatsPeriod, zone: ZoneId = ZoneId.systemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
+public fun Library.watchStats(period: StatsPeriod, zone: TimeZone = TimeZone.currentSystemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
     return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
 }
@@ -157,7 +157,7 @@ internal fun mediaLinkTotals(sessions: List<WatchSession>, link: MediaLinkView?)
 }
 
 /** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
-public fun Library.mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: ZoneId = ZoneId.systemDefault()): Flow<MediaLinkTotals> {
+public fun Library.mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<MediaLinkTotals> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
     return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
 }

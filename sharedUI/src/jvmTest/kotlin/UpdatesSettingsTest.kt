@@ -39,9 +39,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.DayOfWeek
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import java.time.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary

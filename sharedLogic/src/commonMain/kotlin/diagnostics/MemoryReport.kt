@@ -1,12 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.format.DateTimeFormat
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
-private val clockTime = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val minuteTime = DateTimeFormatter.ofPattern("HH:mm")
+private val clockTime = LocalDateTime.Format {
+    hour()
+    char(':')
+    minute()
+    char(':')
+    second()
+}
+private val minuteTime = LocalDateTime.Format {
+    hour()
+    char(':')
+    minute()
+}
 
 /** The entries since the last [APP_START] marker: the run that is going on. */
 public fun currentSession(entries: List<HistoryEntry>): List<HistoryEntry> {
@@ -34,10 +49,10 @@ public fun memoryReport(
     entries: List<HistoryEntry>,
     environment: Map<String, String>,
     now: Instant,
-    zone: ZoneId = ZoneId.systemDefault(),
+    zone: TimeZone = TimeZone.currentSystemDefault(),
     timelineMinutes: Int = 90,
 ): String = buildString {
-    fun t(i: Instant, f: DateTimeFormatter) = f.format(i.atZone(zone))
+    fun t(i: Instant, f: DateTimeFormat<LocalDateTime>) = i.toLocalDateTime(zone).format(f)
     appendLine("tyba memory report")
     appendLine("time: $now")
     environment.forEach { (k, v) -> appendLine("$k: $v") }
@@ -49,7 +64,7 @@ public fun memoryReport(
         return@buildString
     }
     val first = samples.first().time
-    val minutes = Duration.between(first, samples.last().time).toMinutes()
+    val minutes = (samples.last().time - first).inWholeMinutes
     appendLine("session: since ${t(first, clockTime)} ($minutes min, ${samples.size} samples); values in MB, threads as a count")
     val keys = samples.flatMap { it.values.keys }.distinct()
     val width = maxOf(12, keys.maxOf { it.length } + 1)
@@ -66,7 +81,7 @@ public fun memoryReport(
         appendLine("markers (rss MB before, most until the next marker, at most 1 min)")
         events.forEach { e ->
             val before = samples.lastOrNull { it.time <= e.time }?.values?.get("rss")
-            val minute = e.time.plusSeconds(60)
+            val minute = e.time + 60.seconds
             val end = events.firstOrNull { it.time > e.time && it.time < minute }?.time ?: minute
             val after = samples.filter { it.time > e.time && it.time <= end }.mapNotNull { it.values["rss"] }.maxOrNull()
             val change = when {
@@ -80,7 +95,7 @@ public fun memoryReport(
     val withTotal = samples.map { s -> s.copy(values = withFootprint(s.values)) }
     val columns = listOf("rss", "swap", FOOTPRINT, "anon", "file", "heap", THREADS, "pss", "native-heap", "graphics", "nmt", "outside-jvm", "private")
         .filter { c -> withTotal.any { c in it.values } }
-    val from = samples.last().time.minus(Duration.ofMinutes(timelineMinutes.toLong()))
+    val from = samples.last().time - timelineMinutes.minutes
     val rows = withTotal.filter { it.time >= from }.groupBy { t(it.time, minuteTime) }
     appendLine()
     appendLine("timeline (largest $FOOTPRINT in each minute, last $timelineMinutes min)")
