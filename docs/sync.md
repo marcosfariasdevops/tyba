@@ -42,6 +42,26 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
 
+How one row change travels from a write on this device to a peer's table.
+
+```mermaid
+flowchart TD
+  W["Write to a synced table"] --> T["SQLite trigger"]
+  T --> L["sync_log row<br/>hybrid ts + device + seq"]
+  L --> E{"ts above 0?"}
+  E -- "no, distrusted (ts 0)" --> U["Never sent"]
+  E -- "yes" --> P["Peer sends Message.Pull<br/>with its per-device seq cursor"]
+  P --> C["Message.Changes<br/>rows with seq above the cursor"]
+  C --> O{"SyncType of the table on?"}
+  O -- "no" --> X["Not applied"]
+  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
+  R -- "no" --> K["Local row kept"]
+  R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
+  A --> N{"Last page of the pull?"}
+  N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned"]
+  N -- "no" --> D["Next page"]
+```
+
 ## Pairing and reach
 - Devices discover each other with mDNS (`_tyba._tcp`) on the local network. For a VPN that does not forward mDNS, a paired device can carry a manual address (host or host:port; a MagicDNS name works). The default port is 47110; a busy port falls back to a free one.
 - Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match. Both devices must be open for pairing (`PairingState.Open`); a listener that is not answers `Bye(BYE_PAIRING_CLOSED)` and the dialer fails with `PairingFailure.CLOSED`.
@@ -108,6 +128,19 @@ Any typed address can be tested too.
 - Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
 - Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all and a per-row Review list.
 
+What happens when a data type's switch is turned back on.
+
+```mermaid
+flowchart TD
+  S["Switch on again<br/>SyncSelection setSyncs"] --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
+  Q -- "no" --> R["renumber: this device's sync_log entries<br/>get new seq, so they are sent again"]
+  Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent"]
+  R --> F["Full re-pull of the type's tables<br/>from every member"]
+  Z --> F2["Full re-pull of the type's tables<br/>from every member"]
+  F2 --> G["settleDistrusted: a distrusted row<br/>last written by the pulled peer and not sent again is deleted"]
+  G --> H["The rest move to ts -1 (REVIEW_TS)<br/>and wait unsent for review: Restore all or Delete all"]
+```
+
 ## Battery
 - Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
 - While idle (app off screen and nothing playing) pings go every 4 min instead of 30 s and local changes go out every 2 min, or at once when the app becomes active. The desktop never idles.
@@ -115,6 +148,27 @@ Any typed address can be tested too.
 - Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
 - Feed refresh is coordinated by a synced one-row `refresh_lease`. A background round is skipped while another device's lease is valid, and a device on battery skips a background round when the group's last round finished within the background-check interval. A round the user starts always runs.
+
+The life of the connection to one paired member.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Connected: inbound connection, not dialed
+  Idle --> Dialing: member due in DialBackoff
+  Dialing --> Connected: TLS and Hello accepted
+  Dialing --> Backoff: dial failed
+  Connected --> Connected: Ping every 30 s, 4 min while idle
+  Connected --> Backoff: dialed session ends in Bye or error within 30 s
+  Connected --> Idle: Bye restart or a longer session
+  Backoff --> Dialing: wait over, 15 s doubling to 15 min
+  Backoff --> Idle: reset by a network change, an mDNS find, a member list change or Sync now
+  Connected --> Paused: device.sync.paused
+  Paused --> Idle: unpaused, continues from the cursors
+  Idle --> Outside: outside device.sync.network policy
+  Connected --> Outside: outside device.sync.network policy
+  Outside --> Idle: network allowed again
+```
 
 ## Android
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
