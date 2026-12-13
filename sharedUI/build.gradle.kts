@@ -45,15 +45,16 @@ kotlin {
             implementation(libs.avif)
             implementation(libs.jxlatte)
         }
-        jvmTest.dependencies {
-            implementation(projects.testing)
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
+        commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
+            implementation(libs.coroutines.test)
+        }
+        jvmTest.dependencies {
+            implementation(projects.testing)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
-            implementation(libs.coroutines.test)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
             implementation(libs.room.runtime)
