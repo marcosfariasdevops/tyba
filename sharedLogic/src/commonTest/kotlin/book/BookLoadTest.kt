@@ -80,8 +80,8 @@ private class LoadEnv(bundle: String? = null, private val epub: ByteArray = test
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),
-        cacheDir = cache,
-        booksDir = books,
+        cacheDir = cache.toOkioPath(),
+        booksDir = books.toOkioPath(),
     )
 
     init {
@@ -158,7 +158,7 @@ class BookLoadTest {
         val t = LoadEnv()
         assertFailsWith<BookNotOnDevice> { t.lib.openBook(LOCAL_SOURCE, "abc") }
         t.books.mkdirs()
-        t.lib.localBookFile("abc").writeBytes(testEpub(title = "On device"))
+        t.lib.localBookFile("abc").toFile().writeBytes(testEpub(title = "On device"))
         t.lib.openBook(LOCAL_SOURCE, "abc").use { assertEquals("On device", it.document.title) }
         t.lib.scope.cancel()
     }
@@ -200,7 +200,7 @@ class BookLoadTest {
     @Test fun anEpubOverTheCapIsRefusedAndLeavesNothingBehind() = runBlocking<Unit> {
         val t = LoadEnv()
         val target = File(t.dir, "big.epub")
-        val e = assertFailsWith<BookRejected> { t.lib.fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target, maxBytes = 10) }
+        val e = assertFailsWith<BookRejected> { t.lib.fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
         assertEquals(BookRejection.TOO_LARGE, e.reason)
         assertFalse(target.exists())
         assertEquals(emptyList(), t.dir.listFiles().orEmpty().toList())

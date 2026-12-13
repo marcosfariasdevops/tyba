@@ -76,7 +76,7 @@ private class BookDlEnv(bundle: String = BOOK_DL_BUNDLE) {
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),
-        cacheDir = Files.createTempDirectory("bookdl-cache").toFile().also { it.deleteOnExit() },
+        cacheDir = Files.createTempDirectory("bookdl-cache").toFile().also { it.deleteOnExit() }.toOkioPath(),
     )
     val m = DownloadManager(
         lib,

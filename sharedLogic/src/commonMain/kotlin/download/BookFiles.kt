@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -49,7 +50,7 @@ public suspend fun Library.localBook(source: String, itemId: String): OpenedBook
     val path = e.path?.toPath() ?: return null
     return withContext(ioDispatcher) {
         when {
-            path.isBookFile() -> openEpubAt(path)
+            path.isBookFile() -> openEpubFile(path)
             path.isBookDir() -> openBookFolder(path, e.title, itemId)
             else -> null
         }

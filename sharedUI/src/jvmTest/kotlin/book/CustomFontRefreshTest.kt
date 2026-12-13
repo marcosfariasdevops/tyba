@@ -22,8 +22,8 @@ class CustomFontRefreshTest {
             }
         }
         onNodeWithText("missing").assertExists()
-        library.fontsDir.mkdirs()
-        java.io.File(library.fontsDir, "$hash.font").writeBytes(byteArrayOf(0, 1, 0, 0, 0))
+        library.fontsDir.toFile().mkdirs()
+        java.io.File(library.fontsDir.toFile(), "$hash.font").writeBytes(byteArrayOf(0, 1, 0, 0, 0))
         notifyFontsChanged()
         waitForIdle()
         onNodeWithText("ready").assertExists()

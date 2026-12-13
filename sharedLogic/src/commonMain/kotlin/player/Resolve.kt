@@ -72,7 +72,7 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
         val f = withContext(ioDispatcher) {
-            val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
+            val dir = File(cacheDir.toFile(), TRANSCRIPTS_DIR).apply { mkdirs() }
             val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
             File(dir, "$name.vtt").apply { writeText(it) }
         }

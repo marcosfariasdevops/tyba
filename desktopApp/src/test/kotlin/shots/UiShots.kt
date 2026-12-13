@@ -88,6 +88,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
@@ -152,7 +153,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
             threads.scope(),
-            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())

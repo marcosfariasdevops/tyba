@@ -176,7 +176,7 @@ public class PlayerController internal constructor(
         engine: PlayerEngine,
         scope: CoroutineScope,
         systemLanguage: () -> String = { java.util.Locale.getDefault().language },
-        subtitleDir: File = File(library.cacheDir, SUBTITLES_DIR),
+        subtitleDir: File = File(library.cacheDir.toFile(), SUBTITLES_DIR),
     ) : this(library, engine, scope, systemLanguage, subtitleDir, LibraryNavigation(library))
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)

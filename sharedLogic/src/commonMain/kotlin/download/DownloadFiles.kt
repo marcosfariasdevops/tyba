@@ -4,6 +4,7 @@ import okio.FileSystem
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
+import okio.openZip
 
 // why: the downloader reads and writes real files, so these helpers are the one place that talks to the disk (no java.io in commonMain, #719)
 private val disk: FileSystem get() = FileSystem.SYSTEM
@@ -20,6 +21,15 @@ internal fun Path.size(): Long = disk.metadataOrNull(this)?.size ?: 0L
 internal fun Path.readText(): String = disk.read(this) { readUtf8() }
 
 internal fun Path.readBytes(): ByteArray = disk.read(this) { readByteArray() }
+
+/** Writes [bytes], replacing what is there. */
+internal fun Path.writeBytes(bytes: ByteArray) = disk.write(this) { write(bytes) }
+
+/** When the file last changed, in epoch milliseconds; 0 when it is not there or the platform does not say, like java.io.File.lastModified. */
+internal fun Path.lastModifiedMillis(): Long = disk.metadataOrNull(this)?.lastModifiedAtMillis ?: 0L
+
+/** The zip file at this path as a read-only file system; throws IOException when it is not one. */
+internal fun Path.openZip(): FileSystem = disk.openZip(this)
 
 /** Writes [text] as UTF-8, replacing what is there. */
 internal fun Path.writeText(text: String) = disk.write(this) { writeUtf8(text) }

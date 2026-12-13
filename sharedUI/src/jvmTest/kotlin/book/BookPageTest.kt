@@ -83,7 +83,7 @@ class BookPageTest {
     private fun openWithImage(): OpenedBook {
         val lib = testLibrary()
         val epub = testEpub(chapters = listOf("c1.xhtml" to "<p>Before</p><img src=\"img/a.png\" alt=\"A picture\"/>"), images = mapOf("img/a.png" to TINY_PNG))
-        lib.localBookFile("h1").writeBytes(epub)
+        lib.localBookFile("h1").toFile().writeBytes(epub)
         return runBlocking { lib.openBook("@device", "h1") }
     }
 

@@ -125,7 +125,7 @@ public suspend fun Library.pruneCaches(nowMillis: Long = clock()) {
     db.channelCache().deleteFetchedBefore(before)
     withContext(ioDispatcher) {
         for (dir in listOf(SUBTITLES_DIR, TRANSCRIPTS_DIR)) {
-            File(cacheDir, dir).listFiles()?.filter { it.isFile && it.lastModified() < before }?.forEach { it.delete() }
+            File(cacheDir.toFile(), dir).listFiles()?.filter { it.isFile && it.lastModified() < before }?.forEach { it.delete() }
         }
     }
 }
