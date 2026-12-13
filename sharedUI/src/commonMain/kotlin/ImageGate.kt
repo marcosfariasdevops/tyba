@@ -22,8 +22,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import okio.Path
 import okio.Path.Companion.toOkioPath
-import java.io.File
+import okio.Path.Companion.toPath
 
 /** Marks an image that is the content itself (a comic page), which the data saver's "don't load images" leaves alone, as it leaves video alone. */
 internal val ContentImage: Extras.Key<Boolean> = Extras.Key(default = false)
@@ -38,7 +39,7 @@ private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : I
 }
 
 /** Refuses an image URL that is not http(s) or a file under [roots]; the result is a [BlockedImageUrl] error, shown as a broken image. */
-internal class OnlyAllowedImages(private val roots: () -> List<File>) : Interceptor {
+internal class OnlyAllowedImages(private val roots: () -> List<Path>) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (imageAllowed(chain.request.data, roots())) {
         chain.proceed()
     } else {
@@ -58,14 +59,14 @@ internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) 
             ImageLoader.Builder(context)
                 .components {
                     // why: an extension must not show local files (ADR 0004, #199), so every request is checked here, before any fetcher
-                    add(OnlyAllowedImages { downloads.locations().map { File(it.path) } + library.cacheDir })
+                    add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + library.cacheDir.toOkioPath() })
                     add(CacheOnlyWhileBlocked(blocked))
                     add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
                     addPlatformDecoders(library.scope)
                 }
                 .memoryCache { imageMemoryCache(context) }
                 // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)
-                .diskCache { DiskCache.Builder().directory(File(library.cacheDir, "images").toOkioPath()).maxSizeBytes(IMAGE_DISK_BYTES).build() }
+                .diskCache { DiskCache.Builder().directory(library.cacheDir.toOkioPath() / "images").maxSizeBytes(IMAGE_DISK_BYTES).build() }
                 .build()
         }
     }

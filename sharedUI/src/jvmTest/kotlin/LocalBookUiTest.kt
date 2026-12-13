@@ -18,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.runBlocking
-import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -28,7 +27,7 @@ import kotlin.test.assertTrue
 /** docs/reader.md: opening a book file from Library, and the series page of a book on this device. */
 @OptIn(ExperimentalTestApi::class)
 class LocalBookUiTest {
-    private fun import(lib: Library, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib, ByteArrayInputStream(bytes)) }
+    private fun import(lib: Library, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib, bytes) }
 
     private fun ComposeUiTest.open(lib: Library, hash: String) {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(LOCAL_SOURCE, hash), onBack = {}) } }
