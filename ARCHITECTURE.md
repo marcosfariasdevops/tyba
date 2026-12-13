@@ -38,6 +38,22 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 
 ## Module dependencies
 
+The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it imports); the table lists everything a module can import, including what comes through `api` dependencies.
+
+```mermaid
+flowchart LR
+    androidApp --> sharedUI
+    desktopApp --> sharedUI
+    desktopApp --> testing
+    sharedUI --> sharedLogic
+    sharedUI --> testing
+    harness --> sharedLogic
+    sharedLogic --> extensionApi["extension-api"]
+    sharedLogic --> testing
+    testing --> sharedLogic
+    architecture
+```
+
 | module | imports |
 |---|---|
 | `extension-api` | - |
