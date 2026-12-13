@@ -18,7 +18,7 @@ internal fun parseDependencyFloors(text: String): List<DependencyFloor> {
 
 /**
  * ADR 0018: every resolvable configuration of the module, the ones plugins create included, resolves at least the version
- * `gradle/dependency-floors.txt` names. The floors are dependency constraints in one `dependencyFloors` bucket that every other
+ * `gradle/dependency-floors.txt` names. The floors are dependency constraints in one `dependencyFloors` bucket that each resolvable
  * configuration extends; a constraint only raises a module the graph already holds, and a request for more wins.
  */
 internal fun Project.dependencyFloors() {
@@ -32,7 +32,12 @@ internal fun Project.dependencyFloors() {
             )
         }
     }
-    // why: every configuration, not only the resolvable ones: a plugin may make one resolvable after creating it, or replace its parents
-    // (AGP's variant classpaths), and then it still inherits the floors through implementation and the other buckets
-    configurations.configureEach { if (this != bucket) extendsFrom(bucket) }
+    // why: each configuration extends the bucket when it first resolves, once its roles are final: plugins create classpaths that extend
+    // no bucket of ours (lint, Kover, detekt) and AGP replaces its variant classpaths' parents, and a bucket that implementation extended
+    // would also reach the consumable apiElements and runtimeElements, which would publish the floors. Only androidApp's variant
+    // RuntimeElements still carry them, because AGP makes them extend the runtime classpath; an app publishes nothing
+    configurations.configureEach {
+        val configuration = this
+        withDependencies { if (configuration.isCanBeResolved) configuration.extendsFrom(bucket) }
+    }
 }
