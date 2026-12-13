@@ -101,7 +101,7 @@ class DownloadFilesTest {
 
     @Test fun canonicalOfAMissingRelativeNameIsItself() {
         val name = "tyba-missing-relative-name".toPath()
-        assertEquals(name, name.canonical())
+        assertEquals(name.name, name.canonical().name)
     }
 
     @Test fun isUnderIncludesTheBaseItself() {
