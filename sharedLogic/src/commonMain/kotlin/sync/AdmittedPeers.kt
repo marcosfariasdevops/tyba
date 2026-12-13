@@ -136,7 +136,7 @@ internal class AdmittedPeers(
                     null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
                 }
             } ?: return
-            up.socket.use {
+            up.use {
                 channel.send(Message.TunnelOpen)
                 bridge(up)
             }

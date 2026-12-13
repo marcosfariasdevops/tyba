@@ -6,12 +6,15 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 
 internal class OkHttpRelayClients(private val proxy: LoopbackProxy) : RelayClients {
     /** The app's client with this proxy: the peer resolves the names, so the resolver here is not asked. */
     val okHttp: OkHttpClient by lazy {
         okHttpEngine.client.newBuilder()
-            .proxy(proxy.proxy())
+            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(InetAddress.getLoopbackAddress(), proxy.port)))
             .proxyAuthenticator { _, response ->
                 // why: a second 407 means the login was refused, so stop instead of looping
                 if (response.request.header("Proxy-Authorization") != null) {

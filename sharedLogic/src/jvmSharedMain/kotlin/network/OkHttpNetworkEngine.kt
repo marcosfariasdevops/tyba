@@ -178,7 +178,7 @@ internal class OkHttpNetworkEngine : NetworkEngine {
                 runCatching { candidate.close() }
             }.getOrNull()
         } ?: throw IOException("cannot reach $host")
-        return Upstream(socket, BufferedInputStream(socket.getInputStream()))
+        return SocketUpstream(socket, BufferedInputStream(socket.getInputStream()))
     }
 
     private fun dialLikeApp(host: String, port: Int): Upstream {
@@ -202,7 +202,7 @@ internal class OkHttpNetworkEngine : NetworkEngine {
                 runCatching { Socket().apply { connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT) } }.getOrNull()
             } ?: throw IOException("cannot reach $host")
         }
-        return Upstream(socket, BufferedInputStream(socket.getInputStream()))
+        return SocketUpstream(socket, BufferedInputStream(socket.getInputStream()))
     }
 
     private fun tunnel(proxy: Proxy, host: String, port: Int): Upstream {
@@ -221,7 +221,7 @@ internal class OkHttpNetworkEngine : NetworkEngine {
             socket.close()
             throw IOException("proxy refused $authority: $status")
         }
-        return Upstream(socket, input)
+        return SocketUpstream(socket, input)
     }
 }
 
