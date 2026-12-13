@@ -45,7 +45,7 @@ Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and
 | Logic in `sharedLogic` | `kotlin.test` with `runTest`, fakes from `testing` | `src/commonTest` |
 | A `Flow` or `StateFlow` | Turbine (`flow.test { awaitItem() }`) | `src/commonTest` |
 | A parser, a codec, a round-trip | A kotest-property test over generated input | `src/commonTest` |
-| A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/jvmTest` |
+| A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/commonTest` when platform-neutral; `sharedUI/src/jvmTest` for desktop or JVM-only fixtures |
 | A screen's look | `ScreenshotTest` (Roborazzi) at compact, medium and expanded widths, light and dark | `sharedUI/src/jvmTest/kotlin/screenshots` |
 | A whole user flow on desktop | A verify-tyba journey (`.agents/skills/verify-tyba`) | `.agents/skills/verify-tyba/journeys` |
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
