@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The host's snapshot at [revision], with playback anchored at [atMillis] on its session clock. */
+/** The session snapshot at [revision], with playback anchored at [atMillis] on the creating device's clock. */
 @Serializable
 public data class SessionState(
     val revision: Long,
@@ -19,15 +19,46 @@ public data class SessionState(
     val speed: Double = 1.0,
     val reader: ReaderPosition? = null,
     val participants: List<Participant> = emptyList(),
+    val creatorId: String = hostId,
+    val controlRequests: Set<String> = emptySet(),
 )
 
 /** A section and offset in the open comic or book. */
 @Serializable
 public data class ReaderPosition(val section: Int, val offset: Long)
 
-/** A participant as identified by their session key, with their readiness for the current item. */
+/** A participant's readiness and optional guest permissions. Null follows the session preset. */
 @Serializable
-public data class Participant(val id: String, val name: String, val readiness: Readiness)
+public data class Participant(
+    val id: String,
+    val name: String,
+    val readiness: Readiness,
+    val guestPermissions: GuestPermissions? = null,
+)
+
+/** Permissions that the host can grant independently to a guest. */
+@Serializable
+public data class GuestPermissions(
+    val playback: Boolean = false,
+    /** Reserved for the shared queue (#664); `apply` enforces it once queue commands exist. */
+    val addToQueue: Boolean = false,
+    val changeItem: Boolean = false,
+)
+
+/** A participant's permissions as a guest, including the current preset. */
+public fun SessionState.guestPermissions(participantId: String): GuestPermissions {
+    val participant = participants.firstOrNull { it.id == participantId } ?: return GuestPermissions()
+    return participant.guestPermissions ?: GuestPermissions(playback = !hostOnly)
+}
+
+/** Whether this participant can open a different item for the session. */
+public fun SessionState.canChangeItem(participantId: String): Boolean = participantId == hostId || guestPermissions(participantId).changeItem
+
+/** Whether the host-only preset is active and no guest has an exception. */
+public val SessionState.isHostOnlyPreset: Boolean
+    get() = hostOnly && participants.none { participant ->
+        participant.id != hostId && participant.guestPermissions?.let { it != GuestPermissions() } == true
+    }
 
 /** What a participant reports while opening or following the current item. */
 @Serializable
@@ -71,14 +102,20 @@ public val SessionState.waitingFor: List<Participant>
 /** Admits or replaces [peer] at [now] while preserving the playback anchor guests already have. */
 public fun SessionState.joined(peer: WatchPeer, now: Long): SessionState {
     val readiness = if (item == null) Readiness.Ready else Readiness.Loading
-    val participant = Participant(peer.id, peer.name, readiness)
+    val permissions = participants.firstOrNull { it.id == peer.id }?.guestPermissions
+    val participant = Participant(peer.id, peer.name, readiness, permissions)
     return copy(revision = revision + 1, participants = participants.filterNot { it.id == peer.id } + participant).held(now)
 }
 
-/** Removes a departed guest. Only the transport can end the session by removing the host. */
+/** Removes a departed guest and returns the host role to the creator if the guest held it. */
 public fun SessionState.left(id: String, now: Long): SessionState {
-    if (id == hostId || participants.none { it.id == id }) return this
-    return copy(revision = revision + 1, participants = participants.filterNot { it.id == id }).held(now)
+    if (id == creatorId || participants.none { it.id == id }) return this
+    return copy(
+        revision = revision + 1,
+        hostId = if (id == hostId) creatorId else hostId,
+        participants = participants.filterNot { it.id == id },
+        controlRequests = controlRequests - id,
+    ).held(now)
 }
 
 /** Records [sender]'s readiness if they are still in the session. */

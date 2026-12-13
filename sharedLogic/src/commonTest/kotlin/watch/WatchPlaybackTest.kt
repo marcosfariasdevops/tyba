@@ -221,6 +221,39 @@ class WatchPlaybackTest {
         assertEquals(500L, f.engine.loaded.last().startMillis)
     }
 
+    @Test fun onlyGuestsWithItemChangePermissionCanProposeAnItemFromTheLibrary() = runTest {
+        val f = fixture()
+        follow(f)
+        val next = track.copy(itemId = "next")
+        val guest = Participant(f.session.selfId, "Guest", Readiness.Ready)
+        f.session.state.update { it?.copy(participants = listOf(guest)) }
+        f.controller.prepare(next, 500)
+        runCurrent()
+        assertTrue(f.session.commands.isEmpty())
+
+        val withPermission = guest.copy(guestPermissions = GuestPermissions(changeItem = true))
+        f.session.state.update { it?.copy(participants = listOf(withPermission)) }
+        f.controller.prepare(next, 500)
+        runCurrent()
+        assertEquals<List<Command>>(listOf(Command.Open(next.toWire(), 500)), f.session.commands)
+        assertEquals(1, f.engine.loaded.size)
+    }
+
+    @Test fun permittedReaderItemsOpenWithTheirReaderPositionThroughTheSession() = runTest {
+        val f = fixture(host = true)
+        follow(f)
+        val comic = track.copy(itemId = "comic", type = ContentType.COMIC)
+        val book = track.copy(itemId = "book", type = ContentType.BOOK)
+        f.controller.open(comic, 4)
+        f.controller.open(book, 250)
+        runCurrent()
+        assertEquals<List<Command>>(
+            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), positionMillis = 250)),
+            f.session.commands,
+        )
+        assertEquals(1, f.engine.loaded.size)
+    }
+
     @Test fun openingAPodcastDuringASessionSendsNoCommandAndLoadsNothing() = runTest {
         val f = fixture(host = true)
         follow(f)

@@ -99,6 +99,91 @@ class SessionRuntimeTest {
     }
 
     @Test
+    fun transferOrdersCommandsOnTheCreatingDeviceAndKeepsGuestsConnected() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope, toHostMillis = 40)
+        val creator = host(network)
+        creator.command(Command.Open(watchItem))
+        creator.command(Command.SetHostOnly(true))
+        val first = guest(network.join("first"))
+        val second = guest(network.join("second"))
+        runCurrent()
+        val revision = creator.state.value.revision
+
+        // why: the authenticated guest's seek was sent before transfer but is still in flight
+        first.command(Command.Seek(450))
+        assertEquals(revision, creator.state.value.revision)
+        assertIs<Outcome.Applied>(creator.command(Command.TransferHost("first")))
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), creator.command(Command.Seek(700)))
+        advanceTimeBy(41)
+        runCurrent()
+
+        val updated = creator.state.value
+        assertEquals("first", updated.hostId)
+        assertEquals("host", updated.creatorId)
+        assertEquals(revision + 2, updated.revision)
+        assertEquals(450L, updated.positionMillis)
+        assertEquals(updated, first.state.value)
+        assertEquals(updated, second.state.value)
+
+        network.leave("first")
+        runCurrent()
+        assertEquals("host", creator.state.value.hostId)
+        assertEquals(creator.state.value, second.state.value)
+    }
+
+    @Test
+    fun aControlRequestUsesTheSendingConnectionAndTheNewHostCanTransferBack() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope)
+        val creator = host(network)
+        val first = guest(network.join("first"))
+        val second = guest(network.join("second"))
+        runCurrent()
+
+        second.command(Command.RequestControl)
+        runCurrent()
+        assertEquals(setOf("second"), first.state.value?.controlRequests)
+
+        val transfer = Command.ResolveControlRequest("second", ControlRequestResolution.TRANSFER_HOST)
+        first.rejections.test {
+            first.command(transfer)
+            assertEquals(RejectReason.NOT_HOST, awaitItem())
+        }
+        assertIs<Outcome.Applied>(creator.command(transfer))
+        runCurrent()
+        assertEquals("second", first.state.value?.hostId)
+        assertEquals(emptySet(), creator.state.value.controlRequests)
+
+        second.command(Command.TransferHost("host"))
+        runCurrent()
+        assertEquals("host", first.state.value?.hostId)
+        assertEquals(creator.state.value, second.state.value)
+    }
+
+    @Test
+    fun theDelegatedHostCanRemoveAnotherGuestButCannotRemoveTheCreator() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope)
+        val creator = host(network)
+        val first = guest(network.join("first"))
+        val secondLink = network.join("second")
+        val second = guest(secondLink)
+        runCurrent()
+        creator.command(Command.TransferHost("first"))
+        runCurrent()
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), creator.command(Command.RemoveGuest("second")))
+        first.rejections.test {
+            first.command(Command.RemoveGuest("host"))
+            assertEquals(RejectReason.INVALID, awaitItem())
+        }
+
+        first.command(Command.RemoveGuest("second"))
+        runCurrent()
+        assertTrue(secondLink.failSends)
+        assertEquals(listOf("host", "first"), creator.state.value.participants.map { it.id })
+        assertEquals(creator.state.value, first.state.value)
+        assertEquals("first", second.state.value?.hostId)
+    }
+
+    @Test
     fun readinessAndDepartureReachEveryone() = runTest {
         val network = InMemoryWatchNetwork(backgroundScope)
         val host = host(network)

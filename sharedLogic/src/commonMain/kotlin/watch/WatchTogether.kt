@@ -65,7 +65,9 @@ public class WatchTogether internal constructor(
             scope.launch {
                 val joined = guest.state.first { it is JoinState.Joined || it is JoinState.Ended } as? JoinState.Joined ?: return@launch
                 // why: the guest may have left, or another session started, while the join finished
-                if (current.value === session) control.value = GuestControl(SessionGuest(joined.link, clock, scope), joined.link.selfId)
+                lifecycle.withLock {
+                    if (current.value === session) control.value = GuestControl(SessionGuest(joined.link, clock, scope), joined.link.selfId)
+                }
             }
             guest
         }
@@ -74,6 +76,11 @@ public class WatchTogether internal constructor(
     /** Ends the hosted session or leaves it as a guest. */
     public suspend fun end() {
         lifecycle.withLock { endActive() }
+    }
+
+    /** Ends the expected session if it is still active. */
+    public suspend fun end(expected: ActiveWatch) {
+        lifecycle.withLock { if (current.value === expected) endActive() }
     }
 
     private suspend fun endActive() {
@@ -90,7 +97,12 @@ public class WatchTogether internal constructor(
         current.value = session
         scope.launch {
             closed.await()
-            if (current.compareAndSet(session, null)) control.value = null
+            lifecycle.withLock {
+                if (current.value === session) {
+                    current.value = null
+                    control.value = null
+                }
+            }
         }
     }
 }

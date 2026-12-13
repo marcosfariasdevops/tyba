@@ -35,6 +35,9 @@ public interface HostLink {
     /** Collected once; completes when the session ends. */
     public val events: Flow<HostEvent>
 
+    /** Disconnects an admitted guest and reports its departure. */
+    public fun remove(id: String)
+
     /** Sends to one admitted guest; does nothing when it is gone. */
     public suspend fun send(to: String, frame: JsonObject)
 

@@ -16,10 +16,10 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 /** The version sent by current watch session peers. */
-public const val WATCH_PROTOCOL: Int = 1
+public const val WATCH_PROTOCOL: Int = 2
 
 /** The oldest watch session protocol this transport accepts. */
-public const val MIN_WATCH_PROTOCOL: Int = 1
+public const val MIN_WATCH_PROTOCOL: Int = 2
 
 /** Maximum size of an admitted connection's JSON payload. */
 public const val MAX_WATCH_FRAME_BYTES: Int = 256 * 1024
