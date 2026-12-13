@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import java.awt.SystemTray
 import java.io.File
@@ -93,10 +94,10 @@ fun main() {
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     scope.launch { appVersion.set(appVersion()) }
-    val crashes = CrashReports.open(desktopDataDir()) {
+    val crashes = CrashReports.open(desktopDataDir().toOkioPath()) {
         CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
     }
-    installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
+    installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.toString()) }
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
     val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
         it.webView = DesktopWebViewBackend(it.cacheDir)
