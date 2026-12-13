@@ -23,6 +23,10 @@ private fun Project.catalogVersion(name: String): Int =
 private fun Project.kotlinToolchain() {
     pluginManager.apply("tyba.detekt")
     pluginManager.apply("tyba.spotless")
+    // why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
+    // -PappVersion=$(sh scripts/release/version.sh) (scripts/package/*.sh, release.yml); every other build is 0.0.0-dev, so a new tag
+    // changes no input of the tests, lint and detekt (#438)
+    version = providers.gradleProperty("appVersion").getOrElse("0.0.0-dev")
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }

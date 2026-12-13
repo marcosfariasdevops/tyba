@@ -16,12 +16,6 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
-// -PappVersion=$(sh scripts/release/version.sh) (scripts/package/*.sh, release.yml); every other build is 0.0.0-dev, so a new tag
-// changes no input of the tests, lint and detekt (#438)
-val appVersion = providers.gradleProperty("appVersion").getOrElse("0.0.0-dev")
-allprojects { version = appVersion }
-
 // why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure.
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
