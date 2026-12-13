@@ -157,7 +157,7 @@ class AppLockScreenTest {
         val library = testLibrary()
         val lock = locked(library).apply { unlock() }
         val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
-        setContent { App(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
+        setContent { TestApp(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
         requests.tryEmit(DevicesRequest())
         waitUntil(timeoutMillis = 15_000) { devicesShown() }
         lock.lockNow()
@@ -171,7 +171,7 @@ class AppLockScreenTest {
         val library = testLibrary()
         val lock = locked(library)
         val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
-        setContent { App(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
+        setContent { TestApp(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
         waitForIdle()
         requests.tryEmit(DevicesRequest())
         waitForIdle()

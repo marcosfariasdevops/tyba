@@ -179,7 +179,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.createGroup("Chill", rule = GroupRule(name, "lofi"))
         }
-        setContent { App(library, testPlayerUi(library)) }
+        setContent { TestApp(library, testPlayerUi(library)) }
         val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
         val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()

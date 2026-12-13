@@ -91,6 +91,24 @@ class ArchitectureTest {
         assertNone("a file's directory is its package below the module's base package", found)
     }
 
+    /**
+     * ADR 0002: Koin hands the graph to the UI only at a destination, `App` or a `...Screen`, through `koinInject` or
+     * `koinViewModel`, and the destination passes it down as parameters. No composable reaches the container itself.
+     */
+    @Test fun composablesTakeTheGraphOnlyAtDestinations() {
+        val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        val modules = listOf("/sharedUI/", "/androidApp/", "/desktopApp/")
+        val locator = Regex("""\b(?:getKoin|KoinPlatform|KoinJavaComponent|GlobalContext)\b|\b(?:get|inject)<""")
+        val injection = Regex("""\b(?:koinInject|koinViewModel)\b""")
+        val composables = project.files
+            .filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
+            .flatMap { it.functions(includeNested = true, includeLocal = true) }
+            .filter { fn -> fn.annotations.any { it.name == "Composable" } }
+        val found = composables.filter { locator.containsMatchIn(it.text) }.map { "${it.where()} reaches the container" } +
+            composables.filter { injection.containsMatchIn(it.text) && it.name != "App" && !it.name.endsWith("Screen") }.map { "${it.where()} is not a destination" }
+        assertNone("composables take the graph as parameters; only a destination calls koinInject or koinViewModel", found)
+    }
+
     @Test fun fakesLiveInTheTestingModule() {
         val found = project.classes(includeNested = true)
             .filter { it.name.startsWith("Fake") && !it.containingFile.path.contains("/testing/src/") }
