@@ -40,9 +40,12 @@ private class SocketLoopbackProxy(private val dial: (String, Int) -> Upstream, p
             is ProxyStep.Refuse -> return out.write(s.reply.toByteArray())
             is ProxyStep.Dial -> s
         }
-        val upstream = runCatching { dial(step.host, step.port) }
-        val opened = upstream.getOrNull() as SocketUpstream? ?: return out.write(gatewayFailure(upstream.exceptionOrNull()).toByteArray())
-        opened.socket.use { up ->
+        val upstream = runCatching { dial(step.host, step.port) }.getOrElse { return out.write(gatewayFailure(it).toByteArray()) }
+        val opened = when (upstream) {
+            is SocketUpstream -> upstream
+        }
+        opened.use {
+            val up = opened.socket
             if (step.forward == null) {
                 out.write(CONNECTION_ESTABLISHED.toByteArray())
             } else {

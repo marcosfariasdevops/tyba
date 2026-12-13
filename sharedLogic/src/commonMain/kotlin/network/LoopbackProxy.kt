@@ -4,8 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import okio.IOException
 import kotlin.io.encoding.Base64
 
-/** One connection a [LoopbackProxy] dialed; the platform holds its socket. Closing it closes the connection. */
-public interface Upstream : AutoCloseable {
+/** One connection a [LoopbackProxy] dialed, created by the network engine or the socket factory. Closing it closes the connection. */
+public sealed interface Upstream : AutoCloseable {
     override fun close()
 }
 
