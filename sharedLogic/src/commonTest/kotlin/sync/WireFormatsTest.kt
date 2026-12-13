@@ -35,6 +35,31 @@ class WireFormatsTest {
         assertEquals(identity(keyB, certB), assertNotNull(DeviceIdentity.decode(identity(keyB, certB))).encode())
     }
 
+    @Test fun anIdentityKeepsItsOwnCopyOfTheConstructorBytes() {
+        val key = Base64.decode(keyA)
+        val der = Base64.decode(certA)
+        val device = DeviceIdentity(key, DeviceCertificate(der))
+        key.fill(0)
+        der.fill(0)
+        assertEquals(identity(keyA, certA), device.encode())
+        assertEquals(certificateOf(certA), device.certificate)
+    }
+
+    @Test fun editingReturnedBytesCannotChangeAnIdentityOrItsPairingCode() {
+        val device = assertNotNull(DeviceIdentity.decode(identity(keyA, certA)))
+        val cert = device.certificate
+        val hash = cert.hashCode()
+        cert.der.fill(0)
+        cert.publicKey.fill(0)
+        device.keyPkcs8.fill(0)
+        assertEquals(hash, cert.hashCode())
+        assertEquals(certificateOf(certA), cert)
+        assertEquals(device.id, deviceIdOf(cert))
+        assertEquals("623291", pairingCode(cert, certificateOf(certB), nonceDialer, nonceListener))
+        assertEquals(keyA, Base64.encode(device.keyPkcs8))
+        assertEquals(identity(keyA, certA), device.encode())
+    }
+
     @Test fun deviceIdsAreTheHalfDigestOfThePublicKey() {
         assertEquals("93eebb42db056d2824ea529623c6b9f1", deviceIdOf(certificateOf(certA)))
         assertEquals("8db25c5d1e3f8dc6ad2f586d6d84ab5e", deviceIdOf(certificateOf(certB)))
