@@ -10,7 +10,6 @@ internal val commonMainJdkAllowlist719: Set<String> = setOf(
     "sharedLogic/kotlin/extension/Manual.kt",
     "sharedLogic/kotlin/extension/Runtime.kt",
     "sharedLogic/kotlin/extension/WebViewBackend.kt",
-    "sharedLogic/kotlin/extension/WebViewProxy.kt",
     "sharedLogic/kotlin/extension/WebViewSession.kt",
     "sharedLogic/kotlin/library/Backup.kt",
     "sharedLogic/kotlin/library/Imports.kt",

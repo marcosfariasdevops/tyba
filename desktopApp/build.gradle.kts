@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
+    // why: the playlist fetch and the player bridge take AppNetwork's OkHttpClient, which sharedLogic keeps off its API (#714)
+    implementation(libs.okhttp)
     // why: the native StatusNotifierItem tray (docs/ui.md); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.unixsocket)

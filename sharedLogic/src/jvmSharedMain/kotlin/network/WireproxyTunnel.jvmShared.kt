@@ -31,7 +31,7 @@ private const val OUTPUT_LINES = 40
 public class WireproxyTunnel(
     private val binary: () -> File?,
     private val workDir: File,
-    private val resolve: (String) -> List<InetAddress> = AppNetwork::lookup,
+    private val resolve: (String) -> List<InetAddress> = { okHttpEngine.lookupInet(it) },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Tunnel {
     private val lock = Mutex()
@@ -125,7 +125,7 @@ public class WireproxyTunnel(
     }.getOrDefault(false)
 
     private companion object {
-        // why: never AppNetwork.client, the health check must not go through the tunnel it checks
+        // why: never AppNetwork's client, the health check must not go through the tunnel it checks
         val probe: OkHttpClient = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).callTimeout(1.seconds.toJavaDuration()).build()
 
         fun freePort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
@@ -51,7 +52,7 @@ private const val MAX_PLAYLIST_BYTES = 1_000_000L
 
 /** Fetches [url] through [client] (the stream's relay, like mpv) or the app client; at most 1 MB of body. */
 internal fun fetchText(url: String, headers: Map<String, String>, client: OkHttpClient? = null): String? {
-    val http = (client ?: AppNetwork.client).newBuilder().callTimeout(Duration.ofSeconds(10)).build()
+    val http = (client ?: AppNetwork.okHttp()).newBuilder().callTimeout(Duration.ofSeconds(10)).build()
     val request = Request.Builder().url(url)
     headers.forEach { (k, v) -> runCatching { request.header(k, v) } }
     return http.newCall(request.build()).execute().use { r ->

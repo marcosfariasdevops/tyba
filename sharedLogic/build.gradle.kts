@@ -32,13 +32,16 @@ kotlin {
             implementation(libs.ksoup)
             implementation(libs.markdown)
             implementation(libs.serialization.protobuf)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
+            api(libs.okio)
+        }
+        // why: #714, the JVM-only network, TLS and discovery libraries serve the platform code only; commonMain reaches them through expect/actual
+        getByName("jvmSharedMain").dependencies {
             implementation(libs.bouncycastle)
             implementation(libs.bouncycastle.pkix)
             implementation(libs.jmdns)
-            implementation(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
-            api(libs.okhttp)
-            api(libs.okio)
+            implementation(libs.okhttp)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
         }
@@ -49,6 +52,8 @@ kotlin {
             implementation(libs.turbine)
             implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
+            // why: the extension fixtures sign with Ed25519 the way the repo tooling does
+            implementation(libs.bouncycastle)
         }
         jvmTest.dependencies {
             implementation(libs.jazzer.junit)

@@ -104,7 +104,6 @@ public class LoopbackProxy(
 }
 
 private const val HEAD_TIMEOUT = 30_000
-private const val CONNECT_TIMEOUT = 10_000
 
 private fun String.name() = substringBefore(':').trim().lowercase()
 
@@ -152,45 +151,4 @@ public fun hostPort(target: String, default: Int): Pair<String, Int> = if (targe
 }
 
 /** Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver. */
-public fun dialLikeApp(host: String, port: Int): Upstream {
-    // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
-    AppNetwork.ensureTunnel()
-    val proxy = AppNetwork.proxy()
-    val socket = when (proxy?.type()) {
-        // why: an unresolved address makes the SOCKS proxy look the name up, so no lookup leaves this machine; the login comes from AppNetwork's Authenticator
-        Proxy.Type.SOCKS -> Socket(proxy).apply {
-            try {
-                connect(InetSocketAddress.createUnresolved(host, port), CONNECT_TIMEOUT)
-            } catch (e: IOException) {
-                close()
-                throw if (e.isProxyAuthFailure()) ProxyAuthException(AppNetwork.authMessage(), e) else e
-            }
-        }
-
-        Proxy.Type.HTTP -> return tunnel(proxy, host, port)
-
-        else -> AppNetwork.lookup(host).firstNotNullOfOrNull { addr ->
-            runCatching { Socket().apply { connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT) } }.getOrNull()
-        } ?: throw IOException("cannot reach $host")
-    }
-    return Upstream(socket, BufferedInputStream(socket.getInputStream()))
-}
-
-private fun tunnel(proxy: Proxy, host: String, port: Int): Upstream {
-    val socket = Socket().apply { connect(proxy.address(), CONNECT_TIMEOUT) }
-    val authority = if (':' in host) "[$host]:$port" else "$host:$port"
-    val login = AppNetwork.settings.proxy?.takeIf { it.type == ProxyType.HTTP && it.hasCredentials }
-        ?.let { "Proxy-Authorization: Basic " + Base64.encode("${it.user}:${it.password}".toByteArray()) + "\r\n" }.orEmpty()
-    socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
-    val input = BufferedInputStream(socket.getInputStream())
-    val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
-    if (status == "407") {
-        socket.close()
-        throw ProxyAuthException(AppNetwork.authMessage())
-    }
-    if (status != "200") {
-        socket.close()
-        throw IOException("proxy refused $authority: $status")
-    }
-    return Upstream(socket, input)
-}
+public fun dialLikeApp(host: String, port: Int): Upstream = AppNetwork.engine.dial(host, port, publicOnly = false)
