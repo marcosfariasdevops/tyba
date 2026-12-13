@@ -48,19 +48,18 @@ How one row change travels from a write on this device to a peer's table.
 flowchart TD
   W["Write to a synced table"] --> T["SQLite trigger"]
   T --> L["sync_log row<br/>hybrid ts + device + seq"]
-  L --> P["Peer sends Message.Pull<br/>with its per-device seq cursor"]
+  L --> E{"ts above 0?"}
+  E -- "no, distrusted (ts 0)" --> U["Never sent"]
+  E -- "yes" --> P["Peer sends Message.Pull<br/>with its per-device seq cursor"]
   P --> C["Message.Changes<br/>rows with seq above the cursor"]
   C --> O{"SyncType of the table on?"}
   O -- "no" --> X["Not applied"]
   O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
   R -- "no" --> K["Local row kept"]
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
-  A --> N{"Group, playlist or folder<br/>with the same name?"}
-  N -- "yes" --> M["mergeSameNamed: smaller id wins,<br/>children moved and unioned"]
-  N -- "no" --> D["Done"]
-  L --> Q{"ts is -1<br/>(REVIEW_TS)?"}
-  Q -- "yes" --> V["Waits unsent for review"]
-  Q -- "no, sent when a peer pulls" --> P
+  A --> N{"Last page of the pull?"}
+  N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned"]
+  N -- "no" --> D["Next page"]
 ```
 
 ## Pairing and reach
@@ -133,13 +132,13 @@ What happens when a data type's switch is turned back on.
 
 ```mermaid
 flowchart TD
-  S["Switch on again<br/>SyncStore setSyncs"] --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
+  S["Switch on again<br/>SyncSelection setSyncs"] --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
   Q -- "no" --> R["renumber: this device's sync_log entries<br/>get new seq, so they are sent again"]
-  Q -- "yes" --> Z["distrust: local rows lose to any peer<br/>and are not sent"]
+  Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent"]
   R --> F["Full re-pull of the type's tables<br/>from every member"]
-  Z --> F
-  F --> G["First full pull removes rows the peer wrote<br/>and no longer has"]
-  G --> H["The rest wait at ts -1<br/>for review: Restore all or Delete all"]
+  Z --> F2["Full re-pull of the type's tables<br/>from every member"]
+  F2 --> G["settleDistrusted: a distrusted row<br/>last written by the pulled peer and not sent again is deleted"]
+  G --> H["The rest move to ts -1 (REVIEW_TS)<br/>and wait unsent for review: Restore all or Delete all"]
 ```
 
 ## Battery
@@ -155,11 +154,12 @@ The life of the connection to one paired member.
 ```mermaid
 stateDiagram-v2
   [*] --> Idle
+  Idle --> Connected: inbound connection, not dialed
   Idle --> Dialing: member due in DialBackoff
   Dialing --> Connected: TLS and Hello accepted
   Dialing --> Backoff: dial failed
   Connected --> Connected: Ping every 30 s, 4 min while idle
-  Connected --> Backoff: Bye or error within 30 s
+  Connected --> Backoff: dialed session ends in Bye or error within 30 s
   Connected --> Idle: Bye restart or a longer session
   Backoff --> Dialing: wait over, 15 s doubling to 15 min
   Backoff --> Idle: reset by a network change, an mDNS find, a member list change or Sync now
