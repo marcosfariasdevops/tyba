@@ -17,7 +17,7 @@ class ProxyAuthTest {
 
     private val basic = "Basic " + Base64.getEncoder().encodeToString("ana:s3cret".toByteArray())
 
-    private fun get(url: String) = AppNetwork.client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** An HTTP proxy that asks for Basic credentials with a 407 and serves "ok" once it gets them; [seen] collects the requests' Proxy-Authorization. */
     private fun httpProxy(seen: MutableList<String?>): ServerSocket {

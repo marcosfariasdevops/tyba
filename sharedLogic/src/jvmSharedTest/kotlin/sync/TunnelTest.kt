@@ -3,10 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
@@ -215,7 +217,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val relay = a.sync.relayProxy(bid)
         assertEquals("Desktop", relay.deviceName)
-        val body = threads.run { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        val body = threads.run { AppNetwork.okHttp(relay).newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
         assertEquals("hi", body)
         assertEquals("feeds.example" to 80, dialed)
         assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
@@ -230,7 +232,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid] }
         val relay = a.sync.relayProxy(bid)
         threads.run {
-            assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
+            assertFailsWith<java.io.IOException> { AppNetwork.okHttp(relay).newCall(Request.Builder().url("https://media.example/x").build()).execute() }
         }
         assertEquals(null, dialed)
     }

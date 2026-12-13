@@ -40,8 +40,8 @@ class OutsideTunnelTest {
         val origin = server()
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
         val url = "http://127.0.0.1:${origin.localPort}/"
-        assertFailsWith<TunnelDownException> { get(AppNetwork.client, url) }
-        assertEquals("ok", get(AppNetwork.outsideTunnel, url))
+        assertFailsWith<TunnelDownException> { get(AppNetwork.okHttp(), url) }
+        assertEquals("ok", get(okHttpEngine.outsideTunnel, url))
         origin.close()
     }
 
@@ -49,13 +49,13 @@ class OutsideTunnelTest {
         val heads = mutableListOf<String>()
         val proxy = server(heads)
         AppNetwork.apply(NetworkSettings(proxy = ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort), tunnel = TunnelRoute(null)))
-        assertEquals("ok", get(AppNetwork.outsideTunnel, "http://example.invalid/"))
+        assertEquals("ok", get(okHttpEngine.outsideTunnel, "http://example.invalid/"))
         assertTrue(heads.single().startsWith("GET http://example.invalid/"), heads.toString())
         proxy.close()
     }
 
     @Test fun `no proxy outside the tunnel when only a tunnel is set`() {
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertNull(AppNetwork.proxyOutsideTunnel())
+        assertNull(okHttpEngine.proxyOutsideTunnel())
     }
 }

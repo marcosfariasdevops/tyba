@@ -16,7 +16,7 @@ class TunnelRouteTest {
         AppNetwork.tunnelHooks = null
     }
 
-    private fun get(url: String) = AppNetwork.client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** A SOCKS5 proxy that needs "tyba"/"pw", expects the target by name and serves "ok"; [connected] collects the names. */
     private fun socksProxy(connected: MutableList<String>): ServerSocket {
