@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import java.net.InetAddress
 import kotlin.io.encoding.Base64
 
 /** A WireGuard client config with one server, reduced to what a userspace tunnel needs. */
@@ -101,11 +100,11 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
 }
 
 /**
- * The file wireproxy reads: the interface and peer of this config, the endpoint as the literal [endpoint] (resolved by the app),
+ * The file wireproxy reads: the interface and peer of this config, the endpoint as the literal address [endpoint] (resolved by the app),
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
  */
-internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: Int, user: String, password: String): String {
-    val host = endpoint.hostAddress!!.substringBefore('%')
+internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, user: String, password: String): String {
+    val host = endpoint.substringBefore('%')
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
