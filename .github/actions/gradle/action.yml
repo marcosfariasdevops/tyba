@@ -21,8 +21,8 @@ runs:
         distribution: jdkfile
         jdk-file: ${{ runner.temp }}/jdk.tar.gz
         java-version: '25'
-    # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
-    # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
+    # why: Maven Central can throttle downloads on a cache miss with HTTP 429. Gradle retries this with exponential backoff
+    # and defaults to 3 total attempts. Set 8 attempts with a 2 s initial delay in the CI Gradle user home.
     # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
     # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties. No periodic GC
     # or heap-free ratios: they hand an idle daemon's heap back to the dev machine, and the runner ends with the job
@@ -30,7 +30,7 @@ runs:
       shell: sh
       run: |
         mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
-        printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
+        printf '%s\n' systemProp.org.gradle.internal.repository.max.tentatives=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
     # why: setup-gradle's default cache provider is proprietary (#559, ADR 0016), so it only installs Gradle here and the caches below
