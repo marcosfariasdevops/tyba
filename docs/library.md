@@ -85,6 +85,42 @@ A media link joins two or more channels or series, on any source and of any type
 - **Audiobooks** (`ContentType.AUDIOBOOK`): chapters are `Detail.parts` with `Part.durationSeconds`, one stream each; `narrators` on items and details show as "Read by ...". The player treats it as one continuous work (it goes straight on to the next chapter, unlike comic chapters), with a Chapters tab, a bar for the place in the whole book and time left, chapters markable heard (`part_progress.finished`, skipped on resume), resume at the last chapter and position, speed, sleep timer ("End of current chapter"). Downloads are manual only, one `downloads` row per book (`type = AUDIOBOOK`) whose `path` is a folder of one audio file per chapter plus `parts.json`, fetched in a `.audiobook.part` folder renamed when complete; each chapter asks `streams(part.id)` just before its fetch, progress counts chapters, a failed chapter fails the row and Retry continues. A complete download plays offline from its files. Audiobooks are never archived or downloaded ahead, and are not pushed to AniList or MyAnimeList; tracking reads Listening and shares the books' score scale. Optional capability `progress`: `progress(itemId)` returns `ListeningProgress` (`partId`, `positionSeconds`, `updatedAtMillis`, `finishedPartIds`) or null, `setProgress(itemId, partId, positionSeconds, finished)` pushes. On open without a chapter picked the host pulls (5 s at most); a device compares clocks only on its first read of a book, then treats the source's place as changed when its `updatedAtMillis` differs from the last one read, ignoring the echo of its own push. The host pushes at most once a minute while playing and on pause, stop, a chapter's end and a heard mark. Failures are logged and never block playback.
 - **Rows to review after a long-off sync type**: when a sync type is turned back on after the tombstone lifetime, rows that were written here or by a third device and that the peer no longer has wait for review instead of being sent (the log keeps their author with timestamp -1). The Devices page shows one notice per type with Restore all, Delete all (confirmed) and Review (row by row in the adaptive dialog). Restore sends the row as a local edit; delete removes it through the triggers so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has. See [sync.md](sync.md).
 
+## Feed refresh
+
+A refresh round fills the Feed with new uploads. Smart updates choose which subscriptions are due; the refresh lease (`refresh_lease`, one synced row) decides which device of a sync group runs a background round. [Sync > Battery](sync.md#battery) has the rule in one line, and [Network and cache](network.md#cache-instead-of-the-source) has the page cache that channel pages use.
+
+- A round the user starts (pull to refresh, Refresh all, a new subscription: `RefreshTrigger.USER`) always runs. A background round (`RefreshTrigger.BACKGROUND`: start-up and the periodic check) is skipped while another device's lease has not run out (`untilMillis`, 15 min after the claim), and on battery (`Library.onBattery`) also when the group's last complete round (`finishedAtMillis`) ended less than the background-check interval (`BackgroundCheckPref`) ago.
+- Before the claim, a device with sync on waits up to 5 s (`REFRESH_SYNC_WAIT_MILLIS`) for the peers' latest rows (`deviceSync.catchUp`), so channels another device refreshed a moment ago are skipped. The claim is read, checked and written in one transaction; when the round ends or is stopped, the lease is released (`untilMillis` set to now) and `finishedAtMillis` moves only when the round completed.
+
+How a background refresh round is shared between devices (`Refresh.round`, `leaseAllows`):
+
+```mermaid
+sequenceDiagram
+    participant A as Device A
+    participant L as refresh_lease
+    participant S as Sync, feed type
+    participant B as Device B
+    A->>S: catchUp before the round
+    S-->>A: rows other devices wrote
+    A->>L: read and check in one transaction
+    alt trigger is USER
+        Note over A: always runs
+    else another device holds a valid lease
+        Note over A: leftToPeer is true, round skipped
+    else on battery and finishedAtMillis is within BackgroundCheckPref
+        Note over A: leftToPeer is true, round skipped
+    else lease is free
+        Note over A: round runs
+    end
+    A->>L: put deviceId A and untilMillis now plus 15 min
+    L-->>B: lease syncs
+    Note over B: BACKGROUND round skipped while the lease is valid
+    A->>A: planRound and fetch due channels from the source
+    A->>L: put untilMillis now and finishedAtMillis when complete
+    A-->>S: feed_item and channel_cache rows
+    S-->>B: feed cache sync type serves B without a fetch
+```
+
 ## Decisions
 
 - [0019: Every work with entries is a shelf, grouped by presets or per work](adr/0019-every-work-is-a-shelf.md)
