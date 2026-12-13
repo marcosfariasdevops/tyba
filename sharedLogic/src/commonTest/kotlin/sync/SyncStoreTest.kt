@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
@@ -512,8 +511,8 @@ class SyncStoreTest {
         a.library.db.subscriptions().upsert(sub("c1"))
         b.library.db.subscriptions().upsert(sub("c2"))
         b.library.db.subscriptions().upsert(sub("c3"))
-        val ga = a.library.createGroup("Music", members = listOf(SubKey("yt", "c1")))
-        val gb = b.library.createGroup("music", members = listOf(SubKey("yt", "c2")), banned = listOf(SubKey("yt", "c3")))
+        val ga = a.library.groups.create("Music", members = listOf(SubKey("yt", "c1")))
+        val gb = b.library.groups.create("music", members = listOf(SubKey("yt", "c2")), banned = listOf(SubKey("yt", "c3")))
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) {

@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -121,7 +120,7 @@ class ContextMenusTest {
     private fun groups(items: List<String>, last: Boolean) = check(
         items,
         { lib, db ->
-            lib.createGroup("Fun")
+            lib.groups.create("Fun")
             // why: a category is a group the auto-grouping made; the grouping itself needs fetched channels, so the row is written directly
             lib.set(AutoCategoryPref, true)
             db.groups().insert(Group(name = "News", position = 9, autoCategory = "News"))

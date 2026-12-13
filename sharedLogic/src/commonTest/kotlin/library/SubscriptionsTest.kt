@@ -36,8 +36,8 @@ class SubscriptionsTest {
 
     @Test fun tickedGroupsGetMemberAndAllChannelsDoesNot() = runBlocking<Unit> {
         val l = library()
-        val a = l.createGroup("A")
-        val all = l.createGroup("All", allChannels = true)
+        val a = l.groups.create("A")
+        val all = l.groups.create("All", allChannels = true)
         assertEquals(emptyList(), l.subscriptions.subscribe("test.ext", chan, setOf(a, all)))
         assertEquals(listOf(GroupMember(a, "test.ext", "ch1")), l.db.groups().listMembers())
         assertEquals(listOf("u1"), l.db.feed().observe().first().map { it.itemId })
@@ -67,21 +67,21 @@ class SubscriptionsTest {
 
     @Test fun takenNameThrowsBeforeSubscribing() = runBlocking<Unit> {
         val l = library()
-        l.createGroup("Retro")
+        l.groups.create("Retro")
         assertFailsWith<IllegalArgumentException> { l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("retro")) }
         assertNull(l.db.subscriptions().get("test.ext", "ch1"))
     }
 
     @Test fun takenNameLeavesNothingBehind() = runBlocking<Unit> {
         val l = library()
-        l.createGroup("Retro")
+        l.groups.create("Retro")
         assertFailsWith<IllegalArgumentException> { l.subscriptions.subscribe("test.ext", chan, emptySet(), listOf("Fresh", "retro")) }
         assertEquals(listOf("Retro"), l.db.groups().list().map { it.name })
     }
 
     @Test fun removeDropsRowMembershipsAndFeedItems() = runBlocking<Unit> {
         val l = library()
-        val g = l.createGroup("A")
+        val g = l.groups.create("A")
         l.subscriptions.subscribe("test.ext", chan, setOf(g))
         l.subscriptions.remove("test.ext", "ch1")
         assertNull(l.db.subscriptions().get("test.ext", "ch1"))

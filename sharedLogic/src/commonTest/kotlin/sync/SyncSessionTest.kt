@@ -21,9 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
@@ -34,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CompletableDeferred
@@ -247,15 +244,15 @@ class SyncSessionTest {
 
     @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runTest {
         val (a, b) = pair()
-        val study = a.library.createGroup("Study")
-        val chill = a.library.createGroup("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
+        val study = a.library.groups.create("Study")
+        val chill = a.library.groups.create("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
         assertEquals(listOf(GroupExclusion(chill, study)), b.library.db.groups().listExclusions())
         first.cut()
 
-        a.library.deleteGroup(study)
+        a.library.groups.delete(study)
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
@@ -295,15 +292,15 @@ class SyncSessionTest {
         val s0 = Subscription("yt", "s0", "s0")
         val s1 = Subscription("yt", "s1", "s1")
         val link = a.library.newMediaLink(s0.asMember(), s1.asMember())
-        val group = a.library.createGroup("G")
-        a.library.setGroupMediaLinks(group, setOf(link))
+        val group = a.library.groups.create("G")
+        a.library.groups.setMediaLinks(group, setOf(link))
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
         assertEquals(setOf(s0.key, s1.key), b.library.groupedSubscriptions().first().membersOf(group).map { it.key }.toSet())
         first.cut()
 
-        a.library.setGroupMediaLinks(group, emptySet())
+        a.library.groups.setMediaLinks(group, emptySet())
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()

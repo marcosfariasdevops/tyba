@@ -222,7 +222,7 @@ class MediaLinksTest {
 
     @Test fun groupHoldsOnlyTheMemberAddedUntilItsLinkIsTicked() = runTest {
         val lib = seeded()
-        val g = lib.createGroup("G", members = listOf(yt.key))
+        val g = lib.groups.create("G", members = listOf(yt.key))
         lib.db.feed().upsertAll(
             listOf(
                 FeedItem(yt.source, "v1", yt.creatorId, "Alice", ContentType.VIDEO, "v1", "u", publishedAtMillis = 3),
@@ -234,12 +234,12 @@ class MediaLinksTest {
         assertEquals(listOf("v1"), ids())
         val link = lib.newMediaLink(yt.asMember(), pt.asMember())
         assertEquals(listOf("v1"), ids())
-        lib.setGroupMediaLinks(g, setOf(link))
+        lib.groups.setMediaLinks(g, setOf(link))
         assertEquals(listOf("v1", "v2"), ids())
         assertEquals(setOf(yt.key, pt.key), lib.groupedSubscriptions().first().membersOf(g).map { it.key }.toSet())
-        lib.setGroupsOfAll(listOf(yt.key, pt.key), emptySet())
+        lib.groups.setGroupsOfAll(listOf(yt.key, pt.key), emptySet())
         assertEquals(listOf("v1", "v2"), ids())
-        lib.setGroupMediaLinks(g, emptySet())
+        lib.groups.setMediaLinks(g, emptySet())
         assertEquals(emptyList(), ids())
     }
 

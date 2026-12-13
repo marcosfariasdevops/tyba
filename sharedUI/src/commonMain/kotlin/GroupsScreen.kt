@@ -115,16 +115,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.copyCategoryToGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -266,7 +259,7 @@ internal fun GroupsScreen(
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.deleteGroup(g.id)
+                    library.groups.delete(g.id)
                     if (selected == g.id) closeEditor()
                 }
             },
@@ -342,7 +335,7 @@ private fun GroupsList(
                 val own = groups.orEmpty()
                 val to = own.indexOfFirst { groupKey(it) == onto }
                 val id = own.firstOrNull { groupKey(it) == from }?.id
-                if (id != null && to >= 0) scope.launch { library.moveGroup(id, to) }
+                if (id != null && to >= 0) scope.launch { library.groups.move(id, to) }
             }
             when {
                 groups == null || mode == null -> {}
@@ -380,7 +373,7 @@ private fun GroupsList(
                         val edit = { onEdit(g.id) }
                         val channels = { channelsOf = g }
                         val delete = { onDelete(g) }
-                        val move: (Int) -> Unit = { by -> scope.launch { library.moveGroup(g.id, i + by) } }
+                        val move: (Int) -> Unit = { by -> scope.launch { library.groups.move(g.id, i + by) } }
                         val trailing: @Composable () -> Unit = {
                             DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                             GroupMenu(edit, channels, delete)
@@ -410,12 +403,12 @@ private fun GroupsList(
                             val name = categoryLabelOrSourceName(c.name)
                             val isHidden = c.autoCategory in hidden
                             val hide = {
-                                scope.launch { library.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
+                                scope.launch { library.groups.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
                                 Unit
                             }
                             val copy = {
                                 scope.launch {
-                                    notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))
+                                    notices.show(getString(Res.string.groups_category_copied, library.groups.copyCategoryToGroup(c.id, name).name))
                                 }
                                 Unit
                             }
@@ -441,7 +434,7 @@ private fun GroupsList(
             if (c.autoCategory != null) categoryLabelOrSourceName(c.name) else c.name,
             grouped?.membersOf(c.id).orEmpty(),
             // why: a group of your own changes its channels in its editor; only a category takes a channel out here
-            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.removeFromCategory(c.id, sub.key) } } else null,
+            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.groups.removeFromCategory(c.id, sub.key) } } else null,
             onDismiss = { channelsOf = null },
         )
     }

@@ -165,7 +165,5 @@ internal suspend fun Library.groupModel(): GroupedSubscriptions {
 
 public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 
-/** The user's groups, without the categories. */
-public fun Library.groups(): Flow<List<Group>> = db.groups().observeUserGroups()
 public fun Library.extensionRepos(): Flow<List<Repo>> = db.extensions().observeRepos()
 public fun Library.grants(): Flow<List<Grant>> = db.extensions().observeGrants()
