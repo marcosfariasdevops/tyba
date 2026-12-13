@@ -47,7 +47,7 @@ private fun Project.kotlinToolchain() {
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
-    lintConfig = project.rootProject.file("config/lint/lint.xml")
+    lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
 }
 
 // why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them

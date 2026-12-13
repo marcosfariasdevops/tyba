@@ -21,7 +21,7 @@ class DetektPlugin : Plugin<Project> {
             val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
             extensions.configure<DetektExtension> {
                 buildUponDefaultConfig.set(true)
-                config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+                config.setFrom(isolated.rootProject.projectDirectory.file("config/detekt/detekt.yml"))
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
             }
