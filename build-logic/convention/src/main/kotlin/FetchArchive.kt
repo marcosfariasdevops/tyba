@@ -57,7 +57,9 @@ abstract class FetchArchive : DefaultTask() {
                 exec.exec { commandLine("7z", "x", "-y", "-bso0", "-o${unpacked.path}", archive.path, *wanted.keys.toTypedArray()) }
                 objects.fileTree().from(unpacked)
             }
+
             archive.name.endsWith(".zip") -> archives.zipTree(archive)
+
             else -> archives.tarTree(archives.gzip(archive))
         }
         val found = mutableSetOf<String>()

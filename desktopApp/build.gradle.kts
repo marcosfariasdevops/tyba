@@ -106,7 +106,13 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
-val hostOs = System.getProperty("os.name").lowercase(Locale.ROOT).let { if ("windows" in it) "windows" else if ("mac" in it) "macos" else "linux" }
+val hostOs = System.getProperty("os.name").lowercase(Locale.ROOT).let {
+    when {
+        "windows" in it -> "windows"
+        "mac" in it -> "macos"
+        else -> "linux"
+    }
+}
 val hostTarget = "$hostOs-" + if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
 
 // why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
@@ -158,11 +164,13 @@ compose.desktop {
                 "-Dmpv.kmp.native.dir=\$APPDIR/resources",
                 "-Dtyba.wireproxy=\$APPDIR/resources/wireproxy.exe",
             )
+
             // why: there is no portable libmpv build for macOS to bundle, so the player loads Homebrew's (brew install mpv), whose prefix
             // is /opt/homebrew on Apple silicon and /usr/local on Intel
             "macos" -> (if (hostTarget == "macos-arm64") "/opt/homebrew/lib" else "/usr/local/lib").let { brew ->
                 jvmArgs("-Djna.library.path=$brew", "-Dmpv.kmp.native.dir=$brew", "-Dtyba.wireproxy=\$APPDIR/resources/wireproxy")
             }
+
             // why: the Flatpak builds libmpv into /app/lib. glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size
             // climbed to 1.3 GB and stayed after playback closed; a malloc_trim every 30 s gave back 50-230 MB each time
             // (docs/performance.md). Only glibc trims, so only the Linux launcher passes it
