@@ -34,6 +34,14 @@ class DownloadFilesTest {
         assertTrue((root / "new" / "dir").mkdirs())
     }
 
+    @Test fun readsBytesAndListsNothingUnderAFile() {
+        val p = root / "b.bin"
+        p.writeText("ab")
+        assertEquals(listOf<Byte>(97, 98), p.readBytes().toList())
+        assertTrue(p.children().isEmpty())
+        assertEquals(0L, root.size().coerceAtMost(0L))
+    }
+
     @Test fun writesReadsAndSizesAFile() {
         val p = root / "f.txt"
         p.writeText("héllo")
