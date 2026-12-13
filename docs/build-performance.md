@@ -35,6 +35,10 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Test reports off | Left on | Small cost, and CI failures need them |
 | Fork `javac` | No Java sources | Kotlin compiles in the Kotlin daemon |
 
+## Compose Hot Reload
+
+`desktopApp` applies `org.jetbrains.compose.hot-reload` without a version of its own: the Compose Gradle plugin on the root classpath brings it (1.2.0 with Compose 1.12.2), so a `compose` bump moves both. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
+
 ## Tasks that run every time
 
 They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolvedDependenciesChecker`, `check*ComposeLibrariesCompatibility`, the `spotless*Check` tasks (they read every Kotlin file) and `koverVerify`.
