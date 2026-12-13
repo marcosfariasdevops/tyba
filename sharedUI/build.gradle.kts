@@ -75,10 +75,12 @@ kotlin {
     }
 }
 
-// why: the Compose resources of commonMain are Android assets in the AAR, which the JVM variant of the resources library cannot read; the host run
-// reads them from the classpath, as the JVM target does
+// why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
+// classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main
+// variant already holds them under composeResources/<package>/, the layout that reader expects
 kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
-    resources.srcDir(tasks.named("prepareComposeResourcesTaskForCommonMain"))
+    // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
+    resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
 }
 
 // why: the host run is a hybrid. Compose, Skiko, Coil, savedstate, lifecycle and navigation resolve to their JVM variants, the only UI host that needs no device or
