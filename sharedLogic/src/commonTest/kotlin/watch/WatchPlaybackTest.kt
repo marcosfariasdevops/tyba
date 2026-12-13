@@ -16,7 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -25,14 +25,19 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WatchPlaybackTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     @Test fun playerActionsSendCommandsWithoutChangingTheEngine() = runTest {
         val f = fixture()
         follow(f)
@@ -351,7 +356,7 @@ class WatchPlaybackTest {
 
     // why: the load runs off the test scheduler, so runCurrent can return before its result lands; wait for it instead of reading early
     private suspend fun TestScope.settleUntil(done: () -> Boolean) {
-        withContext(Dispatchers.Default) {
+        threads.run {
             withTimeout(10_000) {
                 while (true) {
                     testScheduler.runCurrent()
