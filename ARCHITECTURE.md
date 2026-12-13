@@ -38,18 +38,19 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 
 ## Module dependencies
 
-The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it imports); the table lists everything a module can import, including what comes through `api` dependencies.
+The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it uses). Solid arrows are production dependencies; dotted arrows are test-only (`testing` from `sharedLogic`, `sharedUI` and `desktopApp` test source sets, which is why production code has no `sharedLogic` and `testing` cycle) or build-time (`androidApp` takes `baselineprofile` as its baseline profile producer, not as an import). The table lists everything a module can import, including what comes through `api` dependencies, so it has no row for `baselineprofile`.
 
 ```mermaid
 flowchart LR
     androidApp --> sharedUI
+    androidApp -.-> baselineprofile
     desktopApp --> sharedUI
-    desktopApp --> testing
+    desktopApp -.-> testing
     sharedUI --> sharedLogic
-    sharedUI --> testing
+    sharedUI -.-> testing
     harness --> sharedLogic
     sharedLogic --> extensionApi["extension-api"]
-    sharedLogic --> testing
+    sharedLogic -.-> testing
     testing --> sharedLogic
     architecture
 ```
