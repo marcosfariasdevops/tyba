@@ -9,7 +9,7 @@ dependencies {
 
 // why: ArchitectureTest (Konsist) reads every Kotlin file of the repo, not only its classpath, so they are inputs of the test task;
 // otherwise the build cache replays a pass after a change in another module breaks a rule (#451)
-val repoKotlin = rootProject.fileTree(rootProject.layout.projectDirectory) {
+val repoKotlin = fileTree(layout.settingsDirectory) {
     include("**/*.kt", "**/*.kts")
     exclude(".git/**", "**/build/**", "**/.gradle/**", "**/.kotlin/**")
 }

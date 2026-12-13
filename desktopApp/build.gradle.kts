@@ -43,7 +43,7 @@ tasks.test {
     filter.excludeTestsMatching("*.shots.*")
     filter.excludeTestsMatching("*.verify.*")
     // why: ComicFixtureTest seeds the fixture extensions from harness/fixtures, so a changed fixture must not replay a cached pass (#451)
-    inputs.dir(rootProject.file("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.settingsDirectory.dir("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.register<Test>("shots") {
     group = "verification"
@@ -54,8 +54,8 @@ tasks.register<Test>("shots") {
     maxParallelForks = 3
     // -Pshots=feed-* renders only the shots whose name matches the glob
     providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
-    systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
+    systemProperty("shots.dir", layout.settingsDirectory.dir("build/shots").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
 }
@@ -66,9 +66,9 @@ tasks.register<Test>("journey") {
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", rootProject.file(it).absolutePath) }
-    systemProperty("journey.out", rootProject.file(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
+    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
+    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
     // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations

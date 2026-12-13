@@ -47,7 +47,7 @@ kotlin {
     }
 }
 
-val localProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orElse("")
+val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
 
 val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generateTrackerClientIds") {
     outputDir.set(layout.buildDirectory.dir("generated/trackerClientIds/kotlin"))

@@ -108,12 +108,12 @@ aboutLibraries {
 
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
-val changelogCommand = listOfNotNull("sh", rootProject.file("scripts/release/changelog.sh").path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
+val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
 val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
 val aboutFiles = tasks.register("aboutFiles") {
     val version = project.version.toString()
-    val license = rootProject.file("LICENSE")
+    val license = layout.settingsDirectory.file("LICENSE").asFile
     val out = aboutDir.asFile
     // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
     val changelog = changelog
