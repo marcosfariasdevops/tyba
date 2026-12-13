@@ -25,10 +25,45 @@ The interface is in English, Brazilian Portuguese and Simplified Chinese. A new 
 
 ## Commits and pull requests
 
+From issue to merge, with what each step runs:
+
+```mermaid
+flowchart TD
+    issue["issue<br/>gh issue create"] --> start["sh scripts/dev/start.sh n<br/>worktree type-n-slug from origin/dev"]
+    start --> commit["commit"]
+    commit --> hooks["commit-msg: Conventional Commits, Refs #n<br/>pre-commit: gitleaks"]
+    hooks --> commit
+    commit --> push["git push<br/>pre-push: scripts/check/fast.sh"]
+    push --> pr["sh scripts/dev/pr.sh<br/>draft pull request into dev"]
+    pr --> review["reviewer comment review"]
+    pr --> ci["CI: required check"]
+    review --> fixes["apply every finding, one push"]
+    ci --> fixes
+    fixes --> ready["gh pr ready n"]
+    ready --> finish["sh scripts/dev/finish.sh n<br/>auto-merge into dev"]
+```
+
+
 - Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`.
 - Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The hooks the setup script enables check them, and so does CI; the release notes are made from them.
 - Keep a pull request to one change, and say in its description which issue it closes (`Closes #12`).
 - CI has to pass before the pull request is merged. Don't rebase a branch after review starts; to catch up with `dev`, merge `dev` into it.
+
+## Releases
+
+A release happens only when a maintainer asks for one. The version and the notes come from the commits:
+
+```mermaid
+flowchart TD
+    dev["dev"] --> pr["pull request dev into master"]
+    pr --> master["master, CI push run"]
+    master --> tag["sh scripts/release/tag.sh --push<br/>tag v*"]
+    tag --> gate["release.yml gate<br/>tag name, tag on master, ci.yml passed"]
+    gate --> packages["packages<br/>APK, Windows and macOS"]
+    gate --> flatpak["flatpak-x64 and flatpak-arm64"]
+    packages --> release["GitHub release<br/>scripts/release/github.sh"]
+    flatpak --> release
+```
 
 ## Licence
 
