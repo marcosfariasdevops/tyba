@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -80,8 +79,6 @@ class TunnelRotationTest {
         val lib = lib(tunnel) { it.set(TunnelFilterPref, ServerFilter("ca")) }
         lib.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it is TunnelState.Up }
-        // why: once up, the control writes the current hostname itself; a rotate before that write races it and the write can put the old server back
-        withTimeout(5_000) { lib.pref(TunnelProviderCurrentPref).first { it.isNotEmpty() } }
         repeat(6) { assertTrue(lib.tunnelControl.rotate()) }
         assertTrue(tunnel.started.size >= 7)
         assertFalse("de-1" in tunnel.started, "${tunnel.started}")
