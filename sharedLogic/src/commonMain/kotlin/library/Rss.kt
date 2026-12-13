@@ -101,22 +101,3 @@ public fun normalizeFeedUrl(input: String): String {
     require(url.startsWith("http://", true) || url.startsWith("https://", true)) { "not an http(s) URL: $input" }
     return url
 }
-
-public suspend fun Library.addRssFeed(input: String): Subscription {
-    val url = normalizeFeedUrl(input)
-    val feed = fetchFeed(url)
-    val now = clock()
-    val sub = Subscription(
-        RSS_SOURCE,
-        url,
-        name = feed.title,
-        url = feed.link,
-        avatar = feed.image,
-        addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now,
-        lastRefreshMillis = now,
-    )
-    db.subscriptions().upsert(sub)
-    rememberUrlId(sub.memberKey, sub.url)
-    storeFeed(feed.items)
-    return sub
-}

@@ -70,14 +70,14 @@ class UpdatesTest {
         val f = UpdatesFx()
         f.setUp()
         suspend fun sub() = f.lib.db.subscriptions().list().single()
-        f.lib.setNotify(sub(), NotifyMode.NEVER)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.NEVER)
         f.entries += "never" to START - HOUR
         f.round()
         f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
-        f.lib.setNotify(sub(), NotifyMode.DEFAULT)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.DEFAULT)
         f.entries += "chosen" to START - HOUR
         f.round()
-        f.lib.setNotify(sub(), NotifyMode.ALWAYS)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.ALWAYS)
         f.entries += "always" to START - HOUR
         f.round()
         assertEquals(listOf("always"), f.titles())

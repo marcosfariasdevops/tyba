@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -97,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
@@ -397,7 +395,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { Text(stringResource(Res.string.subs_always_archive)) },
             {
                 dismiss()
-                scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
+                scope.launch { library.subscriptions.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
             },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },

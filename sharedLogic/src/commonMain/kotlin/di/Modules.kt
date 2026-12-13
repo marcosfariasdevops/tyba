@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import org.koin.core.module.Module
 import org.koin.core.qualifier.Qualifier
@@ -20,6 +21,7 @@ public val AppScope: Qualifier = named("appScope")
 public val repositoryModule: Module = module {
     single<HistoryRepository> { get<Library>().history }
     single<GroupRepository> { get<Library>().groups }
+    single<SubscriptionRepository> { get<Library>().subscriptions }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
