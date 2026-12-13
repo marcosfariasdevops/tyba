@@ -138,6 +138,8 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
+    // why: Media3 takes AppNetwork.okHttp(relay); sharedLogic keeps OkHttp off its API (#714), so the app pins the version it runs with
+    implementation(libs.okhttp)
     implementation(libs.media3.muxer)
     // why: docs/player.md, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
     implementation(libs.media3.inspector)

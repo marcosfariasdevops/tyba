@@ -4,8 +4,9 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 ## One network for the app
 
-- Every request on the JVM side goes through one OkHttp client, `AppNetwork.client`: Ktor clients (`appHttpClient()`), Coil (a Ktor fetcher), Media3 (`OkHttpDataSource`) and the extension runtime. Its proxy selector and DNS read the current settings at each new connection, so a change applies at once and idle connections are dropped. A connection already open (a video playing) keeps its route until the next load.
-- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on. It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
+- `AppNetwork` holds the app's routing and DNS settings in common code. Ktor callers, including Coil and the extension runtime, use `appHttpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route. Media3 uses `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
+- The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, ADR 0004). Address checks run on the common `IpAddress`.
+- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
 - Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor uses relays.
 
 [Watch together](watch-together.md) uses direct LAN or VPN connections on its own listener.
@@ -31,7 +32,7 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 - Block detection: 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry once.
 - Filter by country or city (`device.net.tunnel.filter`); a filter matching nothing fails closed. Optional rotation (all off by default): each new playback session, every N minutes (waits until no video is open), a random server at start.
 - Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
-- All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`AppNetwork.outsideTunnel`), later ones go through it.
+- All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
 - The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), verified by sha256.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).

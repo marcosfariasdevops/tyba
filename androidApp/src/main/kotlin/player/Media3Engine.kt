@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
@@ -260,7 +261,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         rendered = false
         cueGeneration++
         _cues.value = emptyList()
-        val http = OkHttpDataSource.Factory(source.relay?.okHttp ?: AppNetwork.client).setDefaultRequestProperties(source.headers)
+        val http = OkHttpDataSource.Factory(AppNetwork.okHttp(source.relay)).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = DefaultDataSource.Factory(context, http)
         val factory = DefaultMediaSourceFactory(upstream)

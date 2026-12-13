@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
@@ -198,7 +200,7 @@ class MpvEngine internal constructor(
         }
         val generation = loadGeneration
         scope.launch(io) {
-            val master = runCatching { fetch(source.url, source.headers, source.relay?.okHttp) }.getOrNull()
+            val master = runCatching { fetch(source.url, source.headers, source.relay?.let { AppNetwork.okHttp(it) }) }.getOrNull()
             synchronized(stateLock) {
                 if (generation != loadGeneration) return@launch
                 if (!source.audioOnly) variants = master?.let(::hlsVariantsOf).orEmpty()
@@ -214,7 +216,7 @@ class MpvEngine internal constructor(
                 port.load(open)
             }
             if (rewindable(source)) {
-                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay?.okHttp) } }.getOrNull()
+                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay?.let { AppNetwork.okHttp(it) }) } }.getOrNull()
                 trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
                 if (this@MpvEngine.source === source) window = w
             }

@@ -17,7 +17,7 @@ class ProxyAuthTest {
 
     private val basic = "Basic " + Base64.getEncoder().encodeToString("ana:s3cret".toByteArray())
 
-    private fun get(url: String) = AppNetwork.client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** An HTTP proxy that asks for Basic credentials with a 407 and serves "ok" once it gets them; [seen] collects the requests' Proxy-Authorization. */
     private fun httpProxy(seen: MutableList<String?>): ServerSocket {
@@ -55,9 +55,9 @@ class ProxyAuthTest {
     @Test fun `a wrong or missing HTTP login fails closed with a clear error`() {
         val proxy = httpProxy(mutableListOf())
         AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort, "ana", "wrong")))
-        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message!!.contains("rejected"))
+        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("rejected"))
         AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort)))
-        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message!!.contains("needs a username"))
+        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("needs a username"))
         proxy.close()
     }
 
@@ -109,7 +109,7 @@ class ProxyAuthTest {
     @Test fun `a rejected SOCKS5 login fails closed with a clear error`() {
         val proxy = socksProxy(mutableListOf())
         AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "nope")))
-        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message!!.contains("rejected"))
+        assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("rejected"))
         proxy.close()
     }
 
