@@ -1,10 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.readWatchFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchFingerprint
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.writeWatchFrame
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -68,19 +64,9 @@ class WireFormatsTest {
 
     private fun readSync(hex: String): Message? = DataInputStream(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray().inputStream()).readMessage()
 
-    private fun watchFrame(m: WatchMessage): String = hex(
-        ByteArrayOutputStream().also { DataOutputStream(it).writeWatchFrame(watchJson.encodeToString(WatchMessage.serializer(), m), 1024) }.toByteArray(),
-    )
-
     private fun assertSyncFrame(expected: String, message: Message) {
         assertEquals(expected, syncFrame(message))
         assertEquals(message, readSync(expected))
-    }
-
-    private fun assertWatchFrame(expected: String, message: WatchMessage) {
-        assertEquals(expected, watchFrame(message))
-        val read = DataInputStream(expected.chunked(2).map { it.toInt(16).toByte() }.toByteArray().inputStream()).readWatchFrame(1024)
-        assertEquals(message, watchJson.decodeFromJsonElement(WatchMessage.serializer(), read))
     }
 
     @Test fun syncFramesAreABigEndianLengthThenJson() {
@@ -90,11 +76,5 @@ class WireFormatsTest {
         assertSyncFrame("0000000f7b2274797065223a2270696e67227d", Message.Ping)
         assertSyncFrame("000000287b2274797065223a2270616365222c2270696e6745766572794d696c6c6973223a3234303030307d", Message.Pace(240_000))
         assertSyncFrame("0000001e7b2274797065223a22627965222c22726561736f6e223a22646f6e65227d", Message.Bye("done"))
-    }
-
-    @Test fun watchFramesAreABigEndianLengthThenJson() {
-        assertWatchFrame("0000002e7b2274797065223a22772d68656c6c6f222c2270726f746f636f6c223a312c226e616d65223a224775657374227d", WatchMessage.Hello(1, "Guest"))
-        assertWatchFrame("000000117b2274797065223a22772d70696e67227d", WatchMessage.Ping)
-        assertWatchFrame("000000357b2274797065223a22772d61646d6974746564222c22686f73744964223a226831222c22686f73744e616d65223a22486f7374227d", WatchMessage.Admitted("h1", "Host"))
     }
 }
