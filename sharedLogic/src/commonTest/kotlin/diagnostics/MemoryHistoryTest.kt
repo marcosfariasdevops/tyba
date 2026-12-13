@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import kotlinx.datetime.TimeZone
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -11,47 +12,48 @@ import kotlin.time.Instant
 
 class MemoryHistoryTest {
     private val file = File(createTempDirectory("memory").toFile(), "diagnostics/memory.log")
+    private val path = file.toOkioPath()
     private var now = Instant.parse("2026-11-23T10:00:00Z")
     private fun tick(seconds: Long = 10) {
         now = now + seconds.seconds
     }
 
     @Test fun samplesAndMarkersOutliveAReopenInOrder() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 500_000L, THREADS to 90L))
         tick()
         h.mark("playback   opened\nnow")
-        val again = MemoryHistory(file, clock = { now }).entries()
+        val again = MemoryHistory(path, clock = { now }).entries()
         assertEquals(3, again.size)
         assertEquals(HistoryEntry.Sample(Instant.parse("2026-11-23T10:00:10Z"), mapOf("rss" to 500_000L, THREADS to 90L)), again[1])
         assertEquals("playback opened now", (again[2] as HistoryEntry.Event).text)
     }
 
     @Test fun keepsOnlyTheNewestEntriesAndTheFileFollows() {
-        val h = MemoryHistory(file, keep = 8, clock = { now })
+        val h = MemoryHistory(path, keep = 8, clock = { now })
         repeat(30) {
             tick()
             h.add(mapOf("rss" to it.toLong()))
         }
         assertEquals((22..29).map { it.toLong() }, h.entries().map { (it as HistoryEntry.Sample).values.getValue("rss") })
         assertTrue(file.readLines().size <= 10, "${file.readLines().size} lines on disk")
-        assertEquals(h.entries(), MemoryHistory(file, keep = 8).entries())
+        assertEquals(h.entries(), MemoryHistory(path, keep = 8).entries())
     }
 
     @Test fun clearEmptiesTheHistoryAndTheFile() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.add(mapOf("rss" to 1L))
         h.clear()
         assertTrue(h.entries().isEmpty())
-        assertTrue(MemoryHistory(file).entries().isEmpty())
+        assertTrue(MemoryHistory(path).entries().isEmpty())
     }
 
     @Test fun aBrokenLineIsSkipped() {
         requireNotNull(file.parentFile).mkdirs()
         file.writeText("s 1000 rss=5\ngarbage\ns x rss=1\ne 2000 note\n")
-        assertEquals(2, MemoryHistory(file).entries().size)
+        assertEquals(2, MemoryHistory(path).entries().size)
     }
 
     @Test fun procStatusGivesResidentPartsPeakSwapAndThreads() {
@@ -79,7 +81,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun theReportCoversThisRunWithEachMarkersJumpAndAMinuteTimeline() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 2_000_000L))
@@ -102,7 +104,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun aMarkersJumpEndsAtTheNextMarker() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 100 * 1024L))
@@ -120,7 +122,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun theTimelineShowsSwapAndTheResidentPlusSwapped() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 600 * 1024L, "swap" to 300 * 1024L))
@@ -130,7 +132,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun theExportAddsEveryLineOfTheHistory() {
-        val h = MemoryHistory(file, clock = { now })
+        val h = MemoryHistory(path, clock = { now })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 1024L))
@@ -140,14 +142,14 @@ class MemoryHistoryTest {
 
     @Test fun writesGoThroughTheWriterInOrderAndTheEntriesAreKeptMeanwhile() {
         val queued = ArrayDeque<() -> Unit>()
-        val h = MemoryHistory(file, clock = { now }, writer = { queued.addLast(it) })
+        val h = MemoryHistory(path, clock = { now }, writer = { queued.addLast(it) })
         h.mark(APP_START)
         tick()
         h.add(mapOf("rss" to 1L))
         assertEquals(2, h.entries().size)
         assertTrue(!file.exists(), "nothing is written on the calling thread")
         while (queued.isNotEmpty()) queued.removeFirst()()
-        assertEquals(h.entries(), MemoryHistory(file).entries())
+        assertEquals(h.entries(), MemoryHistory(path).entries())
         h.clear()
         assertTrue(file.exists(), "clear deletes through the writer too")
         while (queued.isNotEmpty()) queued.removeFirst()()
