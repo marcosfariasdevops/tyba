@@ -300,7 +300,6 @@ class WatchPlaybackTest {
         val f = fixture()
         follow(f)
         f.session.state.update { it?.copy(item = track.copy(source = "missing").toWire()) }
-        // why: the load runs off the test scheduler, so the failure lands after runCurrent; wait for it instead of reading early
         settleUntil { f.session.reports.lastOrNull() is Readiness.Failed }
 
         assertEquals(
@@ -350,6 +349,7 @@ class WatchPlaybackTest {
         return Fixture(library, controller, engine, session, active)
     }
 
+    // why: the load runs off the test scheduler, so runCurrent can return before its result lands; wait for it instead of reading early
     private suspend fun TestScope.settleUntil(done: () -> Boolean) {
         withContext(Dispatchers.Default) {
             withTimeout(10_000) {
