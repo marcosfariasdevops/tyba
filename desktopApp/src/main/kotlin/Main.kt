@@ -6,8 +6,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -55,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.DevicesRequest
@@ -69,6 +72,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -86,8 +90,10 @@ internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced
 private const val WATCH_QUIT_WAIT_MILLIS = 2_000L
 
 // why: quitting must not hang or fail on a session goodbye; peers notice a dropped connection anyway
-private suspend fun Library.endWatchForQuit() {
-    withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) { runCatching { watchTogether.end() } }
+private suspend fun Library.endWatchForQuit(expected: ActiveWatch? = null) {
+    withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) {
+        runCatching { if (expected == null) watchTogether.end() else watchTogether.end(expected) }
+    }
 }
 
 fun main() {
@@ -149,13 +155,35 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
-        val quit: () -> Unit = {
-            scope.launch {
-                library.endWatchForQuit()
-                platform.engine.release()
-                exitApplication()
+        val watchQuit = remember { MutableStateFlow<ActiveWatch.Hosting?>(null) }
+        var quitting by remember { mutableStateOf(false) }
+        val finishQuit: suspend (ActiveWatch?) -> Unit = { expected ->
+            if (!quitting && library.watchTogether.active.value === expected) {
+                quitting = true
+                if (expected != null) library.endWatchForQuit(expected)
+                // why: the session may have been replaced while sending its goodbye
+                val remaining = library.watchTogether.active.value
+                if (remaining == null || remaining === expected) {
+                    platform.engine.release()
+                    exitApplication()
+                } else {
+                    quitting = false
+                }
             }
         }
+        val quit: () -> Unit = {
+            scope.launch {
+                val active = library.watchTogether.active.value
+                if (active is ActiveWatch.Hosting) {
+                    platform.windowMode.exitPictureInPicture()
+                    visibility.raise()
+                    watchQuit.value = active
+                } else {
+                    finishQuit(active)
+                }
+            }
+        }
+        val confirmWatchQuit: (ActiveWatch.Hosting) -> Unit = { expected -> scope.launch { finishQuit(expected) } }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
         val shown by visibility.state.collectAsState()
         val visible = shown.visible
@@ -258,7 +286,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests), lock = lock, trackers = TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true))
+                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock, trackers = TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true))
                 if (controls != null) ResizeEdges(state)
             }
         }

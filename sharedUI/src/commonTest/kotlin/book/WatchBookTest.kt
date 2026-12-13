@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreadScreens
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
@@ -52,6 +53,13 @@ class WatchBookTest {
         assertEquals(BookPosition(1, 0), document.chapters[1].edgePosition(1, forward = true))
         assertEquals(BookPosition(1, 1, 10), document.chapters[1].edgePosition(1, forward = false))
         assertEquals(BookPosition(2, 0, 0), document.chapters[2].edgePosition(2, forward = false))
+    }
+
+    @Test fun theSessionFollowsAnAbsoluteBookmarkUntilTheFirstChapterRelativeTurn() {
+        val bookmark = BookPosition(1, 1, 5)
+        val opened = SessionState(1, "host", positionMillis = document.offsetOf(bookmark).toLong())
+        assertEquals(bookmark, document.sessionBookPosition(opened))
+        assertEquals(BookPosition(0, 0, 4), document.sessionBookPosition(opened.copy(reader = ReaderPosition(0, 4))))
     }
 
     @Test fun differentlyPaginatedReadersFindThePageContainingTheSameOffset() {

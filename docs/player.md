@@ -20,7 +20,7 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 
 ## Watch together
 
-Each participant opens the session's video or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the queue, Previous, Next or end-of-item autoplay. Automatic segment skips use the host's settings and send a shared seek. Manual skips and undo also send shared seeks.
+Each participant opens the session's video or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the queue, Previous, Next or end-of-item autoplay. A guest with permission to change the current item can open a video or track directly. Automatic segment skips use the current host's settings and send a shared seek. Manual skips and undo also send shared seeks.
 
 Loop, A–B repeat and the sleep timer are off during the session. Automatic device-sync handoff leaves the session playback alone. Frame step works locally while paused. Volume, mute, quality, tracks and audio-only mode remain local. Leaving the session restores direct playback controls and the local playback speed.
 

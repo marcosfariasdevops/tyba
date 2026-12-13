@@ -22,7 +22,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -58,11 +56,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.RejectReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchGuest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -77,17 +75,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_compare
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_connecting
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_connection_lost
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_continue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_control_requested
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_copy_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_decline
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_declined
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end_and_quit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ended
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_everyone_leaves
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_extension_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_guest_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_ended
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_only
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_role
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invalid_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_link
@@ -115,8 +117,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_no_item
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_participant
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_permission_denied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_removed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_single_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_timed_out
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
@@ -178,6 +181,7 @@ private val RejectReason.message: StringResource
         RejectReason.NO_ITEM -> Res.string.watch_reject_no_item
         RejectReason.INVALID -> Res.string.watch_reject_invalid
         RejectReason.NOT_PARTICIPANT -> Res.string.watch_reject_not_participant
+        RejectReason.PERMISSION_DENIED -> Res.string.watch_reject_permission_denied
     }
 
 internal class WatchUi(
@@ -192,6 +196,8 @@ internal class WatchUi(
     var working by mutableStateOf(false)
         private set
     var participants by mutableStateOf<SessionControl?>(null)
+    var ending by mutableStateOf<WatchEndRequest?>(null)
+        private set
     var invitation by mutableStateOf<Pair<WatchHost, WatchInvite>?>(null)
         private set
 
@@ -227,9 +233,29 @@ internal class WatchUi(
         link = null
     }
 
-    fun end(session: SessionControl) = act {
+    fun requestEnd(expected: ActiveWatch, quit: ((ActiveWatch.Hosting) -> Unit)? = null) {
+        if (watch.active.value !== expected) return
+        when (expected) {
+            is ActiveWatch.Hosting -> ending = WatchEndRequest(expected, quit)
+            is ActiveWatch.Guesting -> end(expected)
+        }
+    }
+
+    fun cancelEnd() {
+        ending = null
+    }
+
+    fun confirmEnd(request: WatchEndRequest) {
+        if (ending !== request) return
+        ending = null
         participants = null
-        if (watch.session.value === session) watch.end()
+        val quit = request.quit
+        if (quit == null) end(request.active) else quit(request.active)
+    }
+
+    private fun end(expected: ActiveWatch) = act {
+        participants = null
+        watch.end(expected)
     }
 
     private fun act(action: suspend () -> Unit) {
@@ -248,6 +274,8 @@ internal class WatchUi(
 }
 
 internal data class WatchJoin(val invite: WatchInvite, val guest: WatchGuest)
+
+internal data class WatchEndRequest(val active: ActiveWatch.Hosting, val quit: ((ActiveWatch.Hosting) -> Unit)?)
 
 internal val LocalWatchUi = staticCompositionLocalOf<WatchUi?> { null }
 
@@ -268,15 +296,19 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
     val active by ui.watch.active.collectAsState()
     val host = (active as? ActiveWatch.Hosting)?.host
     val requests = host?.requests?.collectAsState()?.value.orEmpty()
-    DisposableEffect(host, session) {
+    DisposableEffect(active, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
+        if (ui.ending?.active !== active) ui.cancelEnd()
         onDispose {}
     }
 
     val link = ui.link
     val join = ui.joining
+    val ending = ui.ending?.takeIf { it.active === active }
     when {
+        ending != null -> WatchEndConfirmation(ui, ending)
+
         link != null -> WatchLinkConfirmation(ui, link)
 
         ui.enteringLink -> WatchLinkEntry(ui)
@@ -287,7 +319,10 @@ internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
 
         else -> {
             ui.invitation?.takeIf { it.first === host }?.let { (owner, invite) -> WatchInviteSheet(ui, owner, invite) }
-            session?.takeIf { it === ui.participants }?.let { WatchParticipantsSheet(ui, it, host) }
+            val current = active
+            if (current != null && session != null && session === ui.participants) {
+                WatchParticipantsSheet(ui, session, current)
+            }
         }
     }
 }
@@ -350,7 +385,7 @@ private fun WatchLinkEntry(ui: WatchUi) {
 @Composable
 private fun WatchLinkConfirmation(ui: WatchUi, link: String) {
     val invite = remember(link) { parseWatchInvite(link) }
-    val inSession = ui.watch.active.collectAsState().value != null
+    val active by ui.watch.active.collectAsState()
     val close = { ui.link = null }
     AlertDialog(
         onDismissRequest = { if (!ui.working) close() },
@@ -361,7 +396,11 @@ private fun WatchLinkConfirmation(ui: WatchUi, link: String) {
                 Text(stringResource(Res.string.watch_ask, invite.hostName), Modifier.semantics { heading() })
             }
         },
-        text = if (invite != null && inSession) ({ Text(stringResource(Res.string.watch_join_ends_current)) }) else null,
+        text = if (invite != null && active != null) {
+            { Text(stringResource(if (active is ActiveWatch.Hosting) Res.string.watch_everyone_leaves else Res.string.watch_join_ends_current)) }
+        } else {
+            null
+        },
         confirmButton = {
             if (invite == null) {
                 TextButton(close) { Text(stringResource(Res.string.common_close)) }
@@ -528,34 +567,55 @@ private fun WatchInviteSheet(ui: WatchUi, host: WatchHost, invite: WatchInvite) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchParticipantsSheet(ui: WatchUi, session: SessionControl, host: WatchHost?) {
+private fun WatchParticipantsSheet(ui: WatchUi, session: SessionControl, active: ActiveWatch) {
     val state by session.state.collectAsState()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
+    val creator = (active as? ActiveWatch.Hosting)?.host
+    var action by remember(session, snapshot.hostId) { mutableStateOf<WatchParticipantAction?>(null) }
+    val send: (Command) -> Unit = { command -> ui.scope.launch { session.command(command) } }
     ModalBottomSheet({ ui.participants = null }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl)) {
             WatchSheetTitle(Res.string.watch_participants, Modifier.padding(horizontal = Spacing.gutter))
             snapshot.participants.forEach { participant ->
-                ListItem(
-                    headlineContent = { Text(participant.name) },
-                    supportingContent = { Text(readinessText(participant.readiness)) },
-                    trailingContent = if (isHost && host != null && participant.id != session.selfId) {
-                        (
-                            {
-                                TextButton({ host.remove(participant.id) }) { Text(stringResource(Res.string.watch_remove)) }
+                key(participant.id) {
+                    val requested = participant.id in snapshot.controlRequests
+                    ListItem(
+                        headlineContent = { Text(participant.name) },
+                        supportingContent = {
+                            Column {
+                                if (participant.id == snapshot.hostId) Text(stringResource(Res.string.watch_host_role))
+                                Text(readinessText(participant.readiness))
+                                if (requested) Text(stringResource(Res.string.watch_control_requested))
                             }
-                            )
-                    } else {
-                        null
-                    },
-                )
+                        },
+                        trailingContent = if (isHost && participant.id != session.selfId) {
+                            { WatchParticipantMenu(participant, requested, participant.id != snapshot.creatorId, { action = it }, send) }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
-            if (isHost) WatchHostActions(ui, session, snapshot, host)
-            TextButton({ ui.end(session) }, Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter), enabled = !ui.working) {
-                Text(stringResource(if (isHost) Res.string.watch_end else Res.string.watch_leave))
+            if (isHost) {
+                SwitchRow(stringResource(Res.string.watch_host_only), checked = snapshot.isHostOnlyPreset) { send(Command.SetHostOnly(it)) }
+            } else {
+                val requested = session.selfId in snapshot.controlRequests
+                TextButton({ send(Command.RequestControl) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !requested) {
+                    Text(stringResource(if (requested) Res.string.watch_control_requested else Res.string.watch_request_control))
+                }
+            }
+            if (creator != null) {
+                TextButton({ ui.newInvite(creator) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !ui.working) {
+                    Text(stringResource(Res.string.watch_new_invite))
+                }
+            }
+            TextButton({ ui.requestEnd(active) }, Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter), enabled = !ui.working) {
+                Text(stringResource(if (creator != null) Res.string.watch_end else Res.string.watch_leave))
             }
         }
     }
+    action?.takeIf { isHost }?.let { WatchParticipantDialog(it, snapshot, { action = null }, send) }
 }
 
 @Composable
@@ -564,23 +624,17 @@ private fun WatchSheetTitle(title: StringResource, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun WatchHostActions(ui: WatchUi, session: SessionControl, state: SessionState, host: WatchHost?) {
-    ListItem(
-        headlineContent = { Text(stringResource(Res.string.watch_host_only)) },
-        trailingContent = {
-            val label = stringResource(Res.string.watch_host_only)
-            Switch(
-                checked = state.hostOnly,
-                onCheckedChange = { on -> ui.scope.launch { session.command(Command.SetHostOnly(on)) } },
-                modifier = Modifier.semantics { contentDescription = label },
-            )
+private fun WatchEndConfirmation(ui: WatchUi, request: WatchEndRequest) {
+    val title = if (request.quit == null) Res.string.watch_end else Res.string.watch_end_and_quit
+    AlertDialog(
+        onDismissRequest = ui::cancelEnd,
+        title = { WatchDialogTitle(title) },
+        text = { Text(stringResource(Res.string.watch_everyone_leaves)) },
+        confirmButton = {
+            TextButton({ ui.confirmEnd(request) }, enabled = !ui.working) { Text(stringResource(title)) }
         },
+        dismissButton = { TextButton(ui::cancelEnd) { Text(stringResource(Res.string.common_cancel)) } },
     )
-    if (host != null) {
-        TextButton({ ui.newInvite(host) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !ui.working) {
-            Text(stringResource(Res.string.watch_new_invite))
-        }
-    }
 }
 
 @Composable

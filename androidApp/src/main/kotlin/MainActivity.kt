@@ -33,10 +33,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -49,6 +51,7 @@ private var player: PlayerUi? = null
 // why: per process, so an invite opened before the Activity is recreated is still shown
 private val pairLink = MutableStateFlow<PairRequest?>(null)
 private val watchLink = MutableStateFlow<String?>(null)
+private val watchEnd = MutableStateFlow<ActiveWatch.Hosting?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0012)
 private var lock: AppLock? = null
@@ -126,7 +129,7 @@ class MainActivity : FragmentActivity() {
         } else {
             null
         }
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false)) }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false), watchEnd = watchEnd) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -135,6 +138,12 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun openFrom(intent: Intent?) {
+        if (intent?.action == WatchSessionService.ACTION_CONFIRM_END) {
+            val watch = AndroidDownloads.library(applicationContext).watchTogether
+            WatchSessionService.creatorForEndRequest(intent.identifier, watch)?.let { watchEnd.value = it }
+            intent.identifier = null
+            return
+        }
         intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
             lifecycleScope.launch { AndroidDownloads.library(applicationContext).trackerLogin.complete(uri.toString()) }
             intent.data = null

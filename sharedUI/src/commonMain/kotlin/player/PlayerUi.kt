@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
@@ -13,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 
 class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
@@ -51,26 +53,40 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
                 expanded = true
             }
 
-            // why: docs/player.md, what plays keeps playing under the reader (a video as audio only, ReaderAudio) and its toolbar floats over the page
-            Opening.Read -> {
-                expanded = false
-                readingBook = null
-                readingStartPage = startMillis?.toInt()
-                reading = item
-            }
-
-            // why: the book reader covers the app like the comic reader, and only one reader is ever open
-            Opening.ReadBook -> {
-                expanded = false
-                reading = null
-                readingBookStart = startMillis?.toInt()
-                readingBookWatchStart = null
-                readingBook = item
+            Opening.Read, Opening.ReadBook -> {
+                val session = library.watchTogether.session.value
+                val snapshot = session?.state?.value
+                val current = snapshot?.item
+                when {
+                    session == null -> openReader(item, startMillis?.toInt())
+                    snapshot != null && current?.source == item.source && current.itemId == item.itemId && current.type == item.type -> openSessionReader(item, snapshot)
+                    else -> controller.open(item, startMillis)
+                }
             }
 
             is Opening.SeriesPage -> showSeries(opening)
 
             Opening.Unavailable -> blocked = item
+        }
+    }
+
+    // why: watch navigation applies an authoritative item here without proposing another command
+    internal fun openSessionReader(item: PlayItem, state: SessionState) {
+        val start = if (item.type == ContentType.COMIC) state.reader?.section else state.positionMillis.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        openReader(item, start, state.reader)
+    }
+
+    private fun openReader(item: PlayItem, start: Int?, watchStart: ReaderPosition? = null) {
+        expanded = false
+        if (item.type == ContentType.COMIC) {
+            readingBook = null
+            readingStartPage = start
+            reading = item
+        } else {
+            reading = null
+            readingBookStart = start
+            readingBookWatchStart = watchStart
+            readingBook = item
         }
     }
 

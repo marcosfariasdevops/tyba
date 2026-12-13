@@ -115,6 +115,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.nearest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.snackbarLift
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.spot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
@@ -142,6 +143,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_restore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_wordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -166,6 +168,8 @@ data class DesktopUi(
     val tray: Boolean = false,
     val openFeed: Flow<Unit>? = null,
     val openDevices: Flow<DevicesRequest>? = null,
+    val watchQuit: MutableStateFlow<ActiveWatch.Hosting?>? = null,
+    val confirmWatchQuit: ((ActiveWatch.Hosting) -> Unit)? = null,
 )
 
 internal val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }

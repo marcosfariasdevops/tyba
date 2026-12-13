@@ -56,6 +56,11 @@ internal fun BookDocument.bookPosition(position: ReaderPosition): BookPosition? 
     return positionOf(chapterStart(position.section) + offset)
 }
 
+internal fun BookDocument.sessionBookPosition(state: SessionState): BookPosition? {
+    state.reader?.let { return bookPosition(it) }
+    return positionOf(state.positionMillis.coerceIn(0, length.toLong()).toInt())
+}
+
 internal fun watchScreenOf(position: BookPosition, measured: List<MeasuredBlock>, pages: List<BookPageSlice>, screens: List<BookScreen>): Int = screens.screenOfPage(pages.pageOf(measured, position.block, position.char))
 
 internal fun watchScreenChange(
