@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.testing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import okio.Path
 import java.io.File
 import java.nio.file.Files
 
@@ -20,7 +21,7 @@ public class FakeDownloadHost(
 
     public var metered: Boolean = false
     public var onUnmetered: () -> Unit = {}
-    public val muxed: MutableList<Pair<File, File>> = mutableListOf()
+    public val muxed: MutableList<Pair<Path, Path>> = mutableListOf()
     public val fetched: MutableList<String> = mutableListOf()
 
     override fun locations(): List<DownloadLocation> = locations
@@ -30,9 +31,9 @@ public class FakeDownloadHost(
     }
     override val muxExtension: String = "mkv"
 
-    override suspend fun mux(video: File, audio: File, out: File) {
+    override suspend fun mux(video: Path, audio: Path, out: Path) {
         muxed += video to audio
-        out.writeBytes(video.readBytes() + audio.readBytes())
+        out.toFile().writeBytes(video.toFile().readBytes() + audio.toFile().readBytes())
     }
 
     override val manifests: ManifestFetcher? = if (!manifestsOn) {
@@ -41,7 +42,7 @@ public class FakeDownloadHost(
         ManifestFetcher { url, _, maxHeight, audioOnly, out, _ ->
             val s = "manifest:$url:$maxHeight:$audioOnly"
             fetched += s
-            out.writeText(s)
+            out.toFile().writeText(s)
         }
     }
 }

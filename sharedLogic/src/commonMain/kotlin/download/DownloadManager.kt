@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
@@ -76,7 +75,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
+import okio.Path
+import okio.Path.Companion.toPath
 import kotlin.concurrent.atomics.AtomicBoolean
 
 private const val PROGRESS_EVERY_MILLIS = 500L
@@ -249,7 +249,7 @@ public class DownloadManager(
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return null
         if (keepFinished && e.status == DownloadStatus.DONE) return null
-        store.deleteFiles(e, fileBase(e), File(currentLocation().path))
+        store.deleteFiles(e, fileBase(e), currentLocation().path.toPath())
         dao.delete(source, itemId)
         return RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())
     }
@@ -274,12 +274,12 @@ public class DownloadManager(
             running.values.filterNotNull()
         }.forEach { it.cancelAndJoin() }
         try {
-            val target = File(to.path).apply { mkdirs() }
+            val target = to.path.toPath().also { it.mkdirs() }
             val rows = dao.list()
             for (e in rows) {
                 if (e.status == DownloadStatus.DONE) continue
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
-                store.deleteFiles(e, fileBase(e), File(from.path))
+                store.deleteFiles(e, fileBase(e), from.path.toPath())
             }
             moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
@@ -290,7 +290,7 @@ public class DownloadManager(
     }
 
     // why: every file is copied first and the rows are saved together, so a failure on one file leaves every row and the chosen folder on the old location
-    private suspend fun moveFiles(done: List<DownloadEntry>, target: File) {
+    private suspend fun moveFiles(done: List<DownloadEntry>, target: Path) {
         val moved = mutableListOf<Pair<DownloadEntry, DownloadEntry>>()
         try {
             for (e in done) store.copyTo(e, target)?.let { moved += e to it }
@@ -313,7 +313,7 @@ public class DownloadManager(
         scope.launch {
             for (e in dao.list()) {
                 val next = nextStatus(e.status, DownloadEvent.RELAUNCH)
-                    ?: if (e.status == DownloadStatus.DONE && e.path?.let { File(it).exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
+                    ?: if (e.status == DownloadStatus.DONE && e.path?.let { it.toPath().exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
                 if (next != null) dao.upsert(e.copy(status = next))
             }
             launch { library.db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
@@ -390,7 +390,7 @@ public class DownloadManager(
         // why: a pause between claim and the job's registration found no job to cancel, so the row is checked here
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) return
         try {
-            val dir = File(currentLocation().path).apply { mkdirs() }
+            val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             if (e.type.paged) return processChapter(e, dir, base)
@@ -421,7 +421,7 @@ public class DownloadManager(
             val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
-            if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
+            if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), library.clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
                 fetcher.discard(art)
                 return
             }
@@ -442,7 +442,7 @@ public class DownloadManager(
     }
 
     // why: pages go to `<base>.chapter.part` and the folder is renamed only when all are there, so a half chapter never looks finished (ADR 0010)
-    private suspend fun processChapter(e: DownloadEntry, dir: File, base: String) {
+    private suspend fun processChapter(e: DownloadEntry, dir: Path, base: String) {
         val pages = try {
             pages(e.toPlayItem())
         } catch (_: PagesUnsupported) {
@@ -455,27 +455,27 @@ public class DownloadManager(
         val count = pages.images.size
         val temp = chapterTempDir(dir, base)
         // why: a different page count means another edition of the chapter, so the pages already there may not match
-        if (e.pageCount != null && e.pageCount != count) temp.deleteRecursively()
+        if (e.pageCount != null && e.pageCount != count) temp.deleteTree()
         temp.mkdirs()
-        val have = pages.images.indices.count { File(temp, pageFileName(it, count, pages.images[it].url)).exists() }
+        val have = pages.images.indices.count { (temp / pageFileName(it, count, pages.images[it].url)).exists() }
         dao.setPages(e.source, e.itemId, have, count)
         val relay = library.sourceRelay.proxyFor(e.source)
         val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val size = names.sumOf { File(folder, it).length() }
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, library.clock()) == 0) folder.deleteTree()
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
-    private suspend fun processAudiobook(e: DownloadEntry, dir: File, base: String) {
+    private suspend fun processAudiobook(e: DownloadEntry, dir: Path, base: String) {
         val detail = library.callSource(e.source) { it.detail(e.itemId) }
         val parts = detail.parts
         if (parts.isEmpty()) {
@@ -486,7 +486,7 @@ public class DownloadManager(
         val chapters = parts.map { AudiobookChapter(it.id, it.title, it.durationSeconds) }
         val temp = audiobookTempDir(dir, base)
         // why: another chapter list is another edition of the book, so the files already there may not match
-        if (readAudiobookIndex(temp)?.parts?.map { it.id } != parts.map { it.id }) temp.deleteRecursively()
+        if (readAudiobookIndex(temp)?.parts?.map { it.id } != parts.map { it.id }) temp.deleteTree()
         temp.mkdirs()
         writeAudiobookIndex(temp, AudiobookIndex(chapters))
         var done = parts.indices.count { finishedChapterFile(temp, it, count) != null }
@@ -508,19 +508,19 @@ public class DownloadManager(
         }
         writeAudiobookIndex(temp, AudiobookIndex(chapters.mapIndexed { i, c -> c.copy(file = names[i]) }))
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val size = (names + AUDIOBOOK_INDEX).sumOf { File(folder, it).length() }
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val size = (names + AUDIOBOOK_INDEX).sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.path, size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteRecursively()
+        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteTree()
     }
 
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
-    private suspend fun processBook(e: DownloadEntry, dir: File, base: String) {
+    private suspend fun processBook(e: DownloadEntry, dir: Path, base: String) {
         val content = try {
             library.bookContent(e.source, e.itemId)
         } catch (_: BookUnsupported) {
@@ -535,40 +535,40 @@ public class DownloadManager(
         if (epubUrl != null) processEpub(e, dir, base, client, epubUrl, content.headers) else processHtmlBook(e, dir, base, client, content)
     }
 
-    private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
-        val part = File(dir, "$base.epub.part")
+    private suspend fun processEpub(e: DownloadEntry, dir: Path, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
+        val part = dir / "$base.epub.part"
         try {
             // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (docs/reader.md)
             fetchTo(client, url, headers, part) { done, total ->
                 if (done > MAX_EPUB_BYTES || (total ?: 0) > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
             }
-            openEpubPackage(part).use { }
+            checkEpubAt(part)
         } catch (r: BookRejected) {
-            part.delete()
-            totalFile(part).delete()
+            part.deleteQuietly()
+            totalFile(part).deleteQuietly()
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, r.message ?: UNAVAILABLE_ERROR)
             return
         }
-        totalFile(part).delete()
-        val file = File(dir, "$base.epub")
-        check(part.renameTo(file)) { "cannot move ${part.name} to ${file.name}" }
+        totalFile(part).deleteQuietly()
+        val file = dir / "$base.epub"
+        check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
         // why: a pause after the fetch still wins, and then the file is not a download
-        if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), null, null) == 0) file.delete()
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), library.clock(), null, null) == 0) file.deleteQuietly()
     }
 
-    private suspend fun processHtmlBook(e: DownloadEntry, dir: File, base: String, client: HttpClient, content: BookContent) {
+    private suspend fun processHtmlBook(e: DownloadEntry, dir: Path, base: String, client: HttpClient, content: BookContent) {
         val temp = bookTempDir(dir, base)
-        temp.deleteRecursively()
+        temp.deleteTree()
         val size = fetchBook(client, content, temp) { done, count -> dao.setPages(e.source, e.itemId, done, count) }
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val count = folder.listFiles().orEmpty().count { it.name.startsWith("img-") }
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val count = folder.children().count { it.name.startsWith("img-") }
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, library.clock()) == 0) folder.deleteTree()
     }
 
     // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)

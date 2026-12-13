@@ -15,6 +15,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -35,20 +36,20 @@ class ArtifactTest {
     )
     private val fetcher = ArtifactFetcher(http, host)
     private fun v(u: String) = Stream(u, StreamKind.PROGRESSIVE, "video/mp4", 720)
-    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) = fetcher.fetch(choice, Streams(emptyList(), subs), false, dir, "B", "en") { _, _ -> }
+    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) = fetcher.fetch(choice, Streams(emptyList(), subs), false, dir.toOkioPath(), "B", "en") { _, _ -> }
 
     @Test fun single() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")))
-        assertEquals(File(dir, "B.mp4"), a.file)
-        assertEquals("VIDEO", a.file.readText())
+        assertEquals(File(dir, "B.mp4").toOkioPath(), a.file)
+        assertEquals("VIDEO", a.file.toFile().readText())
         assertEquals(listOf("B.mp4"), dir.list()!!.toList())
     }
 
     @Test fun separateMuxes() = runTest {
         val a = run(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))
         assertEquals(1, host.muxed.size)
-        assertEquals(File(dir, "B.mkv"), a.file)
-        assertEquals("VIDEOAUDIO", a.file.readText())
+        assertEquals(File(dir, "B.mkv").toOkioPath(), a.file)
+        assertEquals("VIDEOAUDIO", a.file.toFile().readText())
     }
 
     @Test fun subtitles() = runTest {
@@ -62,13 +63,13 @@ class ArtifactTest {
         assertEquals(File(dir, "B.en.vtt").path, noSuffix.url)
         val dropped = run(single, listOf(Subtitle("http://m/missing.vtt", "en")))
         assertTrue(dropped.subtitles.isEmpty())
-        assertTrue(dropped.file.exists())
+        assertTrue(dropped.file.toFile().exists())
     }
 
     @Test fun discardDeletes() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")), listOf(Subtitle("http://m/s.ttml", "en", format = "ttml")))
         fetcher.discard(a)
-        assertFalse(a.file.exists())
+        assertFalse(a.file.toFile().exists())
         assertFalse(File(a.subtitles.single().url).exists())
     }
 
@@ -81,7 +82,7 @@ class ArtifactTest {
             ),
             host,
         )
-        suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir, "B", "en") { _, _ -> }
+        suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir.toOkioPath(), "B", "en") { _, _ -> }
         go(DownloadChoice.Single(v("http://m/v.mp4")))
         go(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))
         assertTrue(dir.list()!!.none { it.endsWith(".total") })
