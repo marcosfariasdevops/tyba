@@ -428,12 +428,14 @@ class BackupTest {
         val folder = java.nio.file.Files.createTempDirectory("tyba-ch").toFile().also { it.deleteOnExit() }
         val src = testLibrary()
         src.db.downloads().upsert(chapter("here", folder.path))
+        src.db.downloads().upsert(chapter("empty", ""))
         src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
         val dst = testLibrary()
         dst.restoreBackup(src.exportBackup())
         val here = dst.db.downloads().get("rss", "here")!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(4 to 4, here.pagesDone to here.pageCount)
+        assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "empty")!!.status)
         val gone = dst.db.downloads().get("rss", "gone")!!
         assertEquals(DownloadStatus.MISSING, gone.status)
         assertEquals(3 to 7, gone.pagesDone to gone.pageCount)
