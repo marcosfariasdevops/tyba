@@ -15,11 +15,41 @@ A watch session connects people following the same media. The creating device li
 
 Every device, the host included, drives its player from the session state and sends play, pause, seek and speed as commands. Each device corrects its own drift against the shared position; [the player doc](player.md#watch-together) gives the thresholds and what stays local.
 
+A guest's command goes to the creator, which decides and publishes the state every device follows. The host's own commands skip the frame: `SessionHost.command` applies them locally, and a refusal returns to the caller instead of arriving as `s-reject`.
+
+```mermaid
+sequenceDiagram
+    participant S as Guest (SessionGuest)
+    participant C as Creator (SessionHost)
+    participant A as Every device
+    S->>C: Command Play, Pause, Seek or Speed in an s-command frame (SessionMessage.Propose)
+    C->>C: SessionState.apply checks the sender GuestPermissions and orders the command
+    alt rejected
+        C-->>S: s-reject with RejectReason and revision
+    else applied
+        C->>A: s-state with the new SessionState revision
+        A->>A: WatchPlayback corrects drift every 500 ms
+    end
+```
+
 ## Session authority
 
 The creating device validates commands against the sender's authenticated session identity and orders local and remote commands together. The session snapshot records the creator, the current host and any per-guest permissions. Opening a video, track, comic chapter or book in the session requires item-change permission, including when turning a page into another chapter. In-place page turns use playback permission.
 
 The host can grant playback and seeking and changing the current item independently. The permission to add to the session queue is part of the session state but takes effect only with the shared queue. On transfer, the outgoing host loses host privileges immediately and falls back to their guest permissions. The creator keeps the connections and session clock, and continues to route commands with the new permissions. If the delegated host leaves, the role returns to the creator.
+
+The role moves between the creator and a delegate as follows.
+
+```mermaid
+stateDiagram-v2
+    state "Creator is host, hostId equals creatorId" as CreatorHost
+    state "Delegate is host" as DelegateHost
+    [*] --> CreatorHost
+    CreatorHost --> DelegateHost: TransferHost or ResolveControlRequest with TRANSFER_HOST
+    DelegateHost --> DelegateHost: TransferHost to another guest
+    DelegateHost --> CreatorHost: TransferHost to the creator
+    DelegateHost --> CreatorHost: delegate leaves, SessionState.left
+```
 
 ## Invites and reach
 
@@ -29,14 +59,96 @@ The host can grant playback and seeking and changing the current item independen
 
 ## Admission and transport
 
+The first diagram covers the invite and the connection up to the hellos.
+
+```mermaid
+sequenceDiagram
+    participant H as Creator (WatchHost)
+    participant G as Guest (WatchGuest)
+    H->>H: invite() makes a WatchInvite with fingerprint, 128-bit token, expiry after 10 minutes, addresses and port 47111
+    H-->>G: tyba://watch link or QR code
+    loop each address in WatchInvite.addresses
+        G->>H: TCP connect with a 5 s limit
+        G->>H: mutual TLS 1.3 handshake
+        Note over G: watchFingerprint of the host key must equal the invite fingerprint, otherwise this address is closed and the next one is tried
+    end
+    Note over G: the loop stops at the first address that passes, and WRONG_HOST ends the join only if none passed and one had a wrong key
+    G->>H: w-hello with protocol, name and token
+    alt guest protocol below MIN_WATCH_PROTOCOL
+        H-->>G: w-bye version
+    else token unknown, used or expired
+        H-->>G: w-bye invite
+    else maxGuests reached
+        H-->>G: w-bye full
+    else accepted so far
+        H->>G: w-hello with protocol and name
+    end
+    Note over G: a host hello below MIN_WATCH_PROTOCOL makes the guest send w-bye version
+```
+
+The second diagram covers the code comparison and admission. The whole exchange, from the first dial to `w-admitted`, has the two-minute deadline (`WatchTimeouts.handshakeMillis`): when it expires the connection closes with the `TIMEOUT` end.
+
+```mermaid
+sequenceDiagram
+    participant G as Guest (WatchGuest)
+    participant H as Creator (WatchHost)
+    participant X as Creator (SessionHost)
+    G->>H: w-commit with the hash of the guest nonce
+    H->>G: w-nonce with the host nonce
+    G->>H: w-reveal with the guest nonce
+    Note over H: a reveal that does not match the commit ends with w-bye mismatch
+    Note over G,H: both derive the same 6-digit code from both certificates and both nonces
+    H->>H: JoinRequest with id, name and code appears in WatchHost.requests
+    G->>G: JoinState.Compare shows the code
+    par each side answers when its own answer is known
+        G->>H: w-confirm with accepted
+    and
+        H->>G: w-confirm with accepted after WatchHost.accept
+    end
+    Note over G,H: a refusal is a w-confirm with accepted false, and both ends then finish with DECLINED or MISMATCH
+    H->>G: w-admitted with hostId and hostName
+    H->>X: HostEvent.Joined
+    X->>X: adds the guest to SessionState.participants
+```
+
 - Each side generates a temporary EC P-256 key and self-signed certificate. The guest tries the invite's addresses with a five-second connection limit per address and checks the host's public key against the invite after mutual TLS 1.3.
 - The peers exchange watch hellos with their protocol versions. The host can reply directly with a refusal for an unsupported guest version, an invalid token or a full session. The guest commits to a random nonce before the host sends its own. The guest then reveals its nonce, and both devices derive the same six-digit code from the certificates and nonces.
 - The creator sees the guest's name and code and decides whether to admit them. The guest confirms that the codes match. Both answers must be positive. The handshake has a two-minute deadline, and the listener limits concurrent unadmitted connections per address and overall.
 - A frame is a four-byte length followed by one JSON object. The payload limit is 16 KiB before admission and 256 KiB after. The transport handles `w-` frames and hands `s-` frames to the session after admission. Other types are ignored after admission, except that any device sync message type immediately closes the connection at any stage. The host and each guest can queue up to 64 received session frames. When the queue fills, the connection supplying another frame closes.
 - Only session control information travels, such as the media reference, position, play state, readiness and timing. Media, files, history and library data stay on their devices. Session identities and invites stay in memory and never become [device sync](sync.md) members.
 
+The next diagram shows what stays off the connection.
+
+```mermaid
+flowchart LR
+    Local["Stays on each device<br/>media, files, history, library data"]
+    Session["SessionState<br/>item as WireItem, play state,<br/>positionMillis, speed, readiness"]
+    Wire["Watch connection<br/>w- and s- frames"]
+    Invite["Session identity and invite"]
+    Sync["Device sync members"]
+    Session -->|"s-state"| Wire
+    Local -. "never sent" .-> Wire
+    Invite -. "never becomes" .-> Sync
+```
+
 ## Lifetime
 
 - Both ends send a keep-alive every 15 seconds and drop a connection after 45 seconds without a read. The host can remove a guest without ending the session.
 - The listener closes when the creator ends the session, quits the app or goes 30 minutes without an admitted guest. On desktop, quitting on the creating device prompts for confirmation. Ending the session tells connected guests that it has ended.
 - On Android, a foreground service of type `connectedDevice` runs while a session is active, including during join. Its notification's **Leave** action opens the confirmation in the app on the creator and leaves directly on a guest device. Sessions expire with the process and do not restart.
+
+The session lifetime, on the creating device, follows these states.
+
+```mermaid
+stateDiagram-v2
+    state "Listening with no guest" as Listening
+    state "Active with admitted guests" as Active
+    [*] --> Listening: WatchHost.open
+    Listening --> Active: guest admitted
+    Active --> Active: ping every 15 s
+    Active --> Listening: last guest leaves, is removed or sends nothing for 45 s
+    Listening --> Ended: 30 minutes without a guest, IDLE_TIMEOUT_MILLIS
+    Active --> Ended: creator ends the session or quits
+    Listening --> Ended: creator ends the session or quits
+    Ended --> [*]
+```
