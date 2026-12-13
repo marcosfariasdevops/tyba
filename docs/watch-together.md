@@ -98,11 +98,14 @@ sequenceDiagram
     Note over G,H: both derive the same 6-digit code from both certificates and both nonces
     H->>H: JoinRequest with id, name and code appears in WatchHost.requests
     G->>G: JoinState.Compare shows the code
-    G->>H: w-confirm with accepted
-    H->>G: w-confirm with accepted after WatchHost.accept
-    Note over G,H: a refusal on either side ends with w-bye declined
+    par each side answers when its own answer is known
+        G->>H: w-confirm with accepted
+    and
+        H->>G: w-confirm with accepted after WatchHost.accept
+    end
+    Note over G,H: a refusal is a w-confirm with accepted false, and both ends then finish with DECLINED or MISMATCH
     H->>G: w-admitted with hostId and hostName
-    H->>H: HostEvent.Joined adds the guest to SessionState.participants
+    H->>H: SessionHost receives HostEvent.Joined and adds the guest to SessionState.participants
 ```
 
 - Each side generates a temporary EC P-256 key and self-signed certificate. The guest tries the invite's addresses with a five-second connection limit per address and checks the host's public key against the invite after mutual TLS 1.3.
@@ -120,7 +123,7 @@ flowchart LR
     Wire["Watch connection<br/>w- and s- frames"]
     Invite["Session identity and invite"]
     Sync["Device sync members"]
-    Session -->|"s-state and s-command"| Wire
+    Session -->|"s-state"| Wire
     Local -. "never sent" .-> Wire
     Invite -. "never becomes" .-> Sync
 ```
