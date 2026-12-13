@@ -14,7 +14,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-private const val BUNDLE = """globalThis.extension = { async creator(id) {
+// why: #789, the import below also starts a refresh round; without uploads() every call of that round failed, which marks the source
+// as under heavy load, and when that landed before the avatar sweep read it, the sweep left the new channel for later (Avatars.kt)
+private const val BUNDLE = """globalThis.extension = { async uploads(id) { return { items: [] }; }, async creator(id) {
   if (id === "bad") throw new Error("boom");
   return { id, name: "N", url: "https://example.org/c", avatar: "https://img/" + id, description: "about " + id, tags: ["t1", "t 2"] }; } };"""
 
