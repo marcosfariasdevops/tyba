@@ -20,6 +20,7 @@ import androidx.media3.common.Player
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechTimer
+import org.koin.android.ext.android.inject
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -29,7 +30,7 @@ internal class BookSpeechService :
     Service(),
     SpeechProgress {
     private val main = Handler(Looper.getMainLooper())
-    private val platform by lazy { AndroidPlayerPlatform.get(applicationContext) }
+    private val platform: AndroidPlayerPlatform by inject()
     private val bridge get() = platform.speech
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val media get() = platform.media3.sessionPlayer

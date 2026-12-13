@@ -20,7 +20,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -40,6 +39,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import java.util.concurrent.TimeUnit
 
 /** New-upload notifications: a periodic refresh while they are on, and the notifications that refresh rounds announce. */
@@ -109,9 +110,11 @@ object AndroidUploads {
 fun isCharging(context: Context): Boolean = context.getSystemService(BatteryManager::class.java)?.isCharging == true
 
 /** One smart refresh round; the round's new uploads reach [AndroidUploads] through the library. */
-class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class UploadsWorker(context: Context, params: WorkerParameters) :
+    CoroutineWorker(context, params),
+    KoinComponent {
     override suspend fun doWork(): Result {
-        val lib = AndroidDownloads.library(applicationContext)
+        val lib = get<Library>()
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
         if (lib.prefValue(SyncOnPref) && lib.syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
         lib.onBattery.value = !isCharging(applicationContext)
