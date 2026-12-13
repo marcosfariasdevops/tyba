@@ -1,20 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto
 
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
 import org.bouncycastle.math.ec.rfc7748.X25519
 import org.bouncycastle.math.ec.rfc8032.Ed25519
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
-import java.math.BigInteger
 import java.security.GeneralSecurityException
-import java.security.KeyPair
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import java.util.Date
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -90,11 +82,5 @@ internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: I
 }
 
 internal actual fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean = Ed25519.verify(signature, 0, publicKey, 0, message, 0, message.size)
-
-internal actual fun selfSignedCertificate(pair: KeyPair, serial: BigInteger, notBefore: Date, notAfter: Date): X509Certificate {
-    val name = X500Name("CN=tyba")
-    val builder = JcaX509v3CertificateBuilder(name, serial, notBefore, notAfter, name, pair.public)
-    return JcaX509CertificateConverter().getCertificate(builder.build(JcaContentSignerBuilder("SHA256withECDSA").build(pair.private)))
-}
 
 internal actual fun x25519PublicKey(privateKey: ByteArray): ByteArray = ByteArray(X25519.POINT_SIZE).also { X25519.generatePublicKey(privateKey, 0, it, 0) }

@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.selfSignedCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import java.math.BigInteger
 import java.net.Socket
 import java.security.KeyFactory
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -47,6 +47,9 @@ public class DeviceIdentity(public val key: PrivateKey, public val certificate: 
         }.getOrNull()
     }
 }
+
+/** A self-signed X.509 certificate for [pair]'s public key: subject and issuer CN=tyba, SHA256withECDSA, valid from [notBefore] to [notAfter]. */
+internal expect fun selfSignedCertificate(pair: KeyPair, serial: BigInteger, notBefore: Date, notAfter: Date): X509Certificate
 
 public fun certificateOf(base64: String): X509Certificate = CertificateFactory.getInstance("X.509").generateCertificate(Base64.decode(base64).inputStream()) as X509Certificate
 

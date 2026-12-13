@@ -1,9 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto
 
-import java.math.BigInteger
-import java.security.KeyPair
-import java.security.cert.X509Certificate
-import java.util.Date
 import kotlin.random.Random
 
 internal enum class DigestAlgorithm { SHA1, SHA256 }
@@ -50,9 +46,6 @@ internal const val ED25519_SIGNATURE_SIZE = 64
 internal expect fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean
 
 internal const val X25519_KEY_SIZE = 32
-
-/** A self-signed X.509 certificate for [pair]'s public key: subject and issuer CN=tyba, SHA256withECDSA, valid from [notBefore] to [notAfter]. */
-internal expect fun selfSignedCertificate(pair: KeyPair, serial: BigInteger, notBefore: Date, notAfter: Date): X509Certificate
 
 /** The X25519 public key of the 32-byte [privateKey]. */
 internal expect fun x25519PublicKey(privateKey: ByteArray): ByteArray
