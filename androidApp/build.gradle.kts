@@ -43,7 +43,7 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    // why: androidApp has no test sources (only src/main and src/debug), so lint's unit-test and android-test analyses of the debug variant read nothing of ours (#438)
+    // why: #438, lint checks the app's code, not its unit tests (src/test, plain JVM and Robolectric), so lint's unit-test and android-test analyses of the debug variant are skipped
     lint { ignoreTestSources = true }
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
