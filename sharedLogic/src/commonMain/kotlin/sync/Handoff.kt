@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
@@ -50,11 +51,13 @@ private const val CATCH_UP_MILLIS = 3_000L
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
  * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
+ * [pauseRequests]: the count of peers that started playing while this device did; the sync service's by default.
  */
 public class Handoff(
     private val library: Library,
     private val controller: PlayerController,
     private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(library.deviceSync.remote, library.pref(HandoffPref), library.deviceSync.selection.handoff),
+    private val pauseRequests: StateFlow<Long> = library.deviceSync.pauseRequests,
 ) {
     private val sync get() = library.deviceSync
 
@@ -70,10 +73,10 @@ public class Handoff(
 
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
         // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened (#793)
-        val seen = sync.pauseRequests.value
+        val seen = pauseRequests.value
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
-            sync.pauseRequests.dropWhile { it <= seen }.collect {
+            pauseRequests.dropWhile { it <= seen }.collect {
                 if (library.watchTogether.session.value != null) return@collect
                 if (!controller.engine.state.value.playing) return@collect
                 controller.engine.pause()
