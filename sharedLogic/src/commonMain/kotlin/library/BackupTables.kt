@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
@@ -28,7 +28,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import okio.Path.Companion.toPath
 
 internal val PROXY_KEY: String = ProxyPref.key
 internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPasswordPref.key)
@@ -226,7 +225,7 @@ internal object BackupTables {
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
-            toEntity = { w, _ -> w.toEntity(if (!w.path.isNullOrEmpty() && w.path.toPath().exists()) DownloadStatus.DONE else DownloadStatus.MISSING) },
+            toEntity = { w, _ -> w.toEntity(if (!w.path.isNullOrEmpty() && downloadPathExists(w.path)) DownloadStatus.DONE else DownloadStatus.MISSING) },
             key = { it.source to it.itemId }, time = null, deleteAll = {}, write = { db.downloads().insertAll(it) }, replaceKeepsLocal = true,
         ),
         folders(), playlists(),
