@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -13,7 +14,6 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.ServerSocket
-import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -61,9 +61,9 @@ public class WireproxyTunnel(
         val socksPort = freePort()
         val infoPort = freePort()
         val user = "tyba"
-        val password = ByteArray(18).also(SecureRandom()::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        val password = secureRandom().nextBytes(18).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
         workDir.mkdirs()
-        val conf = File(workDir, "wg-${Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(9).also(SecureRandom()::nextBytes))}.conf")
+        val conf = File(workDir, "wg-${Base64.getUrlEncoder().withoutPadding().encodeToString(secureRandom().nextBytes(9))}.conf")
         var started: Process? = null
         try {
             // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0009)

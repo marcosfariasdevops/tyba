@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
@@ -21,7 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.IOException
-import java.security.SecureRandom
+import kotlin.random.Random
 
 /** The Mullvad API origin. */
 public const val MULLVAD_API: String = "https://api.mullvad.net"
@@ -97,7 +98,7 @@ public class MullvadApi(private val http: HttpClient, private val base: String =
     }
 
     /** Registers a fresh key pair as a device of [accountNumber] and returns the account to store. */
-    public suspend fun login(accountNumber: String, random: SecureRandom = SecureRandom()): MullvadAccount {
+    public suspend fun login(accountNumber: String, random: Random = secureRandom()): MullvadAccount {
         val number = normalizeMullvadAccount(accountNumber) ?: throw MullvadException(MullvadError.INVALID_ACCOUNT, "Not a 16-digit account number")
         val keys = generateWireGuardKeyPair(random)
         val device = addDevice(token(number), keys.publicKey)

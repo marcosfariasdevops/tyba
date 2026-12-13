@@ -40,6 +40,12 @@ class CommonMainJdkImportsTest {
 
     @Test fun cryptoImportsOnlyWhereListed() = check(721, commonMainJdkAllowlist721) { it.under("java.security", "javax.crypto") }
 
+    // why: BouncyCastle is JVM-only too; its code sits behind expect/actual, so no commonMain file imports it and there is no list
+    @Test fun noBouncyCastleImportInCommonMain() {
+        val found = files.filter { f -> f.imports.any { it.name.under("org.bouncycastle") } }.map { key(it.path) }
+        assertTrue(found.isEmpty(), "commonMain imports BouncyCastle; move it behind expect/actual in androidMain/jvmMain: $found")
+    }
+
     // why: a java.*/javax.* package no list above names would escape the rule, so it fails until a list takes it
     @Test fun noOtherJdkPackageIsImported() {
         val known = listOf(

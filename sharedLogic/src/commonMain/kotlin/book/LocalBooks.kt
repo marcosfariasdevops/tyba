@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.DigestAlgorithm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.newDigest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
@@ -13,8 +15,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
-import java.security.DigestInputStream
-import java.security.MessageDigest
 import java.util.UUID
 
 /** A book file brought in from this device: its content [hash] (the series id), its [title], and whether the same bytes were already imported. */
@@ -62,8 +62,8 @@ private class Copied(val hash: String, val head: ByteArray)
 
 private fun streamToPart(input: InputStream, part: File): Copied {
     val head = ByteArrayOutputStream()
-    val digest = MessageDigest.getInstance("SHA-256")
-    DigestInputStream(input, digest).use { stream ->
+    val digest = newDigest(DigestAlgorithm.SHA256)
+    input.use { stream ->
         part.outputStream().use { out ->
             val buffer = ByteArray(COPY_BUFFER)
             var total = 0L
@@ -71,13 +71,14 @@ private fun streamToPart(input: InputStream, part: File): Copied {
                 val n = stream.read(buffer)
                 if (n < 0) break
                 if (head.size() < DETECT_BYTES) head.write(buffer, 0, minOf(n, DETECT_BYTES - head.size()))
+                digest.update(buffer, 0, n)
                 total += n
                 if (total > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
                 out.write(buffer, 0, n)
             }
         }
     }
-    return Copied(digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }, head.toByteArray())
+    return Copied(digest.finish().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }, head.toByteArray())
 }
 
 /** The series page of a local book: from the copy when it is there, else from the tracked row's title with no sections. */
