@@ -5,9 +5,6 @@ import okio.Path
 import okio.buffer
 import okio.use
 
-/** The device's own file system, which Okio does not offer to common code. */
-internal expect fun crashDiagnosticsFileSystem(): FileSystem
-
 /** The bytes of a zip holding each of [entries] (name, content) in order. */
 internal expect fun zipEntriesToBytes(entries: List<Pair<String, ByteArray>>): ByteArray
 

@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.crashDiagnosticsFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.FileSystem
 import okio.Path
 import kotlin.time.Clock
@@ -20,7 +20,7 @@ public class ErrorLog(
     private val dir: Path,
     private val maxBytes: Long = ERROR_LOG_FILE_BYTES,
     private val clock: () -> Instant = { Clock.System.now() },
-    private val fs: FileSystem = crashDiagnosticsFileSystem(),
+    private val fs: FileSystem = systemFileSystem(),
 ) {
     public val current: Path get() = dir / "errors.log"
     public val previous: Path get() = dir / "errors.1.log"
