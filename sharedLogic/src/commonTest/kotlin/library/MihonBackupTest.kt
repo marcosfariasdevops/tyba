@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import kotlinx.datetime.TimeZone
 import java.io.ByteArrayOutputStream
-import java.time.ZoneId
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,7 +145,7 @@ class MihonBackupTest {
         assertNull(trackerScore(1, Float.NaN))
         assertNull(trackerScore(2, Float.POSITIVE_INFINITY))
         assertNull(trackerScore(1, Float.NEGATIVE_INFINITY))
-        val zone = ZoneId.of("UTC")
+        val zone = TimeZone.UTC
         assertNull(trackerDate(0, zone))
         assertEquals("2023-11-14", trackerDate(1_700_000_000_000, zone))
     }

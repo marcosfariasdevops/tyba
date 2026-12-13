@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -14,8 +16,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
 import java.io.IOException
-import java.time.Instant
-import java.time.ZoneId
 import java.util.zip.GZIPInputStream
 import kotlin.math.roundToInt
 
@@ -244,4 +244,4 @@ internal fun trackerScore(syncId: Int, score: Float): Int? {
 }
 
 /** The ISO date of a Mihon timestamp in [zone]; null for 0 or less. */
-internal fun trackerDate(millis: Long, zone: ZoneId): String? = if (millis <= 0) null else Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+internal fun trackerDate(millis: Long, zone: TimeZone): String? = if (millis <= 0) null else localDateOf(millis, zone).toString()

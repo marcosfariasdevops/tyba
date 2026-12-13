@@ -23,6 +23,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.extensionApi)
+            // why: its Instant, LocalDate and TimeZone are in the public API of this module
+            api(libs.kotlinx.datetime)
             implementation(libs.quickjs)
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)

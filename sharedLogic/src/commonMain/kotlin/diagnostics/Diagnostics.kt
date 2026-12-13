@@ -8,10 +8,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 public const val SAMPLE_EVERY_MILLIS: Long = 10_000
 
@@ -78,9 +79,9 @@ public object Diagnostics {
 
     public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toSortedMap()
 
-    public fun report(now: Instant = Instant.now()): String = memoryReport(memory?.entries().orEmpty(), environment(), now)
+    public fun report(now: Instant = Clock.System.now()): String = memoryReport(memory?.entries().orEmpty(), environment(), now)
 
-    public fun export(now: Instant = Instant.now()): String = memoryExport(memory?.entries().orEmpty(), environment(), now)
+    public fun export(now: Instant = Clock.System.now()): String = memoryExport(memory?.entries().orEmpty(), environment(), now)
 
     private val trackingFlag get() = dir?.let { File(it, "native-tracking") }
 

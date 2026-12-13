@@ -3,8 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -83,11 +87,11 @@ class HistoryTest {
     }
 
     @Test fun groupsByDay() {
-        val utc = ZoneId.of("UTC")
-        val today = LocalDate.of(2026, 11, 17)
-        fun at(d: LocalDate, id: String) = HistoryEntry("rss", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = d.atTime(12, 0).atZone(utc).toInstant().toEpochMilli())
-        val groups = groupByDay(listOf(at(today, "1"), at(today, "2"), at(today.minusDays(1), "3"), at(today.minusDays(3), "4")), today, utc) { it.lastWatchedAtMillis }
-        assertEquals(listOf(HistoryDay.Today, HistoryDay.Yesterday, HistoryDay.On(today.minusDays(3))), groups.map { it.first })
+        val utc = TimeZone.UTC
+        val today = LocalDate(2026, 11, 17)
+        fun at(d: LocalDate, id: String) = HistoryEntry("rss", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = LocalDateTime(d.year, d.month, d.day, 12, 0).toInstant(utc).toEpochMilliseconds())
+        val groups = groupByDay(listOf(at(today, "1"), at(today, "2"), at(today.minus(1, DateTimeUnit.DAY), "3"), at(today.minus(3, DateTimeUnit.DAY), "4")), today, utc) { it.lastWatchedAtMillis }
+        assertEquals(listOf(HistoryDay.Today, HistoryDay.Yesterday, HistoryDay.On(today.minus(3, DateTimeUnit.DAY))), groups.map { it.first })
         assertEquals(listOf("1", "2"), groups[0].second.map { it.itemId })
     }
 

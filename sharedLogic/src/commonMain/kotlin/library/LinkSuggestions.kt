@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import java.text.Normalizer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 
 /** Names this similar or more (edit distance over the longer length) are the same channel name (docs/library.md). */
 public const val NAME_SIMILARITY: Double = 0.8
@@ -23,7 +23,7 @@ private const val PREFIX_MIN_LENGTH = 4
 
 /** [s] for comparing: lower case, diacritics dropped, punctuation and symbols turned into spaces, whitespace collapsed. */
 public fun normalizeText(s: String): String {
-    val decomposed = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+    val decomposed = decomposeNfd(s.lowercase())
     val out = StringBuilder(decomposed.length)
     var gap = false
     for (c in decomposed) {

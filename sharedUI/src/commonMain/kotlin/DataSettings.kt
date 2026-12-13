@@ -76,6 +76,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -125,15 +127,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_repos
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.text.DateFormat
-import java.util.Date
 import kotlin.io.encoding.Base64
 import kotlin.math.roundToInt
+import kotlin.time.Instant
 
 private suspend fun folder(library: Library): PlatformFile? = library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
@@ -341,7 +343,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         Section(SettingsSection.BACKUP, shown) {
             ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !ops.busy) { pickingBackup = true }
             ActionRow(Setting.dataRestore, stringResource(Res.string.data_choose_file), !ops.busy) { restorePicker.launch() }
-            val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
+            val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, localizedDateTime(Instant.fromEpochMilliseconds(it), TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.MEDIUM)) }
             ActionRow(
                 Setting.dataAuto,
                 stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder),

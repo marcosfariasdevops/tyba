@@ -168,11 +168,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
 @Serializable
@@ -436,7 +439,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     }
     if (editing) {
         series?.let { s ->
-            val today = remember { java.time.LocalDate.now().toString() }
+            val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
             LibraryDialog(
                 tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
                 onSave = { row, follow ->

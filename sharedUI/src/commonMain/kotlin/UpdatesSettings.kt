@@ -63,6 +63,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasFrequentChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateOverview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedInteger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days
@@ -111,16 +115,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.text.NumberFormat
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import kotlin.time.Instant
 
 private const val HOUR = 60L * 60 * 1000
 private const val DAY = 24 * HOUR
@@ -132,11 +134,11 @@ internal val WatchTier.title: StringResource
         WatchTier.RARE -> Res.string.updates_tier_rare
     }
 
-internal fun count(n: Int): String = NumberFormat.getIntegerInstance().format(n)
+internal fun count(n: Int): String = localizedInteger(n)
 
-internal fun clockTime(millis: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+internal fun clockTime(millis: Long): String = localizedTime(Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).time, TextLength.SHORT)
 
-private fun dateTime(millis: Long): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpochMilliseconds(millis), TimeZone.currentSystemDefault(), TextLength.SHORT, TextLength.SHORT)
 
 @Composable
 private fun NotificationRows(library: Library) {
@@ -361,7 +363,7 @@ private fun slotDay(day: DayOfWeek): String = stringResource(
     },
 )
 
-private fun slotTime(minuteOfDay: Int): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60))
+private fun slotTime(minuteOfDay: Int): String = localizedTime(LocalTime(minuteOfDay / 60, minuteOfDay % 60), TextLength.SHORT)
 
 @Composable
 internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {

@@ -22,8 +22,12 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -49,9 +53,9 @@ class FeedRefreshTest {
 
     @AfterTest fun closeThreads() = threads.close()
 
-    private val zone = ZoneId.systemDefault()
+    private val zone = TimeZone.currentSystemDefault()
 
-    private fun at(day: LocalDate, hour: Int, minute: Int) = day.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+    private fun at(day: LocalDate, hour: Int, minute: Int) = LocalDateTime(day.year, day.month, day.day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
     @Test fun aRoundStartedFromTheFeedFinishesAfterTheFeedIsLeft() = runComposeUiTest {
         runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }
@@ -67,7 +71,7 @@ class FeedRefreshTest {
     }
 
     @Test fun todayFollowsTheLibraryClockPastMidnight() = runComposeUiTest {
-        val day = LocalDate.of(2026, 3, 10)
+        val day = LocalDate(2026, 3, 10)
         clock.set(at(day, 23, 59))
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
@@ -76,7 +80,7 @@ class FeedRefreshTest {
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Late upload", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasText("Today")).fetchSemanticsNodes().size)
-        clock.set(at(day.plusDays(1), 0, 1))
+        clock.set(at(day.plus(1, DateTimeUnit.DAY), 0, 1))
         mainClock.advanceTimeBy(2 * 60_000L)
         waitForIdle()
         assertEquals(1, onAllNodes(hasText("Yesterday")).fetchSemanticsNodes().size)

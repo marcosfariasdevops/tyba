@@ -1,13 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 
 public const val HISTORY_PAUSED: String = "history.paused"
 internal const val RESUME_MIN_MILLIS: Long = 10_000
@@ -119,11 +121,11 @@ public sealed interface HistoryDay {
     public data class On(val date: LocalDate) : HistoryDay
 }
 
-public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, millis: (T) -> Long): List<Pair<HistoryDay, List<T>>> = entries.groupBy { e ->
-    val d = Instant.ofEpochMilli(millis(e)).atZone(zone).toLocalDate()
+public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: TimeZone, millis: (T) -> Long): List<Pair<HistoryDay, List<T>>> = entries.groupBy { e ->
+    val d = localDateOf(millis(e), zone)
     when (d) {
         today -> HistoryDay.Today
-        today.minusDays(1) -> HistoryDay.Yesterday
+        today.minus(1, DateTimeUnit.DAY) -> HistoryDay.Yesterday
         else -> HistoryDay.On(d)
     }
 }.toList()

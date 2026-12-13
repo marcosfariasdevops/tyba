@@ -3,8 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.time.LocalDate
-import java.time.ZoneOffset
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -37,14 +37,14 @@ class WatchSessionsTest {
                 session("b", "c2", day + 1, 120_000),
                 session("c", null, day + 2, 15_000),
             ),
-            ZoneOffset.UTC,
+            TimeZone.UTC,
         )
         assertEquals(225_000, s.watchedMillis)
         assertEquals(3, s.items)
         assertEquals(listOf("c2", "c1", null), s.channels.map { it.creatorId })
         assertEquals(1, s.channels[1].items)
         assertEquals(90_000, s.channels[1].watchedMillis)
-        assertEquals(listOf(LocalDate.of(1970, 1, 1) to 60_000L, LocalDate.of(1970, 1, 2) to 165_000L), s.days)
+        assertEquals(listOf(LocalDate(1970, 1, 1) to 60_000L, LocalDate(1970, 1, 2) to 165_000L), s.days)
     }
 
     @Test fun recordSkipsShortAndPausedAndFollowsHistory() = runTest {

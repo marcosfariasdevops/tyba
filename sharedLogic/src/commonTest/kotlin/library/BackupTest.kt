@@ -408,11 +408,11 @@ class BackupTest {
     }
 
     @Test fun pruningReadsOldNamesInTheDeviceZoneAndNewOnesAsUtc() {
-        val berlin = java.time.ZoneId.of("Europe/Berlin")
+        val berlin = kotlinx.datetime.TimeZone.of("Europe/Berlin")
         val old = "tyba-backup-2026-07-01-1400.json.gz"
         val new = "tyba-backup-2026-07-01-1300Z.json.gz"
         assertEquals(listOf(old), backupsToPrune(listOf(old, new), 1, berlin))
-        val ny = java.time.ZoneId.of("America/New_York")
+        val ny = kotlinx.datetime.TimeZone.of("America/New_York")
         val early = "tyba-backup-2026-11-01-0530Z.json.gz"
         val late = "tyba-backup-2026-11-01-0645Z.json.gz"
         assertEquals(listOf(early), backupsToPrune(listOf(early, late), 1, ny))

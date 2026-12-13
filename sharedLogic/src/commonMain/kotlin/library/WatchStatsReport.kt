@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 /** How a [StatsBucket] is captioned under its bar. */
 public enum class BucketLabel { NONE, WEEKDAY, DAY_OF_MONTH, MONTH, TODAY }
@@ -46,7 +48,7 @@ public fun percentages(parts: List<Long>): List<Int> {
 /** Turns [stats] of [period] into a [StatsReport]; [today] is the current day in the zone the days of [stats] were cut in. */
 public fun statsReport(stats: WatchStats, period: StatsPeriod, today: LocalDate): StatsReport {
     // why: "All time" spans from the first watched day, so its average is not diluted by days before any history
-    val spanDays = (period.days ?: stats.days.firstOrNull()?.first?.let { ChronoUnit.DAYS.between(it, today) + 1 } ?: 1).coerceAtLeast(1)
+    val spanDays = (period.days ?: stats.days.firstOrNull()?.first?.let { it.daysUntil(today) + 1L } ?: 1).coerceAtLeast(1)
     val channelPercents = percentages(stats.channels.map { it.watchedMillis })
     val named = stats.channels.take(NAMED_SLICES).mapIndexed { i, c -> StatsSlice(c, c.watchedMillis, channelPercents[i], false) }
     val rest = stats.channels.drop(NAMED_SLICES).sumOf { it.watchedMillis }
@@ -58,7 +60,7 @@ public fun statsReport(stats: WatchStats, period: StatsPeriod, today: LocalDate)
 
 private fun dayBuckets(stats: WatchStats, count: Long, today: LocalDate): List<StatsBucket> {
     val byDay = stats.days.toMap()
-    return (count - 1 downTo 0).map { today.minusDays(it) }.mapIndexed { i, d ->
+    return (count - 1 downTo 0).map { today.minus(it, DateTimeUnit.DAY) }.mapIndexed { i, d ->
         val label = when {
             count <= WEEKDAY_LABEL_DAYS -> BucketLabel.WEEKDAY
             d == today -> BucketLabel.TODAY
@@ -69,9 +71,11 @@ private fun dayBuckets(stats: WatchStats, count: Long, today: LocalDate): List<S
     }
 }
 
+private fun firstOfMonth(date: LocalDate): LocalDate = LocalDate(date.year, date.month, 1)
+
 private fun monthBuckets(stats: WatchStats, count: Long?, today: LocalDate): List<StatsBucket> {
-    val first = YearMonth.from(if (count != null) today.minusDays(count - 1) else stats.days.firstOrNull()?.first ?: today)
-    val byMonth = stats.days.groupBy { YearMonth.from(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
-    return generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(today) }.toList().takeLast(MAX_MONTH_BUCKETS)
-        .map { StatsBucket(it.atDay(1), byMonth[it] ?: 0, BucketLabel.MONTH) }
+    val first = firstOfMonth(if (count != null) today.minus(count - 1, DateTimeUnit.DAY) else stats.days.firstOrNull()?.first ?: today)
+    val byMonth = stats.days.groupBy { firstOfMonth(it.first) }.mapValues { (_, v) -> v.sumOf { it.second } }
+    return generateSequence(first) { it.plus(1, DateTimeUnit.MONTH) }.takeWhile { it <= firstOfMonth(today) }.toList().takeLast(MAX_MONTH_BUCKETS)
+        .map { StatsBucket(it, byMonth[it] ?: 0, BucketLabel.MONTH) }
 }

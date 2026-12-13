@@ -98,6 +98,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -134,11 +137,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_6
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_7
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.stringResource
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
 /** docs/library.md: the series page's one library button. Not tracked and not followed: Add to library; otherwise the state, as "Watching · 3/12 · Following". */
@@ -477,19 +479,19 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     }
 }
 
-private fun formatDate(iso: String): String = runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
+private fun formatDate(iso: String): String = runCatching { localizedDate(LocalDate.parse(iso), TextLength.MEDIUM) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DatePick(initial: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     // why: the picker works in UTC millis of the day's start, so the ISO date converts at UTC both ways
-    val millis = runCatching { LocalDate.parse(initial).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull()
+    val millis = runCatching { LocalDate.parse(initial).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()
     val state = rememberDatePickerState(initialSelectedDateMillis = millis)
     DatePickerDialog(
         onDismiss,
         confirmButton = {
             TextButton({
-                state.selectedDateMillis?.let { onPick(java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }
+                state.selectedDateMillis?.let { onPick(localDateOf(it, TimeZone.UTC).toString()) }
                 onDismiss()
             }) { Text(stringResource(Res.string.common_done)) }
         },
