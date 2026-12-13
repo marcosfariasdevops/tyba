@@ -33,12 +33,14 @@ fun versionCodeOf(version: String): Int {
     return ((x * 100 + y) * 100 + z) * 1000 + pre
 }
 
-val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
-    version = wireproxyVersion
-    abis = wireproxyAbis.mapValues { it.value.first }
-    shas = wireproxyAbis.mapValues { it.value.second }
-    cache = layout.buildDirectory.dir("wireproxy-cache")
-    jniLibs = layout.buildDirectory.dir("generated/wireproxy/jniLibs")
+// why: Android execs only from nativeLibraryDir, so each ABI's binary goes into jniLibs as <abi>/libwireproxy.so
+val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
+    tasks.register<FetchArchive>("fetchWireproxy-$abi") {
+        url = "https://github.com/windtf/wireproxy/releases/download/$wireproxyVersion/wireproxy_${release.first}.tar.gz"
+        sha256 = release.second
+        entries = mapOf("wireproxy" to "$abi/libwireproxy.so")
+        into = layout.buildDirectory.dir("generated/wireproxy/$abi")
+    }
 }
 
 android {
@@ -96,7 +98,7 @@ android {
 androidComponents {
     beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
+        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
