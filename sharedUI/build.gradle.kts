@@ -37,6 +37,8 @@ kotlin {
             implementation(libs.aboutlibraries.compose.m3)
             // why: docs/sync.md, draws the pairing QR code; only its encoder is used
             implementation(libs.zxing.core)
+            // why: #725, App resolves the graph the entry points start with koinInject (ADR 0002)
+            implementation(libs.koin.compose)
         }
         androidMain.dependencies {
             implementation(libs.coil.gif)
@@ -58,6 +60,8 @@ kotlin {
             implementation(compose.desktop.currentOs)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
+            // why: #725, KoinModulesTest checks that every module resolves
+            implementation(libs.koin.test)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }

@@ -132,6 +132,7 @@ baselineProfile {
 dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
+    implementation(libs.koin.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
@@ -163,6 +164,7 @@ dependencies {
     // why: the Android plugin does not pick kotlin-test's JUnit variant from the test task, as the JVM plugin does
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.koin.test)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
