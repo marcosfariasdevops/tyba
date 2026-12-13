@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import java.io.IOException
+import okio.IOException
 import java.net.BindException
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket

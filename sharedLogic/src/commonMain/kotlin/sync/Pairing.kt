@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import java.security.MessageDigest
-import java.security.SecureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.DigestAlgorithm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.newDigest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import java.security.cert.X509Certificate
 import kotlin.io.encoding.Base64
 
@@ -20,11 +21,11 @@ public sealed interface PairingState {
 
 public enum class PairingFailure { UNREACHABLE, CLOSED, MISMATCH, DECLINED, TIMEOUT, PROTOCOL, VERSION }
 
-internal fun newNonce(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }
+internal fun newNonce(): ByteArray = secureRandom().nextBytes(16)
 
-internal fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run {
+internal fun sha256(vararg parts: ByteArray): ByteArray = newDigest(DigestAlgorithm.SHA256).run {
     parts.forEach { update(it) }
-    digest()
+    finish()
 }
 
 internal fun commitment(nonce: ByteArray): String = Base64.encode(sha256(nonce))

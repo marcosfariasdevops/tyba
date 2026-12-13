@@ -59,6 +59,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
@@ -85,18 +87,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_yesterday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import kotlin.time.Clock
 
 @Composable
 internal fun dayLabel(day: HistoryDay): String = when (day) {
     HistoryDay.Today -> stringResource(Res.string.history_today)
     HistoryDay.Yesterday -> stringResource(Res.string.history_yesterday)
-    is HistoryDay.On -> day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    is HistoryDay.On -> localizedDate(day.date, TextLength.MEDIUM)
 }
 
 @Composable
@@ -115,7 +116,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember { TimeZone.currentSystemDefault() }
     val gridState = rememberLazyGridState()
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
     val installed = rememberInstalled(library).orEmpty()
@@ -168,7 +169,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
 
             else -> {
                 val days = remember(current) {
-                    groupByDay(current, LocalDate.now(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
+                    groupByDay(current, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
                 }
                 MediaGrid(layout, gridState) {
                     days.forEach { (day, rows) ->

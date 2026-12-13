@@ -1,11 +1,9 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
-import java.net.URI
-import java.security.MessageDigest
 
 plugins {
     id("tyba.android.application")
-    alias(libs.plugins.kotlin.compose)
+    id("tyba.compose")
     alias(libs.plugins.baselineprofile)
 }
 
@@ -17,47 +15,6 @@ val wireproxyAbis = mapOf(
     "x86_64" to ("linux_amd64" to "e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c"),
     "x86" to ("linux_386" to "e24340318d5e9ea5f9e5746ec80370736d8712c76c5fa9868d449d69d2373244"),
 )
-
-// why: cacheable, so a new worktree takes the binaries from the build cache instead of downloading them again
-@CacheableTask
-abstract class FetchWireproxy : DefaultTask() {
-    @get:Input abstract val version: Property<String>
-
-    @get:Input abstract val abis: MapProperty<String, String>
-
-    @get:Input abstract val shas: MapProperty<String, String>
-
-    @get:OutputDirectory abstract val cache: DirectoryProperty
-
-    @get:OutputDirectory abstract val jniLibs: DirectoryProperty
-
-    @get:Inject abstract val fs: FileSystemOperations
-
-    @get:Inject abstract val archives: ArchiveOperations
-
-    @TaskAction
-    fun fetch() {
-        for ((abi, asset) in abis.get()) {
-            val archive = cache.get().asFile.resolve("wireproxy_${asset}_${version.get()}.tar.gz")
-            if (!archive.exists()) {
-                archive.parentFile.mkdirs()
-                val url = "https://github.com/windtf/wireproxy/releases/download/${version.get()}/wireproxy_$asset.tar.gz"
-                val part = File(archive.path + ".part")
-                URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-                val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
-                check(got == shas.get().getValue(abi)) { "wireproxy checksum mismatch for $url: $got" }
-                part.renameTo(archive)
-            }
-            val dir = jniLibs.get().asFile.resolve(abi)
-            fs.copy {
-                from(archives.tarTree(archives.gzip(archive))) { include("wireproxy") }
-                into(dir)
-                rename("wireproxy", "libwireproxy.so")
-                filePermissions { unix("rwxr-xr-x") }
-            }
-        }
-    }
-}
 
 // why: Android needs a versionCode that grows with every release; X.Y.Z[-alpha.N|-beta.N] maps to ((X*100+Y)*100+Z)*1000+pre, with pre = N
 // for alpha, 400+N for beta and 999 for stable, so a stable build outranks its own prereleases (0.10.0-alpha.19 is 1_000_019).

@@ -31,7 +31,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
-import java.io.IOException
+import okio.IOException
 import java.net.Authenticator
 import java.net.InetAddress
 import java.net.InetSocketAddress

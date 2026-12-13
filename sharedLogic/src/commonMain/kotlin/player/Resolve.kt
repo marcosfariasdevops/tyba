@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localAudiobookMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
@@ -22,8 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.security.MessageDigest
-import java.util.Locale
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -74,7 +73,7 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val track = vtt?.let {
         val f = withContext(ioDispatcher) {
             val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
-            val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(Locale.ROOT, b) }
+            val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
             File(dir, "$name.vtt").apply { writeText(it) }
         }
         Subtitle(f.path, "und", "Transcript", format = "vtt")

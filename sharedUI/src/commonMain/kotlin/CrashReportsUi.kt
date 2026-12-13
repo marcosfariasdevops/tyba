@@ -26,6 +26,8 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.write
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
@@ -43,10 +45,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share_all
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.text.DateFormat
-import java.util.Date
 
 internal class Export(val baseName: String, val extension: String, val mime: String, val bytes: ByteArray)
 
@@ -81,7 +82,7 @@ private fun oneReport(name: String, text: String) = Export(name.removeSuffix(".t
 
 private fun allReports(): Export? = CrashReports.exportAll()?.let { Export("tyba-crash-reports", "zip", "application/zip", it) }
 
-private fun formatTime(report: CrashReport): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(report.time.toEpochMilli()))
+private fun formatTime(report: CrashReport): String = localizedDateTime(report.time, TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.SHORT)
 
 /** Settings > About > Crash reports: what the app saved when it crashed, to read, share or delete. */
 @Composable

@@ -2,11 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.parseCookieExpiryMillis
 import io.ktor.http.Url
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.util.Locale
 
 internal data class ParsedSetCookie(
     val cookie: WebViewCookie,
@@ -14,16 +11,6 @@ internal data class ParsedSetCookie(
 )
 
 private val WEEKDAYS = setOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
-private val COOKIE_EXPIRES_DASH = DateTimeFormatterBuilder()
-    .parseCaseInsensitive()
-    .appendPattern("EEE, dd-MMM-yyyy HH:mm:ss zzz")
-    .toFormatter(Locale.US)
-
-private val COOKIE_EXPIRES_TWO_DIGIT = DateTimeFormatterBuilder()
-    .parseCaseInsensitive()
-    .appendPattern("EEE, dd-MMM-yy HH:mm:ss zzz")
-    .toFormatter(Locale.US)
 
 /**
  * Splits a comma-joined `Set-Cookie` header string into individual cookie headers without breaking
@@ -142,12 +129,7 @@ private fun defaultCookiePath(encodedPath: String): String {
 private fun parseCookieDate(raw: String): Long? {
     val text = raw.trim()
     if (text.isEmpty()) return null
-    val formatters = listOf(DateTimeFormatter.RFC_1123_DATE_TIME, COOKIE_EXPIRES_DASH, COOKIE_EXPIRES_TWO_DIGIT)
-    for (fmt in formatters) {
-        val parsed = runCatching { ZonedDateTime.parse(text, fmt).toInstant().toEpochMilli() }.getOrNull()
-        if (parsed != null) return parsed
-    }
-    return null
+    return parseCookieExpiryMillis(text)
 }
 
 /** True when [cookie] is active at [nowMillis] and applies to [url] per RFC 6265 domain, path, and `Secure` rules. */

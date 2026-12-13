@@ -12,15 +12,24 @@ import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
-private fun Project.catalogVersion(name: String): Int =
-    extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
+private fun Project.catalogVersion(name: String): Int = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
+
+/** Sets the module's version to the app version. */
+private fun Project.appVersion() {
+    // why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
+    // -PappVersion=$(sh scripts/release/version.sh) (scripts/package/*.sh, release.yml); every other build is 0.0.0-dev, so a new tag
+    // changes no input of the tests, lint and detekt (#438)
+    version = providers.gradleProperty("appVersion").getOrElse("0.0.0-dev")
+}
 
 private fun Project.kotlinToolchain() {
     pluginManager.apply("tyba.detekt")
+    pluginManager.apply("tyba.spotless")
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
@@ -41,7 +50,7 @@ private fun Project.kotlinToolchain() {
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
-    lintConfig = project.rootProject.file("config/lint/lint.xml")
+    lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
 }
 
 // why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
@@ -53,10 +62,10 @@ class KmpPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
+            appVersion()
+            dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
-                // why: Room's KSP-generated database constructor is an expect/actual class, which is still Beta
-                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
                 sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
         }
@@ -84,12 +93,47 @@ class KmpLibraryPlugin : Plugin<Project> {
     }
 }
 
+/** Enables the Android library's host compilation of commonTest for an opt-in module. */
+fun KotlinMultiplatformExtension.enableAndroidHostTest() {
+    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") { withHostTest {} }
+}
+
+/**
+ * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
+ * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
+ */
+class ComposePlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+            pluginManager.apply("org.jetbrains.compose")
+            // why: only :sharedUI has a compose-stability.conf; the file is looked up when the plugin applies, because the compiler extension takes the file list at configuration and a missing file would fail the build
+            val stability = layout.projectDirectory.file("compose-stability.conf")
+            extensions.configure<ComposeCompilerGradlePluginExtension> {
+                if (stability.asFile.exists()) stabilityConfigurationFiles.add(stability)
+            }
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+                extensions.configure<KotlinMultiplatformExtension> {
+                    sourceSets.configureEach {
+                        languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+                        // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
+                        languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Kotlin on the JVM with the catalog's JDK. */
 class JvmPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             kotlinToolchain()
+            appVersion()
+            dependencyFloors()
             extensions.configure<KotlinProjectExtension>("kotlin") {
                 sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
@@ -103,6 +147,8 @@ class AndroidApplicationPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.application")
             kotlinToolchain()
+            appVersion()
+            dependencyFloors()
             extensions.configure<ApplicationExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig {
@@ -121,6 +167,8 @@ class AndroidTestPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.test")
             kotlinToolchain()
+            appVersion()
+            dependencyFloors()
             extensions.configure<TestExtension> {
                 compileSdk = catalogVersion("android-compileSdk")
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }

@@ -59,6 +59,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortDayName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
@@ -84,15 +89,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_month
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_year
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_watched
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.util.Locale
+import kotlin.time.Clock
 
 internal val StatsPeriod.label: StringResource
     get() = when (this) {
@@ -131,7 +133,7 @@ private data class Bar(val label: String, val description: String, val millis: L
 
 @Composable
 internal fun WatchStatsView(library: Library, period: StatsPeriod, device: DeviceFilter) {
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember { TimeZone.currentSystemDefault() }
     // why: null until the first query answers, so the first frame is blank and not "nothing watched"
     val stats by remember(period, device) { library.watchStats(period, zone, device) }.collectAsState(null)
     val current = stats ?: return
@@ -139,7 +141,7 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))
         return
     }
-    val report = remember(current) { statsReport(current, period, LocalDate.now(zone)) }
+    val report = remember(current) { statsReport(current, period, Clock.System.todayIn(zone)) }
     val shell = LocalShell.current
 
     // why: a media link's row opens the media link's page, any other the channel's; items without a channel have nowhere to go
@@ -216,11 +218,10 @@ private fun Tiles(s: WatchStats, period: StatsPeriod, report: StatsReport, wide:
     val average = report.averageMillis
     val spanDays = report.spanDays
     val busiest = s.days.maxByOrNull { it.second }
-    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val tiles: List<@Composable (Modifier) -> Unit> = listOf(
         { m -> Tile(stringResource(Res.string.stats_watched), watchTime(s.watchedMillis), stringResource(period.label), m) },
         { m -> Tile(stringResource(Res.string.stats_daily_average), watchTime(average), pluralStringResource(Res.plurals.stats_over_days, spanDays.toInt(), spanDays.toInt()), m) },
-        { m -> Tile(stringResource(Res.string.stats_busiest_day), busiest?.let { watchTime(it.second) } ?: "–", busiest?.first?.format(dayFormat) ?: "", m) },
+        { m -> Tile(stringResource(Res.string.stats_busiest_day), busiest?.let { watchTime(it.second) } ?: "–", busiest?.first?.let { localizedDate(it, TextLength.MEDIUM) } ?: "", m) },
         { m -> Tile(stringResource(Res.string.stats_items_channels), "${s.items} · ${s.channels.size}", "", m) },
     )
     val gap = Arrangement.spacedBy(Spacing.md)
@@ -303,20 +304,17 @@ private fun Donut(slices: List<Slice>, size: Dp, stroke: Dp, modifier: Modifier,
 private fun Timeline(report: StatsReport, wide: Boolean) {
     val daily = report.daily
     val average = report.averageMillis
-    val dayFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-    val monthFormat = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
     val todayLabel = stringResource(Res.string.history_today)
     val bars = remember(report) {
-        val locale = Locale.getDefault()
         report.buckets.map { b ->
             val label = when (b.label) {
-                BucketLabel.WEEKDAY -> b.start.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-                BucketLabel.DAY_OF_MONTH -> b.start.dayOfMonth.toString()
-                BucketLabel.MONTH -> b.start.month.getDisplayName(TextStyle.SHORT, locale)
+                BucketLabel.WEEKDAY -> shortDayName(b.start.dayOfWeek)
+                BucketLabel.DAY_OF_MONTH -> b.start.day.toString()
+                BucketLabel.MONTH -> shortMonthName(b.start.month)
                 BucketLabel.TODAY -> todayLabel
                 BucketLabel.NONE -> ""
             }
-            Bar(label, b.start.format(if (daily) dayFormat else monthFormat), b.watchedMillis)
+            Bar(label, if (daily) localizedDate(b.start, TextLength.MEDIUM) else localizedMonthYear(b.start), b.watchedMillis)
         }
     }
     Heading(stringResource(if (daily) Res.string.stats_per_day else Res.string.stats_per_month))

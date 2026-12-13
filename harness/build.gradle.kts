@@ -1,5 +1,6 @@
 plugins {
     id("tyba.jvm")
+    id("tyba.kover")
     alias(libs.plugins.kotlin.serialization)
     application
 }

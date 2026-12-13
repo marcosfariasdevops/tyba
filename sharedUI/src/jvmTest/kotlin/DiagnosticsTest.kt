@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_restart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.io.path.createTempDirectory
@@ -31,7 +32,7 @@ import kotlin.test.assertTrue
 class DiagnosticsTest {
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
     private val dir = createTempDirectory("diagnostics").toFile()
-    private val memory = Diagnostics.open(dir) { mapOf("render" to "SOFTWARE_FAST", "native memory tracking" to "off") }
+    private val memory = Diagnostics.open(dir.toOkioPath()) { mapOf("render" to "SOFTWARE_FAST", "native memory tracking" to "off") }
 
     @AfterTest fun reset() {
         Diagnostics.memory = null
@@ -41,7 +42,7 @@ class DiagnosticsTest {
     }
 
     @Test fun diagnosticsListsCrashReportsAndMemoryWithWhatIsInUseNow() = runComposeUiTest {
-        CrashReports.open(dir) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
+        CrashReports.open(dir.toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
         memory.add(mapOf("rss" to 812 * 1024L))
         setContent { TestHost(testLibrary()) { DiagnosticsPage {} } }
         onNodeWithText(str(Res.string.crash_reports_count, 1)).assertIsDisplayed()

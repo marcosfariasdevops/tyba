@@ -32,5 +32,32 @@ expect 629680ae^ 629680ae true androidApp desktopApp
 expect 0000000000000000000000000000000000000000 629680ae true sharedLogic
 NIGHTLY_FORCE=1 expect 629680ae 629680ae true sharedLogic
 
+# Capture what the nightly passes to Gradle without running the mutation tests.
+fixture="$NIGHTLY_STATE/fixture"
+mkdir -p "$fixture/scripts/ci"
+cp scripts/ci/nightly.sh "$fixture/scripts/ci/"
+cat > "$fixture/gradlew" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" >> "$PIT_INVOCATIONS"
+EOF
+chmod +x "$fixture/gradlew"
+calls="$NIGHTLY_STATE/pit-arguments"
+GIT_DIR=$(git rev-parse --absolute-git-dir) NIGHTLY_FORCE=1 PIT_GROUPS='player trackers' \
+    PIT_INVOCATIONS="$calls" sh "$fixture/scripts/ci/nightly.sh" pitest
+pkg=io.gitlab.marcosfariasdev.tyba.sharedlogic
+want=":sharedLogic:pitest
+-Ppitest.packages=player.*
+-Ppitest.targetTests=$pkg.player.*,$pkg.watch.WatchPlaybackTest
+-Ppitest.threshold=65
+:sharedLogic:pitest
+-Ppitest.packages=trackers.*
+-Ppitest.targetTests=$pkg.trackers.*
+-Ppitest.threshold=59"
+got=$(cat "$calls")
+if [ "$got" != "$want" ]; then
+    printf 'FAIL PIT group selection\n  want:\n%s\n  got:\n%s\n' "$want" "$got"
+    failed=1
+fi
+
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed

@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
+import kotlinx.datetime.TimeZone
 
 /** A category of a Mihon backup: [order] is its id in the backup, [works] how many library works are in it. */
 public data class MihonCategory(val order: Long, val name: String, val works: Int)
@@ -144,7 +144,7 @@ private fun absoluteLink(base: String, url: String): String = if (url.startsWith
 public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult {
     val installed = db.extensions().list().associateBy { it.id }
     val sourceNames = preview.sources.associate { it.id to it.name }
-    val zone = ZoneId.systemDefault()
+    val zone = TimeZone.currentSystemDefault()
     val notImported = mutableListOf<NotImported>()
     val resolved = mutableListOf<ResolvedWork>()
     for (m in preview.favorites) {

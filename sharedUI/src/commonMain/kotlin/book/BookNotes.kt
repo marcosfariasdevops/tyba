@@ -47,9 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import kotlinx.coroutines.launch
+import okio.IOException
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.io.IOException
 
 internal enum class BookNotesFormat(val label: String, val extension: String) {
     MARKDOWN("Markdown", "md"),

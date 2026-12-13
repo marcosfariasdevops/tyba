@@ -6,8 +6,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import kotlinx.coroutines.flow.Flow
-import java.security.MessageDigest
 
 /** Where an [ExternalId] came from (ADR 0006). */
 public enum class ExternalIdOrigin { URL, EXTENSION, USER, SERVICE }
@@ -70,7 +70,7 @@ public fun externalIdOf(url: String): ExternalRef? {
 }
 
 /** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0006): what a lookup sends instead of the id. */
-public fun hashPrefix(scheme: String, id: String): String = MessageDigest.getInstance("SHA-256").digest("$scheme:$id".encodeToByteArray())
+public fun hashPrefix(scheme: String, id: String): String = sha256Of("$scheme:$id".encodeToByteArray())
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
 
 @Dao

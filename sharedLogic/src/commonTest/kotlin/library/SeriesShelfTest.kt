@@ -153,12 +153,12 @@ globalThis.extension = {
     }
 
     @Test fun aWorkWithNoChaptersHasNoEntries() = run(pagedCode(0)) { _, _, make ->
-        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.noEntries }
         assertTrue(s.noEntries)
     }
 
     @Test fun oneBlockIsStillAVolume() = run(pagedCode(8)) { _, _, make ->
-        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.isNotEmpty() }
         assertEquals(listOf(VolumeKind.BLOCK), s.volumes.map { it.volume.kind })
         assertEquals(false, s.noEntries)
     }
@@ -183,7 +183,7 @@ globalThis.extension = {
         val shelf = make(null, false)
         shelf.until { it.open?.chapters?.isNotEmpty() == true }
         lib.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
-        val s = shelf.until { it.walk == ShelfWalk.DONE }
+        val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.any { v -> v.volume.kind == VolumeKind.CUSTOM } }
         assertEquals(listOf(VolumeKind.CUSTOM, VolumeKind.LOOSE), s.volumes.map { it.volume.kind })
         assertEquals(listOf(VolumeTitle.Named("Mine"), VolumeTitle.Other), s.volumes.map { it.title })
     }

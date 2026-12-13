@@ -25,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.allDrawableResources
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import java.util.Locale
 
 // why: every flag in drawable/ is flag_<cc>.xml (scripts/dev/flags.sh), so the bundled set is read from the generated resource table and never drifts
 private val FLAGS: Map<String, DrawableResource> = Res.allDrawableResources
@@ -75,7 +74,7 @@ internal fun flagCountry(tag: String): String? = (flagMark(tag) as? FlagMark.Cou
 /** [tag]'s name in the app's language, with its region or script ("Portuguese (Brazil)"); the tag itself when Java does not know it. */
 internal fun languageName(tag: String): String {
     val t = tag.replace('_', '-').let { if (it.equals("es-la", true)) "es-419" else it }
-    return Locale.forLanguageTag(t).getDisplayName(Locale.getDefault()).ifEmpty { tag }.replaceFirstChar { it.uppercase() }
+    return deviceLanguageNameOf(t).ifEmpty { tag }.replaceFirstChar { it.uppercase() }
 }
 
 /** [tag]'s mark, 3:2 with rounded corners, [height] tall: a flag (with an "R" when romanized) or the language's letters; a generic language icon for a blank tag. Decorative: the name is shown beside it. */

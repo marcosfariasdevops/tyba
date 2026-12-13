@@ -60,6 +60,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
@@ -100,11 +103,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address_hin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_never_synced
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** A device the tray or another screen asks Settings › Devices to open the page of; the page takes it and clears it. */
 internal val requestedDevicePage = mutableStateOf<String?>(null)
@@ -226,7 +226,7 @@ private fun appLine(app: String?, protocol: Int?): String? {
     return if (protocol == SYNC_PROTOCOL) line else stringResource(Res.string.devices_app_other_protocol, line, SYNC_PROTOCOL.toString())
 }
 
-private fun dateText(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+private fun dateText(millis: Long): String = localizedDate(localDateOf(millis, TimeZone.currentSystemDefault()), TextLength.MEDIUM)
 
 private val AddressSource.short
     get() = when (this) {

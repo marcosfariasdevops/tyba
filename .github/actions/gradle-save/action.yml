@@ -1,0 +1,42 @@
+name: gradle-save
+description: On a push to dev or master or a scheduled run, saves the Gradle home cache .github/actions/gradle restored and deletes the job's older entries (run last; the job needs actions write)
+
+runs:
+  using: composite
+  steps:
+    # why: a pull request only restores (#771), and release.yml builds without a cache. An exact hit has nothing new to save, as with
+    # actions/cache. The nightly runs on the default branch and keeps saving its jobs' entries
+    - if: ${{ success() && (github.event_name == 'push' || github.event_name == 'schedule') && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/*/transforms
+          ~/.gradle/caches/jars-*
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/caches/*/dependencies-accessors
+          ~/.gradle/wrapper/dists
+        key: ${{ env.GRADLE_HOME_KEY }}
+    # why: the key hashes every build script, so most merges save a new 1 GB entry, and the superseded ones (3.90 GB for tests and 3.22 GB
+    # for lint on dev, 12.44 GB in all on 2026-12-13) stayed until eviction. restore-keys already carried their content into the new entry.
+    # It deletes only after the listing shows the new key saved, and only entries created before it, so parallel runs cannot remove the
+    # newest entry; it is best-effort, a failed delete is a warning. Listing and deleting needs actions: write, which only these jobs hold
+    - if: ${{ success() && (github.event_name == 'push' || github.event_name == 'schedule') && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
+      shell: sh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        REF: ${{ github.ref }}
+        JOB: ${{ github.job }}
+      run: |
+        list=$(gh cache list --ref "$REF" --key "gradle-home-$JOB-" --limit 100 --json id,key,createdAt) || {
+          echo "::warning::gradle-save: cannot list caches, nothing deleted"; exit 0; }
+        new=$(printf '%s' "$list" | jq -r --arg k "$GRADLE_HOME_KEY" '[.[] | select(.key == $k)][0].createdAt // empty')
+        [ -n "$new" ] || { echo "::warning::gradle-save: $GRADLE_HOME_KEY is not in the cache list, nothing deleted"; exit 0; }
+        printf '%s' "$list" | jq -r --arg k "$GRADLE_HOME_KEY" --arg t "$new" '.[] | select(.key != $k and .createdAt < $t) | "\(.id) \(.key)"' |
+          while read -r id key; do
+            echo "deleting superseded $key"
+            gh cache delete "$id" || echo "::warning::gradle-save: could not delete $key"
+          done
+        exit 0

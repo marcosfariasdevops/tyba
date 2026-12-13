@@ -19,12 +19,12 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import okio.IOException
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 import java.security.cert.X509Certificate
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLSocket
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 /** The time limits for establishing and maintaining a watch connection. */
@@ -57,9 +57,9 @@ internal class WatchConnection(private val socket: SSLSocket) {
     private val input by lazy { DataInputStream(socket.inputStream) }
     private val output by lazy { DataOutputStream(socket.outputStream) }
     private val writeLock = Any()
-    private val finishing = AtomicBoolean()
+    private val finishing = AtomicBoolean(false)
     val closed = CompletableDeferred<Unit>()
-    val isFinishing: Boolean get() = finishing.get()
+    val isFinishing: Boolean get() = finishing.load()
 
     @Volatile private var ready = false
 
@@ -84,7 +84,7 @@ internal class WatchConnection(private val socket: SSLSocket) {
 
     fun write(message: WatchMessage) {
         synchronized(writeLock) {
-            if (!finishing.get()) writeTransport(message)
+            if (!finishing.load()) writeTransport(message)
         }
     }
 
@@ -94,13 +94,13 @@ internal class WatchConnection(private val socket: SSLSocket) {
 
     fun send(frame: JsonObject) {
         synchronized(writeLock) {
-            if (finishing.get() || socket.isClosed) throw IOException("Watch connection closed")
+            if (finishing.load() || socket.isClosed) throw IOException("Watch connection closed")
             if (frame.watchType?.startsWith(SESSION_TYPE_PREFIX) == true) output.writeWatchFrame(frame.toString(), MAX_WATCH_FRAME_BYTES)
         }
     }
 
     fun close() {
-        finishing.set(true)
+        finishing.store(true)
         runCatching { socket.close() }
         closed.complete(Unit)
     }
@@ -122,25 +122,25 @@ internal class WatchConnection(private val socket: SSLSocket) {
     }
 
     suspend fun <T> deadline(millis: Long, notifyPeer: Boolean = false, block: suspend () -> T): T = supervisorScope {
-        val expired = AtomicBoolean()
+        val expired = AtomicBoolean(false)
         val exchange = async { block() }
         // why: cancelling a coroutine does not interrupt a blocking TLS read or write; closing the socket unblocks it
         val watchdog = launch {
             delay(millis)
-            expired.set(true)
+            expired.store(true)
             if (notifyPeer) finish("timeout") else close()
             exchange.cancel()
         }
         try {
-            exchange.await().also { if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT) }
+            exchange.await().also { if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT) }
         } catch (e: CancellationException) {
             // why: an external cancellation must also unblock the exchange before the scope can finish
             close()
             currentCoroutineContext().ensureActive()
-            if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT)
+            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
             throw e
         } catch (e: IOException) {
-            if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT)
+            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
             throw e
         } finally {
             watchdog.cancel()

@@ -1,13 +1,9 @@
 plugins {
     id("tyba.kmp.library")
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.compose)
+    id("tyba.kover")
+    id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
-}
-
-composeCompiler {
-    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
 kotlin {
@@ -15,11 +11,6 @@ kotlin {
         androidResources { enable = true }
     }
     sourceSets {
-        all {
-            languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
-            // why: ADR 0014, the V2 window size classes, the pane scaffolds' navigators and pane expansion are still experimental
-            languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
-        }
         commonMain.dependencies {
             api(projects.sharedLogic)
             implementation(libs.compose.runtime)
@@ -54,15 +45,17 @@ kotlin {
             implementation(libs.avif)
             implementation(libs.jxlatte)
         }
-        jvmTest.dependencies {
-            implementation(projects.testing)
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
+        commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
+            implementation(libs.coroutines.test)
+        }
+        jvmTest.dependencies {
+            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
+            implementation(projects.testing)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
-            implementation(libs.coroutines.test)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
             implementation(libs.room.runtime)
@@ -117,12 +110,12 @@ aboutLibraries {
 
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
-val changelogCommand = listOfNotNull("sh", rootProject.file("scripts/release/changelog.sh").path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
+val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
 val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
 val aboutFiles = tasks.register("aboutFiles") {
     val version = project.version.toString()
-    val license = rootProject.file("LICENSE")
+    val license = layout.settingsDirectory.file("LICENSE").asFile
     val out = aboutDir.asFile
     // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
     val changelog = changelog

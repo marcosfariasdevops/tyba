@@ -1,3 +1,18 @@
+// why: ADR 0018, the plugins below bring versions with advisories onto the build script classpath (the Android Gradle Plugin, Android lint,
+// Kover's reporter), which the convention plugins' floors do not reach; the same file raises them here, each line's comment as its reason
+buildscript {
+    // why: the buildscript block cannot call build-logic, so this is a copy of parseDependencyFloors in
+    // build-logic/convention/src/main/kotlin/DependencyFloors.kt; DependencyFloorsParityTest (build-logic) runs the lines from `var reason`
+    // to the closing of `floors` below and fails when they read a file differently from it, so keep that span as it is
+    var reason = ""
+    val floors = file("gradle/dependency-floors.txt").readLines().map(String::trim).filter(String::isNotEmpty).mapNotNull { line ->
+        if (line.startsWith("#")) null.also { reason = line.removePrefix("#").trim() } else line to reason
+    }
+    dependencies {
+        constraints { floors.forEach { (floor, why) -> classpath(floor) { because("ADR 0018: $why") } } }
+    }
+}
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -16,13 +31,8 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
-// -PappVersion=$(sh scripts/release/version.sh) (scripts/package/*.sh, release.yml); every other build is 0.0.0-dev, so a new tag
-// changes no input of the tests, lint and detekt (#438)
-val appVersion = providers.gradleProperty("appVersion").getOrElse("0.0.0-dev")
-allprojects { version = appVersion }
-
-// why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure
+// why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure.
+// Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
 dependencies { measured.forEach { kover(project(it)) } }
 
@@ -97,27 +107,4 @@ tasks.register<CoverageRatchet>("coverageRatchet") {
     report.set(layout.buildDirectory.file("reports/kover/report.xml"))
     floors.set(layout.projectDirectory.file("config/coverage/floors.properties"))
     modules.set(measured.map { it.removePrefix(":") })
-}
-
-subprojects {
-    apply(plugin = "com.diffplug.spotless")
-    extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
-        // why: the default (GIT_ATTRIBUTES) reads the repository through JGit while configuring, .git/HEAD included, so every new
-        // commit invalidated CI's configuration cache entry; the repo has no .gitattributes, so that default resolved to LF anyway (#482)
-        lineEndings = com.diffplug.spotless.LineEnding.UNIX
-        // why: ktlint's rules live in .editorconfig, which Spotless reads from the root project, so the ktlint CLI in
-        // scripts/check/fast.sh formats the same way (#681)
-        kotlin {
-            target("src/**/*.kt")
-            ktlint(libs.versions.ktlint.get())
-        }
-        kotlinGradle { ktlint(libs.versions.ktlint.get()) }
-    }
-    if (path in measured) {
-        apply(plugin = "org.jetbrains.kotlinx.kover")
-        // why: shots and journey render the real App (screenshots, verify-tyba) and need -P inputs, so they are no unit tests to measure
-        extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension> {
-            currentProject { instrumentation { disabledForTestTasks.addAll("shots", "journey") } }
-        }
-    }
 }

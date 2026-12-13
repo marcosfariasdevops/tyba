@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 private const val CUSTOM_PREFIX = "custom:"
 private const val HASH_LENGTH = 64
@@ -45,11 +45,11 @@ public fun Library.customFontFile(ref: String): File? = parseCustomFontRef(ref)?
  */
 public suspend fun Library.importCustomFont(bytes: ByteArray, loads: (File) -> Boolean): String = withContext(ioDispatcher) {
     if (bytes.size > MAX_FONT_BYTES || !isFontData(bytes)) throw InvalidFont()
-    val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    val hash = sha256Of(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     fontsDir.mkdirs()
     val target = File(fontsDir, hash + FONT_SUFFIX)
     if (!target.isFile) {
-        val part = File(fontsDir, UUID.randomUUID().toString() + PART_SUFFIX)
+        val part = File(fontsDir, Uuid.random().toString() + PART_SUFFIX)
         try {
             part.writeBytes(bytes)
             if (!loads(part)) throw InvalidFont()

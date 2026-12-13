@@ -12,6 +12,7 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | `androidApp` | The Android shell: activity, Media3 player engine, foreground services, notifications, QR scanner, background work. |
 | `desktopApp` | The desktop shell: window frame, libmpv player engine, tray, notifications, picture-in-picture, packaging for Flatpak, Windows and macOS. |
 | `testing` | Fakes shared by the tests: a fake player engine and its contract, a test `Library`, a fake tunnel, fixtures. |
+| `architecture` | The Konsist rules (`ArchitectureTest`) that hold the module layering and source conventions over every module's Kotlin files; the repo-wide input of its test task lives here. |
 | `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
@@ -21,8 +22,8 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 
 - `desktopApp` is a plain `kotlin("jvm")` module with `src/main` and `src/test`.
 - Packages: `io.gitlab.marcosfariasdev.tyba.sharedlogic`, `...sharedui` (resources in `...sharedui.resources`), `io.gitlab.marcosfariasdev.tyba` for `androidApp` and `...tyba.desktop` for `desktopApp`. A source file's directory is its package relative to the module's base package (`sharedLogic/src/commonMain/kotlin/library/Database.kt`), never the full `io/gitlab/...` chain.
-- The shared modules target `jvm()` and Android only. `commonMain` may use JDK APIs Android also ships, `java.io.File` included.
-- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm` and `tyba.android.application`. A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
+- The shared modules target `jvm()` and Android, and `commonMain` is platform-neutral: no `java.*` or `javax.*` import (`CommonMainJdkImportsTest` enforces it; the allowlists of files still to migrate sit beside it in `architecture/src/test/kotlin`). Platform code goes to `androidMain` or `jvmMain` behind `expect`/`actual` functions or interfaces.
+- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm`, `tyba.android.application` (each with `tyba.detekt`, `tyba.spotless` and the app version from `-PappVersion`), `tyba.kover` (the modules the root coverage report measures), `tyba.pitest` (PIT over a multiplatform module's jvm target, `:sharedLogic:pitest`) and `tyba.compose` (the Compose compiler and JetBrains Compose plugins, the stability configuration and, in a multiplatform module, the Material 3 opt-ins, for a module that draws UI: `sharedUI`, `androidApp`, `desktopApp`). A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
 - No DI container. The entry points (`MainActivity`, `Main.kt`) build the graph once. `App`, the screens and the platform interfaces take what they need as parameters or, for the whole tree, through a `CompositionLocal` (`LocalPlayerUi`, `LocalDesktop`). Tests build the same graph with `testLibrary(...)` and `AppFixture` from `testing`.
 - Gradle task paths are `:sharedLogic:jvmTest` and `:sharedUI:jvmTest`. Nothing persisted depends on package names: sync messages carry explicit `@SerialName`s.
 
@@ -41,6 +42,7 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 | `extension-api` | - |
 | `sharedLogic` | `extension-api`, `testing` |
 | `testing` | `extension-api`, `sharedLogic` |
+| `architecture` | - |
 | `sharedUI` | `extension-api`, `sharedLogic`, `testing` |
 | `androidApp` | `extension-api`, `sharedLogic`, `sharedUI` |
 | `desktopApp` | `extension-api`, `sharedLogic`, `sharedUI`, `testing` |

@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.decrementAndFetch
 
 /** Whether a tunnel request is served; [Deny.reason] is the [Message.Bye] reason sent back. */
 internal sealed interface RelayDecision {
@@ -63,7 +64,7 @@ internal class AdmittedPeers(
 
     /** Bumped when a peer starts playing while this device does, so this device pauses (handoff). */
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
-    private val open = AtomicInteger()
+    private val open = AtomicInt(0)
     private val offer: Flow<Message.Offer> =
         combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, combine(library.pref(ProxyPref), library.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, library.db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
@@ -118,7 +119,7 @@ internal class AdmittedPeers(
         val proxySet = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
         // why: the slot is taken only if the rules still allow it at that moment, so two requests cannot both take the last one
         while (true) {
-            val n = open.get()
+            val n = open.load()
             when (val d = relayDecision(member, on, allowed, proxySet, n)) {
                 is RelayDecision.Deny -> return channel.send(Message.Bye(d.reason))
                 RelayDecision.Allow -> if (open.compareAndSet(n, n + 1)) break
@@ -140,7 +141,7 @@ internal class AdmittedPeers(
                 bridge(up)
             }
         } finally {
-            open.decrementAndGet()
+            open.decrementAndFetch()
             records.tunnelClosed(peerId)
         }
     }

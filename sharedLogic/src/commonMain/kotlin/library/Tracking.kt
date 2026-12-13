@@ -12,10 +12,10 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.math.roundToInt
 
 /** Which list a tracked work is in (docs/library.md); one to one with AniList's statuses. */
@@ -191,7 +191,7 @@ public suspend fun Library.saveTracked(row: TrackedWork) {
 }
 
 /** Moves a tracked work to [status] from a list's menu, with the dates [withStatus] sets. */
-public suspend fun Library.setTrackStatus(source: String, seriesId: String, status: TrackStatus, zone: ZoneId = ZoneId.systemDefault()) {
+public suspend fun Library.setTrackStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone = TimeZone.currentSystemDefault()) {
     val row = db.tracked().get(source, seriesId) ?: return
     db.tracked().upsert(row.withStatus(status, today(zone)).copy(updatedAtMillis = clock()))
 }
@@ -232,7 +232,7 @@ internal fun Series.isLast(ref: EntryRef): Boolean {
     return (ref.sectionId == null || ref.sectionId == last.id) && ref.number == count.toDouble()
 }
 
-internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()
+internal fun Library.today(zone: TimeZone): String = localDateOf(clock(), zone).toString()
 
 /**
  * What one change in history does to a tracked row (docs/library.md). [row]: the stored row, or [fresh] for an untracked series. [finishedNow]: an episode
@@ -253,7 +253,7 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
 }
 
 /** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
-internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
+internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault()) {
     val ref = item.entry ?: return
     val row = db.tracked().get(item.source, ref.seriesId)
     if (row == null && !finishedNow) return
@@ -277,12 +277,12 @@ internal suspend fun Library.recountTracked(source: String, seriesId: String) {
  * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
  * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
  */
-public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault()) {
+public suspend fun Library.seedTrackingOnce(zone: TimeZone = TimeZone.currentSystemDefault()) {
     if (prefValue(TrackingSeededPref)) return
     val now = clock()
     val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
     val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
-    fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+    fun date(millis: Long) = localDateOf(millis, zone).toString()
     val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
     for ((key, rows) in watched) {
         if (key in tracked || rows.none { it.finished }) continue

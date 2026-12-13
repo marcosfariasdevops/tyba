@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -23,12 +25,19 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WatchPlaybackTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     @Test fun playerActionsSendCommandsWithoutChangingTheEngine() = runTest {
         val f = fixture()
         follow(f)
@@ -329,7 +338,7 @@ class WatchPlaybackTest {
         val f = fixture()
         follow(f)
         f.session.state.update { it?.copy(item = track.copy(source = "missing").toWire()) }
-        runCurrent()
+        settleUntil { f.session.reports.lastOrNull() is Readiness.Failed }
 
         assertEquals(
             listOf(Readiness.Loading, Readiness.Ready, Readiness.Loading, Readiness.Failed(LoadFailure.EXTENSION_MISSING)),
@@ -376,6 +385,19 @@ class WatchPlaybackTest {
             watchDispatcher = StandardTestDispatcher(testScheduler),
         )
         return Fixture(library, controller, engine, session, active)
+    }
+
+    // why: the load runs off the test scheduler, so runCurrent can return before its result lands; wait for it instead of reading early
+    private suspend fun TestScope.settleUntil(done: () -> Boolean) {
+        threads.run {
+            withTimeout(10_000) {
+                while (true) {
+                    testScheduler.runCurrent()
+                    if (done()) break
+                    delay(5)
+                }
+            }
+        }
     }
 
     private fun TestScope.follow(f: Fixture, playing: Boolean = false) {

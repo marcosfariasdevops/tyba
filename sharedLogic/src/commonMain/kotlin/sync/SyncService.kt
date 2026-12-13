@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -46,7 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
+import okio.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
@@ -54,10 +56,9 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
+import kotlin.concurrent.atomics.AtomicReference
 
 public const val SYNC_PORT: Int = 47110
 
@@ -202,11 +203,11 @@ private class Connection(val socket: SSLSocket, val dialed: Boolean, ioDispatche
     fun admit() {
         channel.maxFrameBytes = MAX_FRAME_BYTES
         if (!dialed) runCatching { socket.soTimeout = READ_TIMEOUT_MILLIS }
-        pending.getAndSet(null)?.invoke()
+        pending.exchange(null)?.invoke()
     }
 
     fun close() {
-        pending.getAndSet(null)?.invoke()
+        pending.exchange(null)?.invoke()
         channel.close()
     }
 }
@@ -245,13 +246,13 @@ public class SyncService(
     @Volatile private var runScope: CoroutineScope? = null
     private var server: SSLServerSocket? = null
     private var identity: DeviceIdentity? = null
-    private val sessions = ConcurrentHashMap<String, Connection>()
-    private val dialing = ConcurrentHashMap.newKeySet<String>()
+    private val sessions = concurrentMap<String, Connection>()
+    private val dialing = concurrentSet<String>()
     private val kick = Channel<Unit>(Channel.CONFLATED)
     private val backoff = DialBackoff(library.clock)
 
     /** Peers whose connection [syncNow] closed; their end dials again at once. */
-    private val restarting = ConcurrentHashMap.newKeySet<String>()
+    private val restarting = concurrentSet<String>()
     private val records = PeerRecords(library, store, ioDispatcher)
     private val unadmitted = UnadmittedSlots()
 
@@ -270,8 +271,8 @@ public class SyncService(
 
     /** Tunnels open through this device now, by the peer that asked for them. */
     public val tunnels: StateFlow<Map<String, Int>> = records.tunnels
-    private val tunnelSockets = ConcurrentHashMap<String, MutableSet<SSLSocket>>()
-    private val relayProxies = ConcurrentHashMap<String, RelayProxy>()
+    private val tunnelSockets = concurrentMap<String, MutableSet<SSLSocket>>()
+    private val relayProxies = concurrentMap<String, RelayProxy>()
     private val pairingSession = PairingSession(library, ::name)
     public val pairing: StateFlow<PairingState?> = pairingSession.state
 
@@ -568,9 +569,9 @@ public class SyncService(
                 return
             }
             val handlers = runScope
-            val held = AtomicReference<UnadmittedSlots.Slot?>()
-            val c = Connection(socket, dialed = false, ioDispatcher) { held.get()?.let(unadmitted::release) }
-            held.set(unadmitted.hold(socket.inetAddress?.hostAddress.orEmpty().substringBefore('%')) { c.close() })
+            val held = AtomicReference<UnadmittedSlots.Slot?>(null)
+            val c = Connection(socket, dialed = false, ioDispatcher) { held.load()?.let(unadmitted::release) }
+            held.store(unadmitted.hold(socket.inetAddress?.hostAddress.orEmpty().substringBefore('%')) { c.close() })
             if (handlers == null) c.close() else handlers.launch { handle(c, pairing = false, expect = null, address = null) }
         }
     }
@@ -783,7 +784,7 @@ public class SyncService(
                 // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
                 val restart = bye == BYE_RESTART || c.peerId in restarting
                 if (c.dialed && !restart && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
-                val current = sessions.remove(c.peerId, c)
+                val current = sessions.removeIf(c.peerId, c)
                 records.disconnected(c.peerId, current)
                 if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
             }
@@ -800,7 +801,7 @@ public class SyncService(
 
     /** Hands a tunnel request to [peers]; the socket is closed by [stop] while it is open, and carries the bytes once the target is dialed. */
     private suspend fun relay(c: Connection, t: Message.Tunnel) {
-        val mine = tunnelSockets.computeIfAbsent(c.peerId) { ConcurrentHashMap.newKeySet() }
+        val mine = tunnelSockets.getOrCreate(c.peerId) { concurrentSet() }
         mine += c.socket
         try {
             peers.serveTunnel(c.peerId, t, c.channel, admit = c::admit) { up ->
@@ -844,7 +845,7 @@ public class SyncService(
     /** The loopback proxy into tunnels through [deviceId], made once per run. */
     public suspend fun relayProxy(deviceId: String): RelayProxy {
         val name = dao.device(deviceId)?.name ?: deviceId
-        return relayProxies.getOrPut(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> runBlocking { openTunnel(deviceId, h, p) } }) }
+        return relayProxies.getOrCreate(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> runBlocking { openTunnel(deviceId, h, p) } }) }
     }
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */
@@ -853,9 +854,9 @@ public class SyncService(
         if (running?.isActive != true) return false
         fun dialer(x: Connection) = if (x.dialed) me else x.peerId
         while (true) {
-            val existing = sessions.putIfAbsent(c.peerId, c) ?: return true
+            val existing = sessions.putIfMissing(c.peerId, c) ?: return true
             if (dialer(c) >= dialer(existing)) return false
-            if (sessions.replace(c.peerId, existing, c)) {
+            if (sessions.replaceIf(c.peerId, existing, c)) {
                 existing.close()
                 return true
             }

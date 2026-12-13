@@ -1,14 +1,10 @@
-import java.net.URI
-import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-
 plugins {
     id("tyba.jvm")
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.compose)
+    id("tyba.kover")
+    id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
+    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
+    id("org.jetbrains.compose.hot-reload")
 }
 
 dependencies {
@@ -47,7 +43,7 @@ tasks.test {
     filter.excludeTestsMatching("*.shots.*")
     filter.excludeTestsMatching("*.verify.*")
     // why: ComicFixtureTest seeds the fixture extensions from harness/fixtures, so a changed fixture must not replay a cached pass (#451)
-    inputs.dir(rootProject.file("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.settingsDirectory.dir("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.register<Test>("shots") {
     group = "verification"
@@ -58,8 +54,8 @@ tasks.register<Test>("shots") {
     maxParallelForks = 3
     // -Pshots=feed-* renders only the shots whose name matches the glob
     providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
-    systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
+    systemProperty("shots.dir", layout.settingsDirectory.dir("build/shots").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
 }
@@ -70,9 +66,9 @@ tasks.register<Test>("journey") {
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", rootProject.file(it).absolutePath) }
-    systemProperty("journey.out", rootProject.file(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
+    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
+    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
     // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
@@ -89,38 +85,6 @@ val runtimeModules = listOf("java.desktop", "java.instrument", "java.management"
 // from them, and jlink builds each portable target's runtime from that target's jmods; the versions must match the build JDK exactly.
 val jdkBuild = "25.0.5.1+2"
 
-// why: cacheable, so a new worktree takes the extracted jmods from the build cache instead of downloading them again
-@CacheableTask
-abstract class Jmods : DefaultTask() {
-    @get:Input abstract val url: Property<String>
-
-    @get:OutputDirectory abstract val into: DirectoryProperty
-
-    @get:Inject abstract val fs: FileSystemOperations
-
-    @get:Inject abstract val archives: ArchiveOperations
-
-    @TaskAction
-    fun fetch() {
-        val archive = temporaryDir.resolve(url.get().substringAfterLast('/'))
-        if (!archive.exists()) {
-            val part = File(archive.path + ".part")
-            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-            val want = URI(url.get() + ".sha256.txt").toURL().readText().trim().substringBefore(' ')
-            val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
-            check(want == got) { "jmods checksum mismatch for ${url.get()}: $got, want $want" }
-            part.renameTo(archive)
-        }
-        fs.sync {
-            from(if (archive.name.endsWith(".zip")) archives.zipTree(archive) else archives.tarTree(archive))
-            include("**/*.jmod")
-            eachFile { relativePath = RelativePath(true, name) }
-            includeEmptyDirs = false
-            into(this@Jmods.into)
-        }
-    }
-}
-
 fun jmods(os: String, arch: String) = tasks.register<Jmods>("jmods-$os-$arch") {
     val v = jdkBuild.replace("+", "_")
     val ext = if (os == "windows") "zip" else "tar.gz"
@@ -129,41 +93,14 @@ fun jmods(os: String, arch: String) = tasks.register<Jmods>("jmods-$os-$arch") {
 }
 
 val hostJmods = jmods("linux", "x64")
-val proguardJdk = tasks.register("proguardJdk") {
-    val dir = hostJmods.flatMap { it.into }
-    val out = layout.buildDirectory.file("jmods/proguard-jdk.pro")
-    inputs.dir(dir)
-    outputs.file(out)
-    doLast {
-        out.get().asFile.writeText(
-            dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n",
-        )
-    }
+val proguardJdk = tasks.register<ProguardJdk>("proguardJdk") {
+    jmods = hostJmods.flatMap { it.into }
+    out = layout.buildDirectory.file("jmods/proguard-jdk.pro")
 }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     dependsOn(proguardJdk)
-    val out = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
-    // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it;
-    // OpenJDK does not need a signed JCE provider, so the signature files go
-    doLast {
-        val signature = Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC)")
-        out.get().asFile.listFiles { f -> f.name.endsWith(".jar") }!!.forEach { jar ->
-            val names = ZipFile(jar).use { z -> z.entries().asSequence().map { it.name }.toList() }
-            if (names.none { signature.matches(it) }) return@forEach
-            val tmp = File(jar.path + ".tmp")
-            ZipFile(jar).use { z ->
-                ZipOutputStream(tmp.outputStream()).use { zo ->
-                    z.entries().asSequence().filterNot { signature.matches(it.name) }.forEach { e ->
-                        zo.putNextEntry(ZipEntry(e.name))
-                        z.getInputStream(e).use { it.copyTo(zo) }
-                        zo.closeEntry()
-                    }
-                }
-            }
-            tmp.renameTo(jar)
-        }
-    }
+    // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it
+    doLast(StripJarSignatures(layout.buildDirectory.dir("compose/tmp/main-release/proguard")))
 }
 
 compose.desktop {
