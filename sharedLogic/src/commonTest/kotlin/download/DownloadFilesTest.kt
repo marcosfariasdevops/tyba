@@ -24,6 +24,16 @@ class DownloadFilesTest {
         assertTrue(p.deleteTree())
     }
 
+    @Test fun mkdirsOnAPlainFileReturnsFalseAndKeepsTheFile() {
+        val p = root / "plain"
+        p.writeText("x")
+        assertFalse(p.mkdirs())
+        assertFalse((p / "child").mkdirs())
+        assertEquals("x", p.readText())
+        assertTrue((root / "new" / "dir").mkdirs())
+        assertTrue((root / "new" / "dir").mkdirs())
+    }
+
     @Test fun writesReadsAndSizesAFile() {
         val p = root / "f.txt"
         p.writeText("héllo")
