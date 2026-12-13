@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -135,7 +136,7 @@ internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport =
 }
 
 private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
-    val fs = FileSystem.SYSTEM
+    val fs = systemFileSystem()
     val stem = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "newpipe-${Random.nextLong().toULong()}"
     val zipFile = "$stem.zip".toPath()
     val file = "$stem.db".toPath()

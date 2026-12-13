@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.crashDiagnosticsFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.writeText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +36,7 @@ public class MemoryHistory(
     private val keep: Int = 2500,
     private val clock: () -> Instant = { Clock.System.now() },
     private val writer: (() -> Unit) -> Unit = { it() },
-    private val fs: FileSystem = crashDiagnosticsFileSystem(),
+    private val fs: FileSystem = systemFileSystem(),
 ) {
     private val entries = ArrayDeque<HistoryEntry>()
     private val _changes = MutableStateFlow(0L)

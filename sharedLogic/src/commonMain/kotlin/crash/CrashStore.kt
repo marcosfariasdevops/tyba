@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.crashDiagnosticsFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.listFiles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.zipEntriesToBytes
 import kotlinx.datetime.LocalDateTime
@@ -47,7 +47,7 @@ public class CrashStore(
     private val dir: Path,
     private val environment: () -> CrashEnvironment,
     private val clock: () -> Instant = { Clock.System.now() },
-    private val fs: FileSystem = crashDiagnosticsFileSystem(),
+    private val fs: FileSystem = systemFileSystem(),
 ) {
     public val directory: Path get() = dir
 

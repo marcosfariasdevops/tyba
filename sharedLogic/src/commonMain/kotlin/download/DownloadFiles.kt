@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.FileSystem
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.openZip
 
-// why: the downloader reads and writes real files, so these helpers are the one place that talks to the disk (no java.io in commonMain, #719)
-private val disk: FileSystem get() = FileSystem.SYSTEM
+private val disk: FileSystem get() = systemFileSystem()
 
 internal fun Path.isFile(): Boolean = disk.metadataOrNull(this)?.isRegularFile == true
 

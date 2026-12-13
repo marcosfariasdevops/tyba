@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.crashDiagnosticsFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -32,7 +32,7 @@ public fun parseProcStatus(text: String): Map<String, Long> {
 }
 
 /** Linux and Android: `/proc/self/status`. Empty where there is no such file. */
-public fun procStatusProbe(file: Path = "/proc/self/status".toPath(), fs: FileSystem = crashDiagnosticsFileSystem()): MemoryProbe = MemoryProbe {
+public fun procStatusProbe(file: Path = "/proc/self/status".toPath(), fs: FileSystem = systemFileSystem()): MemoryProbe = MemoryProbe {
     runCatching { if (fs.exists(file)) parseProcStatus(fs.readText(file)) else emptyMap() }.getOrDefault(emptyMap())
 }
 

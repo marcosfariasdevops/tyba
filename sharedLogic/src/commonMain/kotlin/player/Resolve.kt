@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localAudiobookMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
@@ -22,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pullProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.FileSystem
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -72,10 +72,11 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
         val f = withContext(ioDispatcher) {
+            val fs = systemFileSystem()
             val dir = cacheDir / TRANSCRIPTS_DIR
-            FileSystem.SYSTEM.createDirectories(dir)
+            fs.createDirectories(dir)
             val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
-            (dir / "$name.vtt").also { f -> FileSystem.SYSTEM.write(f) { writeUtf8(it) } }
+            (dir / "$name.vtt").also { f -> fs.write(f) { writeUtf8(it) } }
         }
         Subtitle(f.toString(), "und", "Transcript", format = "vtt")
     }

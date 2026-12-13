@@ -75,7 +75,7 @@ class DownloadFilesTest {
         p.writeText("ab")
         assertEquals(listOf<Byte>(97, 98), p.readBytes().toList())
         assertTrue(p.children().isEmpty())
-        assertEquals(0L, root.size().coerceAtMost(0L))
+        assertEquals(2L, p.size())
     }
 
     @Test fun writesReadsAndSizesAFile() {
