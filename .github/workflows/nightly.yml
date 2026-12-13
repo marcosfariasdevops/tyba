@@ -25,6 +25,10 @@ env:
 jobs:
   fuzz:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'fuzz') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,10 +55,16 @@ jobs:
         with:
           path: sharedLogic/.cifuzz-corpus
           key: fuzz-corpus-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
 
   # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
   release-builds:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,6 +121,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/tyba-nightly
           key: nightly-release-builds-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
 
   # why: the arm64 Flatpak builds on GitHub's arm64 runner, which the x64 release-builds job cannot reach, so a break in it fails a night
   # and not a release. Its own state, so the x64 job passing does not mark this one. By hand it also keeps the bundle, to try it
@@ -171,6 +183,10 @@ jobs:
   # not fit in PIT_BUDGET_MINUTES for the next night
   pitest:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'pitest') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -198,3 +214,5 @@ jobs:
         with:
           path: ${{ runner.temp }}/tyba-nightly
           key: nightly-pitest-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save

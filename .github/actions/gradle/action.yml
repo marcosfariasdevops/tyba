@@ -44,8 +44,18 @@ runs:
     # saves the grown one. The accessors are here because a configuration cache entry points at them and is discarded without them
     # (#554); the old ones a restored entry carries go in Gradle's cleanup of what has not been used for 7 days. This file is in the key
     # so a change to the paths saves a new entry instead of hitting one that lacks them
+    # why: every job restores the Gradle home, but only a push to dev or master saves it (../gradle-save, #771): at about 1 GB per job a pull
+    # request's entries pushed the repository past its 10 GB, and GitHub's least-recently-used eviction then left dev cold, so every job fetched
+    # from Maven Central at once and met HTTP 429. A pull request restores dev's entry (its base's caches are readable)
+    # why: the key is computed once, here, and the restore and ../gradle-save both read it from the environment, so they cannot drift
     - if: ${{ inputs.cache == 'true' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      shell: sh
+      env:
+        KEY: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
+      run: echo "GRADLE_HOME_KEY=$KEY" >> "$GITHUB_ENV"
+    - if: ${{ inputs.cache == 'true' }}
+      id: home
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.gradle/caches/modules-2
@@ -55,8 +65,13 @@ runs:
           ~/.gradle/caches/*/kotlin-dsl
           ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
-        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
+        key: ${{ env.GRADLE_HOME_KEY }}
         restore-keys: gradle-home-${{ github.job }}-
+    - if: ${{ inputs.cache == 'true' }}
+      shell: sh
+      env:
+        HIT: ${{ steps.home.outputs.cache-hit }}
+      run: echo "GRADLE_HOME_HIT=$HIT" >> "$GITHUB_ENV"
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
     # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
     # configures anyway (ADR 0016, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
