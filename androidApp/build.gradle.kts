@@ -106,13 +106,7 @@ androidComponents {
         // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
         if (variant.name == "release") {
             val apkName = "tyba-${project.version}-android"
-            tasks.register<Sync>("releaseApks") {
-                description = "Copies the signed release APKs to build/apk under their release names."
-                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
-                into(layout.buildDirectory.dir("apk"))
-                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
-                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
-            }
+            registerReleaseApks(variant.artifacts.get(SingleArtifact.APK), apkName)
         }
     }
 }
