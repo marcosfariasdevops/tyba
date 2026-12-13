@@ -379,7 +379,7 @@ class WatchPlaybackTest {
             engine,
             backgroundScope,
             { "en" },
-            library.cacheDir.toFile(),
+            library.cacheDir,
             LibraryNavigation(library),
             watchSessions = active,
             watchDispatcher = StandardTestDispatcher(testScheduler),

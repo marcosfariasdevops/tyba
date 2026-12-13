@@ -23,14 +23,20 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
+import kotlinx.serialization.json.okio.decodeFromBufferedSource
+import kotlinx.serialization.json.okio.encodeToBufferedSink
+import okio.Buffer
+import okio.ForwardingSink
+import okio.ForwardingSource
+import okio.GzipSink
+import okio.GzipSource
+import okio.IOException
+import okio.Sink
+import okio.Source
+import okio.buffer
 import kotlin.time.Instant
 
 /** ... 4: sections (ADR 0008), and Secrets in an encrypted file (ADR 0008). 5: one entry per Backup table (ADR 0008); older files are not read. */
@@ -568,28 +574,19 @@ private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): J
 
 @OptIn(ExperimentalSerializationApi::class)
 internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {
-    val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { gzip -> json.encodeToStream(Backup.serializer(), backup, LimitedStream(gzip, maxBytes)) }
-    return out.toByteArray()
+    val out = Buffer()
+    LimitedSink(GzipSink(out), maxBytes).buffer().use { json.encodeToBufferedSink(Backup.serializer(), backup, it) }
+    return out.readByteArray()
 }
 
 // why: the JSON streams into gzip, so a big library never sits in memory as one string; the cap still refuses what a restore would
-private class LimitedStream(private val target: java.io.OutputStream, private val maxBytes: Int) : java.io.OutputStream() {
+private class LimitedSink(delegate: Sink, private val maxBytes: Int) : ForwardingSink(delegate) {
     private var written = 0L
 
-    override fun write(b: Int) {
-        count(1)
-        target.write(b)
-    }
-
-    override fun write(b: ByteArray, off: Int, len: Int) {
-        count(len)
-        target.write(b, off, len)
-    }
-
-    private fun count(n: Int) {
-        written += n
+    override fun write(source: Buffer, byteCount: Long) {
+        written += byteCount
         if (written > maxBytes) throw BackupRejected("Backup is too large")
+        super.write(source, byteCount)
     }
 }
 
@@ -597,24 +594,16 @@ private class LimitedStream(private val target: java.io.OutputStream, private va
 internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), Runtime.getRuntime().maxMemory() / 4).toInt()
 
 // why: the inflated JSON is counted as it streams, so a bomb is refused at the cap without ever being held whole
-private class CappedInputStream(private val source: java.io.InputStream, private val maxBytes: Int) : java.io.InputStream() {
-    private var read = 0L
+private class CappedSource(delegate: Source, private val maxBytes: Int) : ForwardingSource(delegate) {
+    private var total = 0L
 
-    override fun read(): Int {
-        val b = source.read()
-        if (b >= 0) count(1)
-        return b
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val n = source.read(b, off, len)
-        if (n > 0) count(n)
+    override fun read(sink: Buffer, byteCount: Long): Long {
+        val n = super.read(sink, byteCount)
+        if (n > 0) {
+            total += n
+            if (total > maxBytes) throw BackupRejected("Backup is too large")
+        }
         return n
-    }
-
-    private fun count(n: Int) {
-        read += n
-        if (read > maxBytes) throw BackupRejected("Backup is too large")
     }
 }
 
@@ -625,12 +614,12 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
     val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
     val root = try {
-        GZIPInputStream(gzip.inputStream()).buffered().use { input ->
-            json.decodeFromStream<JsonElement>(CappedInputStream(input, maxBytes)).jsonObject
+        CappedSource(GzipSource(Buffer().write(gzip)), maxBytes).buffer().use { input ->
+            json.decodeFromBufferedSource<JsonElement>(input).jsonObject
         }
     } catch (e: BackupRejected) {
         throw e
-    } catch (e: java.io.IOException) {
+    } catch (e: IOException) {
         throw BackupRejected("Not a gzip backup file", e)
     } catch (e: SerializationException) {
         throw BackupRejected("Unreadable backup: ${e.message}", e)

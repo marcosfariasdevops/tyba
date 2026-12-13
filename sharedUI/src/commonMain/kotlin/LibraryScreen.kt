@@ -110,12 +110,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import okio.source
+import okio.Buffer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.io.ByteArrayInputStream
-import java.io.InputStream
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
     /** docs/library.md: the tracking lists; which status shows is the screen's own state. */
@@ -384,8 +382,8 @@ private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
 /** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
-internal suspend fun importBookFile(library: Library, input: InputStream, fileName: String? = null): BookFileImport = try {
-    val book = library.importLocalBook(input.source(), fileName)
+internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
+    val book = library.importLocalBook(Buffer().write(bytes), fileName)
     BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
 } catch (e: BookRejected) {
     val reason = when (e.reason) {
@@ -408,7 +406,7 @@ internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, tit
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = BOOK_FILE_EXTENSIONS)) { file ->
         if (file != null) {
             runner.run {
-                val result = importBookFile(library, ByteArrayInputStream(file.readBytes()), file.name)
+                val result = importBookFile(library, file.readBytes(), file.name)
                 notices.show(result.message)
                 result.hash?.let { open(it, result.title.orEmpty()) }
             }

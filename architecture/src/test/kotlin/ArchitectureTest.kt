@@ -45,7 +45,7 @@ class ArchitectureTest {
 
     // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0004); tests override openUri in fakes
     @Test fun onlyOpenWebOpensAUri() {
-        val dirs = listOf("/src/commonMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        val dirs = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
         val found = project.files.filter { f -> dirs.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
         assertNone("open links with openWeb, which accepts only web addresses", found)
     }

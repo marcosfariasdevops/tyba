@@ -37,7 +37,7 @@ detekt's `style`, `naming` and `complexity` sets and the Compose naming and API-
 | Android Lint, warnings as errors (`check` runs it) | `./gradlew :androidApp:lint :sharedLogic:lint :sharedUI:lint :extension-api:lint` | Fix the code; no baseline. A finding inside a dependency jar that no code of ours can fix goes in `config/lint/lint.xml` with a `why:` comment ([0015](adr/0015-zero-findings-gate.md)) |
 | Konsist | `:architecture:test` | Move the code where the rule says |
 
-Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and `extension-api` (`com.android.lint` from `tyba.kmp.library`). In these libraries that means `commonMain` and `androidMain` as Android code. Their jvm target is not linted, and neither are the four rules that compare the catalog with the newest releases ([0015](adr/0015-zero-findings-gate.md)). `androidApp` lint ignores test sources, so it analyses the debug variant only. Its unit tests (`androidApp/src/test`, JUnit 5) cover the app's own logic that needs no device, such as `CachedBytesTest`.
+Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and `extension-api` (`com.android.lint` from `tyba.kmp.library`). In these libraries that means `commonMain`, `jvmSharedMain` and `androidMain` as Android code. Their jvm target is not linted, and neither are the four rules that compare the catalog with the newest releases ([0015](adr/0015-zero-findings-gate.md)). `androidApp` lint ignores test sources, so it analyses the debug variant only. Its unit tests (`androidApp/src/test`, JUnit 5) cover the app's own logic that needs no device, such as `CachedBytesTest`.
 
 ## Which test to write
 | You are testing | Write | Where |

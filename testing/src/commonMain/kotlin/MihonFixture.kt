@@ -1,19 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 
 /** A minimal protobuf writer for test fixtures: fields in the order written, repeated scalars unpacked unless [packedVarints]. */
 public class ProtoWriter {
-    private val out = ByteArrayOutputStream()
+    private val out = Buffer()
 
     private fun rawVarint(value: Long) {
         var v = value
         while (v and 0x7FL.inv() != 0L) {
-            out.write(((v and 0x7F) or 0x80).toInt())
+            out.writeByte(((v and 0x7F) or 0x80).toInt())
             v = v ushr 7
         }
-        out.write(v.toInt())
+        out.writeByte(v.toInt())
     }
 
     private fun tag(field: Int, wire: Int) = rawVarint(((field shl 3) or wire).toLong())
@@ -28,7 +29,7 @@ public class ProtoWriter {
     public fun float(field: Int, value: Float) {
         tag(field, 5)
         val bits = value.toRawBits()
-        for (i in 0..3) out.write((bits ushr (8 * i)) and 0xFF)
+        for (i in 0..3) out.writeByte((bits ushr (8 * i)) and 0xFF)
     }
 
     public fun string(field: Int, value: String) {
@@ -54,14 +55,14 @@ public class ProtoWriter {
         out.write(b)
     }
 
-    public fun bytes(): ByteArray = out.toByteArray()
+    public fun bytes(): ByteArray = out.snapshot().toByteArray()
 }
 
 /** [build] as a .tachibk file: the protobuf, gzip'd. */
 public fun tachibk(build: ProtoWriter.() -> Unit): ByteArray {
-    val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { it.write(ProtoWriter().apply(build).bytes()) }
-    return out.toByteArray()
+    val out = Buffer()
+    GzipSink(out).buffer().use { it.write(ProtoWriter().apply(build).bytes()) }
+    return out.readByteArray()
 }
 
 /**

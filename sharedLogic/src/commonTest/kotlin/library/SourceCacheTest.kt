@@ -65,6 +65,7 @@ class SourceCacheTest {
                 writeText("x")
                 setLastModified(1_000)
             }
+            val nested = File(subs, "nested").apply { mkdirs() }.also { it.setLastModified(1_000) }
             now += CACHE_KEEP_MILLIS + 1
             val newFile = File(subs, "new.vtt").apply {
                 writeText("x")
@@ -76,6 +77,7 @@ class SourceCacheTest {
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())
             assertTrue(newFile.exists())
+            assertTrue(nested.isDirectory)
         } finally {
             dir.deleteRecursively()
         }

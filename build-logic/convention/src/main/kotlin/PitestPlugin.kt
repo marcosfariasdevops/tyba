@@ -50,7 +50,7 @@ class PitestPlugin : Plugin<Project> {
                         PitestArguments(
                             classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
                             mutable = main.output.classesDirs,
-                            sources = files(kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs, kotlin.sourceSets.getByName("jvmMain").kotlin.srcDirs),
+                            sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs }),
                             packages = providers.gradleProperty("pitest.packages").orElse("*").map { p -> p.split(",").map { "$basePackage.$it" } },
                             tests = providers.gradleProperty("pitest.targetTests").orElse("$basePackage.*"),
                             threshold = providers.gradleProperty("pitest.threshold").orElse("0").map { it.toInt() },

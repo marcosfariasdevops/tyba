@@ -79,13 +79,30 @@ runs:
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
+        path: ~/.gradle/caches/build-cache-1
+        key: gradle-build-${{ github.job }}-${{ github.sha }}
+        restore-keys: gradle-build-${{ github.job }}-
+    # why: a configuration cache entry holds serialised task state (Detekt's patternSet, the test actions) of the convention plugins' classes.
+    # Restored from an earlier push of a pull request that changed build-logic, it failed to load ("Could not load the value of field
+    # `patternSet` of task ...detekt..." at configuration, #788) while Gradle's own input check passed on the restored outputs. So it is
+    # keyed by the build scripts and build-logic sources too, and a restore-key only matches the same ones: a build-logic change configures
+    # from scratch, a change elsewhere reuses the entry
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
         path: |
-          ~/.gradle/caches/build-cache-1
           .gradle/configuration-cache
           build-logic/convention/build
           build-logic/.gradle/*/executionHistory
-        key: gradle-build-${{ github.job }}-${{ github.sha }}
-        restore-keys: gradle-build-${{ github.job }}-
+        key: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-${{ github.sha }}
+        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-
+    # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
+    # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
+    # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the
+    # job never saved a new home and failed on every run. cache-hit is empty only when no entry matched; configure from scratch then
+    - if: ${{ inputs.cache == 'true' && steps.home.outputs.cache-hit == '' }}
+      shell: sh
+      run: rm -rf .gradle/configuration-cache
     # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0016); empty
     # leaves Gradle its own key per Gradle home, which a new runner does not have
     - name: encryption-key

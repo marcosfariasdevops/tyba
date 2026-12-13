@@ -10,9 +10,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import java.io.File
-import java.util.zip.ZipInputStream
+import okio.FileSystem
+import okio.IOException
+import okio.Path.Companion.toPath
+import okio.buffer
+import okio.openZip
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 
 internal const val BOM: String = "\uFEFF"
 
@@ -124,28 +128,34 @@ public fun parseNewPipeZip(bytes: ByteArray): ParsedImport = parseNewPipeZip(byt
 // why: a zip is untrusted input; a truncated archive or a file that is not a NewPipe database must read as a refused import, not as an I/O or SQLite crash
 internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport = try {
     readNewPipeZip(bytes, maxDbBytes)
-} catch (e: java.io.IOException) {
+} catch (e: IOException) {
     throw IllegalArgumentException("not a NewPipe export", e)
 } catch (e: androidx.sqlite.SQLiteException) {
     throw IllegalArgumentException("not a NewPipe export", e)
 }
 
 private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
-    val file = File.createTempFile("newpipe", ".db")
+    val fs = FileSystem.SYSTEM
+    val stem = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "newpipe-${Random.nextLong().toULong()}"
+    val zipFile = "$stem.zip".toPath()
+    val file = "$stem.db".toPath()
     try {
-        ZipInputStream(bytes.inputStream()).use { z ->
-            generateSequence { z.nextEntry }.firstOrNull { it.name == "newpipe.db" }
-                ?: throw IllegalArgumentException("newpipe.db not found in zip")
+        fs.write(zipFile) { write(bytes) }
+        fs.openZip(zipFile).use { zip ->
+            val entry = "/newpipe.db".toPath()
+            if (zip.metadataOrNull(entry)?.isRegularFile != true) throw IllegalArgumentException("newpipe.db not found in zip")
             // why: a zip is untrusted input; one entry could expand to fill the disk
-            file.outputStream().use { out ->
-                val buf = ByteArray(64 * 1024)
-                var total = 0L
-                while (true) {
-                    val n = z.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > maxDbBytes) throw BackupRejected("newpipe.db is larger than 256 MB")
-                    out.write(buf, 0, n)
+            zip.source(entry).buffer().use { input ->
+                fs.sink(file).buffer().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > maxDbBytes) throw BackupRejected("newpipe.db is larger than 256 MB")
+                        out.write(buf, 0, n)
+                    }
                 }
             }
         }
@@ -154,7 +164,7 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
         var skipped = 0
         val groupRows = mutableListOf<Pair<Long, String>>()
         val members = mutableListOf<Pair<Long, Long>>()
-        val c = BundledSQLiteDriver().open(file.path, SQLITE_OPEN_READONLY)
+        val c = BundledSQLiteDriver().open(file.toString(), SQLITE_OPEN_READONLY)
         try {
             c.prepare("SELECT uid, service_id, url, name, avatar_url FROM subscriptions").use { st ->
                 while (st.step()) {
@@ -186,7 +196,8 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
         val groups = groupRows.map { (gid, name) -> name to members.filter { it.first == gid }.mapNotNull { uidToKey[it.second] } }
         return ParsedImport(subs, groups, skipped)
     } finally {
-        file.delete()
+        runCatching { fs.delete(zipFile, mustExist = false) }
+        runCatching { fs.delete(file, mustExist = false) }
     }
 }
 

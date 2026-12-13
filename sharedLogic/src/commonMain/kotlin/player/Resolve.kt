@@ -22,7 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pullProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
+import okio.FileSystem
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -72,11 +72,12 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
         val f = withContext(ioDispatcher) {
-            val dir = File(cacheDir.toFile(), TRANSCRIPTS_DIR).apply { mkdirs() }
+            val dir = cacheDir / TRANSCRIPTS_DIR
+            FileSystem.SYSTEM.createDirectories(dir)
             val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
-            File(dir, "$name.vtt").apply { writeText(it) }
+            (dir / "$name.vtt").also { f -> FileSystem.SYSTEM.write(f) { writeUtf8(it) } }
         }
-        Subtitle(f.path, "und", "Transcript", format = "vtt")
+        Subtitle(f.toString(), "und", "Transcript", format = "vtt")
     }
     val detail = extras?.chapters?.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }
     return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
