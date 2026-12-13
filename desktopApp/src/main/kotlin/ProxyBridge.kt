@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.openLoopbackProxy
 
 /**
  * A loopback HTTP proxy for mpv and ffmpeg. They take only an HTTP proxy and ask the system resolver,
@@ -11,7 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
  * the WireGuard tunnel, or to addresses from the DNS-over-HTTPS resolver.
  */
 internal class ProxyBridge(dial: (String, Int) -> Upstream = ::dialLikeApp) {
-    private val proxy = LoopbackProxy(dial)
+    private val proxy = openLoopbackProxy(dial)
 
     /** The proxy URL for mpv and ffmpeg, or null while the app connects directly through the system resolver. */
     fun url(): String? = if (!AppNetwork.settings.routed) null else address()

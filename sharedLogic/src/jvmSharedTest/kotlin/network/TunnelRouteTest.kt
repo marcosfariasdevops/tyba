@@ -16,7 +16,7 @@ class TunnelRouteTest {
         AppNetwork.tunnelHooks = null
     }
 
-    private fun get(url: String) = AppNetwork.client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** A SOCKS5 proxy that needs "tyba"/"pw", expects the target by name and serves "ok"; [connected] collects the names. */
     private fun socksProxy(connected: MutableList<String>): ServerSocket {
@@ -91,7 +91,7 @@ class TunnelRouteTest {
             }
         }
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message!!.contains("not up"))
+        assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message.orEmpty().contains("not up"))
         assertEquals(0, connections)
         origin.close()
     }

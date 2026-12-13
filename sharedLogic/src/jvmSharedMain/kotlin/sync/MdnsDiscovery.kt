@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.toIpAddress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,7 +38,8 @@ public class MdnsDiscovery(private val beforeStart: () -> Unit = {}, private val
             _found.update { l ->
                 val before = l.firstOrNull { it.deviceId == id }
                 val all = before?.hosts.orEmpty().map(InetAddress::getByName) + info.inet4Addresses + info.inet6Addresses.filterNot { (it as Inet6Address).isLinkLocalAddress }
-                val hosts = rankHosts(all, localNets()).mapNotNull { it.hostAddress }
+                // why: ranked as IpAddress, written from the InetAddress it came from, so the text keeps what the JDK writes
+                val hosts = rankHosts(all.map { it.toIpAddress() }, localNets()).mapNotNull { ip -> all.first { it.toIpAddress() == ip }.hostAddress }
                 if (hosts.isEmpty()) l else l.filterNot { it.deviceId == id } + Found(id, info.getPropertyString("name") ?: info.name, hosts, info.port)
             }
         }

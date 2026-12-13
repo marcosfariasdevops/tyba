@@ -41,7 +41,7 @@ class CustomFontsTest {
         val bytes = ttf(1)
         val ref = lib.importCustomFont(bytes) { true }
         assertEquals("custom:" + sha(bytes), ref)
-        val file = lib.customFontFile(ref)!!
+        val file = lib.customFontFile(ref)!!.toFile()
         assertTrue(file.isFile)
         assertTrue(bytes.contentEquals(file.readBytes()))
         assertEquals(ref, lib.importCustomFont(bytes) { true })

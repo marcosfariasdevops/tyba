@@ -6,7 +6,7 @@ Status: accepted
 Users want to route Tyba through Tor, Orbot, a company proxy or a WireGuard server, and to keep their network's DNS from seeing which sites the app talks to. Requests start in many places: Ktor clients, the extension runtime, Coil, Media3 on Android, and mpv, ffmpeg and ffprobe on the desktop. A setting that covers only some of them leaks the rest, which is worse than none because the user believes they are covered. Sources also block or rate-limit an IP, and a system VPN is device-wide and needs privileges.
 
 ## Decision
-- One OkHttp client, `AppNetwork.client`, sits under every JVM-side request and reads the settings at each new connection, so changes apply without a restart.
+- One app network, `AppNetwork`, applies the current routing and DNS settings to each new connection, so changes apply without a restart.
 - Fail closed everywhere: an unreachable proxy, a rejected login, a down tunnel or an invalid resolver fails the request. There is no direct fallback.
 - mpv and ffmpeg cannot use SOCKS or DoH, so they reach the network through a loopback bridge that dials the way `AppNetwork` does.
 - An optional app-only WireGuard tunnel, a child process behind a `Tunnel` interface, replaces the proxy as upstream and rotates servers when a host blocks.

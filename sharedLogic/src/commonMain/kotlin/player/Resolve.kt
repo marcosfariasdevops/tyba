@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
-import okio.Path.Companion.toOkioPath
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -73,7 +72,7 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
         val f = withContext(ioDispatcher) {
-            val dir = cacheDir.toOkioPath() / TRANSCRIPTS_DIR
+            val dir = cacheDir / TRANSCRIPTS_DIR
             FileSystem.SYSTEM.createDirectories(dir)
             val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
             (dir / "$name.vtt").also { f -> FileSystem.SYSTEM.write(f) { writeUtf8(it) } }

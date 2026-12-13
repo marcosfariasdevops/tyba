@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
@@ -108,7 +109,7 @@ class ScreenshotTest {
     private fun shot(width: Width, dark: Boolean, name: String, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
-        val fixture = testFixture(testDatabase()) { d, _ -> Library(d, clock = { NOW }, cacheDir = work) }
+        val fixture = testFixture(testDatabase()) { d, _ -> Library(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
             fixture.library.set(ThemePalettePref, ThemePalette.TYBA)

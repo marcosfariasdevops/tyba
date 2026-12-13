@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -214,7 +215,7 @@ class ApiV39Test {
                     db = db,
                     extensionHttp = it.extensionHttp,
                     scope = it.scope,
-                    cacheDir = cacheDir,
+                    cacheDir = cacheDir.toOkioPath(),
                     webView = fake,
                 )
             }

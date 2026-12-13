@@ -2,8 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fetchTo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -12,8 +17,8 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okio.Path
 import okio.Path.Companion.toPath
-import java.io.File
 
 /** The built-in source of books opened from this device (docs/reader.md); no extension id can take it. */
 public const val LOCAL_SOURCE: String = "@device"
@@ -45,7 +50,7 @@ public class OpenedBook internal constructor(
 }
 
 /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
-public fun Library.localBookFile(hash: String): File = BookFormat.entries.map { File(booksDir, "$hash.${it.extension}") }.firstOrNull { it.isFile } ?: File(booksDir, "$hash.epub")
+public fun Library.localBookFile(hash: String): Path = BookFormat.entries.map { booksDir / "$hash.${it.extension}" }.firstOrNull { it.isFile() } ?: (booksDir / "$hash.epub")
 
 private val bookJson = Json { ignoreUnknownKeys = true }
 
@@ -57,8 +62,8 @@ internal data class CachedHtmlBook(val baseUrl: String? = null, val headers: Map
 private fun cacheKey(source: String, itemId: String): String = sha256("$source\u0000$itemId".encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 /** Opens an EPUB file as a book; the book closes the file. Throws [BookRejected] for a file it refuses. */
-internal fun openEpubFile(file: File): OpenedBook {
-    val pkg = openEpubPackage(file)
+internal fun openEpubFile(path: Path): OpenedBook {
+    val pkg = openEpubPackage(path)
     var ok = false
     try {
         val book = OpenedBook(
@@ -108,57 +113,57 @@ public suspend fun Library.openBook(source: String, itemId: String, title: Strin
     return withContext(ioDispatcher) {
         if (source == LOCAL_SOURCE) {
             val file = localBookFile(itemId)
-            if (!file.isFile) throw BookNotOnDevice(itemId)
+            if (!file.isFile()) throw BookNotOnDevice(itemId)
             return@withContext openBookFile(file, formatOfCopy(file) ?: BookFormat.EPUB)
         }
-        val dir = File(cacheDir, "books").apply { mkdirs() }
+        val dir = (cacheDir / "books").apply { mkdirs() }
         val key = cacheKey(source, itemId)
         cachedBook(dir, key, itemId, title) ?: openFromSource(source, itemId, title, dir, key)
     }
 }
 
-private fun cachedBook(dir: File, key: String, itemId: String, title: String?): OpenedBook? {
-    val epub = File(dir, "$key.epub")
-    if (epub.isFile) return openEpubFile(epub)
-    val html = File(dir, "$key.html")
-    val meta = File(dir, "$key.json")
-    if (!html.isFile || !meta.isFile) return null
+private fun cachedBook(dir: Path, key: String, itemId: String, title: String?): OpenedBook? {
+    val epub = dir / "$key.epub"
+    if (epub.isFile()) return openEpubFile(epub)
+    val html = dir / "$key.html"
+    val meta = dir / "$key.json"
+    if (!html.isFile() || !meta.isFile()) return null
     val cached = runCatching { bookJson.decodeFromString(CachedHtmlBook.serializer(), meta.readText()) }.getOrNull() ?: return null
     return htmlBook(html.readText(), cached.baseUrl, cached.headers, title, itemId)
 }
 
-private suspend fun Library.openFromSource(source: String, itemId: String, title: String?, dir: File, key: String): OpenedBook {
+private suspend fun Library.openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
     val content = callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
     val epubUrl = content.epub
     if (epubUrl != null) {
-        val epub = File(dir, "$key.epub")
+        val epub = dir / "$key.epub"
         fetchBookEpub(source, epubUrl, content.headers, epub)
         return try {
             openEpubFile(epub)
         } catch (e: BookRejected) {
-            epub.delete()
+            epub.deleteQuietly()
             throw e
         }
     }
     val html = content.html.orEmpty()
-    File(dir, "$key.json").writeText(bookJson.encodeToString(CachedHtmlBook.serializer(), CachedHtmlBook(content.baseUrl, content.headers)))
-    File(dir, "$key.html").writeText(html)
+    (dir / "$key.json").writeText(bookJson.encodeToString(CachedHtmlBook.serializer(), CachedHtmlBook(content.baseUrl, content.headers)))
+    (dir / "$key.html").writeText(html)
     return htmlBook(html, content.baseUrl, content.headers, title, itemId)
 }
 
 // why: the file is renamed into place only when whole, so a half download never reads as a cached book; a cancelled fetch keeps its part for the retry
-internal suspend fun Library.fetchBookEpub(source: String, url: String, headers: Map<String, String>, target: File, maxBytes: Long = MAX_EPUB_BYTES) {
-    val part = File(target.path + ".part")
+internal suspend fun Library.fetchBookEpub(source: String, url: String, headers: Map<String, String>, target: Path, maxBytes: Long = MAX_EPUB_BYTES) {
+    val part = (target.toString() + ".part").toPath()
     val client = sourceRelay.proxyFor(source)?.http ?: http
     try {
-        fetchTo(client, url, headers, part.path.toPath(), ioDispatcher) { done, total ->
+        fetchTo(client, url, headers, part, ioDispatcher) { done, total ->
             if (done > maxBytes || (total ?: 0L) > maxBytes) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $maxBytes bytes")
         }
     } catch (e: BookRejected) {
-        part.delete()
-        totalFile(part.path.toPath()).deleteQuietly()
+        part.deleteQuietly()
+        totalFile(part).deleteQuietly()
         throw e
     }
-    totalFile(part.path.toPath()).deleteQuietly()
-    check(part.renameTo(target)) { "cannot move ${part.name} to ${target.name}" }
+    totalFile(part).deleteQuietly()
+    check(part.renameOver(target)) { "cannot move ${part.name} to ${target.name}" }
 }

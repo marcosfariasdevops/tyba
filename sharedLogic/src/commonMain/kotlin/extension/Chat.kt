@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
@@ -48,8 +47,7 @@ public fun interface ChatConnector {
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
 public class KtorChatConnector(
     client: () -> HttpClient = {
-        appHttpClient {
-            engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
+        appHttpClient(publicOnlyDns = true) {
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it

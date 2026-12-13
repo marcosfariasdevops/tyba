@@ -3,10 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,7 +33,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -98,34 +99,6 @@ class TunnelTest {
         nodes.forEach { it.sync.stop() }
         origin.close()
         threads.close()
-    }
-
-    @Test fun `only public addresses on 80 and 443 are relayed`() {
-        fun lookup(vararg ips: String): (String) -> List<InetAddress> = { ips.map(InetAddress::getByName) }
-        assertEquals("93.184.215.14", relayTarget("example.com", 443, lookup("93.184.215.14")).hostAddress)
-        assertEquals("2606:2800:21f:cb07:6820:80da:af6b:8b2c", relayTarget("example.com", 80, lookup("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).hostAddress)
-        listOf(
-            "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "100.127.255.254", "224.0.0.251", "255.255.255.255",
-            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1",
-        )
-            .forEach { ip -> assertEquals(BYE_REFUSED, assertFailsWith<TunnelException>(ip) { relayTarget("x.example", 443, lookup(ip)) }.reason) }
-        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("x.example", 443, lookup("93.184.215.14", "10.0.0.1")) }.reason)
-        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("example.com", 22, lookup("93.184.215.14")) }.reason)
-        assertTrue(isPublicAddress(InetAddress.getByName("100.128.0.1")))
-        assertFalse(isPublicAddress(InetAddress.getByName("100.100.100.100")))
-        listOf("64:ff9b::a00:1", "2002:a00:1::1", "198.18.0.1", "198.19.255.1", "192.0.0.8").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
-        assertTrue(isPublicAddress(InetAddress.getByName("64:ff9b::5db8:d70e")))
-        listOf("::a00:1", "::808:808", "64:ff9b:1::1", "2001:0:4136:e378::1").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
-    }
-
-    @Test fun `a target inside one of this device's own networks is refused`() {
-        fun lookup(ip: String): (String) -> List<InetAddress> = { listOf(InetAddress.getByName(ip)) }
-        val v6 = listOf(LocalNet(InetAddress.getByName("2a01:db8:1:2::5"), 64, vpn = false))
-        val v4 = listOf(LocalNet(InetAddress.getByName("93.184.215.5"), 24, vpn = false))
-        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("nas.example", 443, lookup("2a01:db8:1:2::10"), local = v6) }.reason)
-        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("nas.example", 443, lookup("93.184.215.14"), local = v4) }.reason)
-        assertEquals(InetAddress.getByName("2a01:db8:1:3::10"), relayTarget("nas.example", 443, lookup("2a01:db8:1:3::10"), local = v6))
-        assertEquals("93.184.216.14", relayTarget("nas.example", 443, lookup("93.184.216.14"), local = v4).hostAddress)
     }
 
     @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {
@@ -231,7 +204,7 @@ class TunnelTest {
         var head = ""
         thread(isDaemon = true) {
             web.accept().use { s ->
-                head = readHead(s.getInputStream())!!
+                head = checkNotNull(readHead(s.getInputStream()))
                 s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray())
             }
         }
@@ -245,7 +218,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val relay = a.sync.relayProxy(bid)
         assertEquals("Desktop", relay.deviceName)
-        val body = threads.run { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        val body = threads.run { AppNetwork.okHttp(relay).newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
         assertEquals("hi", body)
         assertEquals("feeds.example" to 80, dialed)
         assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
@@ -260,7 +233,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid] }
         val relay = a.sync.relayProxy(bid)
         threads.run {
-            assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
+            assertFailsWith<java.io.IOException> { AppNetwork.okHttp(relay).newCall(Request.Builder().url("https://media.example/x").build()).execute() }
         }
         assertEquals(null, dialed)
     }
@@ -269,7 +242,7 @@ class TunnelTest {
         val b = node("Desktop")
         b.library.set(RelayOnPref, true)
         b.sync.start()
-        val port = b.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(b.sync.boundPort.first { it != null })
         val reply = threads.run {
             (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
