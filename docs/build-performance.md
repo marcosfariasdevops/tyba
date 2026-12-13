@@ -28,12 +28,30 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
 | Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
-| Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0002): every base plugin applies `tyba.spotless`, and the measured modules apply `tyba.kover`; the root build holds only the Kover aggregate and `coverageRatchet`, with no `subprojects {}` or `allprojects {}` | Module build scripts read repo files through `layout.settingsDirectory`, never `rootProject`; a configuration under `-Dorg.gradle.unsafe.isolated-projects=true` stores the configuration cache with no problems |
+| Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0002): every base plugin applies `tyba.spotless`, and the measured modules apply `tyba.kover`; the root build holds only the Kover aggregate and `coverageRatchet`, with no `subprojects {}` or `allprojects {}` | Module build scripts read repo files through `layout.settingsDirectory`, never `rootProject`, so the build runs with Isolated Projects on (below) |
 | Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google (only the `com.android`, `com.google` and `androidx` groups), JitPack (only jxlatte) and the plugin portal, all declared in `settings.gradle.kts` (`FAIL_ON_PROJECT_REPOS`), so a dependency is asked of the repositories that serve its group. The Foojay resolver provisions the JDK 25 toolchain on a machine without it. Resolution time was not measured | Nothing to resolve again on each build |
 | Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. A fork takes a worker lease, so 2 forks need 2 workers |
 | `forkEvery` | Not set | A new JVM per batch only adds startup time here |
 | Test reports off | Left on | Small cost, and CI failures need them |
 | Fork `javac` | No Java sources | Kotlin compiles in the Kotlin daemon |
+| Isolated Projects | `org.gradle.isolated-projects=true` | A build script that reaches into another project fails the build; projects configure in parallel and only when a requested task needs them. Incubating; accepted while the app is in alpha |
+
+## Isolated Projects
+
+`gradle.properties` turns it on for every build, local and CI. A build script, convention plugin or plugin that reads or changes another project's state (`rootProject.file`, `project(":x").version`, `subprojects {}`) fails the build with "Project ':a' cannot access ... on another project ':b'"; read repo files through `layout.settingsDirectory` or `isolated.rootProject.projectDirectory` instead.
+
+Gradle then configures only the projects the requested tasks need, so a CI job running one module's tasks does not configure the others. The `configure` job in `ci.yml` runs `./gradlew --dry-run check coverageRatchet` on every pull request and push, whatever `affected.sh` picked: it configures every project and runs no task. A violation in a task's own configuration shows only when that task is in the graph; these graphs configure with no problem (`--dry-run`, 2026-12-13, Gradle 9.9.1): `spotlessCheck`, `detektChecks`, `check coverageRatchet -x detektChecks -x lint`, `lint`, `koverXmlReport`, a single module's `check`, `assemble`; the nightly's `:sharedLogic:jvmTest -Pfuzz`, `:sharedLogic:pitest`, `:androidApp:assembleRelease` and `:desktopApp:proguardReleaseJars`; the release and packaging `:androidApp:releaseApks`, `:desktopApp:portableJars-*` and `:desktopApp:portableRuntime-*`, `:desktopApp:createDistributable`, `:desktopApp:createReleaseDistributable` and `:desktopApp:packageReleaseDistributionForCurrentOS`; `:androidApp:generateBaselineProfile`, `:baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest` and `:desktopApp:hotRun`. None needed a fix.
+
+What cannot comply: GitHub's dependency graph plugin (the `dependency-submission` job). Its `ForceDependencyResolutionPlugin` makes a root task depend on every subproject's (gradle/github-dependency-graph-gradle-plugin#109, open), so that job passes `-Dorg.gradle.isolated-projects=false`. It only reads the dependency graph and is outside the gate.
+
+Measured with `./gradlew --no-daemon --profile check coverageRatchet --dry-run` and no configuration cache entry (a configuration of every project), 10 cores, 12 GB, build-logic already compiled; peak memory is the largest resident set of the Gradle processes (`/usr/bin/time`):
+
+| | Configuration (Gradle's build time) | Peak memory |
+|---|---|---|
+| Off | 16 s, 14 s, 14 s | 739 MB, 695 MB, 754 MB |
+| On | 12 s, 12 s, 12 s | 830 MB, 732 MB, 846 MB |
+
+Parallel configuration saves about 2 s per configuration and costs up to about 100 MB more at peak, well inside the 2 GB daemon heap.
 
 ## Compose Hot Reload
 
@@ -45,9 +63,10 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0017](adr/0017-github-forge.md)), as five jobs ([ADR 0016](adr/0016-ci-pipeline.md)):
+The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0017](adr/0017-github-forge.md)), as six jobs ([ADR 0016](adr/0016-ci-pipeline.md)):
 
 - `checks` runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then `affected.sh`. On a pull request the doc check and the self-tests pass at once when it changes nothing they read ([ADR 0016](adr/0016-ci-pipeline.md)).
+- `configure` configures every project under Isolated Projects (`--dry-run`, no task runs) beside `checks`, on every run.
 - `static` (spotless, then detekt), `tests` (`check coverageRatchet` without detekt and Android lint) and `lint` (Android lint) then run side by side, each with its own Gradle setup and cache entries. `affected.sh` picks each job's tasks from the changed files: none for a change Gradle does not read, every module for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the touched modules, their dependents and `:architecture` (`:testing` runs only when it or something it depends on changes) ([ADR 0016](adr/0016-ci-pipeline.md)). A job with no tasks is skipped.
 - `check`, the one check branch protection requires, passes when every other job passed or was skipped.
 
