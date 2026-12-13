@@ -1,6 +1,6 @@
 # Platforms
 
-What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0001](adr/0001-stack-and-platforms.md), [ADR 0002](adr/0002-module-layout-and-no-di.md).
+What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0001](adr/0001-stack-and-platforms.md), [ADR 0002](adr/0002-module-layout-and-di.md).
 
 ## Builds
 
@@ -35,7 +35,7 @@ The Flatpak runs on `org.gnome.Platform` with these permissions: network, PulseA
 
 ## Interface
 
-The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0002](adr/0002-module-layout-and-no-di.md)).
+The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0002](adr/0002-module-layout-and-di.md)).
 
 | | Android | Desktop (Linux, Windows, macOS) |
 |---|---|---|
