@@ -66,8 +66,8 @@ tasks.register<Test>("journey") {
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.file(it).asFile.absolutePath) }
-    systemProperty("journey.out", layout.settingsDirectory.dir(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").asFile.absolutePath)
+    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
+    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
     systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
