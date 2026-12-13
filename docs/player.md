@@ -17,15 +17,16 @@ sequenceDiagram
     participant Sync as SyncService
     UI->>PC: open(PlayItem, startMillis)
     PC->>Lib: resolveMedia(item, partIndex)
+    Note over Lib: finished download or archive first, then RSS enclosure, else the extension
     Lib->>Ext: detail(itemId) and streams(itemId)
-    Ext-->>PC: ResolvedMedia (LocalMedia first when a download or archive exists)
+    Lib-->>PC: ResolvedMedia
     PC->>HR: resumePosition(item)
     PC->>Eng: load(MediaSource) then play()
-    Note over Eng: Media3 uses AppNetwork.okHttp, mpv uses http-proxy through ProxyBridge while AppNetwork.settings.routed
+    Note over Eng: Media3 uses AppNetwork.okHttp with the relay, mpv sets http-proxy to the relay URL, else ProxyBridge while AppNetwork.settings.routed
     Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
     PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
     HR->>HR: upsert row in history (part_progress for parts)
-    HR-->>Sync: triggers write sync_log, peers pull by seq
+    Note over HR,Sync: SQLite triggers write sync_log, peers pull by seq
 ```
 
 `resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
@@ -40,7 +41,7 @@ flowchart TB
     PE --> Fake["FakeEngine<br/>(testing)"]
     Contract["EngineContract<br/>(testing)"] -.-> Mpv
     Contract -.-> Fake
-    PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine, frames, levels"| PE
+    PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
 
 ## Controls
@@ -103,7 +104,7 @@ While playing, the player checks drift from the session position every 500 ms. U
 
 ## Where the pieces come from
 
-Subtitles, comments, live chat and seek bar frames each have their own source; only the first three come from the extension.
+Subtitles, comments, live chat and seek bar frames each have their own source; all but the seek bar frames come from the extension.
 
 ```mermaid
 flowchart LR
