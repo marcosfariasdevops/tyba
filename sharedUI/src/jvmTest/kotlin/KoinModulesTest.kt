@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
@@ -46,8 +44,7 @@ class KoinModulesTest {
 
     @Test fun theGraphResolvesOverThePlatformFakes() = runTest {
         val f = testFixture()
-        val scope = CoroutineScope(Dispatchers.Unconfined)
-        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, scope)) }.koin
+        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope)) }.koin
         try {
             val ui = koin.get<PlayerUi>()
             assertSame(f.library, ui.library)
@@ -56,21 +53,18 @@ class KoinModulesTest {
             assertSame(f.engine, ui.controller.engine)
         } finally {
             koin.close()
-            scope.cancel()
             f.close()
         }
     }
 
     @Test fun aTestModuleOverridesADefinition() = runTest {
         val f = testFixture()
-        val scope = CoroutineScope(Dispatchers.Unconfined)
         val own = DownloadManager(f.library, FakeDownloadHost())
-        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, scope) + module { single { own } }) }.koin
+        val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope) + module { single { own } }) }.koin
         try {
             assertSame(own, koin.get<PlayerUi>().downloads)
         } finally {
             koin.close()
-            scope.cancel()
             f.close()
         }
     }
