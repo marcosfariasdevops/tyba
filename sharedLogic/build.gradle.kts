@@ -1,3 +1,6 @@
+import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.util.Properties
 
 plugins {
@@ -10,6 +13,7 @@ plugins {
 }
 
 kotlin {
+    enableAndroidHostTest()
     // why: Room KMP needs TybaDatabaseConstructor as an expect object whose actuals KSP generates, and expect/actual classes are still Beta
     compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
@@ -44,6 +48,28 @@ kotlin {
             implementation(libs.junit.jupiter)
             runtimeOnly(libs.junit.platform.launcher)
         }
+        matching { it.name == "androidHostTest" }.configureEach {
+            dependencies {
+                implementation(libs.kotlin.test.junit5)
+                implementation(libs.junit.jupiter)
+                runtimeOnly(libs.junit.platform.launcher)
+            }
+        }
+    }
+}
+
+extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+    val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
+    onVariants { variant ->
+        variant.hostTests.values.forEach { hostTest ->
+            // why: the runner needs the host versions of Room (for its plain-JVM test fixtures) and the
+            // SQLite and QuickJS JNI libraries. AGP still tests the Android compilation and its generated Room code.
+            listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
+                configuration.attributes.attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
+                configuration.attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+            hostTest.configureTestTask { useJUnitPlatform() }
+        }
     }
 }
 
@@ -64,7 +90,7 @@ val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generat
 
 kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
 
-// why: Jazzer's @FuzzTest needs the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
+// why: both test tasks use the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
 configurations.configureEach {
     resolutionStrategy.capabilitiesResolution.withCapability("org.jetbrains.kotlin:kotlin-test-framework-impl") {
         select(candidates.first { "junit5" in (it.variantName ?: "") || "junit5" in it.id.displayName })
