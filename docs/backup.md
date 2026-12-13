@@ -122,7 +122,7 @@ flowchart TD
     Q1 -->|"yes"| S["Secrets: encrypted backups only, never synced"]
     Q1 -->|"no"| Q2{"no device. prefix, PrefScope.SYNCED?"}
     Q2 -->|"yes"| T["App settings: synced and backed up"]
-    Q2 -->|"no"| Q3{"in PERSONALIZATION_KEYS?"}
+    Q2 -->|"no"| Q3{"in PERSONALIZATION_KEYS or ending in .density?"}
     Q3 -->|"yes"| U["Personalization: backed up, never synced"]
     Q3 -->|"no"| Q4{"device.net.proxy or device.relay.*?"}
     Q4 -->|"yes"| V["Network: backed up, never synced"]
@@ -135,11 +135,12 @@ flowchart TD
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
 | Proxy login `device.net.proxy.user` and `.password`, app lock (`device.lock.*`), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
-| Tunnel configs, accounts and keys (`device.net.tunnel.*`) | no | no |
+| Tunnel configs, accounts and keys (`device.net.tunnel.*`), tracker accounts (`device.trackers.*`) | no | no |
 | Sync identity key and certificate (`device.sync.identity`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
-| Titles (subscriptions, groups, media links, tracked works) | `SyncType.SUBSCRIPTIONS` | Titles |
-| History, part progress, watch sessions, Updates, `pending_progress` | `SyncType.HISTORY` | History and progress |
+| Subscriptions, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
+| Tracked works, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
+| History, part progress, watch sessions, Updates | `SyncType.HISTORY` | History and progress |
 | Downloads rows | no | History and progress (rows only) |
 | Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |
 | Queue | `SyncType.QUEUE` | Playlists and bookmarks |
