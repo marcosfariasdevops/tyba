@@ -38,7 +38,7 @@ class CoverageRatchetTest {
     fun passesWhenCoverageMeetsTheFloors() = verify(listOf(pkg("a/app", 80 to 20, 70 to 30)), floors, listOf("app"))
 
     @Test
-    fun sumsEveryPackageUnderTheModulePrefix() = verify(listOf(pkg("a/app", 50 to 50, 70 to 30), pkg("a/app/sub", 110 to 0, null)), floors, listOf("app"))
+    fun sumsEveryPackageUnderTheModulePrefix() = verify(listOf(pkg("a/app", 30 to 20, 70 to 30), pkg("a/app/sub", 50 to 0, null)), floors, listOf("app"))
 
     @Test
     fun ignoresAPackageThatOnlySharesTheNamePrefix() {
