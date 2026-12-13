@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import okio.Path
 
-// why: the book code (#719, still on java.io.File) and the page URIs need the JVM; these three are all the downloader takes from it
+// why: the page URIs need the JVM, and book/Epub.kt and book/Load.kt still take java.io.File; the #719 slice "books-crash-diagnostics" moves them to okio.Path and then removes openEpubAt and checkEpubAt
 
 /** The `file:` URI of [path], the form java.io.File.toURI gives. */
 internal expect fun fileUri(path: Path): String
