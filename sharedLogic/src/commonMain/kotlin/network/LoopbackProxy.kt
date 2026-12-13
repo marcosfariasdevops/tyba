@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import okio.Closeable
 import okio.IOException
 import java.io.BufferedInputStream
@@ -12,7 +13,6 @@ import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
-import java.security.SecureRandom
 import java.util.Base64
 import kotlin.concurrent.thread
 
@@ -31,7 +31,7 @@ public class LoopbackProxy(
     public val user: String = "tyba"
 
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
-    public val password: String = ByteArray(18).also(SecureRandom()::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+    public val password: String = secureRandom().nextBytes(18).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
     private val expected = "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())
     private val server by lazy {
         ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { s ->

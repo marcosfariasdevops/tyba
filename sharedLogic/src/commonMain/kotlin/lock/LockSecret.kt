@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.constantTimeEquals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.pbkdf2HmacSha256
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
@@ -8,11 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.Base64
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
 /** What the desktop lock asks for. */
 public enum class SecretKind {
@@ -50,12 +49,12 @@ internal val LockRecoveryPref: Pref<String?> = optionalStringPref("device.lock.r
 internal val LockFailuresPref: Pref<Int> = Pref("device.lock.failures", PrefScope.DEVICE, 0, Int::toString) { v -> v.toIntOrNull()?.takeIf { it >= 0 } }
 internal val LockRetryAtPref: Pref<Long> = Pref("device.lock.retryAt", PrefScope.DEVICE, 0L, Long::toString) { v -> v.toLongOrNull()?.takeIf { it >= 0 } }
 
-private val random = SecureRandom()
+private val random = secureRandom()
 
 internal fun hashSecret(secret: String, iterations: Int = PBKDF2_ITERATIONS): String {
-    val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
+    val salt = random.nextBytes(SALT_BYTES)
     val b64 = Base64.getEncoder()
-    return "$HASH_SCHEME\$$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(pbkdf2(secret, salt, iterations))}"
+    return "$HASH_SCHEME\$$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS))}"
 }
 
 // why: a stored value it cannot read is false, never an exception, so a damaged hash cannot open the lock
@@ -65,16 +64,7 @@ internal fun verifySecret(secret: String, stored: String?): Boolean {
     val iterations = parts[1].toIntOrNull()?.takeIf { it > 0 } ?: return false
     val b64 = Base64.getDecoder()
     val (salt, expected) = runCatching { b64.decode(parts[2]) to b64.decode(parts[3]) }.getOrNull() ?: return false
-    return MessageDigest.isEqual(pbkdf2(secret, salt, iterations), expected)
-}
-
-private fun pbkdf2(secret: String, salt: ByteArray, iterations: Int): ByteArray {
-    val spec = PBEKeySpec(secret.toCharArray(), salt, iterations, KEY_BITS)
-    return try {
-        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-    } finally {
-        spec.clearPassword()
-    }
+    return constantTimeEquals(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS), expected)
 }
 
 // why: capped at an hour, since the recovery code shares this count

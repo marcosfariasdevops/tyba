@@ -1,15 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import java.math.BigInteger
 import java.net.Socket
 import java.security.KeyFactory
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.CertificateException
@@ -39,17 +36,8 @@ public class DeviceIdentity(public val key: PrivateKey, public val certificate: 
     public companion object {
         public fun generate(): DeviceIdentity {
             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), SecureRandom()) }.generateKeyPair()
-            val name = X500Name("CN=tyba")
             val now = System.currentTimeMillis()
-            val builder = JcaX509v3CertificateBuilder(
-                name,
-                BigInteger(64, SecureRandom()),
-                Date(now - 24 * 3600_000L),
-                Date(now + 100L * 365 * 24 * 3600_000L),
-                name,
-                pair.public,
-            )
-            val cert = JcaX509CertificateConverter().getCertificate(builder.build(JcaContentSignerBuilder("SHA256withECDSA").build(pair.private)))
+            val cert = selfSignedCertificate(pair, BigInteger(64, SecureRandom()), Date(now - 24 * 3600_000L), Date(now + 100L * 365 * 24 * 3600_000L))
             return DeviceIdentity(pair.private, cert)
         }
 
@@ -60,10 +48,13 @@ public class DeviceIdentity(public val key: PrivateKey, public val certificate: 
     }
 }
 
+/** A self-signed X.509 certificate for [pair]'s public key: subject and issuer CN=tyba, SHA256withECDSA, valid from [notBefore] to [notAfter]. */
+internal expect fun selfSignedCertificate(pair: KeyPair, serial: BigInteger, notBefore: Date, notAfter: Date): X509Certificate
+
 public fun certificateOf(base64: String): X509Certificate = CertificateFactory.getInstance("X.509").generateCertificate(Base64.decode(base64).inputStream()) as X509Certificate
 
 /** 32 hex characters: the first half of the SHA-256 of the public key. */
-public fun deviceIdOf(cert: X509Certificate): String = MessageDigest.getInstance("SHA-256").digest(cert.publicKey.encoded).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+public fun deviceIdOf(cert: X509Certificate): String = sha256Of(cert.publicKey.encoded).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 /**
  * TLS 1.3 that presents [identity] and takes any certificate from the other side: who may talk is decided after the handshake,
