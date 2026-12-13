@@ -1,4 +1,5 @@
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
@@ -92,6 +93,11 @@ extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
             hostTest.configureTestTask { testTask -> testTask.useJUnitPlatform() }
         }
     }
+}
+
+extensions.configure<KoverProjectExtension> {
+    // why: the coverage floor uses the JVM run of commonTest; the Android compilation runs the same suite as a separate verification
+    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
 }
 
 val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
