@@ -16,7 +16,7 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import java.io.IOException
+import okio.IOException
 
 /** Where the tunnel's servers come from: imported config files, or the relay list of a provider account. */
 public enum class TunnelSource { FILES, PROVIDER }

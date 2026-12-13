@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             api(libs.okhttp)
+            api(libs.okio)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
         }
