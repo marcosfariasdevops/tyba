@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -69,9 +69,11 @@ public class Handoff(
     private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean)
 
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
+        // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened (#793)
+        val seen = sync.pauseRequests.value
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
-            sync.pauseRequests.drop(1).collect {
+            sync.pauseRequests.dropWhile { it <= seen }.collect {
                 if (library.watchTogether.session.value != null) return@collect
                 if (!controller.engine.state.value.playing) return@collect
                 controller.engine.pause()
