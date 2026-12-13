@@ -51,7 +51,7 @@ expect "some-new-dir/file" "$all"
 expect "docs/a.md
 gradle/libs.versions.toml" "$all"
 
-# A module, the modules that depend on it, and :architecture for ArchitectureTest (:architecture)
+# A module, the modules that depend on it, and :architecture for ArchitectureTest
 expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
 expect "harness/src/main/kotlin/A.kt" ":architecture:check :harness:check coverageRatchet"
 expect "harness/fixtures/fake-channel/manifest.json" ":architecture:check :desktopApp:check :harness:check coverageRatchet"
