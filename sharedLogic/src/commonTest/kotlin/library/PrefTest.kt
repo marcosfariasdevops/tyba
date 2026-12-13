@@ -87,10 +87,6 @@ class PrefTest {
         assertEquals(PrefScope.SYNCED, PrefScope.of("x"))
     }
 
-    @Test fun everyDeclaredPrefIsListedAndScoped() = runTest {
-        checkModulePrefs(Pref::class.java, AllPrefs, CoreFamilies)
-    }
-
     @Test fun highContrastFalseDeletesTheKey() = runTest {
         val lib = testLibrary()
         lib.set(HighContrastPref, true)

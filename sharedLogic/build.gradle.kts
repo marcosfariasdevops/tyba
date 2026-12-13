@@ -1,3 +1,8 @@
+import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+import org.gradle.api.artifacts.component.ModuleComponentSelector
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.util.Properties
 
 plugins {
@@ -10,6 +15,7 @@ plugins {
 }
 
 kotlin {
+    enableAndroidHostTest()
     // why: Room KMP needs TybaDatabaseConstructor as an expect object whose actuals KSP generates, and expect/actual classes are still Beta
     compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
@@ -44,7 +50,54 @@ kotlin {
             implementation(libs.junit.jupiter)
             runtimeOnly(libs.junit.platform.launcher)
         }
+        matching { it.name == "androidHostTest" }.configureEach {
+            dependencies {
+                implementation(libs.kotlin.test.junit5)
+                implementation(libs.junit.jupiter)
+                runtimeOnly(libs.junit.platform.launcher)
+            }
+        }
     }
+}
+
+extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+    val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
+    val hostLibraries = setOf(
+        libs.room.runtime.get().module.toString(),
+        "androidx.sqlite:sqlite",
+        "io.kotest:kotest-framework-engine",
+        libs.sqlite.bundled.get().module.toString(),
+        libs.quickjs.get().module.toString(),
+        libs.okhttp.asProvider().get().module.toString(),
+    )
+    onVariants { variant ->
+        variant.hostTests.values.forEach { hostTest ->
+            listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
+                configuration.resolutionStrategy.dependencySubstitution {
+                    all {
+                        val dependency = requested as? ModuleComponentSelector
+                        if (dependency != null && dependency.moduleIdentifier.toString() in hostLibraries) {
+                            // why: use host fixture and JNI libraries, the JVM HTTP client and the engine matching kotest-property-jvm
+                            useTarget(
+                                variant(dependency) {
+                                    attributes {
+                                        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
+                                        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            hostTest.configureTestTask { testTask -> testTask.useJUnitPlatform() }
+        }
+    }
+}
+
+extensions.configure<KoverProjectExtension> {
+    // why: the coverage floor uses the JVM run of commonTest; the Android compilation runs the same suite as a separate verification
+    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
 }
 
 val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
@@ -64,7 +117,7 @@ val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generat
 
 kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
 
-// why: Jazzer's @FuzzTest needs the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
+// why: both test tasks use the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
 configurations.configureEach {
     resolutionStrategy.capabilitiesResolution.withCapability("org.jetbrains.kotlin:kotlin-test-framework-impl") {
         select(candidates.first { "junit5" in (it.variantName ?: "") || "junit5" in it.id.displayName })

@@ -48,7 +48,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun aBrokenLineIsSkipped() {
-        file.parentFile.mkdirs()
+        requireNotNull(file.parentFile).mkdirs()
         file.writeText("s 1000 rss=5\ngarbage\ns x rss=1\ne 2000 note\n")
         assertEquals(2, MemoryHistory(file).entries().size)
     }

@@ -93,6 +93,11 @@ class KmpLibraryPlugin : Plugin<Project> {
     }
 }
 
+/** Enables the Android library's host compilation of commonTest for an opt-in module. */
+fun KotlinMultiplatformExtension.enableAndroidHostTest() {
+    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") { withHostTest {} }
+}
+
 /**
  * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
  * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
