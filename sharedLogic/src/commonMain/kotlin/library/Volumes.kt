@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.flow.Flow
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 /** What kind of volume a [Volume] is. */
 public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }
@@ -142,7 +142,7 @@ public suspend fun Library.addCustomVolume(source: String, seriesId: String, tit
             val now = clock()
             val moving = itemIds.toSet()
             all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
-            val made = CustomVolume(source, seriesId, UUID.randomUUID().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
+            val made = CustomVolume(source, seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
             dao.upsert(made)
             made
         }

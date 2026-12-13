@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.time.Instant
-import java.util.concurrent.Executor
 
 /** One line of the memory history: a [Sample] of named values or an [Event] that marks what happened. */
 public sealed interface HistoryEntry {
@@ -30,7 +29,7 @@ public class MemoryHistory(
     private val file: File,
     private val keep: Int = 2500,
     private val clock: () -> Instant = Instant::now,
-    private val writer: Executor = Executor { it.run() },
+    private val writer: (() -> Unit) -> Unit = { it() },
 ) {
     private val entries = ArrayDeque<HistoryEntry>()
     private val _changes = MutableStateFlow(0L)
@@ -52,7 +51,7 @@ public class MemoryHistory(
     public fun clear() {
         synchronized(entries) {
             entries.clear()
-            writer.execute { runCatching { file.delete() } }
+            writer { runCatching { file.delete() } }
         }
         _changes.value++
     }
@@ -65,10 +64,10 @@ public class MemoryHistory(
             if (lineCount++ > keep + keep / 4) {
                 val all = entries.joinToString("") { lineOf(it) + "\n" }
                 lineCount = entries.size
-                writer.execute { runCatching { file.also { it.parentFile?.mkdirs() }.writeText(all) } }
+                writer { runCatching { file.also { it.parentFile?.mkdirs() }.writeText(all) } }
             } else {
                 val line = lineOf(entry) + "\n"
-                writer.execute { runCatching { file.also { it.parentFile?.mkdirs() }.appendText(line) } }
+                writer { runCatching { file.also { it.parentFile?.mkdirs() }.appendText(line) } }
             }
         }
         _changes.value++

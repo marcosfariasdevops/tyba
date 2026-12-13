@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
@@ -28,7 +29,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
@@ -87,7 +87,7 @@ private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 /** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [Library.refreshing] is the one instance. */
 internal class Refresh(private val lib: Library) {
     private val lock = Mutex()
-    private val retries = ConcurrentHashMap<String, Job>()
+    private val retries = concurrentMap<String, Job>()
     val state: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
 
     // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)

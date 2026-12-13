@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 /** A saved passage anchored to the document belonging to [source] and [itemId]. [endOffset] is exclusive. */
 @Serializable
@@ -64,7 +64,7 @@ public suspend fun Library.addBookHighlight(
     quote: String,
     color: BookHighlightColor,
 ): String {
-    val id = UUID.randomUUID().toString()
+    val id = Uuid.random().toString()
     db.bookHighlights().insert(BookHighlight(id, item.source, item.itemId, startOffset, endOffset, quote, color))
     return id
 }

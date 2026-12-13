@@ -20,6 +20,8 @@ kotlin {
     compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
     explicitApi()
+    // why: #720, atomics come from kotlin.concurrent.atomics (multiplatform stdlib) instead of java.util.concurrent.atomic, and the stdlib still marks them experimental
+    sourceSets.configureEach { languageSettings.optIn("kotlin.concurrent.atomics.ExperimentalAtomicApi") }
     sourceSets {
         commonMain.dependencies {
             api(projects.extensionApi)

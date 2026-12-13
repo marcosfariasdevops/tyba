@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 private const val CUSTOM_PREFIX = "custom:"
 private const val HASH_LENGTH = 64
@@ -49,7 +49,7 @@ public suspend fun Library.importCustomFont(bytes: ByteArray, loads: (File) -> B
     fontsDir.mkdirs()
     val target = File(fontsDir, hash + FONT_SUFFIX)
     if (!target.isFile) {
-        val part = File(fontsDir, UUID.randomUUID().toString() + PART_SUFFIX)
+        val part = File(fontsDir, Uuid.random().toString() + PART_SUFFIX)
         try {
             part.writeBytes(bytes)
             if (!loads(part)) throw InvalidFont()

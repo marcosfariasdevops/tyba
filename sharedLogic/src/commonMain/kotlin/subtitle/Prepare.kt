@@ -16,7 +16,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
-import java.util.Locale
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -92,4 +91,4 @@ private suspend fun read(url: String, headers: Map<String, String>, http: HttpCl
     else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
 }
 
-private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }
+private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).toHexString()

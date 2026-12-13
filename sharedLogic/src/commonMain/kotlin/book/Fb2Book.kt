@@ -5,7 +5,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.parser.Parser
 import java.nio.charset.Charset
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** A FictionBook 2 book: its [document] and the picture bytes of its `binary` elements, keyed by the src of the [Block.Image] that shows them. */
 public class Fb2Book(public val document: BookDocument, public val images: Map<String, ByteArray>)
@@ -215,7 +215,7 @@ private fun read(bytes: ByteArray): Fb2Book {
     if (bodies.isEmpty()) throw broken("no body")
     val binaries = HashMap<String, ByteArray>()
     for (b in root.kids("binary")) {
-        val data = runCatching { Base64.getMimeDecoder().decode(b.text().trim()) }.getOrNull()
+        val data = runCatching { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(b.text().trim()) }.getOrNull()
         if (data != null && b.attr("id").isNotEmpty()) binaries[IMAGE_PREFIX + b.attr("id")] = data
     }
     val specs = specs(bodies)

@@ -15,7 +15,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 /** A book file brought in from this device: its content [hash] (the series id), its [title], and whether the same bytes were already imported. */
 public data class ImportedBook(val hash: String, val title: String, val alreadyThere: Boolean)
@@ -33,7 +33,7 @@ private const val COPY_BUFFER = 64 * 1024
  */
 public suspend fun Library.importLocalBook(input: InputStream, fileName: String? = null): ImportedBook = withContext(ioDispatcher) {
     booksDir.mkdirs()
-    val part = File(booksDir, "$PART_PREFIX${UUID.randomUUID()}$PART_SUFFIX")
+    val part = File(booksDir, "$PART_PREFIX${Uuid.random()}$PART_SUFFIX")
     try {
         val copied = streamToPart(input, part)
         val hash = copied.hash

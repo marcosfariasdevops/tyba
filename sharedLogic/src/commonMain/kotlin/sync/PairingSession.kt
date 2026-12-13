@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.cert.X509Certificate
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
@@ -42,7 +42,7 @@ internal class PairingSession(
     private val accepted = MutableStateFlow<String?>(null)
 
     /** A peer may pair with this device now: it shows Open and no exchange runs. */
-    val acceptsRequest: Boolean get() = _state.value == PairingState.Open && !busy.get()
+    val acceptsRequest: Boolean get() = _state.value == PairingState.Open && !busy.load()
 
     fun open() {
         _state.value = PairingState.Open
@@ -57,7 +57,7 @@ internal class PairingSession(
     fun claim(): Boolean = busy.compareAndSet(false, true)
 
     fun release() {
-        busy.set(false)
+        busy.store(false)
     }
 
     fun connecting(address: String) {
