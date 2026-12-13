@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
@@ -364,14 +365,14 @@ class ChapterTest {
         val elsewhere = folder(outside, "ch", true)
         val noIndex = folder(t.a, "noindex", false)
         File(t.a, "pages.json").writeText("{}")
-        store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a)
-        store(t).deleteFiles(folderRow(noIndex.path), "T", t.a)
-        store(t).deleteFiles(folderRow(t.a.path), "T", t.a)
+        store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(noIndex.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(t.a.path), "T", t.a.toOkioPath())
         assertTrue(elsewhere.isDirectory, "outside every location")
         assertTrue(noIndex.isDirectory, "no pages.json")
         assertTrue(File(t.a, "pages.json").exists(), "a location root")
         val ok = folder(t.a, "ok", true)
-        store(t).deleteFiles(folderRow(ok.path), "T", t.a)
+        store(t).deleteFiles(folderRow(ok.path), "T", t.a.toOkioPath())
         assertFalse(ok.exists())
     }
 
@@ -381,16 +382,16 @@ class ChapterTest {
         t.a.mkdirs()
         val ok = folder(t.a, "ok", true)
         val row = folderRow(ok.path)
-        val saved = store(t).copyTo(row, b)!!
+        val saved = store(t).copyTo(row, b.toOkioPath())!!
         store(t).deleteOriginals(row, saved)
         assertEquals(File(b, "ok").path, saved.path)
         assertTrue(File(b, "ok/pages.json").isFile && File(b, "ok/1.png").isFile)
         assertFalse(ok.exists())
         val noIndex = folder(t.a, "noindex", false)
-        assertNull(store(t).copyTo(folderRow(noIndex.path), b))
+        assertNull(store(t).copyTo(folderRow(noIndex.path), b.toOkioPath()))
         assertTrue(noIndex.isDirectory)
         val elsewhere = folder(outside, "ch", true)
-        assertNull(store(t).copyTo(folderRow(elsewhere.path), b))
+        assertNull(store(t).copyTo(folderRow(elsewhere.path), b.toOkioPath()))
         assertTrue(elsewhere.isDirectory)
     }
 }

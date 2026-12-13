@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -39,7 +40,7 @@ class StoreTest {
     @Test fun deleteFilesLeavesUnmanaged() {
         val f = File(outside, "f.mp4").apply { writeText("x") }
         val sub = File(outside, "f.vtt").apply { writeText("x") }
-        store().deleteFiles(row(f.path, listOf(Subtitle(sub.path, "en"))), "T", a)
+        store().deleteFiles(row(f.path, listOf(Subtitle(sub.path, "en"))), "T", a.toOkioPath())
         assertTrue(f.exists())
         assertTrue(sub.exists())
     }
@@ -48,7 +49,7 @@ class StoreTest {
         val f = File(a, "f.mp4").apply { writeText("video") }
         val sub = File(a, "f.en.vtt").apply { writeText("sub") }
         val old = row(f.path, listOf(Subtitle(sub.path, "en")))
-        val saved = store().copyTo(old, b)!!
+        val saved = store().copyTo(old, b.toOkioPath())!!
         assertTrue(f.exists(), "the original stays until deleteOriginals")
         store().deleteOriginals(old, saved)
         assertEquals(File(b, "f.mp4").path, saved.path)
@@ -56,7 +57,7 @@ class StoreTest {
         assertEquals("sub", File(b, "f.en.vtt").readText())
         assertFalse(f.exists())
         assertFalse(sub.exists())
-        assertEquals(null, store().copyTo(row(File(outside, "g").path), b))
+        assertEquals(null, store().copyTo(row(File(outside, "g").path), b.toOkioPath()))
     }
 
     @Test fun currentFallsBackAndFollowsChoose() = runTest {

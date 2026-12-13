@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import java.io.File
+import okio.Path
 
 /** A folder downloads can live in. [label] is the platform's name for the volume (null: show the path). */
 public data class DownloadLocation(val path: String, val label: String? = null)
@@ -17,7 +17,7 @@ public interface DownloadHost {
     public val muxExtension: String
 
     /** Joins a video-only and an audio-only file into [out] without re-encoding. [out] may have any extension (it is a temp name). */
-    public suspend fun mux(video: File, audio: File, out: File)
+    public suspend fun mux(video: Path, audio: Path, out: Path)
 
     /** Null where manifests cannot be saved (Android): manifest-only items are "Download unavailable". */
     public val manifests: ManifestFetcher?
@@ -29,5 +29,5 @@ public interface DownloadHost {
  * Cancelling the coroutine stops the work.
  */
 public fun interface ManifestFetcher {
-    public suspend fun fetch(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: File, onProgress: (bytes: Long) -> Unit)
+    public suspend fun fetch(url: String, headers: Map<String, String>, maxHeight: Int?, audioOnly: Boolean, out: Path, onProgress: (bytes: Long) -> Unit)
 }

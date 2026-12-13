@@ -12,11 +12,13 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
+import okio.IOException
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.buffer
 
 /** Sidecar of [part] holding the full size (decimal text) of the file being fetched into it. */
-internal fun totalFile(part: File): File = File(part.path + ".total")
+internal fun totalFile(part: Path): Path = (part.toString() + ".total").toPath()
 
 private const val RESTART = -1L
 
@@ -31,17 +33,17 @@ public suspend fun fetchTo(
     http: HttpClient,
     url: String,
     headers: Map<String, String>,
-    part: File,
+    part: Path,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     onProgress: (done: Long, total: Long?) -> Unit = { _, _ -> },
 ): Long {
     val sidecar = totalFile(part)
     fun reset() {
-        part.delete()
-        sidecar.delete()
+        part.deleteQuietly()
+        sidecar.deleteQuietly()
     }
     repeat(2) {
-        var have = if (part.exists()) part.length() else 0L
+        var have = part.size()
         val known = sidecar.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
         if (have > 0 && known == null) {
             reset()
@@ -56,7 +58,7 @@ public suspend fun fetchTo(
                 reset()
                 return@execute RESTART
             }
-            if (!resp.status.isSuccess()) throw java.io.IOException("HTTP ${resp.status.value} for $url")
+            if (!resp.status.isSuccess()) throw IOException("HTTP ${resp.status.value} for $url")
             val append = resp.status == HttpStatusCode.PartialContent
             if (append) {
                 val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
@@ -66,12 +68,12 @@ public suspend fun fetchTo(
                 }
             } else {
                 val len = resp.contentLength()
-                if (len != null) sidecar.writeText(len.toString()) else sidecar.delete()
+                if (len != null) sidecar.writeText(len.toString()) else sidecar.deleteQuietly()
             }
             val total = if (append) known else resp.contentLength()
             val channel = resp.bodyAsChannel()
             withContext(ioDispatcher) {
-                FileOutputStream(part, append).use { out ->
+                part.openSink(append).buffer().use { out ->
                     var done = if (append) have else 0L
                     val buf = ByteArray(64 * 1024)
                     while (true) {
@@ -83,8 +85,8 @@ public suspend fun fetchTo(
                     }
                 }
             }
-            val have2 = part.length()
-            if (total != null && have2 < total) throw java.io.IOException("Download cut short: $have2 of $total bytes")
+            val have2 = part.size()
+            if (total != null && have2 < total) throw IOException("Download cut short: $have2 of $total bytes")
             have2
         }
         if (r != RESTART) return r

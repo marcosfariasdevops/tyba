@@ -27,6 +27,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
@@ -185,7 +186,7 @@ class BookLoadTest {
         val folder = File(t.dir, "b1").apply { mkdirs() }
         File(folder, BOOK_HTML).writeText("<h1>Folder</h1><img src=\"pic.png\"/><img src=\"far.png\"/>")
         File(folder, "001.png").writeBytes(TINY_PNG)
-        writeBookIndex(folder, BookIndex(baseUrl = "https://example.org/b/", images = mapOf("https://example.org/b/pic.png" to "001.png")))
+        writeBookIndex(folder.toOkioPath(), BookIndex(baseUrl = "https://example.org/b/", images = mapOf("https://example.org/b/pic.png" to "001.png")))
         t.download("b1", folder)
         t.lib.openBook(LOAD_SOURCE, "b1").use { b ->
             assertEquals("Row title", b.document.title)

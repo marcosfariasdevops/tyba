@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -39,7 +41,7 @@ class DesktopDownloadHostTest {
             setExecutable(true)
         }
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path, ioDispatcher = threads.dispatcher)
-        val job = launch(threads.dispatcher) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
+        val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         withTimeout(5_000) { job.cancelAndJoin() }
@@ -59,7 +61,7 @@ class DesktopDownloadHostTest {
             val failure = CompletableDeferred<Throwable?>()
             val job = launch(threads.dispatcher + SupervisorJob()) {
                 try {
-                    host.mux(File("v"), File("a"), File(dir, "out.mkv"))
+                    host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath())
                 } catch (e: Throwable) {
                     failure.complete(e)
                     throw e
@@ -91,7 +93,7 @@ class DesktopDownloadHostTest {
         }
         held.await()
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path, ioDispatcher = threads.dispatcher)
-        val job = launch(threads.dispatcher) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
+        val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         job.cancel()

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fetchTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
@@ -11,6 +12,7 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okio.Path.Companion.toPath
 import java.io.File
 
 /** The built-in source of books opened from this device (docs/reader.md); no extension id can take it. */
@@ -149,14 +151,14 @@ internal suspend fun Library.fetchBookEpub(source: String, url: String, headers:
     val part = File(target.path + ".part")
     val client = sourceRelay.proxyFor(source)?.http ?: http
     try {
-        fetchTo(client, url, headers, part, ioDispatcher) { done, total ->
+        fetchTo(client, url, headers, part.path.toPath(), ioDispatcher) { done, total ->
             if (done > maxBytes || (total ?: 0L) > maxBytes) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $maxBytes bytes")
         }
     } catch (e: BookRejected) {
         part.delete()
-        totalFile(part).delete()
+        totalFile(part.path.toPath()).deleteQuietly()
         throw e
     }
-    totalFile(part).delete()
+    totalFile(part.path.toPath()).deleteQuietly()
     check(part.renameTo(target)) { "cannot move ${part.name} to ${target.name}" }
 }

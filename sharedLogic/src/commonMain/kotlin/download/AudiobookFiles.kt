@@ -18,7 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
+import okio.Path
+import okio.Path.Companion.toPath
 
 // why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0010 and docs/library.md)
 internal const val AUDIOBOOK_INDEX = "parts.json"
@@ -33,42 +34,39 @@ internal data class AudiobookIndex(val parts: List<AudiobookChapter>)
 
 private val audiobookJson = Json { ignoreUnknownKeys = true }
 
-internal fun audiobookTempDir(location: File, base: String): File = File(location, "$base.audiobook.part")
+internal fun audiobookTempDir(location: Path, base: String): Path = location / "$base.audiobook.part"
 
-internal fun File.isAudiobookDir(): Boolean = isDirectory && File(this, AUDIOBOOK_INDEX).isFile
+internal fun Path.isAudiobookDir(): Boolean = isDirectory() && (this / AUDIOBOOK_INDEX).isFile()
 
-internal fun readAudiobookIndex(dir: File): AudiobookIndex? = try {
-    audiobookJson.decodeFromString(AudiobookIndex.serializer(), File(dir, AUDIOBOOK_INDEX).readText())
+internal fun readAudiobookIndex(dir: Path): AudiobookIndex? = try {
+    audiobookJson.decodeFromString(AudiobookIndex.serializer(), (dir / AUDIOBOOK_INDEX).readText())
 } catch (ignored: Exception) {
     null
 }
 
-internal fun writeAudiobookIndex(dir: File, index: AudiobookIndex) {
-    File(dir, AUDIOBOOK_INDEX).writeText(audiobookJson.encodeToString(AudiobookIndex.serializer(), index))
+internal fun writeAudiobookIndex(dir: Path, index: AudiobookIndex) {
+    (dir / AUDIOBOOK_INDEX).writeText(audiobookJson.encodeToString(AudiobookIndex.serializer(), index))
 }
 
 // why: zero-padded names sort in listening order
 internal fun chapterFileBase(index: Int, count: Int): String = (index + 1).toString().padStart(maxOf(3, count.toString().length), '0')
 
 /** The finished file of chapter [index] in [dir]: `<NNN>.<ext>`, never a part file or its size sidecar. */
-internal fun finishedChapterFile(dir: File, index: Int, count: Int): File? {
+internal fun finishedChapterFile(dir: Path, index: Int, count: Int): Path? {
     val prefix = chapterFileBase(index, count) + "."
-    return dir.listFiles().orEmpty().firstOrNull { it.isFile && it.name.startsWith(prefix) && !it.name.endsWith(".part") && it.name.count { c -> c == '.' } == 1 }
+    return dir.children().firstOrNull { it.isFile() && it.name.startsWith(prefix) && !it.name.endsWith(".part") && it.name.count { c -> c == '.' } == 1 }
 }
 
-// why: the index comes from a folder a restored backup may have filled, so a name that is not one plain file name is never opened
-private fun File.child(name: String): File? = if (name.isNotEmpty() && File(name).name == name) File(this, name) else null
-
 /** A finished audiobook download: its detail (parts from the folder's index, in order) and each chapter's file. */
-internal data class LocalAudiobook(val detail: Detail, val files: List<File>, val audioOnly: Boolean)
+internal data class LocalAudiobook(val detail: Detail, val files: List<Path>, val audioOnly: Boolean)
 
 /** The downloaded audiobook [itemId], or null unless its row is DONE, of type AUDIOBOOK and every chapter's file is there. */
 internal suspend fun Library.localAudiobook(source: String, itemId: String): LocalAudiobook? {
     val e = db.downloads().get(source, itemId) ?: return null
     if (e.type != ContentType.AUDIOBOOK || e.status != DownloadStatus.DONE) return null
-    val dir = e.path?.let(::File)?.takeIf { it.isAudiobookDir() } ?: return null
+    val dir = e.path?.toPath()?.takeIf { it.isAudiobookDir() } ?: return null
     val index = readAudiobookIndex(dir)?.takeIf { it.parts.isNotEmpty() } ?: return null
-    val files = index.parts.map { dir.child(it.file)?.takeIf(File::isFile) ?: return null }
+    val files = index.parts.map { dir.plainChild(it.file)?.takeIf { f -> f.isFile() } ?: return null }
     val parts = index.parts.map { Part(it.id, it.title, it.durationSeconds) }
     val detail = decodeDetail(e.detailJson) ?: Detail(Item(itemId, ContentType.AUDIOBOOK, e.title, e.url))
     return LocalAudiobook(detail.copy(parts = parts), files, e.audioOnly)
@@ -94,6 +92,6 @@ internal suspend fun Library.localAudiobookMedia(item: PlayItem, part: Int?): Re
     val ids = parts.map { it.id }
     val i = part?.takeIf { it in parts.indices } ?: resumePart(item, ids)?.let(ids::indexOf) ?: 0
     val file = book.files[i]
-    val local = LocalMedia(file.path, book.audioOnly, book.detail, emptyList())
-    return ResolvedMedia(book.detail, Streams(listOf(Stream(file.path, StreamKind.PROGRESSIVE))), i, local)
+    val local = LocalMedia(file.toString(), book.audioOnly, book.detail, emptyList())
+    return ResolvedMedia(book.detail, Streams(listOf(Stream(file.toString(), StreamKind.PROGRESSIVE))), i, local)
 }

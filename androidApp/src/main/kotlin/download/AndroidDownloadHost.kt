@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okio.Path
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -43,12 +44,12 @@ class AndroidDownloadHost(
     override val manifests: ManifestFetcher? = null
 
     @OptIn(UnstableApi::class)
-    override suspend fun mux(video: File, audio: File, out: File) = withContext(ioDispatcher) {
+    override suspend fun mux(video: Path, audio: Path, out: Path) = withContext(ioDispatcher) {
         val ex = arrayOf(MediaExtractor(), MediaExtractor())
         var muxer: MediaMuxerCompat? = null
         try {
-            ex[0].setDataSource(video.path)
-            ex[1].setDataSource(audio.path)
+            ex[0].setDataSource(video.toString())
+            ex[1].setDataSource(audio.toString())
             val formats = arrayOfNulls<MediaFormat>(2)
             for ((i, prefix) in listOf("video/", "audio/").withIndex()) {
                 val e = ex[i]
@@ -57,7 +58,7 @@ class AndroidDownloadHost(
                 e.selectTrack(t)
                 formats[i] = e.getTrackFormat(t)
             }
-            muxer = MediaMuxerCompat(out.path, MediaMuxerCompat.OUTPUT_FORMAT_MP4)
+            muxer = MediaMuxerCompat(out.toString(), MediaMuxerCompat.OUTPUT_FORMAT_MP4)
             val tracks = IntArray(2) { muxer.addTrack(checkNotNull(formats[it]) { "track format missing" }) }
             muxer.start()
             // getSampleSize needs API 28 (minSdk 26): start from the tracks' declared max sample size.
@@ -89,7 +90,7 @@ class AndroidDownloadHost(
             muxer.stop()
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
             // why: cleans up, then rethrows the same exception
-            out.delete()
+            out.toFile().delete()
             throw t
         } finally {
             runCatching { muxer?.release() }
