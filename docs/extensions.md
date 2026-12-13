@@ -86,8 +86,9 @@ flowchart TD
     G -->|"no"| H{"repo install older than installed? (manual install skips this)"}
     H -->|"yes"| R
     H -->|"no"| I{"domains not yet approved?"}
-    I -->|"yes"| N["NeedsApproval: user approves, the whole install runs again"]
-    N --> E
+    I -->|"yes"| N["NeedsApproval: user approves, the install runs again with approved"]
+    N -->|"repo install"| E
+    N -->|"manual install"| M
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
@@ -121,8 +122,8 @@ flowchart TD
     C -->|"NEW or OTHER_KEY"| E["Unticked by default"]
     D --> F{"User ticks the repo?"}
     E --> F
-    F -->|"no"| G["Repo not restored: grants of its extensions dropped"]
-    F -->|"yes"| H["restoreTrust: repo pinned, OTHER_KEY replaces the old key and extensions"]
+    F -->|"no"| G["Repo not restored: grants of its installed extensions dropped"]
+    F -->|"yes"| H["restoreTrust: NEW pins the key, OTHER_KEY replaces it and drops its extensions, SAME_KEY writes nothing"]
     H --> I{"requireDomain and signed manifest accept the grant?"}
     I -->|"no"| J["Grant dropped and counted"]
     I -->|"extension not installed yet"| K["Grant pending until a trusted repo installs it"]
