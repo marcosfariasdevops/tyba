@@ -1,4 +1,5 @@
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.util.Properties
@@ -60,13 +61,35 @@ kotlin {
 
 extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
     val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
+    val hostLibraries = setOf(
+        libs.room.runtime.get().module.toString(),
+        "androidx.sqlite:sqlite",
+        libs.sqlite.bundled.get().module.toString(),
+        libs.quickjs.get().module.toString(),
+        libs.okhttp.get().module.toString(),
+    )
+    val testedModule = project.name
     onVariants { variant ->
         variant.hostTests.values.forEach { hostTest ->
-            // why: the runner needs the host versions of Room (for its plain-JVM test fixtures) and the
-            // SQLite and QuickJS JNI libraries. AGP still tests the Android compilation and its generated Room code.
             listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
-                configuration.attributes.attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
-                configuration.attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+                // why: :testing exposes :sharedLogic transitively; AGP already supplies the Android classes under test
+                configuration.exclude(mapOf("module" to testedModule))
+                configuration.resolutionStrategy.dependencySubstitution {
+                    all {
+                        val dependency = requested as? ModuleComponentSelector
+                        if (dependency != null && dependency.moduleIdentifier.toString() in hostLibraries) {
+                            // why: the fixture builders, JNI libraries and HTTP client must use the host JVM
+                            useTarget(
+                                variant(dependency) {
+                                    attributes {
+                                        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
+                                        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
             }
             hostTest.configureTestTask { useJUnitPlatform() }
         }
