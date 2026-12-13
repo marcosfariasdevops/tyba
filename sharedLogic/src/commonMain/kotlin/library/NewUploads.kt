@@ -104,5 +104,3 @@ internal suspend fun Library.announce(all: List<FeedItem>) {
 
 /** A feed item by its key, for a notification that opens it. */
 public suspend fun Library.feedItem(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
-
-public suspend fun Library.setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)

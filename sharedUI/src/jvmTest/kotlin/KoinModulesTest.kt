@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -55,6 +56,7 @@ class KoinModulesTest {
             assertSame(f.engine, ui.controller.engine)
             assertSame(f.library.history, koin.get<HistoryRepository>())
             assertSame(f.library.groups, koin.get<GroupRepository>())
+            assertSame(f.library.subscriptions, koin.get<SubscriptionRepository>())
         } finally {
             koin.close()
             f.close()
