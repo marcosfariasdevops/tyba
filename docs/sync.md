@@ -134,7 +134,7 @@ What happens when a data type's switch is turned back on.
 flowchart TD
   S["Switch on again<br/>SyncSelection setSyncs"] --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
   Q -- "no" --> R["renumber: this device's sync_log entries<br/>get new seq, so they are sent again"]
-  Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent"]
+  Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent,<br/>tombstones are renumbered so they still go out"]
   R --> F["Full re-pull of the type's tables<br/>from every member"]
   Z --> F2["Full re-pull of the type's tables<br/>from every member"]
   F2 --> G["settleDistrusted: a distrusted row<br/>last written by the pulled peer and not sent again is deleted"]
@@ -177,14 +177,77 @@ stateDiagram-v2
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
-- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one.
+- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A second failure through the peer puts the source back on direct.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
 - The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android relays only on an unmetered network while sync runs.
 
+One request of one source, from its route to the retry through a peer.
+
+```mermaid
+flowchart TD
+  R["Request of one source"] --> P{"relayRoutePref<br/>device.relay.extensionId"}
+  P -- "Off" --> D["Direct"]
+  P -- "Through a chosen device" --> T{"that device connected<br/>and relaying now?"}
+  T -- "no" --> F1["RelayUnavailable: the request fails,<br/>never direct, a proxy set here does not matter"]
+  T -- "yes" --> V["Through that device"]
+  P -- "Auto" --> A{"already moved to a peer this run,<br/>still relaying, no proxy set here?"}
+  A -- "yes" --> V
+  A -- "no" --> D
+  D --> B{"block-like failure?<br/>HTTP 403 or 429, or looksBlocked:<br/>blocked, region-locked, not a bot"}
+  B -- "no" --> OK["Done"]
+  B -- "yes" --> X{"route Auto, no ProxyPref or TunnelOnPref,<br/>and a connected peer with device.sync.relay<br/>that has the extension?"}
+  X -- "no" --> F2["The failure stands"]
+  X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
+  RR --> V2["Through that peer"]
+  V2 -- "the retry fails too" --> D2["Direct again: the source is forgotten"]
+```
+
+How a tunnel is opened on the sync port, and where the relaying device can refuse it.
+
+```mermaid
+sequenceDiagram
+  participant Q as Requesting device<br/>SyncService.openTunnel
+  participant L as Relaying device<br/>AdmittedPeers.serveTunnel
+  participant S as Source host
+  Q->>L: new mutual TLS connection to the peer's sync port, its certificate id must be the paired device id
+  Q->>L: Message.Tunnel with host and port
+  L-->>Q: Message.Hello
+  Note over L: relayDecision, in order: group member, device.sync.relay on and allowed by the platform,<br/>no proxy or WireGuard tunnel, fewer than MAX_TUNNELS (16) open
+  alt a rule fails
+    L-->>Q: Message.Bye with the reason: not paired, relay off, proxy set or busy
+  else relayTarget refuses the target
+    L-->>Q: Message.Bye with the reason: refused or unreachable
+    Note over L: only ports in RELAY_PORTS (80 and 443), every resolved address public<br/>and outside this device's own networks
+  else the target is dialed
+    L->>S: dial by dialPublic
+    Note over L: an IOException while dialing also ends in Message.Bye with unreachable
+    L-->>Q: Message.TunnelOpen
+    Q->>S: bytes of the request, spliced through the tunnel
+    S-->>Q: bytes of the response, spliced back
+  end
+```
+
 ## Handoff and live state
 - A change is sent within a second while two devices are connected. Now-playing travels as a live message.
 - A device that opens with nothing playing takes up the item and queue a peer played in the last 6 hours, paused at the peer's position. Pressing play there pauses the other device, which shows "Playing on <device>".
+
+How now-playing reaches a peer, what a device that opens takes up, and how play on one device pauses the other.
+
+```mermaid
+sequenceDiagram
+  participant B as Device B<br/>plays an item
+  participant A as Device A<br/>opens with nothing playing
+  B->>A: Message.Now with a RemotePlayback, live while connected
+  B->>B: HandoffPref handoff.last, the last playback, synced and stored
+  Note over A: Handoff.takeUp: the newest peer playback within HANDOFF_WINDOW_MILLIS (6 hours),<br/>live or stored, only while the Handoff type is on and sync is not paused
+  A->>A: PlayerController.prepare, paused at the peer's position
+  A-->>A: HandoffEvent.Prepared
+  A->>B: Message.Now with playing true, after the user presses play
+  Note over B: SyncService pauseRequests counts the peer that started playing while B plays
+  B->>B: engine.pause
+  B-->>B: HandoffEvent.PlayingElsewhere, shown as Playing on the device name
+```
 
 ## History by device
 - Every watch session and history row records `deviceId` and `deviceName`. History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
