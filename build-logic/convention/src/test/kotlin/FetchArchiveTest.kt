@@ -100,6 +100,22 @@ class FetchArchiveTest {
     }
 
     @Test
+    fun aFileNameWithFoldersPutsTheMemberInThem() {
+        task(tarGz(), entries = mapOf("wireproxy.exe" to "arm64-v8a/libwireproxy.so")).fetch()
+        assertEquals(listOf("arm64-v8a/libwireproxy.so" to "content of wireproxy.exe"), extracted())
+        assertTrue(dir.resolve("out/arm64-v8a/libwireproxy.so").toFile().canExecute())
+    }
+
+    @Test
+    fun aCachedArchiveThatNoLongerMatchesItsChecksumIsDownloadedAgain() {
+        val archive = tarGz()
+        val task = task(archive)
+        task.temporaryDir.resolve(archive.name).writeText("damaged")
+        task.fetch()
+        assertEquals(listOf("mpv-2.dll" to "content of libmpv-2.dll"), extracted())
+    }
+
+    @Test
     fun anArchiveAlreadyInTheTaskDirectoryIsNotDownloadedAgain() {
         val archive = tarGz()
         val task = task(archive)
