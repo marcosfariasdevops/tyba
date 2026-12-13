@@ -36,6 +36,48 @@ Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004]
 4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress through `HistoryRepository`.
 5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md)).
 
+The flowchart follows those steps: extensions fill the `Library` database, the UI reads it through flows, the player writes history back, and sync copies tables between devices.
+
+```mermaid
+flowchart LR
+    index["Signed repo index.json"] --> runtime["ExtensionRuntime<br/>QuickJS"]
+    runtime --> library["Library"]
+    rss["RSS feeds"] --> library
+    library --> room[("Room TybaDatabase<br/>table history and others")]
+    history["HistoryRepository"] --> room
+    library --> history
+    room --> flows["Repository and Library flows"]
+    flows --> ui["sharedUI App"]
+    ui --> controller["PlayerController"]
+    controller --> engine["PlayerEngine<br/>Media3 or libmpv"]
+    controller --> history
+    room <--> sync["SyncService<br/>SyncStore"]
+    sync <--> other[("Database of a paired device")]
+```
+
+## Koin graph
+
+The graph shows which Koin modules `startKoin` loads and what each provides; the platform module is the only one that differs per app.
+
+```mermaid
+flowchart LR
+    tyba["TybaApp (Android)"] --> androidModule
+    main["Main.kt (desktop)"] --> desktopModule
+    tyba --> sharedLogicModules
+    main --> sharedLogicModules
+    tyba --> uiModule
+    main --> uiModule
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository (Library.history)"]
+    sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
+    sharedLogicModules --> playerModule["playerModule<br/>PlayerController"]
+    uiModule --> playerUi["PlayerUi"]
+    androidModule --> platform["Library, PlayerEngine, PlayerPlatform,<br/>DownloadHost, TrackerConfig, AppScope"]
+    desktopModule --> platform
+    platform -->|"Library.history"| repositoryModule
+    platform --> app["App takes Library, PlayerUi and TrackerConfig with koinInject"]
+    playerUi --> app
+```
+
 ## Module dependencies
 
 The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it uses). Solid arrows are production dependencies; dotted arrows are test-only (`testing` from `sharedLogic`, `sharedUI` and `desktopApp` test source sets, which is why production code has no `sharedLogic` and `testing` cycle) or build-time (`androidApp` takes `baselineprofile` as its baseline profile producer, not as an import). The table lists everything a module can import, including what comes through `api` dependencies, so it has no row for `baselineprofile`.
