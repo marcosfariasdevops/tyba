@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.aesGcmOpen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.aesGcmSeal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.argon2idKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
-import java.nio.ByteBuffer
+import okio.Buffer
 
 /** The shortest password an encrypted backup takes (ADR 0008). */
 public const val BACKUP_PASSWORD_MIN: Int = 8
@@ -39,24 +39,24 @@ public fun isEncryptedBackup(bytes: ByteArray): Boolean = bytes.size >= MAGIC.si
 internal fun encryptBackup(payload: ByteArray, password: String, kdf: KdfParams = DEFAULT_KDF): ByteArray {
     val salt = random.nextBytes(SALT_BYTES)
     val nonce = random.nextBytes(NONCE_BYTES)
-    val header = ByteBuffer.allocate(HEADER_BYTES).put(MAGIC).put(CONTAINER_VERSION).put(KDF_ARGON2ID)
-        .putInt(kdf.iterations).putInt(kdf.memoryKiB).put(kdf.parallelism.toByte()).put(salt).put(nonce).array()
+    val header = Buffer().write(MAGIC).writeByte(CONTAINER_VERSION.toInt()).writeByte(KDF_ARGON2ID.toInt())
+        .writeInt(kdf.iterations).writeInt(kdf.memoryKiB).writeByte(kdf.parallelism).write(salt).write(nonce).readByteArray()
     return header + aesGcmSeal(deriveKey(password, salt, kdf), nonce, TAG_BITS, header, payload)
 }
 
 /** The payload of an [encryptBackup] file; [BackupRejected] for a wrong password, a damaged file or a header out of bounds. */
 internal fun decryptBackup(bytes: ByteArray, password: String): ByteArray {
     if (!isEncryptedBackup(bytes) || bytes.size < HEADER_BYTES + TAG_BITS / 8) throw BackupRejected("Not an encrypted backup file")
-    val buf = ByteBuffer.wrap(bytes, MAGIC.size, HEADER_BYTES - MAGIC.size)
-    val version = buf.get()
+    val buf = Buffer().write(bytes, MAGIC.size, HEADER_BYTES - MAGIC.size)
+    val version = buf.readByte()
     if (version != CONTAINER_VERSION) throw BackupRejected("Unsupported encrypted backup version $version")
-    if (buf.get() != KDF_ARGON2ID) throw BackupRejected("Unknown key derivation in this backup")
-    val kdf = KdfParams(iterations = buf.int, memoryKiB = buf.int, parallelism = buf.get().toInt())
+    if (buf.readByte() != KDF_ARGON2ID) throw BackupRejected("Unknown key derivation in this backup")
+    val kdf = KdfParams(iterations = buf.readInt(), memoryKiB = buf.readInt(), parallelism = buf.readByte().toInt())
     if (kdf.iterations !in 1..MAX_KDF.iterations || kdf.memoryKiB !in 8 * kdf.parallelism..MAX_KDF.memoryKiB || kdf.parallelism !in 1..MAX_KDF.parallelism) {
         throw BackupRejected("Key derivation settings out of bounds")
     }
-    val salt = ByteArray(SALT_BYTES).also(buf::get)
-    val nonce = ByteArray(NONCE_BYTES).also(buf::get)
+    val salt = buf.readByteArray(SALT_BYTES.toLong())
+    val nonce = buf.readByteArray(NONCE_BYTES.toLong())
     return try {
         aesGcmOpen(deriveKey(password, salt, kdf), nonce, TAG_BITS, bytes.copyOfRange(0, HEADER_BYTES), bytes.copyOfRange(HEADER_BYTES, bytes.size))
     } catch (e: AuthenticationFailed) {
