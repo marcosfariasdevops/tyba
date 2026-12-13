@@ -28,8 +28,9 @@ class AndroidRoomTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
     @Test fun theUnitTestsRunTheAndroidSqliteApi() {
-        // why: the JVM variant of androidx.sqlite lacks the SupportSQLite API, so this fails if the JVM artifacts replace the Android ones
-        assertEquals("androidx.sqlite.db.SupportSQLiteDatabase", Class.forName("androidx.sqlite.db.SupportSQLiteDatabase").name)
+        // why: the JVM variant of androidx.sqlite lacks the SupportSQLite API, so loading it throws ClassNotFoundException if the JVM
+        // artifacts replace the Android ones
+        Class.forName("androidx.sqlite.db.SupportSQLiteDatabase")
     }
 
     @Test fun openLibraryCreatesTheDatabaseFileAndKeepsAPref() = runBlocking {
@@ -39,6 +40,9 @@ class AndroidRoomTest {
             assertEquals("Atkinson", library.prefValue(BookCustomFontPref))
             assertTrue(app.getDatabasePath("tyba.db").exists())
         } finally {
+            // why: Library keeps its database internal and has no close (the app holds it for the process), so the test stops only its
+            // jobs; Robolectric resets the ConnectivityManager shadow and gives each test a new Application and data dir, and the
+            // open tyba.db connection goes with the test JVM
             library.scope.cancel()
         }
     }
