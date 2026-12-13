@@ -24,3 +24,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0018](0018-dependency-floors.md) | Transitive dependencies with advisories get a version floor | Accepted |
 | [0019](0019-every-work-is-a-shelf.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
 | [0020](0020-watch-together-sessions.md) | Watch together sessions are ephemeral, outside the sync group, and carry no content | Accepted |
+| [0021](0021-diagrams-are-mermaid.md) | Diagrams are Mermaid blocks in the topic docs | Accepted |

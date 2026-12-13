@@ -28,6 +28,17 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [App performance](performance.md): runtime speed and memory, measured
 - [Build performance](build-performance.md): Gradle settings and the measurements behind them
 
+## Diagrams
+
+Flows are drawn as fenced `mermaid` blocks ([ADR 0021](adr/0021-diagrams-are-mermaid.md)); GitHub renders them, so there is nothing to build or regenerate.
+
+- Where: in the topic doc, under the section it explains; `ARCHITECTURE.md` for module-level diagrams. No diagrams folder, no image files.
+- Type: `sequenceDiagram` for messages between parties (pairing, admission), `stateDiagram-v2` for lifecycles (tunnel, sync connection), `flowchart` for decisions and data paths (routing, install checks).
+- Size: one idea per diagram, at most about 15 nodes or 12 messages; split rather than grow.
+- Names: the real type, table, setting and port names. No colours, themes, `classDef` or `style` set by hand, so GitHub's dark mode stays readable.
+- Text: one sentence before each diagram says what it shows; the prose stays the specification, and a change to a diagrammed flow updates its diagram in the same pull request.
+- Syntax, since there is no local renderer: put a label with punctuation, parentheses, slashes, colons, angle brackets, `@`, `#` or dots in double quotes (`A["wireproxy /readyz"]`) and break lines with `<br/>` inside quotes; keep semicolons and `#` out of `sequenceDiagram` messages; in `stateDiagram-v2` use ids without spaces and `state "Long name" as id` for descriptions.
+
 ## Contributing
 
 - [Contributing](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): how work lands
