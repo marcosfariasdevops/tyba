@@ -55,7 +55,6 @@ import java.net.NoRouteToHostException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.security.cert.X509Certificate
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.atomics.AtomicReference
@@ -193,7 +192,7 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
 /** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
 private class Connection(val socket: SSLSocket, val dialed: Boolean, ioDispatcher: CoroutineDispatcher, onAdmitted: () -> Unit = {}) {
     val channel = SocketChannel(socket, ioDispatcher)
-    lateinit var peerCert: X509Certificate
+    lateinit var peerCert: DeviceCertificate
     lateinit var peerId: String
     var peerName: String = ""
     var peerHello: Message.Hello? = null
@@ -420,7 +419,7 @@ public class SyncService(
             try {
                 for ((address, target) in targets) {
                     val c = connect(target) ?: continue
-                    if (expect != null && deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != expect) {
+                    if (expect != null && deviceIdOf(c.socket.peerCertificate()) != expect) {
                         c.close()
                         continue
                     }
@@ -647,7 +646,7 @@ public class SyncService(
             val id = runCatching {
                 socket.soTimeout = CONNECT_TIMEOUT_MILLIS
                 socket.startHandshake()
-                deviceIdOf(socket.session.peerCertificates.single() as X509Certificate)
+                deviceIdOf(socket.peerCertificate())
             }.getOrNull() ?: return@withContext Probe(address, Reach.NOT_TYBA, millis)
             Probe(address, if (id == identity().id) Reach.THIS_DEVICE else Reach.REACHABLE, millis, id)
         } finally {
@@ -681,7 +680,7 @@ public class SyncService(
                 socket.soTimeout = READ_TIMEOUT_MILLIS
                 socket.startHandshake()
                 // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
-                if (deviceIdOf(socket.session.peerCertificates.single() as X509Certificate) == identity().id) error("dialed itself")
+                if (deviceIdOf(socket.peerCertificate()) == identity().id) error("dialed itself")
                 Connection(socket, dialed = true, ioDispatcher)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // why: cleans up, then rethrows the same exception
@@ -707,7 +706,7 @@ public class SyncService(
                     c.socket.startHandshake()
                 }
             }
-            c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
+            c.peerCert = c.socket.peerCertificate()
             c.peerId = deviceIdOf(c.peerCert)
             if (!greets(c.peerId, me.id, expect)) return
             // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
@@ -824,7 +823,7 @@ public class SyncService(
         val offered = offers.value[deviceId]?.takeIf { it.relay && it.port > 0 } ?: throw TunnelException(BYE_RELAY_OFF)
         val c = connect(InetSocketAddress(session.socket.inetAddress, offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
         try {
-            if (deviceIdOf(c.socket.session.peerCertificates.single() as X509Certificate) != deviceId) throw TunnelException(BYE_UNREACHABLE)
+            if (deviceIdOf(c.socket.peerCertificate()) != deviceId) throw TunnelException(BYE_UNREACHABLE)
             c.channel.send(Message.Tunnel(host, port))
             val hello = c.channel.receive() as? Message.Hello ?: throw TunnelException(BYE_UNREACHABLE)
             if (hello.protocol < SYNC_PROTOCOL) throw TunnelException(BYE_VERSION)

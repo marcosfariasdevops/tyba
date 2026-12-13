@@ -10,14 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import java.security.cert.X509Certificate
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 
 /** The other device of a pairing exchange, as its connection names it. */
-internal data class PairingPeer(val id: String, val name: String, val certificate: X509Certificate)
+internal data class PairingPeer(val id: String, val name: String, val certificate: DeviceCertificate)
 
 /**
  * Pairing as the pairing screen sees it (docs/sync.md): whether this device is open for it, the one exchange that may run, the code shown and the
@@ -133,7 +132,7 @@ internal class PairingSession(
                 // why: pairing again with a removed device clears the removal, and the deletion travels to the group
                 dao.deleteRemoval(peer.id)
                 dao.putPeer((dao.peer(peer.id) ?: SyncPeer(peer.id)).let { if (dialed) it.copy(lastAddress = address) else it })
-                dao.putDevice(SyncDevice(peer.id, peer.name, Base64.encode(peer.certificate.encoded), now))
+                dao.putDevice(SyncDevice(peer.id, peer.name, Base64.encode(peer.certificate.der), now))
             }
         }
     }

@@ -22,10 +22,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
+import okio.buffer
+import okio.sink
+import okio.source
 import javax.net.ssl.SSLSocket
 import kotlin.coroutines.coroutineContext
 
@@ -47,15 +46,18 @@ private const val CLOSE_WAIT_MILLIS = 1
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
 internal class SocketChannel(private val socket: SSLSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
-    val input = DataInputStream(BufferedInputStream(socket.inputStream))
-    private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
+    private val source = socket.inputStream.source().buffer()
+
+    // why: readNBytes can finish with a zero-length read. The JDK buffer returns zero before Okio can block refilling from the open tunnel.
+    val input by lazy { source.inputStream().buffered() }
+    private val output = socket.outputStream.sink().buffer()
     private val writeLock = Mutex()
 
     /** The largest frame [receive] takes; small until the peer is admitted. */
     @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
     override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { output.writeMessage(m) } }
-    override suspend fun receive(): Message? = withContext(ioDispatcher) { input.readMessage(maxFrameBytes) }
+    override suspend fun receive(): Message? = withContext(ioDispatcher) { source.readMessage(maxFrameBytes) }
     override fun close() {
         // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
         // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)

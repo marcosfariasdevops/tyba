@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchFingerprint
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
+import okio.Buffer
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,15 +24,40 @@ class WireFormatsTest {
 
     @Test fun anEncodedIdentityDecodesToTheSameKeyAndCertificate() {
         val decoded = assertNotNull(DeviceIdentity.decode(identity(keyA, certA)))
-        assertEquals(certA, Base64.encode(decoded.certificate.encoded))
+        assertEquals(certA, Base64.encode(decoded.certificate.der))
         assertEquals(certA, decoded.certificateText)
-        assertEquals(keyA, Base64.encode(decoded.key.encoded))
+        assertEquals(keyA, Base64.encode(decoded.keyPkcs8))
         assertEquals("93eebb42db056d2824ea529623c6b9f1", decoded.id)
     }
 
     @Test fun anIdentityEncodesToTheIdenticalString() {
         assertEquals(identity(keyA, certA), assertNotNull(DeviceIdentity.decode(identity(keyA, certA))).encode())
         assertEquals(identity(keyB, certB), assertNotNull(DeviceIdentity.decode(identity(keyB, certB))).encode())
+    }
+
+    @Test fun anIdentityKeepsItsOwnCopyOfTheConstructorBytes() {
+        val key = Base64.decode(keyA)
+        val der = Base64.decode(certA)
+        val device = DeviceIdentity(key, DeviceCertificate(der))
+        key.fill(0)
+        der.fill(0)
+        assertEquals(identity(keyA, certA), device.encode())
+        assertEquals(certificateOf(certA), device.certificate)
+    }
+
+    @Test fun editingReturnedBytesCannotChangeAnIdentityOrItsPairingCode() {
+        val device = assertNotNull(DeviceIdentity.decode(identity(keyA, certA)))
+        val cert = device.certificate
+        val hash = cert.hashCode()
+        cert.der.fill(0)
+        cert.publicKey.fill(0)
+        device.keyPkcs8.fill(0)
+        assertEquals(hash, cert.hashCode())
+        assertEquals(certificateOf(certA), cert)
+        assertEquals(device.id, deviceIdOf(cert))
+        assertEquals("623291", pairingCode(cert, certificateOf(certB), nonceDialer, nonceListener))
+        assertEquals(keyA, Base64.encode(device.keyPkcs8))
+        assertEquals(identity(keyA, certA), device.encode())
     }
 
     @Test fun deviceIdsAreTheHalfDigestOfThePublicKey() {
@@ -60,9 +83,9 @@ class WireFormatsTest {
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-    private fun syncFrame(m: Message): String = hex(ByteArrayOutputStream().also { DataOutputStream(it).writeMessage(m) }.toByteArray())
+    private fun syncFrame(m: Message): String = hex(Buffer().also { it.writeMessage(m) }.readByteArray())
 
-    private fun readSync(hex: String): Message? = DataInputStream(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray().inputStream()).readMessage()
+    private fun readSync(hex: String): Message? = Buffer().write(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()).readMessage()
 
     private fun assertSyncFrame(expected: String, message: Message) {
         assertEquals(expected, syncFrame(message))

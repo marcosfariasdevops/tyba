@@ -60,7 +60,7 @@ class PairingSessionTest {
         jobs.forEach { it.join() }
         assertEquals(PairingState.Paired("B"), sa.state.value)
         assertEquals(PairingState.Paired("A"), sb.state.value)
-        assertEquals(Base64.encode(b.certificate.encoded), la.db.sync().device(b.id)!!.certificate)
+        assertEquals(Base64.encode(b.certificate.der), la.db.sync().device(b.id)!!.certificate)
         assertNotNull(la.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(b.id))

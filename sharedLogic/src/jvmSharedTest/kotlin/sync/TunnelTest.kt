@@ -20,9 +20,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.Request
+import okio.buffer
+import okio.sink
+import okio.source
 import java.io.BufferedInputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -111,6 +112,8 @@ class TunnelTest {
         val up = a.sync.openTunnel(bid, "media.example", 443)
         up.socket.use { s ->
             threads.run {
+                // why: readNBytes(8) must finish after eight bytes even while the peer keeps the tunnel open
+                s.soTimeout = 5_000
                 s.getOutputStream().write("abcdwxyz".toByteArray())
                 s.getOutputStream().flush()
                 assertEquals("dcbazyxw", String(up.input.readNBytes(8)))
@@ -246,8 +249,8 @@ class TunnelTest {
             (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
                 s.startHandshake()
-                DataOutputStream(s.outputStream).writeMessage(Message.Tunnel("media.example", 443))
-                val input = DataInputStream(s.inputStream)
+                s.outputStream.sink().buffer().writeMessage(Message.Tunnel("media.example", 443))
+                val input = s.inputStream.source().buffer()
                 assertIs<Message.Hello>(input.readMessage())
                 input.readMessage()
             }
