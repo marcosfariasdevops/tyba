@@ -200,7 +200,9 @@ flowchart TD
   X -- "no" --> F2["The failure stands"]
   X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
   RR --> V
+  V -- "the retry fails too" --> D
 ```
+
 How a tunnel is opened on the sync port, and where the relaying device can refuse it.
 
 ```mermaid
