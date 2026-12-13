@@ -131,6 +131,8 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: isolated-projects
         run: ./gradlew --dry-run check coverageRatchet
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/gradle-save
 
   # why: formatting fails in seconds, before detekt compiles for type resolution (#482)
   static:
@@ -166,6 +168,8 @@ jobs:
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/gradle-save
 
   # why: check without detekt and Android lint, which the static and lint jobs run; --continue reports every failing task in one run,
   # and coverageRatchet holds each module to its coverage floor (ADR 0015)
@@ -210,6 +214,8 @@ jobs:
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/gradle-save
 
   lint:
     needs: checks
@@ -238,6 +244,8 @@ jobs:
             */build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/gradle-save
 
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
   # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to dev and master, without
