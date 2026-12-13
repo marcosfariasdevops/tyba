@@ -7,7 +7,7 @@ GitHub's dependency graph raises Dependabot alerts on transitive versions that b
 
 ## Decision
 - A file lists the lowest version Gradle may resolve for each flagged module, with a comment naming who brings it and the advisory.
-- Each floor is a Gradle dependency constraint whose `because` names who brings the module and the advisory: the convention plugins put them in a bucket that every configuration of every module extends, plugin-created ones included, and the root build script adds them to the build script classpath. A constraint only raises a module the graph already holds; a request for more wins.
+- Each floor is a Gradle dependency constraint whose `because` names who brings the module and the advisory: the convention plugins put them in a bucket that every resolvable configuration of every module extends, plugin-created ones included, and the root build script adds them to the build script classpath. A constraint only raises a module the graph already holds; a request for more wins.
 - A line goes once nothing asks for less than it. A new alert on a transitive version gets a line, not a dismissal.
 - The file and how the constraints reach each classpath are in [docs/build-performance.md](../build-performance.md).
 
