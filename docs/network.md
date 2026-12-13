@@ -5,9 +5,9 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 ## One network for the app
 
 - `AppNetwork` holds the app's routing and DNS settings in common code. Ktor callers, including Coil and the extension runtime, use `appHttpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route. Media3 uses `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
-- The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, ADR 0004). Address checks run on the common `IpAddress`.
+- The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, [ADR 0004](adr/0004-extension-trust.md)). Address checks run on the common `IpAddress`.
 - Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
-- Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
+- Device sync, mDNS, relay connections and watch together sessions go straight to the peer (on the LAN or at a manual or VPN address) and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
 
 How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used for app traffic):
 
@@ -206,8 +206,8 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Platform | Source | Found at run time |
 | --- | --- | --- |
 | Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
-| Portable Windows | `scripts/package/portable.sh`, `WIREPROXY_WIN_SHA` | `lib\wireproxy.exe` through `-Dtyba.wireproxy` |
-| Portable macOS | `scripts/package/portable.sh`, `WIREPROXY_MAC_ARM64_SHA` or `WIREPROXY_MAC_AMD64_SHA` | `Tyba.app/Contents/MacOS/wireproxy` through `-Dtyba.wireproxy` |
+| Portable Windows | `scripts/package/portable.sh`, pinned by hash | `lib\wireproxy.exe` through `-Dtyba.wireproxy` |
+| Portable macOS | `scripts/package/portable.sh`, pinned by hash per architecture | `Tyba.app/Contents/MacOS/wireproxy` through `-Dtyba.wireproxy` |
 | Android | `FetchWireproxy` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
 | Dev run | none | `wireproxy` on `PATH` |
 
