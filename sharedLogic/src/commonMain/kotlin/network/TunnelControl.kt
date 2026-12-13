@@ -158,12 +158,12 @@ public class TunnelControl internal constructor(private val library: Library, pr
                 Target.NoMatch -> return
             }
             val route = t.start(config)
+            // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
+            if (target is Target.Provider && library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
             _route.value = route
             _state.value = TunnelState.Up(name)
             // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
             if (target is Target.Provider) {
-                // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts
-                if (library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
                 library.scope.launch { library.refreshProviderRelays() }
             }
         } catch (e: CancellationException) {

@@ -28,16 +28,14 @@ import okio.sink
 import okio.source
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 import java.net.InetSocketAddress
-import java.net.Socket
+import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLSocket
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -349,7 +347,12 @@ class WatchTransportTest {
     }
 
     private fun assertClosedPort(port: Int) {
-        assertFailsWith<IOException> { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 1_000) } }
+        // why: a connect to a closed loopback port can pick that same port as its source and connect to itself (TCP simultaneous open), so it may succeed; binding the port proves nothing listens on it
+        ServerSocket().use {
+            // why: SO_REUSEADDR lets a Windows bind succeed over a live listener, which would make this check unable to fail; elsewhere it only skips TIME_WAIT leftovers
+            it.reuseAddress = System.getProperty("os.name")?.startsWith("Windows") != true
+            it.bind(InetSocketAddress("127.0.0.1", port))
+        }
     }
 
     private fun raw(host: WatchHost, identity: DeviceIdentity = DeviceIdentity.generate()) = raw(assertNotNull(host.port.value), identity)

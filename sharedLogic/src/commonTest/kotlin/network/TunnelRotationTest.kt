@@ -84,6 +84,20 @@ class TunnelRotationTest {
         assertFalse("de-1" in tunnel.started, "${tunnel.started}")
     }
 
+    @Test fun `a rotate the moment the tunnel is up is not undone by the current server write`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val lib = lib(tunnel)
+        lib.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it is TunnelState.Up }
+        assertTrue(lib.tunnelControl.rotate())
+        val up = lib.tunnelControl.state.value
+        assertTrue(up is TunnelState.Up && up.server != "ca-1", "$up")
+        // why: a late write of the first server would put it back and restart the tunnel on it
+        delay(300)
+        assertEquals(2, tunnel.started.size, "${tunnel.started}")
+        assertEquals(up.server, lib.prefValue(TunnelProviderCurrentPref))
+    }
+
     @Test fun `the timed switch waits for playback to stop`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel) { it.set(TunnelRotateMinutesPref, 1) }
