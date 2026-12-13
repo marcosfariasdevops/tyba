@@ -275,9 +275,9 @@ private fun percent(n: Int, total: Int): String = if (total == 0) "0%" else "${1
 /** The mean in the scale's own terms, with one decimal where the scale has whole steps. */
 private fun meanScore(mean: Double, scale: ScoreScale): String = when (scale) {
     ScoreScale.POINT_100 -> mean.toInt().toString()
-    ScoreScale.STARS_5 -> "%.1f".format(mean / 20)
+    ScoreScale.STARS_5 -> localized("%.1f", mean / 20)
     ScoreScale.FACES_3 -> scale.format(mean.toInt())
-    else -> "%.1f".format(mean / 10)
+    else -> localized("%.1f", mean / 10)
 }
 
 @Composable

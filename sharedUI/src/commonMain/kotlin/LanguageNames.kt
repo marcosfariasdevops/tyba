@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+/** [pattern] formatted with the device's default locale, so digits and separators read as the user expects. */
+internal expect fun localized(pattern: String, vararg args: Any?): String
+
 /** Every ISO 639-1 language code the platform lists, in its order; may hold withdrawn codes (iw, in, ji). */
 internal expect fun isoLanguageCodes(): List<String>
 

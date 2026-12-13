@@ -1,3 +1,5 @@
+@file:JvmName("ConcurrentPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent
 
 import java.util.concurrent.ConcurrentHashMap
@@ -12,7 +14,7 @@ private class JvmConcurrentMap<K : Any, V : Any>(private val map: ConcurrentHash
 
     override fun update(key: K, update: (K, V?) -> V?): V? = map.compute(key) { k, v -> update(k, v) }
 
-    override fun mergeValue(key: K, value: V, combine: (V, V) -> V): V = map.merge(key, value) { a, b -> combine(a, b) }!!
+    override fun mergeValue(key: K, value: V, combine: (V, V) -> V): V = map.merge(key, value) { a, b -> combine(a, b) } ?: value
 
     override fun putIfMissing(key: K, value: V): V? = map.putIfAbsent(key, value)
 

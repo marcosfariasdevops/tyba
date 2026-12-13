@@ -1,6 +1,10 @@
+@file:JvmName("LanguageNamesPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import java.util.Locale
+
+internal actual fun localized(pattern: String, vararg args: Any?): String = pattern.format(Locale.getDefault(), *args)
 
 internal actual fun isoLanguageCodes(): List<String> = Locale.getISOLanguages().toList()
 
