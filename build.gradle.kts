@@ -2,7 +2,8 @@
 // Kover's reporter), which the convention plugins' floors do not reach; the same file raises them here, each line's comment as its reason
 buildscript {
     // why: the buildscript block cannot call build-logic, so this is a copy of parseDependencyFloors in
-    // build-logic/convention/src/main/kotlin/DependencyFloors.kt; keep the two in step
+    // build-logic/convention/src/main/kotlin/DependencyFloors.kt; DependencyFloorsParityTest (build-logic) runs the lines from `var reason`
+    // to the closing of `floors` below and fails when they read a file differently from it, so keep that span as it is
     var reason = ""
     val floors = file("gradle/dependency-floors.txt").readLines().map(String::trim).filter(String::isNotEmpty).mapNotNull { line ->
         if (line.startsWith("#")) null.also { reason = line.removePrefix("#").trim() } else line to reason
