@@ -532,8 +532,9 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
     val asked = link.takeIf { request?.scanned == false }
     var confirmed by remember(request) { mutableStateOf(false) }
     val started = !invalid && (asked == null || confirmed)
-    LaunchedEffect(started) {
+    DisposableEffect(started) {
         if (started) events.onOpen(request?.link?.takeIf { request.scanned || asked != null })
+        onDispose {}
     }
     DisposableEffect(Unit) { onDispose { events.onClose() } }
     if (invalid) {
