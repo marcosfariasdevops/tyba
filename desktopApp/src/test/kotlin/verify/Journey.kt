@@ -65,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
@@ -243,7 +242,7 @@ class Journey {
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
-        fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence

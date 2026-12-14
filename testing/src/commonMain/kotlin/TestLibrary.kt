@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -75,6 +76,8 @@ public fun Library(
         modules(
             coreModule(ioDispatcher, defaultDispatcher),
             repositoryModule,
+            syncModule,
+            titlesModule,
             module {
                 single<TybaDatabase> { db }
                 single<HttpClient> { http }
@@ -99,7 +102,7 @@ public fun Library(
         clock,
         chatConnector,
         pacers,
-        lazy { StoreWrites(scope, ioDispatcher) },
+        lazy { graph.get<StoreWrites>() },
         cacheDir,
         booksDir,
         ioDispatcher,

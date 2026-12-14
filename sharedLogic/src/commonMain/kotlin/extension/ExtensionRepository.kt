@@ -1,77 +1,39 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.DbExtensionStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.DbWebViewSessionStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUnloadable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_KEY
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimitedHttp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.acceptGrant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.audienceOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.chatSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.checkInstall
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.checkRepoKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentLanguageFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.defaultSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.dropExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.dropRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeDomain
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeRepoUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizedSettings
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.notInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.resolveInteractiveStartUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizedExtensionStorageName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.serverGrants
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.usableGrants
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyInstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewUserAgentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BStored
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRestore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mihonIndexUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseMihonIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
@@ -141,7 +103,7 @@ public interface ExtensionRepository {
     /** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
     public suspend fun hasChat(source: String, sourceId: String? = null): Boolean
 
-    /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed or no longer loads. */
+    /** Chat for one item: opens the source's runtime, runs [chatSession] with the app's chat connector, closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed or no longer loads. */
     public fun chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent>
 
     /** The image quality picked for each [ImageKind]. */
@@ -173,9 +135,23 @@ private const val INDEX_MAX_BYTES = 1024 * 1024
 
 private const val MIHON_INDEX_MAX = 8 * 1024 * 1024
 
-// why: takes Library for what is not the extensions' own: the HTTP clients, the source relay, the prefs, the store write queue and the WebView engine
-internal class RoomExtensionRepository(private val library: Library) : ExtensionRepository {
-    private val db get() = library.db
+/** [ExtensionRepository] over the extension tables of [db], with the HTTP clients, the source relay, the settings, the store write queue and the platform's WebView engine. */
+public class RoomExtensionRepository(
+    private val db: TybaDatabase,
+    private val http: HttpClient,
+    private val extensionHttp: HttpFetcher,
+    private val prefs: PrefStore,
+    private val device: DeviceState,
+    private val networkPolicy: NetworkPolicy,
+    private val sourceRelay: SourceRelay,
+    private val storeWrites: StoreWrites,
+    private val pacers: Pacers,
+    private val chatConnector: ChatConnector,
+    /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
+    private val cacheDir: Path,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : ExtensionRepository {
 
     override fun installed(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
 
@@ -193,18 +169,18 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
                 dao.deleteRepo(OLD_OFFICIAL_REPO_URL)
             }
         }
-        if (library.prefs.prefValue(OfficialRepoRemovedPref)) return
-        db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, library.clock())))
+        if (prefs.prefValue(OfficialRepoRemovedPref)) return
+        db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, clock())))
     }
 
     override suspend fun addOfficialRepo() {
-        library.prefs.set(OfficialRepoRemovedPref, false)
+        prefs.set(OfficialRepoRemovedPref, false)
         seedOfficialRepo()
     }
 
     override suspend fun previewRepo(input: String): RepoPreview {
         val url = normalizeRepoUrl(input)
-        val index = parseIndex(library.http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
+        val index = parseIndex(http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
         val presented = decodeKey(index.publicKey)
         // why: ADR 0004: the official repo's key ships with the app, so it never asks for trust on first use
         val pinned = (db.extensions().repo(url)?.publicKey ?: OFFICIAL_REPO_KEY.takeIf { url == OFFICIAL_REPO_URL })?.let(::decodeKey)
@@ -214,13 +190,13 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     override suspend fun trustRepo(preview: RepoPreview) {
         when (preview.key) {
             KeyCheck.Mismatch -> throw ExtensionRejected("repo key changed; remove and re-add the repo")
-            is KeyCheck.FirstUse -> db.extensions().insertRepos(listOf(Repo(preview.url, preview.index.publicKey, library.clock())))
+            is KeyCheck.FirstUse -> db.extensions().insertRepos(listOf(Repo(preview.url, preview.index.publicKey, clock())))
             KeyCheck.Trusted -> if (preview.url == OFFICIAL_REPO_URL && db.extensions().repo(preview.url) == null) addOfficialRepo()
         }
     }
 
     override suspend fun removeRepo(url: String) {
-        library.storeWrites.await()
+        storeWrites.await()
         val removedIds = db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.extensions()
@@ -233,10 +209,10 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
                 ids
             }
         }
-        if (url == OFFICIAL_REPO_URL) library.prefs.set(OfficialRepoRemovedPref, true)
+        if (url == OFFICIAL_REPO_URL) prefs.set(OfficialRepoRemovedPref, true)
         for (id in removedIds) {
             val dir = webViewStorageDir(id)
-            library.device.webView?.clearStorage(id, dir)
+            device.webView?.clearStorage(id, dir)
             dir.deleteTree()
         }
     }
@@ -249,8 +225,8 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             val existing = dao.installed(m.id)
             checkInstall(existing, m, LOCAL_REPO, approved)?.let { return@immediateTransaction it }
             if (existing == null) dao.deleteGrantsOf(m.id)
-            dao.insertRepos(listOf(Repo(LOCAL_REPO, "", library.clock())))
-            dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", library.clock()))
+            dao.insertRepos(listOf(Repo(LOCAL_REPO, "", clock())))
+            dao.upsertInstalled(InstalledExtension(m.id, LOCAL_REPO, m.name, m.version, ext.manifestBytes.decodeToString(), ext.bundleBytes.decodeToString(), "", clock()))
             InstallResult.Installed
         }
     }
@@ -260,15 +236,15 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         val repo = dao.repo(repoUrl) ?: throw ExtensionRejected("repo not trusted")
         fun resolve(rel: String) = URLBuilder(repoUrl).takeFrom(rel).buildString()
         // why: the signature covers the downloaded bytes, so keep them raw
-        val manifestBytes = library.http.getLimited(resolve(entry.manifest), MAX_BYTES)
-        val bundleBytes = library.http.getLimited(resolve(entry.bundle), MAX_BYTES)
+        val manifestBytes = http.getLimited(resolve(entry.manifest), MAX_BYTES)
+        val bundleBytes = http.getLimited(resolve(entry.bundle), MAX_BYTES)
         val verified = verifyExtension(decodeKey(repo.publicKey), manifestBytes, bundleBytes, entry.signature)
         val m = verified.manifest
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 checkInstall(dao.installed(m.id), m, repoUrl, approved)?.let { return@immediateTransaction it }
                 dao.upsertInstalled(
-                    InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, library.clock()),
+                    InstalledExtension(m.id, repoUrl, m.name, m.version, manifestBytes.decodeToString(), verified.code, entry.signature, clock()),
                 )
                 // a grant restored before this extension was installed applies only if this manifest accepts it
                 dao.grantsOf(m.id).forEach { g ->
@@ -283,7 +259,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
 
     // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
     override suspend fun uninstall(id: String) {
-        library.storeWrites.await()
+        storeWrites.await()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 dropExtension(db.extensions(), id)
@@ -292,7 +268,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             }
         }
         val dir = webViewStorageDir(id)
-        library.device.webView?.clearStorage(id, dir)
+        device.webView?.clearStorage(id, dir)
         dir.deleteTree()
     }
 
@@ -306,7 +282,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     override suspend fun openRuntime(extensionId: String, sourceId: String?): ExtensionRuntime? {
         val dao = db.extensions()
         // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
-        library.storeWrites.await()
+        storeWrites.await()
         val ext = dao.installed(extensionId) ?: return null
         // why: an installed extension is checked again on every open, so one that a newer app rejects throws here, once, as ExtensionUnloadable
         val verified = try {
@@ -322,37 +298,39 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
             DbWebViewSessionStore(
                 extensionId,
-                library.prefs.prefValue(webViewCookiesPref(extensionId)),
-                library.prefs.prefValue(webViewUserAgentPref(extensionId)),
-                library,
+                prefs.prefValue(webViewCookiesPref(extensionId)),
+                prefs.prefValue(webViewUserAgentPref(extensionId)),
+                db.settings(),
+                prefs,
+                storeWrites,
             )
         } else {
             null
         }
         return ExtensionRuntime.load(
             verified,
-            RateLimitedHttp(library.sourceRelay.fetcher(extensionId, library.extensionHttp), extensionId, rateLimitOf(extensionId), library.pacers) { library.sourceRelay.peerFor(extensionId) },
-            DbExtensionStore(extensionId, dao.storeOf(extensionId), library),
+            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
+            DbExtensionStore(extensionId, dao.storeOf(extensionId), dao, storeWrites),
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
             sourceId = sourceId,
-            images = library.prefs.currentImagePrefs(library.device.metered.value).let { if (library.networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
-            contentLanguage = contentLanguageFor(titlesLanguagePick(library.prefs.prefValue(sourceTitlesLanguagePref(extensionId)), library.prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
+            images = prefs.currentImagePrefs(device.metered.value).let { if (networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
+            contentLanguage = contentLanguageFor(titlesLanguagePick(prefs.prefValue(sourceTitlesLanguagePref(extensionId)), prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
             filter = ContentFilter(
-                maxRating = library.prefs.prefValue(MaxContentRatingPref),
+                maxRating = prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
-                readingLanguages = readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
+                readingLanguages = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
             ),
-            webView = library.device.webView,
+            webView = device.webView,
             webViewSession = webViewSession,
             webViewStorageDir = webViewStorageDir(extensionId),
-            clock = library.clock,
+            clock = clock,
         )
     }
 
-    override suspend fun rateLimitOf(extensionId: String): RateLimit = library.prefs.prefValue(rateLimitPref(extensionId))
+    override suspend fun rateLimitOf(extensionId: String): RateLimit = prefs.prefValue(rateLimitPref(extensionId))
 
-    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> library.prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
     override suspend fun hasChat(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
@@ -364,23 +342,23 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             emit(ChatEvent.Failed(e.errorText()))
             return@flow
         }
-        if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, library.chatConnector)) }
+        if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
     }
 
-    override fun imagePrefs(): Flow<ImagePrefs> = library.prefs.imagePrefs()
+    override fun imagePrefs(): Flow<ImagePrefs> = prefs.imagePrefs()
 
     // why: under the cache dir on purpose; the saved cookie jar and User-Agent live in prefs, so the OS clearing it only drops engine caches
-    override fun webViewStorageDir(extensionId: String): Path = library.cacheDir / "webview" / sanitizedExtensionStorageName(extensionId)
+    override fun webViewStorageDir(extensionId: String): Path = cacheDir / "webview" / sanitizedExtensionStorageName(extensionId)
 
     override fun observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary> = combine(
-        library.prefs.pref(webViewCookiesPref(extensionId)),
-        library.prefs.pref(webViewUserAgentPref(extensionId)),
+        prefs.pref(webViewCookiesPref(extensionId)),
+        prefs.pref(webViewUserAgentPref(extensionId)),
     ) { cookies, ua ->
         WebViewSessionSummary(cookieCount = cookies.size, hasUserAgent = !ua.isNullOrBlank())
     }
 
     override suspend fun openInteractiveWebView(extensionId: String, url: String?): WebViewSessionSnapshot {
-        library.storeWrites.await()
+        storeWrites.await()
         val dao = db.extensions()
         val ext = dao.installed(extensionId) ?: throw notInstalled(extensionId)
         val verified = verifyInstalledExtension(dao, ext)
@@ -388,30 +366,30 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (Capability.WEBVIEW !in manifest.capabilities) {
             throw ExtensionRejected("$extensionId does not declare webview capability")
         }
-        val backend = library.device.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
+        val backend = device.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
         val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
-        val existingCookies = library.prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
+        val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
         val snapshot = WebViewProxy(policy).use { proxy ->
             backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
         }
         if (!snapshot.cancelled) {
             // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
             val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-            library.prefs.set(cookiesPref, filtered)
-            library.prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+            prefs.set(cookiesPref, filtered)
+            prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
         }
         return snapshot
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
-        library.storeWrites.await()
-        library.prefs.set(webViewCookiesPref(extensionId), emptyList())
-        library.prefs.set(webViewUserAgentPref(extensionId), null)
+        storeWrites.await()
+        prefs.set(webViewCookiesPref(extensionId), emptyList())
+        prefs.set(webViewUserAgentPref(extensionId), null)
         val storageDir = webViewStorageDir(extensionId)
-        library.device.webView?.clearStorage(extensionId, storageDir)
+        device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()
     }
 
@@ -428,7 +406,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             }
             // why: the index is read as data only and nothing from the repo is run (docs/backup.md)
             try {
-                urls.putAll(parseMihonIndex(library.http.getLimited(url, MIHON_INDEX_MAX).decodeToString()))
+                urls.putAll(parseMihonIndex(http.getLimited(url, MIHON_INDEX_MAX).decodeToString()))
             } catch (e: CancellationException) {
                 throw e
             } catch (ignored: Exception) {

@@ -5,29 +5,42 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
@@ -43,6 +56,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 /** The shared Koin modules resolve over what a platform module provides, here the fakes from :testing (ADR 0002). */
@@ -79,15 +93,24 @@ class KoinModulesTest {
             assertSame(koin.get<PlayerController>(), ui.controller)
             assertSame(koin.get<DownloadManager>(), ui.downloads)
             assertSame(f.engine, ui.controller.engine)
-            assertSame(f.library.history, koin.get<HistoryRepository>())
+            assertIs<RoomHistoryRepository>(koin.get<HistoryRepository>())
             assertSame(f.library.groups, koin.get<GroupRepository>())
             assertSame(f.library.subscriptions, koin.get<SubscriptionRepository>())
             assertSame(f.library.feed, koin.get<FeedRepository>())
-            assertSame(f.library.browse, koin.get<BrowseRepository>())
-            assertSame(f.library.extensions, koin.get<ExtensionRepository>())
+            assertIs<RoomBrowseRepository>(koin.get<BrowseRepository>())
+            assertIs<RoomExtensionRepository>(koin.get<ExtensionRepository>())
             assertSame(f.library.channels, koin.get<ChannelRepository>())
             assertSame(f.library.playlistRepository, koin.get<PlaylistRepository>())
-            assertSame(f.library.streams, koin.get<StreamRepository>())
+            assertIs<RoomStreamRepository>(koin.get<StreamRepository>())
+            assertSame(f.library.deviceSync, koin.get<SyncService>())
+            assertSame(f.library.sourceRelay, koin.get<SourceRelay>())
+            assertSame(f.library.watchTogether, koin.get<WatchTogether>())
+            assertSame(f.library.tunnelControl, koin.get<TunnelControl>())
+            assertSame(f.library.trackerLogin, koin.get<TrackerLogin>())
+            assertSame(f.library.branding, koin.get<BrandingCache>())
+            assertSame(f.library.titles, koin.get<TitlesReload>())
+            assertSame(f.library.workReader, koin.get<WorkReaderSettings>())
+            assertSame(f.library.startup, koin.get<AppStartup>())
             // why: Koin builds these from their own dependencies (over the fixture's database), not from Library, once each
             assertSame(koin.get<ArtworkRepository>(), koin.get<ArtworkRepository>())
             assertSame(koin.get<BookmarkRepository>(), koin.get<BookmarkRepository>())
