@@ -37,8 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.PageMark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TINY_PNG
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -83,8 +81,8 @@ class BookPageTest {
     private fun openWithImage(): OpenedBook {
         val lib = testLibrary()
         val epub = testEpub(chapters = listOf("c1.xhtml" to "<p>Before</p><img src=\"img/a.png\" alt=\"A picture\"/>"), images = mapOf("img/a.png" to TINY_PNG))
-        lib.localBookFile("h1").toFile().writeBytes(epub)
-        return runBlocking { lib.openBook("@device", "h1") }
+        lib.localBooks.file("h1").toFile().writeBytes(epub)
+        return runBlocking { lib.localBooks.open("@device", "h1") }
     }
 
     @Test fun aSliceThatCutsAParagraphDrawsOnlyItsLines() = runComposeUiTest {

@@ -10,7 +10,6 @@ import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
@@ -78,15 +77,6 @@ public class WatchMeter(private val maxStepMillis: Long = 5_000) {
     }
 }
 
-/** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused, off for the source, or under [WATCH_MIN_MILLIS]. */
-public suspend fun Library.recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
-    if (watchedMillis < WATCH_MIN_MILLIS || !recordsHistory(item.source)) return
-    val (id, name) = thisDevice()
-    db.watchSessions().upsert(
-        WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, clock(), watchedMillis, id, name),
-    )
-}
-
 public enum class StatsPeriod(public val days: Long?) { WEEK(7), MONTH(30), YEAR(365), ALL(null) }
 
 /**
@@ -140,12 +130,6 @@ public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: Media
     return WatchStats(sessions.sumOf { it.watchedMillis }, sessions.distinctBy { it.source to it.itemId }.size, channels, days)
 }
 
-/** Stats of [period], of the sessions [device] played (docs/sync.md). */
-public fun Library.watchStats(period: StatsPeriod, zone: TimeZone = TimeZone.currentSystemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
-    val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
-}
-
 /** A media link's own watch total (ADR 0006): over every member, followed or not, each session once. [lastAtMillis] is null when none. */
 public data class MediaLinkTotals(val watchedMillis: Long, val items: Int, val lastAtMillis: Long?)
 
@@ -154,10 +138,4 @@ internal fun mediaLinkTotals(sessions: List<WatchSession>, link: MediaLinkView?)
     val keys = link?.keys.orEmpty().mapTo(HashSet()) { it.subKey }
     val rows = sessions.filter { s -> s.creatorId != null && SubKey(s.source, s.creatorId) in keys }
     return MediaLinkTotals(rows.sumOf { it.watchedMillis }, rows.distinctBy { it.source to it.itemId }.size, rows.maxOfOrNull { it.endedAtMillis })
-}
-
-/** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
-public fun Library.mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<MediaLinkTotals> {
-    val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
 }

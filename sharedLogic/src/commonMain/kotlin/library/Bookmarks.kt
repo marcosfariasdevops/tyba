@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 
 /** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */
 @Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
@@ -67,39 +66,6 @@ public interface BookmarkDao {
 public const val BOOKMARK_NOTE_MAX: Int = 200
 
 internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
-
-/**
- * Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic chapter
- * holds its page index there, as its history row does ([HistoryEntry.pageIndex]); a book holds a text offset (docs/reader.md).
- */
-public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = db.bookmarks().insert(
-    Bookmark(
-        source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
-        creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
-        positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
-        entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
-    ),
-)
-
-/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, docs/reader.md). */
-public suspend fun Library.toggleChapterBookmark(item: PlayItem, pageIndex: Int): Boolean {
-    val existing = db.bookmarks().observeFor(item.source, item.itemId).first().filter { it.positionMillis == pageIndex.toLong() }
-    if (existing.isNotEmpty()) {
-        existing.forEach { db.bookmarks().delete(it.id) }
-        return false
-    }
-    return addBookmark(item, pageIndex.toLong()) >= 0
-}
-
-public suspend fun Library.setBookmarkNote(id: Long, note: String?): Unit = db.bookmarks().setNote(id, cleanNote(note))
-
-public suspend fun Library.deleteBookmark(id: Long): Unit = db.bookmarks().delete(id)
-
-/** The bookmarks of one item by position. */
-public fun Library.bookmarksOf(item: PlayItem): Flow<List<Bookmark>> = db.bookmarks().observeFor(item.source, item.itemId)
-
-/** Every bookmark, newest first. */
-public fun Library.bookmarks(): Flow<List<Bookmark>> = gated(db.bookmarks().observeAll())
 
 /** The bookmarks of one item; [bookmarks] holds at least one, by position. */
 public data class BookmarkGroup(val item: PlayItem, val bookmarks: List<Bookmark>)

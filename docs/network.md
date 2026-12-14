@@ -78,7 +78,7 @@ Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. 
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
-- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is plain text in the local table; the field is masked.
+- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is sealed at rest where the platform has a secret store ([Secrets at rest](#secrets-at-rest)); the field is masked.
 - Fails closed: an unreachable proxy fails the request, a 407 or rejected SOCKS5 login raises a `ProxyAuthException`. There is no direct fallback and no retry without credentials.
 
 ## DNS-over-HTTPS
@@ -121,7 +121,7 @@ sequenceDiagram
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
 How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
@@ -206,9 +206,9 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Platform | Source | Found at run time |
 | --- | --- | --- |
 | Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
-| Portable Windows | `scripts/package/portable.sh`, pinned by hash | `lib\wireproxy.exe` through `-Dtyba.wireproxy` |
-| Portable macOS | `scripts/package/portable.sh`, pinned by hash per architecture | `Tyba.app/Contents/MacOS/wireproxy` through `-Dtyba.wireproxy` |
-| Android | `FetchWireproxy` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
+| Windows | `FetchArchive` task in `desktopApp`, sha256 | `resources\wireproxy.exe` in the app folder through `-Dtyba.wireproxy` |
+| macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
+| Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
 | Dev run | none | `wireproxy` on `PATH` |
 
 ## Cache instead of the source
@@ -242,6 +242,39 @@ flowchart TD
     STORE --> SHOW["Replace the drawn page in place"]
 ```
 
+## Secrets at rest
+
+Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `pref`, `prefState`, `prefValue` and `set` read and write them as before.
+
+- Secret keys (`isSecretKey`, the one list): `device.net.tunnel.servers`, `device.net.tunnel.provider`, `device.net.proxy.user`, `device.net.proxy.password`, `device.trackers.<service>.account`, `device.ext.<id>.secret.<key>`, the extensions' WebView cookies `device.ext.<id>.webview.cookies` (a value that does not open reads as no cookies, so the user signs in to the site again) and `device.sync.identity`. `SecretKeysTest` fails a setting whose key has a credential word in it (password, secret, token, account, identity, user, provider...) unless it is on the list or exempted there with a reason; the lock's PBKDF2 hash is exempt.
+- `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. The app hands its vault to `Library(secretVault = ...)`; none is wired yet, so every platform runs on plain text.
+- A sealed row is `sealed:1:` and the Base64 of what the vault sealed; the number is the format's version. `SecretSettings` seals on write and opens on read, and keeps opened values in memory by key and sealed text, so `prefRows` does not call the store again on every settings change.
+- Start-up (`sealPlainSecrets`, first in `Library.start`) seals the plain secret rows and sets `device.secrets.scrubPending` in one write transaction. While that mark is set it scrubs: `PRAGMA wal_checkpoint(TRUNCATE)`, `VACUUM` and the checkpoint again, so neither `tyba.db` nor its `-wal` keeps a plain copy. A checkpoint reports a reader holding the WAL as busy in its row rather than failing; then, or on a crash or an error, the mark stays and the next start scrubs again. Without a vault nothing is sealed.
+- A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.
+- `Library.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal, until a seal or an open succeeds again, or sealed rows exist and this device has no store), and `unreadable`, the keys whose sealed value does not open.
+- A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. Setting the default still deletes the row. A Secrets restore skips only the keys it cannot seal again and names them in `RestoreResult.skippedSecrets`. The WebView session writes its cookies through the same path; a seal that fails there is logged and nothing is written.
+
+How a secret setting is read and written:
+
+```mermaid
+flowchart TD
+    W["set(pref, value)"] --> K{"isSecretKey?"}
+    K -->|"no"| P["plain row"]
+    K -->|"yes"| V{"vault?"}
+    V -->|"yes"| S["vault.seal(value, key)"]
+    S -->|"sealed"| R["row sealed:1:..."]
+    S -->|"throws"| E["SecretVaultException, nothing written"]
+    V -->|"no"| O{"row already sealed?"}
+    O -->|"yes"| E
+    O -->|"no"| P
+    G["prefValue, pref, prefRows"] --> Q{"row starts with sealed:1:?"}
+    Q -->|"no"| A["the stored text"]
+    Q -->|"yes"| B{"opens with the vault?"}
+    B -->|"yes"| C["the opened value"]
+    B -->|"no, or no vault"| U["unset: the default"]
+```
+
 ## Decisions
 
 - [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
+- [0023: Secret settings are sealed at rest with a key from the platform's secret store](adr/0023-secrets-sealed-at-rest.md)

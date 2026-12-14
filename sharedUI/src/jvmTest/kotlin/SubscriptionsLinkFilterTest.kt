@@ -9,7 +9,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -32,7 +31,7 @@ class SubscriptionsLinkFilterTest {
     @Test fun theChipHidesTheStandaloneRowsAndShowsThemAgain() = runDesktopComposeUiTest(1000, 800) {
         runBlocking {
             db.subscriptions().insertIgnore(listOf(alpha, clips, gamma))
-            library.newMediaLink(alpha.asMember(), clips.asMember())
+            library.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
         }
         setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen(library, {}, {}) } }
         await(1, "link-row", "link-cell")

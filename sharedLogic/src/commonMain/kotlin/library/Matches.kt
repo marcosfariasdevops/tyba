@@ -7,21 +7,13 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
@@ -84,12 +76,9 @@ public interface MatchDao {
     public suspend fun deleteAll()
 }
 
-/** The other copies of an item over its media links (ADR 0006), for the channel list (docs/library.md). */
-public suspend fun Library.channelCopies(source: String, itemId: String): List<FeedItem> = db.matches().copiesOf(source, itemId)
-
 /**
  * Matched items by their key and groups, for the "also on" icons, Play on and one copy per video or entry in a list. Built from every media
- * link's rows (the Feed's view, [matchIndex]) or from one link's ([matchIndex] with a link id); an item may be in several groups.
+ * link's rows (the Feed's view, [MediaLinkRepository.matchIndex]) or from one link's ([MediaLinkRepository.matchIndex] with a link id); an item may be in several groups.
  */
 public class MatchIndex(rows: List<MatchedItem>) {
     private val byKey: Map<ItemKey, List<MatchedItem>> = rows.groupBy { ItemKey(it.item.source, it.item.itemId) }
@@ -115,17 +104,11 @@ public class MatchIndex(rows: List<MatchedItem>) {
 /** [items] with one copy per matched video: a copy that [MatchIndex.yields] to its shown copy is left out. */
 public fun oneCopyEach(items: List<FeedItem>, index: MatchIndex, sources: Set<String> = emptySet()): List<FeedItem> = if (index.isEmpty()) items else items.filterNot { index.yields(ItemKey(it.source, it.itemId), sources) }
 
-/** Every media link's matches, as the Feed applies them. */
-public fun Library.matchIndex(): Flow<MatchIndex> = db.matches().observe().map(::MatchIndex)
-
-/** Only media link [linkId]'s matches, for its page (ADR 0006). */
-public fun Library.matchIndex(linkId: Long): Flow<MatchIndex> = db.matches().observeFor(linkId).map(::MatchIndex)
-
 private val prefJson = Json { ignoreUnknownKeys = true }
 private val stringList = ListSerializer(String.serializer())
 private val stringSet = SetSerializer(String.serializer())
 
-/** The order copies of one video are picked in (Settings › Extensions › Source order); sources not in it follow ([sourceOrder]). */
+/** The order copies of one video are picked in (Settings › Extensions › Source order); sources not in it follow ([MediaLinkRepository.sourceOrder]). */
 public val SourceOrderPref: Pref<List<String>> = Pref(
     "sources.order",
     PrefScope.SYNCED,
@@ -143,38 +126,9 @@ public val DismissedLinksPref: Pref<Set<String>> = Pref(
     { s -> runCatching { prefJson.decodeFromString(stringSet, s) }.getOrNull() },
 )
 
-private fun installOrder(extensions: List<InstalledExtension>): List<String> = extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
-
-/** Every source in the order copies are picked in: the stored order, then RSS and the extensions in install order. */
-public fun Library.sourceOrder(): Flow<List<String>> = combine(pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
+internal fun installOrder(extensions: List<InstalledExtension>): List<String> = extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
 
 internal suspend fun Library.sourceOrderNow(): List<String> = sourceOrder(prefValue(SourceOrderPref), db.extensions().idsByInstall())
-
-/** Stores [order] as the source order and picks every media link's copies again. */
-public suspend fun Library.setSourceOrder(order: List<String>) {
-    set(SourceOrderPref, order.distinct())
-    rematchAll()
-}
-
-/** Media link [id] plays its copies from [source] when it has one there; null follows the source order. */
-public suspend fun Library.setPreferredSource(id: Long, source: String?) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.mediaLinks().setPreferredSource(id, source)
-            rematchMediaLinks(listOf(id))
-        }
-    }
-}
-
-/** Rebuilds the match groups of every media link; a change to links, the source order or a sync batch calls it. */
-public suspend fun Library.rematchAll() {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.matches().deleteAll()
-            rematchMediaLinks(db.mediaLinks().list().map { it.id })
-        }
-    }
-}
 
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
 internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions")
@@ -183,7 +137,7 @@ internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "med
 internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
     if (tables.none { it in MATCH_INPUTS }) return
     try {
-        rematchAll()
+        mediaLinkRepository.rematchAll()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -277,47 +231,13 @@ internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedIt
 }
 
 // why: a suggestion compares only recent uploads; three matches among them are plenty of evidence
-private const val SUGGEST_ITEMS = 200
-
-/**
- * Pairs of subscriptions that look like one channel or one work (ADR 0006 and docs/library.md): channel pairs with matching videos and series pairs
- * with similar titles, the most evidence first, then by the first one's name.
- */
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
-    Triple(subs, mediaLinks(c, m, subs), dismissed)
-}.mapLatest { (subs, links, dismissed) ->
-    val cache = HashMap<SubKey, List<FeedItem>>()
-    suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }
-    val channels = nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
-    val types = HashMap<SubKey, ContentType?>()
-    suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), links) }
-    val series = seriesCandidates(subs, links, dismissed).mapNotNull { p ->
-        seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
-    }
-    (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
-}.flowOn(defaultDispatcher)
+internal const val SUGGEST_ITEMS = 200
 
 // why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
 private const val FEED_DEBOUNCE_MILLIS = 3_000L
 
 @OptIn(FlowPreview::class)
-private fun Library.feedChanges(): Flow<Int> = flow {
+internal fun Library.feedChanges(): Flow<Int> = flow {
     var first = true
     emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
-}
-
-/**
- * Series [key]'s content type, as [seriesType] reads it: the most common type of its stored feed items, else the type cached on its
- * member rows; null for a channel, a reference member, or a series nothing is known of.
- */
-public suspend fun Library.seriesTypeOf(key: MemberKey): ContentType? {
-    if (key.kind != SubscriptionKind.SERIES || key.isReference) return null
-    return db.feed().recent(key.source, key.refId, SUGGEST_ITEMS).groupingBy { it.type }.eachCount().maxByOrNull { it.value }?.key
-        ?: db.mediaLinks().membersFor(key.source, key.refId).firstNotNullOfOrNull { m -> m.type.takeIf { m.kind == key.kind } }
-}
-
-/** Never suggests [s]'s pair again. */
-public suspend fun Library.dismissLinkSuggestion(s: LinkSuggestion) {
-    set(DismissedLinksPref, prefValue(DismissedLinksPref) + s.key)
 }

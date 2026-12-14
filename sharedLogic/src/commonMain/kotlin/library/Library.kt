@@ -54,7 +54,11 @@ public class Library(
     internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
     @Volatile public var webView: WebViewBackend? = null,
+    /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
+    secretVault: io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault? = null,
 ) {
+    internal val secrets: SecretSettings = SecretSettings(db.settings(), secretVault)
+
     /** The WireGuard tunnel's state and route (ADR 0009). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
@@ -72,9 +76,10 @@ public class Library(
     /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
 
-    /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
     // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
+
+    /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
 
     /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */
@@ -136,7 +141,7 @@ public class Library(
 
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
-        db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
+        secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
     internal val categorizing: Mutex = Mutex()
 

@@ -54,12 +54,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesTypeOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -144,7 +140,7 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
             NewLinkStep(library, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
                 scope.launch {
                     try {
-                        library.addToMediaLink(link.id, library.typed(m))
+                        library.mediaLinkRepository.addToMediaLink(link.id, library.typed(m))
                         onDismiss()
                     } catch (e: IllegalArgumentException) {
                         error = e.errorText()
@@ -159,7 +155,7 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
 }
 
 /** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
-private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
+private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = mediaLinkRepository.seriesTypeOf(m.key))
 
 @Composable
 private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
@@ -170,7 +166,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val create: (NewMember, NewMember) -> Unit = { a, b ->
         scope.launch {
             try {
-                val id = library.newMediaLink(library.typed(a), library.typed(b))
+                val id = library.mediaLinkRepository.newMediaLink(library.typed(a), library.typed(b))
                 onDismiss()
                 onLinked()
                 shell.nav.openMediaLink(MediaLinkRoute(id, a.name))
@@ -182,7 +178,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val add: (Long, NewMember) -> Unit = { id, m ->
         scope.launch {
             try {
-                library.addToMediaLink(id, library.typed(m))
+                library.mediaLinkRepository.addToMediaLink(id, library.typed(m))
                 onDismiss()
                 onLinked()
             } catch (e: IllegalArgumentException) {
@@ -204,7 +200,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
 
 @Composable
 private fun ColumnScope.LinkStep(library: Library, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
-    val links by remember(library) { library.mediaLinks() }.collectAsState(null)
+    val links by remember(library) { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
     var query by remember { mutableStateOf("") }
     val choices = links?.let { linkChoices(it.links, member, other, query) }
     Text(
