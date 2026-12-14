@@ -3,7 +3,8 @@
 # what to run or edit to fix it, so an agent can act on the output alone.
 # - every directory in .agents/skills has a SKILL.md whose name is the directory's, a symlink to it in .claude/skills,
 #   and a mention in AGENTS.md; .claude/skills holds nothing else
-# - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
+# - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there; a role's
+#   variant: lines (the reviewer's tiers, #998) each add one more agent, the same prompt at another model and effort
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
 # - every role also has its Codex agent in .codex/agents/<name>.toml and its Antigravity subagent in .agents/agents/<name>.md,
@@ -29,6 +30,59 @@ expected_deny() {
         }' .antigravityignore | sort -u
 }
 
+# agents: one line per agent the roles generate, "<role> <name> <model> <effort> <Codex effort> <Antigravity model>", "-" for none.
+# A role is one agent; each "variant: <name> model=<m> effort=<e> codex-effort=<c> antigravity=<a>" line in its front matter is one
+# more, taking model and effort from the role when it does not set them (never its codex-effort or antigravity)
+agents() {
+    for role in .agents/roles/*.md; do
+        awk -v role="$role" '
+            NR == 1 && $0 == "---" { infront = 1; next }
+            infront && $0 == "---" {
+                if (codex == "") codex = "-"
+                if (ag == "") ag = "-"
+                if (effort == "") effort = "-"
+                if (model == "") model = "-"
+                print role, name, model, effort, codex, ag
+                for (i = 1; i <= nv; i++) {
+                    m = model; e = effort; c = "-"; a = "-"
+                    n = split(variant[i], f, " ")
+                    for (j = 2; j <= n; j++) {
+                        split(f[j], kv, "=")
+                        if (kv[1] == "model") m = kv[2]; else if (kv[1] == "effort") e = kv[2]
+                        else if (kv[1] == "codex-effort") c = kv[2]; else if (kv[1] == "antigravity") a = kv[2]
+                    }
+                    print role, f[1], m, e, c, a
+                }
+                exit
+            }
+            infront && /^name:/ { name = $2 }
+            infront && /^model:/ { model = $2 }
+            infront && /^effort:/ { effort = $2 }
+            infront && /^codex-effort:/ { codex = $2 }
+            infront && /^antigravity:/ { ag = $2 }
+            infront && /^variant:/ { sub(/^variant: */, ""); variant[++nv] = $0 }
+        ' "$role"
+    done
+}
+
+# role_as <role> <name> <model> <effort> <Codex effort> <Antigravity model>: the role's text as that agent's, so the generators below
+# read one agent; a variant's description names its tier in place of the role's "Review tier: <tier>"
+role_as() {
+    awk -v n="$2" -v m="$3" -v e="$4" -v c="$5" -v a="$6" '
+        NR == 1 && $0 == "---" { infront = 1; print; next }
+        infront && $0 == "---" { infront = 0
+            if (c != "-") print "codex-effort: " c
+            if (a != "-") print "antigravity: " a
+            print; next }
+        infront && /^name:/ { base = $2; print "name: " n; next }
+        infront && /^description:/ { if (n != base) sub(/Review tier: [a-z]+/, "Review tier: " substr(n, length(base) + 2)); print; next }
+        infront && /^model:/ { if (m != "-") print "model: " m; next }
+        infront && /^effort:/ { if (e != "-") print "effort: " e; next }
+        infront && /^(variant|codex-effort|antigravity):/ { next }
+        { print }
+    ' "$1"
+}
+
 # why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hook), added here
 claude_agent() {
     awk '
@@ -46,7 +100,7 @@ claude_agent() {
         infront && /^tools:/ { tools = $0 }
         infront && /^guard:/ { guard = $2 }
         body { print }
-    ' "$1"
+    '
 }
 
 # why: Codex reads its custom agents from .codex/agents as TOML; it takes the role's prompt and effort, and keeps the person's own
@@ -57,24 +111,28 @@ codex_agent() {
         infront && $0 == "---" { infront = 0; body = 1
             print "# Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file."
             print "name = \"" name "\""; print "description = \"" description "\""
-            if (effort != "") print "model_reasoning_effort = \"" effort "\""
+            if (codex != "") print "model_reasoning_effort = \"" codex "\""
+            else if (effort != "") print "model_reasoning_effort = \"" effort "\""
             print "developer_instructions = \x27\x27\x27"; next }
         infront && /^name:/ { sub(/^name: */, ""); name = $0 }
         infront && /^description:/ { sub(/^description: */, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); description = $0 }
         infront && /^effort:/ { sub(/^effort: */, ""); effort = $0 }
+        infront && /^codex-effort:/ { codex = $2 }
         body { print }
         END { print "\x27\x27\x27" }
-    ' "$1"
+    '
 }
 
 # why: Antigravity reads subagents from .agents/agents. Tool names are only those its subagents page documents, since an unknown one
-# can hang the subagent; a read-only role gets no edit tools, the reviewer only write_file for its review body, and haiku maps to its flash tier, the rest inherit the main model
+# can hang the subagent; a read-only role gets no edit tools, the reviewer only write_file for its review body. An antigravity: model
+# wins; otherwise haiku maps to its flash tier and the rest inherit the main model
 antigravity_agent() {
     awk '
         NR == 1 && $0 == "---" { infront = 1; next }
         infront && $0 == "---" { infront = 0; body = 1
             print "---"; print name; print "description: \"" description "\""
-            if (model == "haiku") print "model: flash"
+            if (ag != "") print "model: " ag
+            else if (model == "haiku") print "model: flash"
             if (guard == "read-only") print "tools: [read_file, send_message]"
             else if (guard == "reviewer") print "tools: [read_file, write_file, run_command, send_message]"
             else print "tools: [read_file, edit_file, write_file, run_command, send_message]"
@@ -83,9 +141,10 @@ antigravity_agent() {
         infront && /^name:/ { name = $0 }
         infront && /^description:/ { sub(/^description: */, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); description = $0 }
         infront && /^model:/ { model = $2 }
+        infront && /^antigravity:/ { ag = $2 }
         infront && /^guard:/ { guard = $2 }
         body { print }
-    ' "$1"
+    '
 }
 
 # why: Antigravity reads no rules below the workspace folder, so each nested AGENTS.md reaches it as a glob rule that includes the file
@@ -100,13 +159,11 @@ antigravity_rule() {
 }
 
 if [ "${1:-}" = "--write" ]; then
-    for role in .agents/roles/*.md; do
-        agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
-        claude_agent "$role" > ".claude/agents/$agent.md"
-        mkdir -p .codex/agents
-        codex_agent "$role" > ".codex/agents/$agent.toml"
-        mkdir -p .agents/agents
-        antigravity_agent "$role" > ".agents/agents/$agent.md"
+    mkdir -p .codex/agents .agents/agents
+    agents | while read -r role agent model effort codex ag; do
+        role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | claude_agent > ".claude/agents/$agent.md"
+        role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | codex_agent > ".codex/agents/$agent.toml"
+        role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | antigravity_agent > ".agents/agents/$agent.md"
     done
     mkdir -p .agents/rules
     for file in $(nested_agents); do
@@ -150,27 +207,29 @@ done
 
 for role in .agents/roles/*.md; do
     agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
-    [ -n "$agent" ] && grep -q '^guard: ' "$role" || { miss "$role: the front matter needs name: and guard: (read-only, reviewer, test-writer or implementer)."; continue; }
-    claude_agent "$role" | cmp -s - ".claude/agents/$agent.md" ||
+    if [ -z "$agent" ] || ! grep -q '^guard: ' "$role"; then
+        miss "$role: the front matter needs name: and guard: (read-only, reviewer, test-writer or implementer)."
+    fi
+done
+names=$(agents | awk '{ print $2 }')
+# why: a here-document, not a pipe into while, so the loop reads the agents in this shell
+while read -r role agent model effort codex ag; do
+    role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | claude_agent | cmp -s - ".claude/agents/$agent.md" ||
         miss ".claude/agents/$agent.md: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
-done
-for role in .agents/roles/*.md; do
-    agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
-    codex_agent "$role" | cmp -s - ".codex/agents/$agent.toml" ||
+    role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | codex_agent | cmp -s - ".codex/agents/$agent.toml" ||
         miss ".codex/agents/$agent.toml: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
-done
-for role in .agents/roles/*.md; do
-    agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
-    antigravity_agent "$role" | cmp -s - ".agents/agents/$agent.md" ||
+    role_as "$role" "$agent" "$model" "$effort" "$codex" "$ag" | antigravity_agent | cmp -s - ".agents/agents/$agent.md" ||
         miss ".agents/agents/$agent.md: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
-done
+done <<END
+$(agents)
+END
 for agent in .agents/agents/*.md; do
     [ -e "$agent" ] || continue
-    grep -qx "name: $(basename "$agent" .md)" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
+    printf '%s\n' "$names" | grep -qx "$(basename "$agent" .md)" || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
 done
 for agent in .codex/agents/*.toml; do
     [ -e "$agent" ] || continue
-    grep -qx "name: $(basename "$agent" .toml)" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
+    printf '%s\n' "$names" | grep -qx "$(basename "$agent" .toml)" || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
 done
 for file in $(nested_agents); do
     antigravity_rule "$file" | cmp -s - ".agents/rules/$(rule_name "$file").md" ||
@@ -184,7 +243,7 @@ done
 for agent in .claude/agents/*.md; do
     [ -e "$agent" ] || continue
     name=$(basename "$agent" .md)
-    grep -qx "name: $name" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Move its prompt to .agents/roles/ and run: sh scripts/check/agents.sh --write, or delete $agent."
+    printf '%s\n' "$names" | grep -qx "$name" || miss "$agent: no role in .agents/roles has this name. Move its prompt to .agents/roles/ and run: sh scripts/check/agents.sh --write, or delete $agent."
 done
 
 for hook in $(grep -rhoE '\.claude/hooks/[A-Za-z0-9_.-]+' .claude/agents | sort -u); do
