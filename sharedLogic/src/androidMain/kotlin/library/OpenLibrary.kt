@@ -9,12 +9,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
-public fun openLibrary(context: Context): Library {
+public fun openLibrary(context: Context, secretVault: SecretVault? = null): Library {
     val app = context.applicationContext
     val host = SyncHost(
         androidDiscovery(app),
@@ -22,7 +23,7 @@ public fun openLibrary(context: Context): Library {
         "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}",
         runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
     )
-    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir.toOkioPath(), booksDir = File(app.filesDir, "books").toOkioPath(), tunnel = WireproxyTunnel({ File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } }, File(app.noBackupFilesDir, "tunnel")), syncHost = host).withNetwork().also { trackMetered(app, it) }
+    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir.toOkioPath(), booksDir = File(app.filesDir, "books").toOkioPath(), tunnel = WireproxyTunnel({ File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } }, File(app.noBackupFilesDir, "tunnel")), syncHost = host, secretVault = secretVault).withNetwork().also { trackMetered(app, it) }
 }
 
 // why: Android drops multicast packets unless an app holds a multicast lock, and mDNS is multicast

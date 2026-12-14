@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
 import kotlinx.coroutines.MainScope
@@ -24,8 +25,8 @@ import kotlinx.coroutines.launch
 object AndroidDownloads {
     private var started = false
 
-    /** Opens the library with its Android hooks attached; Koin's definition of `Library` (`androidModule`). */
-    fun newLibrary(context: Context): Library = openLibrary(context.applicationContext).also {
+    /** Opens the library with its Android hooks attached, sealing secret settings with [secretVault]; Koin's definition of `Library` (`androidModule`). */
+    fun newLibrary(context: Context, secretVault: SecretVault): Library = openLibrary(context.applicationContext, secretVault).also {
         it.webView = AndroidWebViewBackend(context.applicationContext)
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
