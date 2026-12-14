@@ -68,7 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.searchChannels
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.span
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import io.gitlab.marcosfariasdev.tyba.sharedui.withoutSubscribed
 import org.jetbrains.compose.resources.pluralStringResource

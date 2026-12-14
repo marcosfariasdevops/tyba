@@ -22,6 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedChannelStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.StripChannel
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.stripChannels
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

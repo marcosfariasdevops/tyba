@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_rate_limit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.channelCadenceLine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
 import androidx.lifecycle.SavedStateHandle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
