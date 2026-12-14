@@ -175,7 +175,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         db.mediaLinks().setAvatar(id, key.source, key.kind, key.refId)
     }
 
-    override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), library.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
+    override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), library.channels.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
@@ -202,7 +202,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                     combine(series.map { (key, type) -> library.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
                 }
             }
-        combine(link, mediaLinkUploads(id), fetched, library.distractions(), sourceOrder(), continues) { args ->
+        combine(link, mediaLinkUploads(id), fetched, library.channels.distractions(), sourceOrder(), continues) { args ->
             @Suppress("UNCHECKED_CAST")
             val view = args[0] as MediaLinkView?
 
@@ -227,7 +227,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         val member = requireNotNull(db.mediaLinks().members(id).firstOrNull { it.key == key }) { "No member $key in media link $id" }
         when (key.kind) {
             SubscriptionKind.CHANNEL -> {
-                val name = member.name.ifBlank { library.channelInfo(key.source, key.refId).name }
+                val name = member.name.ifBlank { library.channels.info(key.source, key.refId).name }
                 library.subscriptions.subscribe(key.source, CreatorRef(key.refId, name, member.avatar), emptySet())
             }
 

@@ -94,10 +94,10 @@ internal suspend fun Library.fetchUnfollowed(member: MediaLinkMember): Fetched =
 }
 
 private suspend fun Library.fetchChannel(member: MediaLinkMember): Fetched {
-    val info = channelInfo(member.source, member.refId, member.name)
+    val info = channels.info(member.source, member.refId, member.name)
     if (info.error == null) refreshMember(member, info.name, info.avatar)
     val page = read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
-        ?: channelTab(member.source, member.refId, CreatorTab.VIDEOS)
+        ?: channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
     val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
     val now = clock()
     return Fetched(page.items.map { it.toFeedItem(sub, now) }, null)
