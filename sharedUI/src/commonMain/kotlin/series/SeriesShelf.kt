@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -108,7 +108,46 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.CoverViewer
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.EntryLanguagesSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LanguageFlag
+import io.gitlab.marcosfariasdev.tyba.sharedui.LanguageFlags
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.OrganizeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.PORTRAIT_ASPECT
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tab
+import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.barInsets
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.emptyRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.languageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.onSecondaryClick
+import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
@@ -185,6 +224,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_b
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volumes
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
@@ -673,27 +720,25 @@ internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> U
 
 /** The dialog [dialog] names, if any; [change] opens another or closes with null. */
 @Composable
-internal fun VolumeDialogs(library: Library, source: String, seriesId: String, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
-    val scope = rememberCoroutineScope()
+internal fun VolumeDialogs(viewModel: SeriesViewModel, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
     val close = { change(null) }
     val words = body.words
     when (dialog) {
         null -> {}
 
         is VolumeDialog.Create -> VolumeForm(words, stringResource(words.new), null, true, { name, from, to ->
-            scope.launch {
-                val made = library.seriesRepository.addCustomVolume(source, seriesId, name, from, to, dialog.itemIds)
+            viewModel.addVolume(name, from, to, dialog.itemIds) { id ->
                 body.shelf?.clearSelection()
-                body.shelf?.open("custom:${made.id}")
+                body.shelf?.open("custom:$id")
             }
         }, close)
 
         is VolumeDialog.Edit -> VolumeForm(words, stringResource(words.edit), dialog.volume, true, { name, from, to ->
-            scope.launch { library.seriesRepository.updateCustomVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to)) }
+            viewModel.updateVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to))
         }, close)
 
         is VolumeDialog.Rename -> VolumeForm(words, stringResource(words.renameTitle), dialog.volume, false, { name, _, _ ->
-            scope.launch { library.seriesRepository.updateCustomVolume(dialog.volume.copy(title = name)) }
+            viewModel.updateVolume(dialog.volume.copy(title = name))
         }, close)
 
         VolumeDialog.Move -> AlertDialog(
@@ -706,7 +751,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                             { Text(v.title) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
-                                scope.launch { library.seriesRepository.moveToCustomVolume(source, seriesId, v.id, ids) }
+                                viewModel.moveToVolume(v.id, ids)
                                 body.shelf?.clearSelection()
                                 close()
                             },
@@ -728,9 +773,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             OrganizeDialog(
                 words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
                 ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
-                onSave = { size, overSource ->
-                    scope.launch { if (size == null) library.seriesRepository.clearGrouping(source, seriesId) else library.seriesRepository.setGrouping(source, seriesId, size, overSource) }
-                },
+                onSave = { size, overSource -> viewModel.group(size, overSource) },
                 onNewVolume = { change(VolumeDialog.Create()) },
                 onRestore = { change(VolumeDialog.Restore) },
                 onDismiss = close,
@@ -741,7 +784,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             title = stringResource(words.restore),
             text = stringResource(words.restoreBody),
             confirmLabel = stringResource(Res.string.series_volume_restore_confirm),
-            onConfirm = { scope.launch { library.seriesRepository.clearCustomVolumes(source, seriesId) } },
+            onConfirm = { viewModel.restoreVolumes() },
             onDismiss = close,
         )
     }

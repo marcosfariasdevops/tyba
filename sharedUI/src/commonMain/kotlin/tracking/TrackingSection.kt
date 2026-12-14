@@ -96,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
@@ -152,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource

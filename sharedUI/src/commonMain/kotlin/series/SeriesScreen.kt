@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,6 +102,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
@@ -112,8 +113,55 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.CoverViewer
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderDescription
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyBellAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrackerLinkDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.WorkLanguagesAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.emptyRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -148,8 +196,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.titlesChanges
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -161,6 +219,7 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
 /** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
@@ -169,58 +228,43 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
-    var reload by remember(route) { mutableIntStateOf(0) }
-    val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesRepository.info(route.source, route.seriesId) }
+internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val info = state.info
     // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
-    LaunchedEffect(titles) { if (titles > 0) reload++ }
-    val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
-    val followed = sub?.kind == SubscriptionKind.SERIES
+    LaunchedEffect(titles) { if (titles > 0) viewModel.reload() }
+    val sub = state.subscription
+    val followed = state.followed
+    // why: the installed extensions, the player and the pickers come from the platform and the content gate, which read the Library until those features move
     val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    var following by remember { mutableStateOf(false) }
-    var confirmUnfollow by remember { mutableStateOf(false) }
-    var linking by remember { mutableStateOf(false) }
-    var trackerLinking by remember { mutableStateOf<TrackerService?>(null) }
-    val tracked by remember(route) { library.tracking.work(route.source, route.seriesId) }.collectAsState(null)
-    val allTracked by remember { library.tracking.works() }.collectAsState(emptyList())
-    var editing by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
+    val tracked = state.tracked
+    val refreshing = state.refreshing
     // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     val isLocal = route.source == LOCAL_SOURCE
-    var copyChanges by remember(route) { mutableIntStateOf(0) }
-    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.localBooks.hasCopy(route.seriesId) } }
-    var confirmRemoveCopy by remember { mutableStateOf(false) }
+    val hasCopy = state.hasCopy
     val nav = LocalShell.current.nav
     val openBookFile = rememberBookFilePicker(library) { hash, title ->
-        if (hash == route.seriesId) {
-            copyChanges++
-            reload++
-        } else {
-            nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
-        }
+        if (hash == route.seriesId) viewModel.bookImported() else nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
     }
 
     val series = info?.series
+    // why: the score scale is a setting read by the tracked type, so it keeps reading the prefs until the settings screens move
     val scale = rememberPref(library.prefs, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
-    val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type, selectable = true) { refreshing = false }
+    val body = rememberSeriesBody(library, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true) { viewModel.settled() }
     val shelfState = body.shelfState
+    // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
-    val sections = body.sections
     val terms = body.terms
     val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
-    var picking by remember { mutableStateOf(false) }
     val shell = LocalShell.current
     // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
-    val browsesTags by produceState(false, route.source) { value = library.seriesRepository.browsesTags(route.source) }
-    val customCover by remember(route) { library.artwork.customCover(route.source, route.seriesId) }.collectAsState(null)
+    val customCover = state.customCover?.bytes
     val cover: Any? = customCover ?: series?.poster ?: route.poster
-    var viewingCover by remember { mutableStateOf(false) }
     val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
     val queuing = rememberActionRunner(describe = { getString(body.words.queueFailed, it.errorText()) }, report = { notices.show(it) })
@@ -234,9 +278,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloadVolume: (Volume) -> Unit = { v ->
         body.shelf?.let { shelf -> queue { downloads.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
     }
-    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> scope.launch { library.seriesRepository.deleteCustomVolume(route.source, route.seriesId, v.id) } }
+    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> viewModel.deleteVolume(v.id) }
 
-    val continuing by remember(route) { library.seriesRepository.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
+    val continuing = state.continuing
 
     val resume = continuing != null
     val target = continuing?.item ?: body.first
@@ -254,10 +298,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             } else {
                 AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                     series?.takeIf { it.languages.size >= 2 }?.let { s ->
-                        WorkLanguagesAction(library, route.source, s) {
-                            refreshing = true
-                            reload++
-                        }
+                        WorkLanguagesAction(library, route.source, s) { viewModel.refresh() }
                     }
                     if (!body.shelved) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                     sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
@@ -265,13 +306,13 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         if (isLocal && hasCopy) {
                             OverflowItem(stringResource(Res.string.local_remove), Icons.Default.Delete, enabled = series != null) {
                                 close()
-                                confirmRemoveCopy = true
+                                viewModel.show(SeriesDialog.REMOVE_COPY)
                             }
                         }
                         if (body.shelved) {
                             OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) {
                                 close()
-                                picking = true
+                                viewModel.show(SeriesDialog.DOWNLOAD)
                             }
                         }
                         if (body.shelved) {
@@ -298,12 +339,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         }
                         OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
                             close()
-                            linking = true
+                            viewModel.show(SeriesDialog.LINK)
                         }
                         tracked?.takeIf { it.type in TRACKER_TYPES }?.let { w ->
                             TrackerLinkItems(library, w) { service ->
                                 close()
-                                trackerLinking = service
+                                viewModel.linkTracker(service)
                             }
                         }
                     }
@@ -321,7 +362,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     Row {
                         Box(
                             Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewingCover = true }.testTag("series-cover"),
+                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewModel.show(SeriesDialog.COVER) }.testTag("series-cover"),
                         ) {
                             cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
@@ -348,10 +389,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                 HeaderButtonStyle.PRIMARY,
                             )
                         }
-                        LibraryButton(tracked, followed, enabled = series != null) { editing = true }
-                        if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
+                        LibraryButton(tracked, followed, enabled = series != null) { viewModel.show(SeriesDialog.EDIT) }
+                        if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { viewModel.show(SeriesDialog.DOWNLOAD) }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
-                    TagChips(seriesTags, browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
+                    TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
@@ -360,10 +401,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0019 and docs/library.md, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
-                RefreshBox(refreshing, {
-                    refreshing = true
-                    reload++
-                }) {
+                RefreshBox(refreshing, { viewModel.refresh() }) {
                     if (volumePanes) {
                         ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
                     } else {
@@ -390,17 +428,17 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         }
     }
 
-    VolumeDialogs(library, route.source, route.seriesId, body, volumeDialog) { volumeDialog = it }
-    if (viewingCover) {
+    VolumeDialogs(viewModel, body, volumeDialog) { volumeDialog = it }
+    if (state.shows(SeriesDialog.COVER)) {
         CoverViewer(
             cover,
             series?.title ?: route.title.orEmpty(),
             pickCover,
-            onReset = if (customCover != null) ({ scope.launch { library.artwork.resetCustomCover(route.source, route.seriesId) } }) else null,
-        ) { viewingCover = false }
+            onReset = if (customCover != null) viewModel::resetCover else null,
+        ) { viewModel.hide(SeriesDialog.COVER) }
     }
-    if (picking) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { picking = false } }
-    if (linking) {
+    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
+    if (state.shows(SeriesDialog.LINK)) {
         val s = series
         val member = NewMember(
             MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId),
@@ -409,76 +447,61 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             s?.url,
             s?.type ?: tracked?.type,
         )
-        AddToMediaLinkPicker(library, member) { linking = false }
+        AddToMediaLinkPicker(library, member) { viewModel.hide(SeriesDialog.LINK) }
     }
-    trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(library, w, service) { trackerLinking = null } } }
-    if (following) {
+    // why: the tracker dialogs sign in and search through the Library until the tracking features move
+    state.trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(library, w, service) { viewModel.linkTracker(null) } } }
+    if (state.shows(SeriesDialog.FOLLOW)) {
         series?.let { s ->
             SubscribeDialog(
                 library,
                 route.source,
                 CreatorRef(s.id, s.title, s.poster),
-                { following = false },
-                follow = { ids, names -> library.seriesRepository.followSeries(route.source, s, ids, names) },
+                { viewModel.hide(SeriesDialog.FOLLOW) },
+                follow = { ids, names -> viewModel.follow(s, ids, names) },
             )
         }
     }
-    if (editing) {
+    if (state.shows(SeriesDialog.EDIT)) {
         series?.let { s ->
             val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
             LibraryDialog(
-                tracked ?: library.tracking.newWork(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
-                onSave = { row, follow ->
-                    scope.launch { library.tracking.save(row) }
-                    if (follow && !followed) following = true
-                    if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
-                },
-                onRemove = if (tracked != null || followed) ({ confirmRemove = true }) else null,
-                onDismiss = { editing = false },
+                tracked ?: viewModel.newWork(s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(state.allTracked),
+                onSave = { row, follow -> viewModel.save(row, follow) },
+                onRemove = if (tracked != null || followed) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
+                onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
             )
         }
     }
-    if (confirmRemove) {
+    if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(
             title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
             text = stringResource(Res.string.tracking_remove_body),
             confirmLabel = stringResource(Res.string.tracking_remove),
             destructive = true,
-            onConfirm = {
-                editing = false
-                scope.launch {
-                    library.tracking.untrack(route.source, route.seriesId)
-                    if (followed) library.subscriptions.remove(route.source, route.seriesId)
-                }
-            },
-            onDismiss = { confirmRemove = false },
+            onConfirm = { viewModel.removeTracking() },
+            onDismiss = { viewModel.hide(SeriesDialog.REMOVE_TRACKING) },
         )
     }
-    if (confirmRemoveCopy) {
+    if (state.shows(SeriesDialog.REMOVE_COPY)) {
         val name = series?.title ?: route.title.orEmpty()
         ConfirmDialog(
             title = stringResource(Res.string.local_remove),
             text = stringResource(Res.string.local_remove_confirm, name),
             confirmLabel = stringResource(Res.string.local_remove),
             destructive = true,
-            onConfirm = {
-                scope.launch {
-                    library.localBooks.removeCopy(route.seriesId)
-                    copyChanges++
-                    reload++
-                }
-            },
-            onDismiss = { confirmRemoveCopy = false },
+            onConfirm = { viewModel.removeCopy() },
+            onDismiss = { viewModel.hide(SeriesDialog.REMOVE_COPY) },
         )
     }
-    if (confirmUnfollow) {
+    if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
             title = stringResource(Res.string.subs_unsub_title),
             text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.seriesId) } },
-            onDismiss = { confirmUnfollow = false },
+            onConfirm = { viewModel.unfollow() },
+            onDismiss = { viewModel.hide(SeriesDialog.UNFOLLOW) },
         )
     }
 }
