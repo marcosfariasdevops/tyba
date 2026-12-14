@@ -52,7 +52,7 @@ class AutoCategoryTest {
         val a = Subscription("test.ext", "a", "a")
         val b = Subscription("test.ext", "b", "b")
         l.db.subscriptions().insertIgnore(listOf(a, b))
-        val w = CategoryWrites(l)
+        val w = CategoryWrites(l.db)
         w.file(a, "Music")
         w.file(b, "Music")
         l.db.subscriptions().delete(b.source, b.creatorId)
