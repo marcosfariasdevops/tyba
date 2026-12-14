@@ -4,12 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -204,9 +205,14 @@ private class Connection(val socket: TlsSocket, val dialed: Boolean, ioDispatche
  * pairs new ones, streams changes both ways and carries what each device plays.
  */
 public class SyncService(
-    private val library: Library,
-    private val discovery: Discovery = library.syncHost.discovery,
-    private val platformName: String = library.syncHost.deviceName,
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    /** The platform's facts for device sync. */
+    private val syncHost: SyncHost,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    private val discovery: Discovery = syncHost.discovery,
+    private val platformName: String = syncHost.deviceName,
     private val port: Int = SYNC_PORT,
     private val dialEveryMillis: Long = 15_000,
     /** How long an accepted connection may take for the handshake and its first frame, before the peer is admitted. */
@@ -217,11 +223,11 @@ public class SyncService(
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
 ) {
-    public val store: SyncStore = SyncStore(library.db, library.clock)
-    private val dao get() = library.db.sync()
+    public val store: SyncStore = SyncStore(db, clock)
+    private val dao get() = db.sync()
 
     /** This device's switches: what it syncs, and what it pulls again in full. */
-    public val selection: SyncSelection = SyncSelection(library, store) {
+    public val selection: SyncSelection = SyncSelection(prefs, clock, store) {
         val me = identity().id
         dao.devices().map { it.id }.filter { it != me }
     }
@@ -236,11 +242,11 @@ public class SyncService(
     private val sessions = concurrentMap<String, Connection>()
     private val dialing = concurrentSet<String>()
     private val kick = Channel<Unit>(Channel.CONFLATED)
-    private val backoff = DialBackoff(library.clock)
+    private val backoff = DialBackoff(clock)
 
     /** Peers whose connection [syncNow] closed; their end dials again at once. */
     private val restarting = concurrentSet<String>()
-    private val records = PeerRecords(library, store, ioDispatcher)
+    private val records = PeerRecords(db, prefs, clock, store, ioDispatcher)
     private val unadmitted = UnadmittedSlots()
 
     private val _boundPort = MutableStateFlow<Int?>(null)
@@ -251,7 +257,7 @@ public class SyncService(
 
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = records.remote
-    private val peers = AdmittedPeers(library, store, selection, records, _boundPort, tunnelDial, ioDispatcher, onApplied)
+    private val peers = AdmittedPeers(db, prefs, syncHost, clock, store, selection, records, _boundPort, tunnelDial, ioDispatcher, onApplied)
 
     /** What each connected peer offers as a relay, by device id. */
     public val offers: StateFlow<Map<String, Message.Offer>> = records.offers
@@ -260,7 +266,7 @@ public class SyncService(
     public val tunnels: StateFlow<Map<String, Int>> = records.tunnels
     private val tunnelSockets = concurrentMap<String, MutableSet<TlsSocket>>()
     private val relayProxies = concurrentMap<String, RelayProxy>()
-    private val pairingSession = PairingSession(library, ::name)
+    private val pairingSession = PairingSession(db, prefs, clock, ::name)
     public val pairing: StateFlow<PairingState?> = pairingSession.state
 
     /** Bumped when a peer starts playing, so this device pauses (handoff). */
@@ -277,9 +283,9 @@ public class SyncService(
 
     public suspend fun identity(): DeviceIdentity = identity ?: lifecycle.withLock { identity ?: loadIdentity().also { identity = it } }
 
-    private suspend fun loadIdentity(): DeviceIdentity = library.prefs.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { library.prefs.set(IdentityPref, it.encode()) }
+    private suspend fun loadIdentity(): DeviceIdentity = prefs.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { prefs.set(IdentityPref, it.encode()) }
 
-    public suspend fun name(): String = library.prefs.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
+    public suspend fun name(): String = prefs.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
 
     /** Whether [id] may be dialed now; for tests. */
     internal fun backoffDue(id: String): Boolean = backoff.due(id)
@@ -426,7 +432,7 @@ public class SyncService(
     }
 
     public suspend fun remove(deviceId: String) {
-        dao.removeDevice(deviceId, library.clock())
+        dao.removeDevice(deviceId, clock())
         forgetDevice(deviceId)
     }
 
@@ -437,7 +443,7 @@ public class SyncService(
 
     // why: a tunnel opened while the relay was on must not outlive the switch or the platform's ban (Android leaves an unmetered network)
     private suspend fun closeTunnelsWhenRelayEnds() {
-        combine(library.prefs.pref(RelayOnPref), library.syncHost.relayAllowed) { on, allowed -> on && allowed }
+        combine(prefs.pref(RelayOnPref), syncHost.relayAllowed) { on, allowed -> on && allowed }
             .distinctUntilChanged()
             .filter { !it }
             .collect { closeTunnels { true } }
@@ -483,7 +489,7 @@ public class SyncService(
     }
 
     public suspend fun rename(name: String) {
-        library.prefs.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
+        prefs.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
         val me = identity()
         dao.renameDevice(me.id, name())
     }
@@ -678,8 +684,8 @@ public class SyncService(
                 name(),
                 DB_VERSION,
                 pairing = if (c.dialed) pairing else pairingOpen,
-                app = library.syncHost.appVersion.takeIf { knownMember },
-                platform = library.syncHost.description.takeIf { knownMember },
+                app = syncHost.appVersion.takeIf { knownMember },
+                platform = syncHost.description.takeIf { knownMember },
             )
             val greeting = greet(c.channel, mine) ?: return
             val hello = when (greeting) {
@@ -727,7 +733,7 @@ public class SyncService(
             c.admit()
             if (!register(c, me.id)) return
             onAdmitted()
-            val started = library.clock()
+            val started = clock()
             var bye: String? = null
             var threw = false
             try {
@@ -742,7 +748,7 @@ public class SyncService(
                 // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (docs/sync.md)
                 // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
                 val restart = bye == BYE_RESTART || c.peerId in restarting
-                if (c.dialed && !restart && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
+                if (c.dialed && !restart && sessionFailed(bye != null, threw, clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
                 val current = sessions.removeIf(c.peerId, c)
                 records.disconnected(c.peerId, current)
                 if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)

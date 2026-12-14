@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-/** DeArrow's lookups ([BrandingCache]); the platform's `Library` holds each instance while the split from it goes on, so both hand out the same one. */
+/** DeArrow's lookups ([BrandingCache]). */
 public val integrationsModule: Module = module {
-    single { get<Library>().branding }
+    single { BrandingCache(get(), get(BackgroundScope)) }
 }
