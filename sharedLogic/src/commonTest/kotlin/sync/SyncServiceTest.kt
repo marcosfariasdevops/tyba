@@ -520,9 +520,11 @@ class SyncServiceTest {
         assertTrue(SyncType.QUEUE !in syncs)
 
         b.sync.stop()
-        val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
+        // why: the overview reads the stored details through an observer that can lag the write, so it is awaited until it shows what is stored
+        val after = eventually {
+            a.sync.overview().first().peers.single().takeIf { !it.status.connected && it.details.received == a.library.prefValue(PeerDetailsPref)[b.id()]?.received }
+        }
         // why: the count is the open connection's, and a newer connection replacing the first starts it at 0, so it is no floor from `live`; what stays is what was stored
-        assertEquals(a.library.prefValue(PeerDetailsPref).getValue(b.id()).received, after.details.received)
         assertEquals(live.details.syncs, after.details.syncs)
         assertEquals("0.14.2", after.details.app)
 
