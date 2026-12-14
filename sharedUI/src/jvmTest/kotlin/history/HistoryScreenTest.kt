@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -32,14 +33,17 @@ class HistoryScreenTest {
 
     private val paused = MutableStateFlow(false)
 
+    // why: a card merges its texts into one content description, as AppBarTest finds them
+    private fun card(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
+
     @Test fun typingFiltersTheListThroughTheViewModel() = runComposeUiTest {
         val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1), row("b", "Rust compiler tour", 2)))
         val vm = HistoryViewModel(repo, { paused }, SavedStateHandle())
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen(library, {}, 800.dp, SectionBar("History", null), vm) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Gardening basics", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasSetTextAction()).onLast().performTextInput("rust")
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Gardening basics", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isEmpty() }
         assertEquals("rust", vm.query)
     }
 
@@ -52,15 +56,15 @@ class HistoryScreenTest {
         setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen(library, {}, 800.dp, SectionBar("History", null), HistoryViewModel(repo, { paused }, SavedStateHandle())) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Laptop")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText("Laptop")).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Watched here", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-        onNode(hasText("Watched on the laptop", substring = true), useUnmergedTree = true).assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Watched here")).fetchSemanticsNodes().isEmpty() }
+        onNode(card("Watched on the laptop")).assertExists()
     }
 
     @Test fun clearAsksFirstThenEmptiesTheRepository() = runComposeUiTest {
         val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1)))
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen(library, {}, 800.dp, SectionBar("History", null), HistoryViewModel(repo, { paused }, SavedStateHandle())) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Gardening basics", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasContentDescription("More options")).performClick()
         onNode(hasText("Clear history")).performClick()
         assertEquals(1, repo.rows.value.size)
