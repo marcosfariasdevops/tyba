@@ -4,12 +4,12 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 
 ## Downloader
 
-- The built-in downloader fetches the streams an extension resolved. DASH audio and video are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
-- HLS and DASH manifests download on desktop only; on Android a manifest-only item is "Download unavailable".
+- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
+- A stream that is only an HLS or DASH manifest downloads on desktop only; on Android such an item is "Download unavailable".
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
-- Downloads are not synced.
+- Downloads are not synced (rows are backed up, files are not).
 - A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
 
 The path of one download, from the choice to the library row, and the relay route for a relayed source.

@@ -10,7 +10,7 @@ Users want to route Tyba through Tor, Orbot, a company proxy or a WireGuard serv
 - Fail closed everywhere: an unreachable proxy, a rejected login, a down tunnel or an invalid resolver fails the request. There is no direct fallback.
 - mpv and ffmpeg cannot use SOCKS or DoH, so they reach the network through a loopback bridge that dials the way `AppNetwork` does.
 - An optional app-only WireGuard tunnel, a child process behind a `Tunnel` interface, replaces the proxy as upstream and rotates servers when a host blocks.
-- Proxy and tunnel secrets are device-only and never synced or backed up. The DoH choice is synced, but a custom URL from a restore or peer waits for the user's approval. Device sync stays on the LAN.
+- Proxy and tunnel secrets are device-only and never synced or backed up. The DoH choice is synced, but a custom URL from a restore or peer waits for the user's approval. Device sync and watch together connect to peers directly (on the LAN or at a manual or VPN address) and bypass the proxy and tunnel.
 
 Proxy types, resolver presets, tunnel sources, rotation and limits are in [docs/network.md](../network.md).
 

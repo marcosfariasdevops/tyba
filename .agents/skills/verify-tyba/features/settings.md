@@ -24,7 +24,7 @@ Preconditions:
 - **Switch language.** Commands: `settings Language`, `click System default`, `click 简体中文`, `expect 语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
 - **Shortcuts (desktop).** Commands: `settings Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
-- **Proof.** `journeys/settings-language.journey` (PASS 2026-11-22, DB row present) and `journeys/settings-shortcuts.journey` (PASS 2026-11-22).
+- **Proof.** `journeys/settings-language.journey` and `journeys/settings-shortcuts.journey`.
 
 ## Gotchas
 

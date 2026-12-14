@@ -64,7 +64,9 @@ public class Library(
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
-    public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
+
+    /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
+    public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
 
     /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
     public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }

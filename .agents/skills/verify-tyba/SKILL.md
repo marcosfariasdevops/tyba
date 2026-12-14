@@ -42,7 +42,7 @@ Live, real window (run in the background; it stays in the foreground while the w
 
 ## Drive
 
-A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|showcase+bulk|empty` (default showcase; `showcase+bulk` adds 600 feed uploads for a long scroll). Every action waits up to 5 s for its target and fails the run if the target never appears.
+A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|showcase+bulk|showcase+chapter|empty` (default showcase; `showcase+bulk` adds 600 feed uploads for a long scroll; `showcase+chapter` adds a finished 3-page download of Fixture Comic chapter 1, for the offline reader; `empty` seeds nothing). Every action waits up to 5 s for its target and fails the run if the target never appears.
 
 | Command | Does |
 |---|---|
@@ -60,7 +60,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
 | `chip <label>` | A Feed/Subscriptions filter chip, opening the overflow when needed |
 | `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
-| `expect <text>` / `expect-card <title part>` | Fails unless the text or card shows within 5 s |
+| `expect <text>` / `expect-card <title part>` (alias `expect-desc`) | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
@@ -76,9 +76,9 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `heap <label>` | Records the heap in use after a full collection and the process's resident memory (Skia keeps decoded images outside the heap) |
 | `shot <label>` | Writes `NN-<label>.png` and `NN-<label>.tree.txt` (the semantics tree with every text, description, role and action) |
 
-Finding handles: after any `shot`, `grep -n "Text = \|ContentDescription = " build/verify/<run>/NN-<label>.tree.txt` lists what you can click. Starter journeys are in `journeys/`, and `features/` lists, per feature, the paths and the seed data they rely on.
+Finding handles: after any `shot`, `grep -n "Text = \|ContentDescription = " build/verify/<run>/NN-<label>.tree.txt` lists what you can click. Starter journeys are in `journeys/`; `features/README.md` maps each to its feature file, and `features/` lists, per feature, the paths and the seed data they rely on.
 
-Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subscriptions such as "Retro Bytes", "Linus Tech Notes" and "Fake Channel"; groups "Retro", "Podcasts" and "Night shift"; and feed, history, bookmarks, queue, downloads and playlists, including "Retro computing", "Synced starters", "Liked" and "Disliked". The fake-channel extension answers Browse searches: `cats` returns "cats 1…4", made by the unsubscribed channel "Shorts Only". For media links it also holds three works titled "Fixture Comic" (comic `cm1` and video series `sr2` in fake-channel, the mirror comic `fs-cm1` in the fake-sources source "Fake Comics"; searching `Fixture Comic` finds all three) and the unsubscribed channel "Fake Channel Clips" (`fc-clips`, videos "Clip 1…4", found by searching `clips`).
+Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subscriptions such as "Retro Bytes", "Linus Tech Notes" and "Fake Channel"; groups "Retro", "Podcasts" and "Night shift"; and feed, history, bookmarks, queue, downloads and playlists, including "Retro computing", "Synced starters", "Liked" and "Disliked". The fake-channel extension answers Browse searches: `cats` returns "cats 1…4", made by the unsubscribed channel "Shorts Only". Its media-link fixtures (three works titled "Fixture Comic" and the channel "Fake Channel Clips") are described once, in [features/media-links.md](features/media-links.md).
 
 Steps run on the Swing event thread, as the App does, because zoomimage (the comic reader's zoom) refuses any other thread on desktop.
 
@@ -114,4 +114,4 @@ Proof standards:
 | `scripts/journey.sh` | `journey.sh <file.journey> [run-name]`. Exit 0 on pass, 1 on a failed step or build, 2 on usage. Prints the transcript and the evidence dir |
 | `scripts/sql.py` | `python3 -I sql.py <run-dir or .db> "<SELECT …>"`. Read-only, tab-separated with a header row |
 | `scripts/live.sh` | `live.sh start|doctor|stop <name>`, `live.sh shot <name> <label>`, and `live.sh install` (replaces the user's Flatpak; ask first) |
-| `journeys/*.journey` | Proven starters, one per feature file |
+| `journeys/*.journey` | Starter journeys (30), mapped to feature files in `features/README.md`; the `perf-*` ones are described under Evidence |

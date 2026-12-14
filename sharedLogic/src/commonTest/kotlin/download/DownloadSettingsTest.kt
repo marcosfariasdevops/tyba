@@ -65,9 +65,9 @@ class DownloadSettingsTest {
     @Test fun alwaysArchiveStoresClock() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().upsert(Subscription("rss", "f", "F"))
-        lib.setAlwaysArchive(SubKey("rss", "f"), true)
+        lib.subscriptions.setAlwaysArchive(SubKey("rss", "f"), true)
         assertEquals(1_000_000L, lib.db.subscriptions().get("rss", "f")?.alwaysArchiveSinceMillis)
-        lib.setAlwaysArchive(SubKey("rss", "f"), false)
+        lib.subscriptions.setAlwaysArchive(SubKey("rss", "f"), false)
         assertNull(lib.db.subscriptions().get("rss", "f")?.alwaysArchiveSinceMillis)
     }
 

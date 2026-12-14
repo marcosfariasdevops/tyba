@@ -187,7 +187,7 @@ private suspend fun Library.refreshMember(member: MediaLinkMember, name: String,
 }
 
 /**
- * Follows member [key] of media link [id] with no groups ticked: a channel through [Subscriptions.subscribe], a series through
+ * Follows member [key] of media link [id] with no groups ticked: a channel through [SubscriptionRepository.subscribe], a series through
  * [seriesInfo] and [followSeries]. Throws [IllegalArgumentException] for a reference member or one not in the link.
  */
 public suspend fun Library.followMember(id: Long, key: MemberKey) {

@@ -25,7 +25,7 @@ Preconditions:
 - **Pick a group and subscribe.** Commands: `click Retro`, `shot subscribe-dialog`, `click Subscribe`, `absent Add to groups`. The dialog closes.
 - **Second view.** Commands: `click Feed`, `subscriptions`, `expect Shorts Only`, `shot subscriptions`, then `click Retro`, `expect Shorts Only`, `shot retro-group`. "Shorts Only · Fake Channel · every ~1 h" shows under All and under Retro.
 - **Stored.** `sql.py build/verify/<run> "SELECT name, source FROM subscriptions WHERE creatorId='fc-shorts'"` returns one row. `"SELECT g.name FROM group_members m JOIN user_groups g ON g.id=m.groupId WHERE m.creatorId='fc-shorts'"` returns `Retro`.
-- **Proof.** `journeys/browse-subscribe.journey` (proven 2026-11-22: PASS, both DB rows present).
+- **Proof.** `journeys/browse-subscribe.journey` (checks both DB rows).
 
 ## Gotchas
 
