@@ -36,10 +36,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
@@ -53,11 +53,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
@@ -100,32 +100,43 @@ internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = 
     }
 }
 
-// why: library still feeds the parts Tag shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716, #943)
+/** What the tag page asks of its ViewModel; each is one of [TagViewModel]'s functions, and [menu] is its items' menu. */
+private class TagEvents(
+    val onRefresh: () -> Unit,
+    val onMore: () -> Unit,
+    val onDensity: (FeedDensity) -> Unit,
+    val onSfwOff: () -> Unit,
+    val menu: ItemMenuEvents,
+)
+
+// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    TagContent(state, library, route, onBack, viewModel::refresh, viewModel::loadMore)
+    val events = remember(viewModel) { TagEvents(viewModel::refresh, viewModel::loadMore, viewModel::setDensity, viewModel::sfwOff, viewModel.menu) }
+    TagContent(state, events, route, onBack)
 }
 
 @Composable
-private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onBack: () -> Unit, onRefresh: () -> Unit, onMore: () -> Unit) {
-    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
+private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, onBack: () -> Unit) {
+    val density = state.density
     val player = LocalPlayerUi.current
     val items = state.items
     val cursor = state.cursor
     // why: onMore is a lambda parameter; the footer's effect calls the latest one
-    val loadMore by rememberUpdatedState(onMore)
+    val loadMore by rememberUpdatedState(events.onMore)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(route.name, onBack = onBack, scroll = scroll) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
+            AppBar(route.name, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.BROWSE, density, width, events.onDensity) }
             LoadingBar(state.busy)
             val d = density
             val layout = gridLayout(d, width)
-            val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
-            RefreshBox(state.busy, onRefresh) {
+            val shownItems = items?.withoutHidden({ it.item.source }, { it.item.contentRating })
+            RefreshBox(state.busy, events.onRefresh) {
                 MediaGrid(layout) {
                     state.error?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
@@ -138,15 +149,14 @@ private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onB
 
                         list.isEmpty() -> if (state.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.item.source }, { it.item.contentRating }), events.onSfwOff) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
                                 }
                             }
                         }
 
-                        else -> items(list, key = { it.id }, contentType = { "item" }) {
-                            val play = it.toPlayItem(route.source)
-                            MediaEntry(play, { player.open(play) }, layout, portrait = it.type.portraitArt)
+                        else -> items(list, key = { it.item.itemId }, contentType = { "item" }) { ui ->
+                            MediaEntry(ui, events.menu, { player.open(ui.item) }, layout, portrait = ui.item.type.portraitArt)
                         }
                     }
                     cursor?.let { more ->

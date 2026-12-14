@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
@@ -71,7 +71,7 @@ class MediaLinkUiTest {
     @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
-        setContent { TestHost(library) { AddToMediaLinkPicker(library, gamma.asMember(), wide = true) {} } }
+        setContent { TestHost(library) { AddToMediaLinkScreen(gamma.asMember(), wide = true) {} } }
         assertTagCount("link-picker-link", 1)
         onNodeWithTag("link-picker-link").performClick()
         assertIdle { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
@@ -81,7 +81,7 @@ class MediaLinkUiTest {
     @Test fun newMediaLinkPicksASubscriptionAndOpensTheNewPage() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { AddToMediaLinkPicker(library, alpha.asMember(), wide = true) {} } }
+        setContent { TestHost(library, shell = testShell(stack = stack)) { AddToMediaLinkScreen(alpha.asMember(), wide = true) {} } }
         assertExists(hasTestTag("link-picker-new"))
         onNodeWithTag("link-picker-new").performClick()
         // why: the search field starts with the member's title, so only the subscriptions named like it are listed

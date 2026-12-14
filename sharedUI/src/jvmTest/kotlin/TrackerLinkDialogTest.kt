@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -58,9 +61,17 @@ class TrackerLinkDialogTest {
         return lib
     }
 
+    /** The dialog as a ViewModel hands it down: the work's link on the tracker, kept current, and the tracking repository's calls. */
+    @Composable
+    private fun Dialog(lib: Library, onDismiss: () -> Unit = {}) {
+        val links by remember(lib) { lib.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
+        val events = remember(lib) { lib.tracking.let { TrackerLinkEvents(it::searchTracker, it::link, it::unlink) } }
+        TrackerLinkDialog(work, TrackerService.ANILIST, links[TrackerService.ANILIST], events, wide = true, onDismiss = onDismiss)
+    }
+
     @Test fun nothingIsSentBeforeSearchAndTheEditedQueryIsSearched() = runComposeUiTest {
         val lib = library()
-        setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
+        setContent { TestHost(lib) { Dialog(lib) } }
         waitForIdle()
         assertTrue(bodies.isEmpty())
         onNodeWithTag("tracker-query").performTextReplacement("Lunar Saga")
@@ -72,7 +83,7 @@ class TrackerLinkDialogTest {
     @Test fun pickingAResultAndConfirmingLinksAndCloses() = runComposeUiTest {
         val lib = library()
         var open by mutableStateOf(true)
-        setContent { TestHost(lib) { if (open) TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) { open = false } } }
+        setContent { TestHost(lib) { if (open) Dialog(lib) { open = false } } }
         onNodeWithTag("tracker-search").performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tracker-result").performClick()
@@ -83,7 +94,7 @@ class TrackerLinkDialogTest {
 
     @Test fun aPickedResultIsSelectedForAssistiveTech() = runComposeUiTest {
         val lib = library()
-        setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
+        setContent { TestHost(lib) { Dialog(lib) } }
         onNodeWithTag("tracker-search").performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tracker-result").assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
@@ -94,7 +105,9 @@ class TrackerLinkDialogTest {
     @Test fun aLinkedWorkShowsItsLinkAndUnlinks() = runComposeUiTest {
         val lib = library()
         runBlocking { lib.tracking.link(work, TrackerService.ANILIST, "7") }
-        setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
+        setContent { TestHost(lib) { Dialog(lib) } }
         onNodeWithTag("tracker-unlink").performClick()
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.tracking.links("s", "1").first() }.isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-unlink").fetchSemanticsNodes().isEmpty() }
     }
 }
