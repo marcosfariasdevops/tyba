@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -32,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -47,6 +49,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
@@ -82,6 +86,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.KoinIsolatedContext
@@ -105,6 +111,21 @@ internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixtu
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
+
+/** The book reader's ViewModel for [item] over [library], as Koin builds it at the destination (docs/ui.md). */
+internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
+    item,
+    library.localBooks,
+    library.history,
+    library.bookmarkRepository,
+    library.seriesRepository,
+    library.device,
+    library.watchTogether,
+    library.workReader,
+    library.prefs,
+    library.ioDispatcher,
+    library.scope,
+)
 
 /** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
@@ -164,7 +185,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule)
+    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, bookModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }
@@ -197,11 +218,14 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single { library.syncHost }
     single { library.deviceSync }
     single { library.watchTogether }
+    single { library.device }
+    single { library.workReader }
+    single<CoroutineDispatcher>(IoDispatcher) { library.ioDispatcher }
+    single<CoroutineScope>(BackgroundScope) { library.scope }
     single { library.networkPolicy }
     single { player }
     single { player.controller }
     single(Clock) { library.clock }
-    single(IoDispatcher) { library.ioDispatcher }
     single { player.downloads }
     single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }

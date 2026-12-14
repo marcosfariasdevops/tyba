@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
@@ -114,8 +113,7 @@ internal class WatchBook(
 }
 
 @Composable
-internal fun rememberWatchBook(library: Library, item: PlayItem): WatchBook? {
-    val control by library.watchTogether.session.collectAsState()
+internal fun rememberWatchBook(control: SessionControl?, item: PlayItem): WatchBook? {
     val session = control ?: return null
     val state by session.state.collectAsState()
     if (!state.isBook(item.source, item.itemId)) return null
