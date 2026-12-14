@@ -140,7 +140,7 @@ class ContextMenusTest {
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
         { lib, _ -> lib.tracking.save(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
-        { lib, _ -> TrackingSection(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null)) {} },
+        { lib, _ -> TrackingSection(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },
