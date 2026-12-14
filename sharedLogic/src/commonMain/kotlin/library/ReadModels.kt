@@ -129,4 +129,3 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
 
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }
-
