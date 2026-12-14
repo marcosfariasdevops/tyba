@@ -73,10 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_peak
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_threads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.FullWindowPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ScrollingText
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone

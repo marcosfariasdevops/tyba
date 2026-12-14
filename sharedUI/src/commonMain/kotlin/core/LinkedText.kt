@@ -64,9 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less

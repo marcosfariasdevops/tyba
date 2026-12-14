@@ -32,8 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_suggestion_search

@@ -478,7 +478,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_refresh_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_smart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_smart_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import org.jetbrains.compose.resources.StringResource
 
 /**
