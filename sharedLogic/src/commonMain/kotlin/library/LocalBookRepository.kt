@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import kotlinx.coroutines.withContext
 import okio.Buffer
 import okio.Path

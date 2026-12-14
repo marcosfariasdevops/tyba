@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
@@ -36,7 +37,7 @@ class OpenFileTest {
     @Test
     fun anEncryptedBackupIsLockedAndAWrongPasswordIsAnOutcome() = runTest {
         val lib = testLibrary()
-        val bytes = RoomBackupRepository(lib).export(DEFAULT_BACKUP_SECTIONS, "correct horse", fast)
+        val bytes = (lib.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, "correct horse", fast)
         val o = lib.backup.openFile("b.json.gz", bytes)
         assertIs<ImportOutcome.Locked>(o)
         assertEquals(UnlockOutcome.WrongPassword, o.unlock("wrong pass"))

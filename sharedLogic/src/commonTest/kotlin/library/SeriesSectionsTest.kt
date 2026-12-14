@@ -46,7 +46,7 @@ private class Rig(
     val progressAsks = mutableListOf<List<String>>()
     val shelfScopes = mutableListOf<CoroutineScope>()
     val holder = SeriesSections(
-        scope, library, SECTIONS_SRC, chosenSection, null,
+        scope, library.seriesRepository, SECTIONS_SRC, chosenSection, null,
         cached = { ref -> cached(ref.sectionId!!)?.let { SectionWalk(library, SECTIONS_SRC, ref, it, null) } },
         load = { w ->
             val id = w.ref.sectionId!!
