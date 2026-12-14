@@ -88,10 +88,10 @@ class PodcastTest {
             chaptersUrl = chapters, transcripts = encodeTranscripts(listOf(TranscriptRef(transcript, "text/vtt"))),
         )
         lib.db.feed().upsertAll(listOf(row("big", "https://p/big.json", "https://p/big.vtt"), row("small", "https://p/small.json", "https://p/small.vtt")))
-        val big1 = lib.podcastExtras(RSS_SOURCE, "big")
+        val big1 = lib.streams.podcastExtras(RSS_SOURCE, "big")
         assertEquals(emptyList(), big1.chapters)
         assertNull(big1.transcriptVtt)
-        val small = lib.podcastExtras(RSS_SOURCE, "small")
+        val small = lib.streams.podcastExtras(RSS_SOURCE, "small")
         assertEquals(listOf("Intro"), small.chapters.map { it.title })
         assertNotNull(small.transcriptVtt)
     }
@@ -117,7 +117,7 @@ class PodcastTest {
         lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         lib.db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "i", "https://p/feed", "Pod", ContentType.PODCAST, "i", "https://p/i", chaptersUrl = "https://p/i.json")))
         var extras: PodcastExtras? = null
-        val job = launch(start = CoroutineStart.UNDISPATCHED) { extras = lib.podcastExtras(RSS_SOURCE, "i") }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { extras = lib.streams.podcastExtras(RSS_SOURCE, "i") }
         withTimeout(10_000) { asked.await() }
         job.cancel()
         withTimeout(10_000) { job.join() }

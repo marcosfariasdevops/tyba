@@ -37,7 +37,7 @@ class AudiobookSyncTest {
         lib.db.extensions().upsertInstalled(InstalledExtension(m.id, REPO, "Test", "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
     }
 
-    private suspend fun pull() = lib.callSource(book.source) { lib.pullProgress(it, book, parts) }
+    private suspend fun pull() = lib.callSource(book.source) { (lib.streams as RoomStreamRepository).pullProgress(it, book, parts) }
 
     private suspend fun resumesAt(): Pair<String?, Long> {
         val id = lib.history.resumePart(book, parts.map { it.id })

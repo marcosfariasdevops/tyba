@@ -1,12 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.sniffSubtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -105,27 +103,4 @@ public fun transcriptToVtt(text: String, type: String?): String? = runCatching {
 /** The chapters and the timed transcript of one podcast item; each part is empty when the feed has none or the fetch failed. */
 public data class PodcastExtras(val chapters: List<Chapter>, val transcriptVtt: String?) {
     val cues: List<TranscriptCue> get() = transcriptVtt?.let(::parseVttCues).orEmpty()
-}
-
-private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
-
-private suspend fun Library.fetchText(url: String): String? = try {
-    http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
-} catch (e: CancellationException) {
-    // why: a cancelled caller must stop, not get null extras back
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-    null
-}
-
-/** Fetched through the shared client (so the proxy and DoH apply) when the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins. */
-public suspend fun Library.podcastExtras(source: String, itemId: String): PodcastExtras {
-    val row = db.feed().get(source, itemId) ?: return PodcastExtras(emptyList(), null)
-    val chapters = row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson).orEmpty()
-    var vtt: String? = null
-    for (t in rankTranscripts(decodeTranscripts(row.transcripts))) {
-        vtt = fetchText(t.url)?.let { transcriptToVtt(it, t.type) }
-        if (vtt != null) break
-    }
-    return PodcastExtras(chapters, vtt)
 }

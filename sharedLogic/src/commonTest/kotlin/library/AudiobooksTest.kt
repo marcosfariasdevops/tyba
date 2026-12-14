@@ -83,7 +83,7 @@ class AudiobooksTest {
     @Test fun thePullAdoptsTheSourcesPlace() = runTest {
         val lib = testLibrary()
         source("""globalThis.extension = { progress: () => ({ partId: "c3", positionSeconds: 30, updatedAtMillis: 2000000 }), setProgress: () => {} };""").use {
-            lib.pullProgress(it, book("ext"), parts)
+            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext"), parts)
         }
         assertEquals("c3", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
@@ -92,7 +92,7 @@ class AudiobooksTest {
         val lib = testLibrary()
         lib.history.recordPartProgress(book("ext"), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         source("""globalThis.extension = { progress: () => { throw new Error("server down"); }, setProgress: () => {} };""").use {
-            lib.pullProgress(it, book("ext"), parts)
+            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext"), parts)
         }
         assertEquals("c1", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
@@ -100,7 +100,7 @@ class AudiobooksTest {
     @Test fun onlyAudiobooksPull() = runTest {
         val lib = testLibrary()
         source("""globalThis.extension = { progress: () => ({ partId: "c3", positionSeconds: 30, updatedAtMillis: 2000000 }), setProgress: () => {} };""").use {
-            lib.pullProgress(it, book("ext").copy(type = ContentType.PODCAST), parts)
+            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext").copy(type = ContentType.PODCAST), parts)
         }
         assertNull(lib.db.history().get("ext", "b"))
     }
