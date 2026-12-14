@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.TrayState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
 /** While new-upload notifications are on, a refresh round every [BackgroundCheckPref], open window or not; [quiet] says the user is looking at the app. */
 fun watchUploads(
     library: Library,
+    device: DeviceState,
     scope: CoroutineScope,
     tray: TrayState,
     quiet: () -> Boolean,
@@ -32,7 +34,7 @@ fun watchUploads(
     open: (List<FeedItem>) -> Unit,
 ) {
     val targets = NotificationTargets(open)
-    library.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
+    device.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
     scope.launch {
         combine(library.prefs.pref(NewUploadsPref), library.prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
