@@ -236,7 +236,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (url == OFFICIAL_REPO_URL) library.prefs.set(OfficialRepoRemovedPref, true)
         for (id in removedIds) {
             val dir = webViewStorageDir(id)
-            library.webView?.clearStorage(id, dir)
+            library.device.webView?.clearStorage(id, dir)
             dir.deleteTree()
         }
     }
@@ -292,7 +292,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             }
         }
         val dir = webViewStorageDir(id)
-        library.webView?.clearStorage(id, dir)
+        library.device.webView?.clearStorage(id, dir)
         dir.deleteTree()
     }
 
@@ -336,14 +336,14 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
             sourceId = sourceId,
-            images = library.prefs.currentImagePrefs(library.metered.value).let { if (library.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
+            images = library.prefs.currentImagePrefs(library.device.metered.value).let { if (library.networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
             contentLanguage = contentLanguageFor(titlesLanguagePick(library.prefs.prefValue(sourceTitlesLanguagePref(extensionId)), library.prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
             filter = ContentFilter(
                 maxRating = library.prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
                 readingLanguages = readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
             ),
-            webView = library.webView,
+            webView = library.device.webView,
             webViewSession = webViewSession,
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = library.clock,
@@ -388,7 +388,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (Capability.WEBVIEW !in manifest.capabilities) {
             throw ExtensionRejected("$extensionId does not declare webview capability")
         }
-        val backend = library.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
+        val backend = library.device.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
         val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
@@ -411,7 +411,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         library.prefs.set(webViewCookiesPref(extensionId), emptyList())
         library.prefs.set(webViewUserAgentPref(extensionId), null)
         val storageDir = webViewStorageDir(extensionId)
-        library.webView?.clearStorage(extensionId, storageDir)
+        library.device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()
     }
 

@@ -17,7 +17,6 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +49,7 @@ internal class OnlyAllowedImages(private val roots: () -> List<Path>) : Intercep
 @OptIn(DelicateCoilApi::class)
 @Composable
 internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
-    val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
+    val blocked = remember(library) { library.networkPolicy.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
     // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
     @Suppress("RememberReturnType")
     remember(library) {
