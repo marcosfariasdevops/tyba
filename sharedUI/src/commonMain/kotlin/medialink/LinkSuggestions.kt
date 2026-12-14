@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +50,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderableItems
+import io.gitlab.marcosfariasdev.tyba.sharedui.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberRetained
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
@@ -76,6 +93,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
