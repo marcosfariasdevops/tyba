@@ -53,6 +53,9 @@ public class TunnelControl internal constructor(private val library: Library, pr
     private val switching = Mutex()
     private val playing = MutableStateFlow(false)
 
+    // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
+    internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
+
     internal var minuteMillis: Long = 60_000L
     internal var random: Random = Random.Default
 
