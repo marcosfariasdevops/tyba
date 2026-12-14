@@ -85,9 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
@@ -192,7 +190,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
-    val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
+    val linkedIn by remember(route) { library.mediaLinkRepository.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
@@ -523,8 +521,8 @@ internal fun LazyGridScope.channelBody(
 
 @Composable
 private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
-    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
-        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    val thumbs by produceState(library.playlistRepository.thumbnailCache.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistRepository.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
     }
     val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
     val open = stringResource(Res.string.a11y_sr_playlist_open)

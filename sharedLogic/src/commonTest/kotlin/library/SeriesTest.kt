@@ -332,10 +332,10 @@ class SeriesTest {
     @Test fun queuePlaylistsUpdatesAndDownloadsKeepTheEntry() = runBlocking<Unit> {
         val l = library()
         val ep = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", creatorName = "Channel", entry = ref("s2"))
-        l.enqueue(ep)
-        assertEquals(ref("s2"), l.queue().first().single().toPlayItem().entry)
-        val list = l.createPlaylist("Mix")
-        l.addToPlaylist(list, ep)
+        l.queueRepository.enqueue(ep)
+        assertEquals(ref("s2"), l.queueRepository.queue().first().single().toPlayItem().entry)
+        val list = l.playlistRepository.createPlaylist("Mix")
+        l.playlistRepository.addToPlaylist(list, ep)
         assertEquals(ref("s2"), l.db.playlists().entries(list).single().toPlayItem().entry)
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
         l.recordUpdates(listOf(FeedItem(SOURCE, "e21", "sr", "Show", ContentType.VIDEO, "S2E1", "u", entry = ref("s2"))), 1)
@@ -372,8 +372,8 @@ class SeriesTest {
 
         val l = library()
         l.db.subscriptions().insertIgnore(listOf(channel, series))
-        val id = l.newMediaLink(channel.asMember(), series.asMember())
-        assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinks().first().byId(id)!!.keys)
+        val id = l.mediaLinkRepository.newMediaLink(channel.asMember(), series.asMember())
+        assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinkRepository.mediaLinks().first().byId(id)!!.keys)
         l.scope.cancel()
     }
 

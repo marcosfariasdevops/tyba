@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 
 internal enum class HeaderButtonStyle { PRIMARY, TONAL, OUTLINED }
@@ -87,6 +86,6 @@ internal fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit,
 // why: the rest go to Play next in reverse, so they end up queued in playlist order behind the first
 internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) {
     if (items.isEmpty()) return
-    items.drop(1).asReversed().forEach { player.library.playNext(it) }
+    items.drop(1).asReversed().forEach { player.library.queueRepository.playNext(it) }
     player.open(items.first())
 }

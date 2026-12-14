@@ -50,7 +50,7 @@ flowchart TD
     AA["queueAlwaysArchive:<br/>new feed item of an always archive creator"] --> AR
     AR --> G{"archivable type,<br/>not SERIES, no downloads row,<br/>key not in RemovedDownloadsPref"}
     G -->|"no"| X
-    G -->|"yes"| PL["archivePlan:<br/>ArchiveRulesPref downloads.archiveRules<br/>first match wins"]
+    G -->|"yes"| PL["StreamRepository.archivePlan:<br/>ArchiveRulesPref downloads.archiveRules<br/>first match wins"]
     PL -->|"NEVER"| X
     PL -->|"ARCHIVE, AUDIO_ONLY, MAX_QUALITY"| ROW["downloads row<br/>kind ARCHIVE, QUEUED"]
     ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process: evictArchive<br/>(no skip) before the type branch,<br/>status DONE"]
@@ -68,7 +68,7 @@ flowchart TD
 - A rule acts as archive, never, audio only, or at most a height (360p to 1080p, lowering only).
 - Manual downloads ignore the rules. A rule change affects only later items. An item the rules skip is not on the removed list.
 
-The rule check inside `archivePlan`, one rule at a time.
+The rule check inside `StreamRepository.archivePlan`, one rule at a time.
 
 ```mermaid
 flowchart TD

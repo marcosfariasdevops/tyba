@@ -44,8 +44,8 @@ flowchart TB
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
 
-- Code: `PlaylistRepository.kt` (an empty slot until #724 moves this domain into it).
-- Code: `QueueRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `PlaylistRepository.kt` (playlists: the built-ins, the user's own, smart and synced playlists, their folders and the remote playlist thumbnails).
+- Code: `QueueRepository.kt` (the play queue: enqueue, play next and undo, reorder, remove and restore, and the pointer the player advances and retreats).
 - Code: `StreamRepository.kt` in `sharedLogic/src/commonMain/kotlin/library/` resolves what an item plays (`resolveMedia`), reads finished downloads back from disk (`localMedia`, `localPages`, `localBook`) and applies the archive rules (`archivePlan`), offers the comment surfaces, comments and time-synced comments (`commentSurfaces`, `hasComments`, `commentSorts`, `commentThreads`, `hasTimedComments`, `timedComments`), fetches skip segments (`fetchSegments`, `sponsorBlockSegments`, `aniSkipSegments`, `segmentActions`, `segmentColors`) and runs the DeArrow and Return YouTube Dislike lookups with their servers (`deArrowConfig`, `dislikeVotes`, `integrationServer`, `setIntegrationServer`).
 
 ## Controls

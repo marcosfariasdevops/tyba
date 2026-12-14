@@ -26,7 +26,7 @@ class StaleManifestTest {
         val lib = testLibrary()
         lib.db.extensions().insertRepos(listOf(Repo(stale.repoUrl, "key")))
         lib.db.extensions().upsertInstalled(stale)
-        assertFalse(lib.hasChat("old.ext"))
+        assertFalse(lib.extensions.hasChat("old.ext"))
         assertFalse(lib.streams.hasTimedComments("old.ext", null))
     }
 }

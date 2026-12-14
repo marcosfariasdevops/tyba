@@ -91,10 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
@@ -156,8 +153,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     // why: a media link row ticks the media link itself in the groups (ADR 0006), not its members one by one
     var groupsLink by remember { mutableStateOf<Long?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
-    val links by remember { library.mediaLinks() }.collectAsState(null)
-    val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
+    val links by remember { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
+    val suggestions by remember { library.mediaLinkRepository.linkSuggestions() }.collectAsState(emptyList())
     var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     val d = rememberDensity(library, LayoutScreen.SUBSCRIPTIONS)

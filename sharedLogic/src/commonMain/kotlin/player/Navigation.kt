@@ -7,11 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.navigationQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retreatQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import kotlinx.coroutines.CancellationException
@@ -44,9 +41,9 @@ internal interface NavigationSource {
 internal class LibraryNavigation(private val library: Library) : NavigationSource {
     override val queue: Flow<List<QueueEntry>> = library.navigationQueue()
 
-    override suspend fun advanceQueue(): PlayItem? = library.advanceQueue()
+    override suspend fun advanceQueue(): PlayItem? = library.queueRepository.advanceQueue()
 
-    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = library.retreatQueue(playing)
+    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = library.queueRepository.retreatQueue(playing)
 
     private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(library, np.item.source, ref, np.entries, np.entriesCursor)
 

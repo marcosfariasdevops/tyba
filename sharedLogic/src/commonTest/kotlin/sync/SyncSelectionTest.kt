@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -224,7 +222,7 @@ class SyncSelectionTest {
 
     @Test fun aTypeOffLongerThanTheTombstoneLifetimeDistrustsItsCopy() = runTest {
         val sw = started()
-        val id = sw.library.createPlaylist("Mine")
+        val id = sw.library.playlistRepository.createPlaylist("Mine")
         assertTrue(sw.playlistEntry(id).ts > 0)
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
         assertEquals(0, sw.playlistEntry(id).ts)
@@ -234,7 +232,7 @@ class SyncSelectionTest {
 
     @Test fun aTypeOffForAShortWhileKeepsItsCopy() = runTest {
         val sw = started()
-        val id = sw.library.createPlaylist("Mine")
+        val id = sw.library.playlistRepository.createPlaylist("Mine")
         val before = sw.playlistEntry(id)
         sw.offFor(DAY)
         val after = sw.playlistEntry(id)
@@ -244,7 +242,7 @@ class SyncSelectionTest {
 
     @Test fun aTypeOffWithNoRecordedTimeCountsAsLongOff() = runTest {
         val sw = started()
-        val id = sw.library.createPlaylist("Mine")
+        val id = sw.library.playlistRepository.createPlaylist("Mine")
         sw.library.set(SyncType.PLAYLISTS.onPref, false)
         sw.selection.setSyncs(SyncType.PLAYLISTS, true)
         assertEquals(0, sw.playlistEntry(id).ts)
@@ -252,10 +250,10 @@ class SyncSelectionTest {
 
     @Test fun aLocalTombstoneStillGoesOutAfterALongOff() = runTest {
         val sw = started()
-        val id = sw.library.createPlaylist("Mine")
+        val id = sw.library.playlistRepository.createPlaylist("Mine")
         var deletedAt = 0L
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY) {
-            sw.library.deletePlaylist(id)
+            sw.library.playlistRepository.deletePlaylist(id)
             deletedAt = sw.playlistEntry(id).seq
         }
         val tombstone = sw.playlistEntry(id)
@@ -268,12 +266,12 @@ class SyncSelectionTest {
         val sw = started()
         val peer = testLibrary()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
-        val p1 = peer.createPlaylist("P1")
-        val p2 = peer.createPlaylist("P2")
+        val p1 = peer.playlistRepository.createPlaylist("P1")
+        val p2 = peer.playlistRepository.createPlaylist("P2")
         val sent = peerStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }
         sw.store.apply(sent)
         assertEquals("peer", sw.playlistEntry(p2).device)
-        val p3 = sw.library.createPlaylist("P3")
+        val p3 = sw.library.playlistRepository.createPlaylist("P3")
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
 
         val again = sent.single { it.pk == "[$p1]" }.let { it.copy(ts = it.ts + 1) }
@@ -293,7 +291,7 @@ class SyncSelectionTest {
 
     @Test fun aFreshEmptyPeersFullPullDeletesNothingAndLeavesTheRowsForReview() = runTest {
         val sw = started()
-        val mine = sw.library.createPlaylist("Mine")
+        val mine = sw.library.playlistRepository.createPlaylist("Mine")
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
         assertEquals(0, sw.playlistEntry(mine).ts)
 
@@ -310,7 +308,7 @@ class SyncSelectionTest {
         val sw = started()
         val third = testLibrary()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
-        val p = third.createPlaylist("Theirs")
+        val p = third.playlistRepository.createPlaylist("Theirs")
         sw.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
 
@@ -326,7 +324,7 @@ class SyncSelectionTest {
         val sw = Switches(members = listOf("peer", "other")).also { it.store.start("me") }
         val other = testLibrary()
         val otherStore = SyncStore(other.db).also { it.start("other") }
-        val p = other.createPlaylist("FromOther")
+        val p = other.playlistRepository.createPlaylist("FromOther")
         val sent = otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }
         sw.store.apply(sent)
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
@@ -345,7 +343,7 @@ class SyncSelectionTest {
 
     @Test fun anOwnRowThePeerSendsBackStays() = runTest {
         val sw = started()
-        val p4 = sw.library.createPlaylist("P4")
+        val p4 = sw.library.playlistRepository.createPlaylist("P4")
         val own = sw.playlistEntry(p4)
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
         assertEquals(0, sw.playlistEntry(p4).ts)

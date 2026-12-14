@@ -44,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.ANISKIP_TYPES
@@ -216,7 +215,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
 
     override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {
         val comments = hasComments(source, sourceId)
-        val chat = library.hasChat(source, sourceId)
+        val chat = library.extensions.hasChat(source, sourceId)
         val timed = hasTimedComments(source, sourceId)
         emitAll(
             combine(library.pref(CommentsBelowPref), library.pref(commentsPref(source))) { all, one ->
