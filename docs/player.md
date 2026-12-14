@@ -44,9 +44,9 @@ flowchart TB
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
 
-- Code: `PlaylistRepository.kt`.
-- Code: `QueueRepository.kt`.
-- Code: `StreamRepository.kt`.
+- Code: `PlaylistRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `QueueRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `StreamRepository.kt` (an empty slot until #724 moves this domain into it).
 
 ## Controls
 

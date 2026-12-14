@@ -73,6 +73,8 @@ public class Library(
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
 
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
+    // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
+    // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
 
     /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */

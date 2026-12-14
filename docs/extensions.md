@@ -92,7 +92,7 @@ flowchart TD
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
-- Code: `ExtensionRepository.kt`.
+- Code: `ExtensionRepository.kt` (an empty slot until #724 moves this domain into it).
 
 ## Domains
 
