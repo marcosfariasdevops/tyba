@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlin.math.ceil
@@ -109,7 +110,7 @@ public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: 
 }
 
 /** The work's value of [default], else [default] itself, following both as they change. */
-public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> = combine(pref(workReaderPref(default, source, seriesId)), pref(default)) { work, global -> work ?: global }
+public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> = combine(prefs.pref(workReaderPref(default, source, seriesId)), prefs.pref(default)) { work, global -> work ?: global }
 
 private fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
 
@@ -127,7 +128,7 @@ public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
 
 /** The mode to read the work in, following the per-work pick and the global default as they change. */
-public fun Library.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
+public fun PrefStore.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
 
 /** A rectangle of the page area, as fractions of its width and height (0 at the left and top), where a tap does [action]. */
 public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)

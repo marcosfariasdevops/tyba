@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
@@ -216,16 +215,16 @@ public class PlayerController internal constructor(
 
     /** The options menu's rows; null while nothing plays. */
     public val options: StateFlow<List<OptionRow>?> =
-        combine(controls, nowPlaying, loop, sleepTimer.state, combine(library.pref(SkipSilencePref), library.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
+        combine(controls, nowPlaying, loop, sleepTimer.state, combine(library.prefs.pref(SkipSilencePref), library.prefs.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
             if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
-        scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
-        scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
-        scope.launch { library.pref(VolumeBoostPref).collect { engine.setVolumeBoost(it) } }
+        scope.launch { library.prefs.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
+        scope.launch { library.prefs.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
+        scope.launch { library.prefs.pref(VolumeBoostPref).collect { engine.setVolumeBoost(it) } }
         scope.launch {
-            combine(library.pref(SubtitleScalePref), library.pref(SubtitleBackgroundAlphaPref), ::SubtitleAppearance)
+            combine(library.prefs.pref(SubtitleScalePref), library.prefs.pref(SubtitleBackgroundAlphaPref), ::SubtitleAppearance)
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
@@ -427,7 +426,7 @@ public class PlayerController internal constructor(
             val r = library.streams.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
-            val prefs = library.playbackPrefs()
+            val prefs = library.prefs.playbackPrefs(library.metered.value)
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = startMillis ?: if (part != null) library.history.resumePartPosition(item, part.id) else library.history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
@@ -564,10 +563,10 @@ public class PlayerController internal constructor(
     }
 
     public fun setSkipSilence(on: Boolean) {
-        scope.launch { library.set(SkipSilencePref, on) }
+        scope.launch { library.prefs.set(SkipSilencePref, on) }
     }
     public fun setNormalizeVolume(on: Boolean) {
-        scope.launch { library.set(NormalizeVolumePref, on) }
+        scope.launch { library.prefs.set(NormalizeVolumePref, on) }
     }
 
     public fun goLive() {
@@ -586,7 +585,7 @@ public class PlayerController internal constructor(
         val v = steps / 20f
         engine.setSpeed(v)
         session?.speed = v
-        scope.launch { library.set(SpeedPref, v) }
+        scope.launch { library.prefs.set(SpeedPref, v) }
     }
 
     /** Changes speed for a hold gesture without saving it as the default speed. */
@@ -611,7 +610,7 @@ public class PlayerController internal constructor(
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioLanguage = lang)
         val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
-        scope.launch { library.set(AudioLanguagePref, remember.orEmpty()) }
+        scope.launch { library.prefs.set(AudioLanguagePref, remember.orEmpty()) }
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -625,7 +624,7 @@ public class PlayerController internal constructor(
     public fun setAudioOnly(on: Boolean, remember: Boolean = true) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)
-        if (remember) scope.launch { library.set(AudioOnlyPref, on) }
+        if (remember) scope.launch { library.prefs.set(AudioOnlyPref, on) }
         reload()
     }
 
@@ -695,7 +694,7 @@ public class PlayerController internal constructor(
 
     /** Sets the volume boost multiplier (`1f..2f`) and persists it. */
     public fun setVolumeBoost(boost: Float) {
-        scope.launch { library.set(VolumeBoostPref, boost.coerceIn(1f, 2f)) }
+        scope.launch { library.prefs.set(VolumeBoostPref, boost.coerceIn(1f, 2f)) }
     }
 
     /** Shifts subtitle timing for the current item, clamped to the engine's supported range. */
@@ -706,12 +705,12 @@ public class PlayerController internal constructor(
 
     /** Sets subtitle text scale (`0.5f..2f`) and persists it. */
     public fun setSubtitleScale(scale: Float) {
-        scope.launch { library.set(SubtitleScalePref, scale.coerceIn(0.5f, 2f)) }
+        scope.launch { library.prefs.set(SubtitleScalePref, scale.coerceIn(0.5f, 2f)) }
     }
 
     /** Sets subtitle background opacity (`0f..1f`) and persists it. */
     public fun setSubtitleBackgroundAlpha(alpha: Float) {
-        scope.launch { library.set(SubtitleBackgroundAlphaPref, alpha.coerceIn(0f, 1f)) }
+        scope.launch { library.prefs.set(SubtitleBackgroundAlphaPref, alpha.coerceIn(0f, 1f)) }
     }
 
     /** Shows [chapters] from a comment in place of the item's own, until [clearCommentChapters] or the next item; nothing is saved. */
@@ -729,7 +728,7 @@ public class PlayerController internal constructor(
         val s = session ?: return
         s.subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
         val language = s.subtitleLanguage
-        scope.launch { library.set(SubtitlesLanguagePref, language) }
+        scope.launch { library.prefs.set(SubtitlesLanguagePref, language) }
     }
 
     /**
@@ -744,7 +743,7 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
-        scope.launch { library.set(SubtitlesLanguagePref, language) }
+        scope.launch { library.prefs.set(SubtitlesLanguagePref, language) }
         if (np.subtitleTranslation == language) {
             own?.let { engine.selectSubtitle(it.id) }
             return

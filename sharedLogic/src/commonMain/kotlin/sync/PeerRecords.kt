@@ -3,8 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -211,8 +209,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     suspend fun forget(peer: String) {
         dao.deletePeer(peer)
         lock.withLock {
-            library.set(LastSeenPref, library.prefValue(LastSeenPref) - peer)
-            library.set(PeerDetailsPref, library.prefValue(PeerDetailsPref) - peer)
+            library.prefs.set(LastSeenPref, library.prefs.prefValue(LastSeenPref) - peer)
+            library.prefs.set(PeerDetailsPref, library.prefs.prefValue(PeerDetailsPref) - peer)
         }
         _status.update { it - peer }
         _remote.update { it - peer }
@@ -227,8 +225,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     fun overview(me: String): Flow<List<PeerOverview>> {
         val toSend = combine(sent, store.observeLastSeq().conflate()) { s, _ -> s }
             .map { s -> s.mapValues { (peer, v) -> store.count(v.first, peer, v.second) } }
-        val live = combine(_status, _tunnels, _offers, counts, library.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
-        return combine(dao.observeDevices(), dao.observePeers(), live, library.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
+        val live = combine(_status, _tunnels, _offers, counts, library.prefs.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
+        return combine(dao.observeDevices(), dao.observePeers(), live, library.prefs.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
             devices.filter { it.id != me }.map { d ->
                 val details = l.details[d.id] ?: PeerDetails()
                 val shown = l.counts[d.id]?.let { (sent, received) -> details.copy(sent = sent, received = received) } ?: details
@@ -254,13 +252,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** Changes what is stored about [peer], a member of the group. */
     private suspend fun change(peer: String, change: (PeerDetails) -> PeerDetails) = lock.withLock {
         if (dao.device(peer) == null) return@withLock
-        val all = library.prefValue(PeerDetailsPref)
+        val all = library.prefs.prefValue(PeerDetailsPref)
         val before = all[peer] ?: PeerDetails()
         val after = change(before)
-        if (after != before) library.set(PeerDetailsPref, all + (peer to after))
+        if (after != before) library.prefs.set(PeerDetailsPref, all + (peer to after))
     }
 
     private suspend fun touch(peer: String) = lock.withLock {
-        if (dao.device(peer) != null) library.set(LastSeenPref, library.prefValue(LastSeenPref) + (peer to library.clock()))
+        if (dao.device(peer) != null) library.prefs.set(LastSeenPref, library.prefs.prefValue(LastSeenPref) + (peer to library.clock()))
     }
 }

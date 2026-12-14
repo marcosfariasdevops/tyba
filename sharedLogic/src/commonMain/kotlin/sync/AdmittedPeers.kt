@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
@@ -67,7 +66,7 @@ internal class AdmittedPeers(
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
     private val open = AtomicInt(0)
     private val offer: Flow<Message.Offer> =
-        combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, combine(library.pref(ProxyPref), library.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, library.db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
+        combine(library.prefs.pref(RelayOnPref), library.syncHost.relayAllowed, combine(library.prefs.pref(ProxyPref), library.prefs.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, library.db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
 
@@ -115,9 +114,9 @@ internal class AdmittedPeers(
     suspend fun serveTunnel(peerId: String, request: Message.Tunnel, channel: MessageChannel, admit: () -> Unit, bridge: suspend (Upstream) -> Unit) {
         val member = dao.device(peerId) != null
         if (member) admit()
-        val on = library.prefValue(RelayOnPref)
+        val on = library.prefs.prefValue(RelayOnPref)
         val allowed = library.syncHost.relayAllowed.value
-        val proxySet = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
+        val proxySet = library.prefs.prefValue(ProxyPref) != null || library.prefs.prefValue(TunnelOnPref)
         // why: the slot is taken only if the rules still allow it at that moment, so two requests cannot both take the last one
         while (true) {
             val n = open.load()

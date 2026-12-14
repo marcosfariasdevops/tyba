@@ -169,9 +169,9 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     )
 
     override fun distractions(): Flow<Distractions> = combine(
-        combine(library.pref(HideShortsPref), library.pref(HideLivesPref), library.pref(HideUpNextPref), library.pref(HideExploreFeedsPref), library.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        library.pref(HiddenWordsPref),
-        library.pref(HiddenChannelsPref),
+        combine(library.prefs.pref(HideShortsPref), library.prefs.pref(HideLivesPref), library.prefs.pref(HideUpNextPref), library.prefs.pref(HideExploreFeedsPref), library.prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+        library.prefs.pref(HiddenWordsPref),
+        library.prefs.pref(HiddenChannelsPref),
         db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
     ) { b, words, hiddenChannels, subscribed ->
         Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
@@ -182,23 +182,23 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     override suspend fun addHiddenWord(word: HiddenWord) {
         val w = word.copy(text = word.text.trim())
         w.validate()
-        val now = library.prefValue(HiddenWordsPref)
-        if (w !in now) library.set(HiddenWordsPref, now + w)
+        val now = library.prefs.prefValue(HiddenWordsPref)
+        if (w !in now) library.prefs.set(HiddenWordsPref, now + w)
     }
 
-    override suspend fun removeHiddenWord(word: HiddenWord): Unit = library.set(HiddenWordsPref, library.prefValue(HiddenWordsPref) - word)
+    override suspend fun removeHiddenWord(word: HiddenWord): Unit = library.prefs.set(HiddenWordsPref, library.prefs.prefValue(HiddenWordsPref) - word)
 
     override suspend fun hide(channel: HiddenChannel) {
-        val now = library.prefValue(HiddenChannelsPref)
-        if (now.none { it.key == channel.key }) library.set(HiddenChannelsPref, now + channel)
+        val now = library.prefs.prefValue(HiddenChannelsPref)
+        if (now.none { it.key == channel.key }) library.prefs.set(HiddenChannelsPref, now + channel)
     }
 
-    override suspend fun unhide(key: SubKey): Unit = library.set(HiddenChannelsPref, library.prefValue(HiddenChannelsPref).filterNot { it.key == key })
+    override suspend fun unhide(key: SubKey): Unit = library.prefs.set(HiddenChannelsPref, library.prefs.prefValue(HiddenChannelsPref).filterNot { it.key == key })
 
-    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(library.subscriptions.of(source, creatorId), library.pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
+    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(library.subscriptions.of(source, creatorId), library.prefs.pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
         .distinctUntilChanged()
 
-    override fun autoload(list: AutoloadList): Flow<Boolean> = library.pref(autoloadPref(list))
+    override fun autoload(list: AutoloadList): Flow<Boolean> = library.prefs.pref(autoloadPref(list))
 
     override fun sourceBusy(source: String): Boolean {
         val ext = parseSourceKey(source).first

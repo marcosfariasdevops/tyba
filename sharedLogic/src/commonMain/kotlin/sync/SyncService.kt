@@ -9,8 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import kotlinx.coroutines.CancellationException
@@ -280,9 +278,9 @@ public class SyncService(
 
     public suspend fun identity(): DeviceIdentity = identity ?: lifecycle.withLock { identity ?: loadIdentity().also { identity = it } }
 
-    private suspend fun loadIdentity(): DeviceIdentity = library.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { library.set(IdentityPref, it.encode()) }
+    private suspend fun loadIdentity(): DeviceIdentity = library.prefs.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { library.prefs.set(IdentityPref, it.encode()) }
 
-    public suspend fun name(): String = library.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
+    public suspend fun name(): String = library.prefs.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
 
     /** Whether [id] may be dialed now; for tests. */
     internal fun backoffDue(id: String): Boolean = backoff.due(id)
@@ -440,7 +438,7 @@ public class SyncService(
 
     // why: a tunnel opened while the relay was on must not outlive the switch or the platform's ban (Android leaves an unmetered network)
     private suspend fun closeTunnelsWhenRelayEnds() {
-        combine(library.pref(RelayOnPref), library.syncHost.relayAllowed) { on, allowed -> on && allowed }
+        combine(library.prefs.pref(RelayOnPref), library.syncHost.relayAllowed) { on, allowed -> on && allowed }
             .distinctUntilChanged()
             .filter { !it }
             .collect { closeTunnels { true } }
@@ -486,7 +484,7 @@ public class SyncService(
     }
 
     public suspend fun rename(name: String) {
-        library.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
+        library.prefs.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
         val me = identity()
         dao.renameDevice(me.id, name())
     }
