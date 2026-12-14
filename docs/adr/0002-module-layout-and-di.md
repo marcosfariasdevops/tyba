@@ -7,7 +7,8 @@ AGP 9 no longer lets the Kotlin Multiplatform plugin share a module with `com.an
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
-- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`), as the Kotlin Multiplatform docs recommend. Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual` functions or interfaces, and common code uses multiplatform libraries.- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` that is byte for byte the same on both. `commonMain` stays platform-neutral and `jvmSharedMain` may use JDK API. A pair that differs stays in `jvmMain` and `androidMain`.
+- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`), as the Kotlin Multiplatform docs recommend. Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual` functions or interfaces, and common code uses multiplatform libraries.
+- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` that is byte for byte the same on both. `commonMain` stays platform-neutral and `jvmSharedMain` may use JDK API. A pair that differs stays in `jvmMain` and `androidMain`.
 - Directories are relative to the module's base package ([ARCHITECTURE.md](../../ARCHITECTURE.md)), not the full package chain.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
