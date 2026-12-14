@@ -4,7 +4,12 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -111,7 +116,7 @@ public interface MediaLinkRepository {
 internal class RoomMediaLinkRepository(private val library: Library) : MediaLinkRepository {
     private val db get() = library.db
 
-    override fun mediaLinks(): Flow<MediaLinks> = combine(library.linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
+    override fun mediaLinks(): Flow<MediaLinks> = combine(db.linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
 
     override fun mediaLink(id: Long): Flow<MediaLinkView?> = mediaLinks().map { it.byId(id) }.distinctUntilChanged()
 
@@ -187,7 +192,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 for (m in view?.members.orEmpty()) {
                     if (m.followed || m.key.isReference || !started.add(m.key)) continue
                     launch {
-                        val f = library.fetchUnfollowed(m.member)
+                        val f = fetchUnfollowed(m.member)
                         fetched.update { it + (m.key to f) }
                     }
                 }
@@ -220,6 +225,51 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             val next = args[5] as List<MemberContinue>
             view?.let { page(it, uploads, got, d, order, next) }
         }.distinctUntilChanged().collect { send(it) }
+    }
+
+    /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */
+    private suspend fun fetchUnfollowed(member: MediaLinkMember): Fetched = try {
+        when (member.kind) {
+            SubscriptionKind.CHANNEL -> fetchChannel(member)
+            SubscriptionKind.SERIES -> fetchSeries(member)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        Fetched(emptyList(), e.errorText())
+    }
+
+    private suspend fun fetchChannel(member: MediaLinkMember): Fetched {
+        val info = library.channels.info(member.source, member.refId, member.name)
+        if (info.error == null) refreshMember(member, info.name, info.avatar)
+        val page = library.read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
+            ?: library.channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
+        val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
+        val now = library.clock()
+        return Fetched(page.items.map { it.toFeedItem(sub, now) }, null)
+    }
+
+    private suspend fun fetchSeries(member: MediaLinkMember): Fetched {
+        val info = library.seriesRepository.info(member.source, member.refId)
+        val series = info.series
+        if (info.error == null) refreshMember(member, series.title, series.poster)
+        val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
+        val page = library.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
+            ?.withCachedSeriesRating(series.contentRating, library.prefValue(MaxContentRatingPref))
+            ?: library.seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
+        val title = series.title.ifBlank { member.name }
+        val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
+        val now = library.clock()
+        val ref = EntryRef(series.id, series.title, section.id, section.number)
+        return Fetched(page.items.map { it.withEntry(ref).toFeedItem(sub, now).copy(creatorName = title) }, null)
+    }
+
+    // why: a blank name or a missing avatar from the source keeps what the row had, and an unchanged row is not written (it would wake the page)
+    private suspend fun refreshMember(member: MediaLinkMember, name: String, avatar: String?) {
+        val n = name.ifBlank { member.name }
+        val a = avatar?.takeIf { it.isNotBlank() } ?: member.avatar
+        if (n != member.name || a != member.avatar) db.mediaLinks().setMemberDetails(member.source, member.kind, member.refId, n, a)
     }
 
     override suspend fun followMember(id: Long, key: MemberKey) {
@@ -282,7 +332,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), library.linkRows(), library.pref(DismissedLinksPref), library.feedChanges()) { subs, (c, m), dismissed, _ ->
+    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.pref(DismissedLinksPref), library.feedChanges()) { subs, (c, m), dismissed, _ ->
         Triple(subs, mediaLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()

@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.plainChild
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.plan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readAudiobookIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readChapterIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
@@ -60,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseSponsorBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
@@ -77,7 +79,9 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -102,6 +106,12 @@ public interface StreamRepository {
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
      */
     public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia
+
+    /**
+     * The chapters and timed transcript of podcast item [itemId] of [source], fetched through the shared client (so the proxy and DoH apply) when
+     * the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins.
+     */
+    public suspend fun podcastExtras(source: String, itemId: String): PodcastExtras
 
     /** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
     public suspend fun hasComments(source: String, sourceId: String?): Boolean
@@ -164,6 +174,11 @@ public interface StreamRepository {
 
 private const val EXTRAS_TIMEOUT_MILLIS = 8_000L
 
+private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
+
+// why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
+private const val PULL_TIMEOUT_MILLIS = 5_000L
+
 // why: takes Library for what is not a stream's own: the extensions it calls, the downloads table, history's resume point, the tracker links, the settings and the HTTP client
 internal class RoomStreamRepository(private val library: Library) : StreamRepository {
     private val db get() = library.db
@@ -181,16 +196,54 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
                 ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
-                if (part == null) library.pullProgress(it, item, parts)
+                if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> library.history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
                 ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
             }
         }
     }
 
+    override suspend fun podcastExtras(source: String, itemId: String): PodcastExtras {
+        val row = db.feed().get(source, itemId) ?: return PodcastExtras(emptyList(), null)
+        val chapters = row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson).orEmpty()
+        var vtt: String? = null
+        for (t in rankTranscripts(decodeTranscripts(row.transcripts))) {
+            vtt = fetchText(t.url)?.let { transcriptToVtt(it, t.type) }
+            if (vtt != null) break
+        }
+        return PodcastExtras(chapters, vtt)
+    }
+
+    private suspend fun fetchText(url: String): String? = try {
+        library.http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
+    } catch (e: CancellationException) {
+        // why: a cancelled caller must stop, not get null extras back
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        null
+    }
+
+    /**
+     * Asks [rt] for its place in audiobook [item] and adopts it when newer ([HistoryRepository.adoptProgress]). A failure or a slow answer is
+     * logged and leaves the local place: playback never waits on it.
+     */
+    internal suspend fun pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>, dispatcher: CoroutineDispatcher = Dispatchers.Default) {
+        if (item.type != ContentType.AUDIOBOOK || parts.isEmpty()) return
+        try {
+            // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
+            val remote = withContext(dispatcher) { withTimeoutOrNull(PULL_TIMEOUT_MILLIS) { if (rt.hasProgress()) rt.progress(item.itemId) else null } } ?: return
+            library.history.adoptProgress(item, parts, remote)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            println("(tyba.audiobook) progress of ${item.itemId} failed: ${e.errorText()}")
+        }
+    }
+
     /** The enclosure, with the feed's chapters as a Detail and its timed transcript as a subtitle track and as cues; a slow or failing fetch leaves them out. */
     private suspend fun podcastMedia(item: PlayItem): ResolvedMedia {
-        val extras = withTimeoutOrNull(EXTRAS_TIMEOUT_MILLIS) { library.podcastExtras(item.source, item.itemId) }
+        val extras = withTimeoutOrNull(EXTRAS_TIMEOUT_MILLIS) { podcastExtras(item.source, item.itemId) }
         val base = podcastStreams(item)
         val vtt = extras?.transcriptVtt
         val track = vtt?.let {
@@ -464,7 +517,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         val parts = book.detail.parts
         if (part == null) {
             try {
-                library.callSourceOrNull(item.source, item.sourceId) { library.pullProgress(it, item, parts) }
+                library.callSourceOrNull(item.source, item.sourceId) { pullProgress(it, item, parts) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

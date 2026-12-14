@@ -233,7 +233,7 @@ public interface MediaLinkDao {
     public suspend fun prune()
 }
 
-internal fun Library.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(db.mediaLinks().observe(), db.mediaLinks().observeMembers()) { l, m -> l to m }
+internal fun TybaDatabase.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(mediaLinks().observe(), mediaLinks().observeMembers()) { l, m -> l to m }
 
 internal fun NewMember.row(linkId: Long, position: Int) = MediaLinkMember(linkId, key.source, key.kind, key.refId, name, avatar, url, type, position)
 
