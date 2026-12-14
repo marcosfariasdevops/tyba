@@ -6,15 +6,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.launch
 
 @Stable
@@ -35,15 +31,3 @@ internal fun <T> rememberPref(prefs: PrefStore, pref: Pref<T>): PrefState<T> {
 /** The layout [screen] shows, already stored on the first frame, so the screen's grid is laid out once when it opens (#433). */
 @Composable
 internal fun rememberDensity(prefs: PrefStore, screen: LayoutScreen): FeedDensity = remember(prefs, screen) { prefs.densityState(screen) }.collectAsState().value
-
-@Composable
-internal fun autoload(list: AutoloadList): Boolean {
-    val library = LocalPlayerUi.current.library
-    return remember(library, list) { library.channels.autoload(list) }.collectAsState(true).value
-}
-
-@Composable
-internal fun rememberUpNext(detail: Detail?, source: String): UpNext {
-    val library = LocalPlayerUi.current.library
-    return remember(library, detail, source) { library.channels.upNext(detail, source) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
-}
