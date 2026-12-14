@@ -76,7 +76,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -116,6 +115,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text

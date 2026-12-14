@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -39,13 +39,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHidden
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The works a source lists under one of its tags (docs/library.md). */
 @Serializable
@@ -80,42 +99,32 @@ internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = 
     }
 }
 
+// why: library still feeds the parts Tag shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716, #943)
 @Composable
-internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
+internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    TagContent(state, library, route, onBack, viewModel::refresh, viewModel::loadMore)
+}
+
+@Composable
+private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onBack: () -> Unit, onRefresh: () -> Unit, onMore: () -> Unit) {
     val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     val player = LocalPlayerUi.current
-    var items by remember(route) { mutableStateOf<List<Item>?>(null) }
-    var cursor by remember(route) { mutableStateOf<String?>(null) }
-    val loader = rememberActionRunner(route)
-
-    fun load(more: Boolean) {
-        loader.runIfIdle {
-            try {
-                val page = library.seriesRepository.tagged(route.source, route.tagId, if (more) cursor else null)
-                items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
-                cursor = page.nextCursor
-            } finally {
-                if (items == null) items = emptyList()
-            }
-        }
-    }
-    DisposableEffect(route) {
-        load(more = false)
-        onDispose {}
-    }
+    val items = state.items
+    val cursor = state.cursor
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.name, onBack = onBack, scroll = scroll) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
-            LoadingBar(loader.busy)
+            LoadingBar(state.busy)
             val d = density
             val layout = gridLayout(d, width)
             val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
-            RefreshBox(loader.busy, { load(more = false) }) {
+            RefreshBox(state.busy, onRefresh) {
                 MediaGrid(layout) {
-                    loader.error?.let { msg ->
+                    state.error?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
@@ -124,7 +133,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                     when {
                         list == null -> loadingSkeletons(layout)
 
-                        list.isEmpty() -> if (loader.error == null) {
+                        list.isEmpty() -> if (state.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                                 GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
@@ -142,7 +151,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                                 DisposableEffect(more) {
-                                    load(more = true)
+                                    onMore()
                                     onDispose {}
                                 }
                                 Box(Modifier.fillMaxWidth().height(48.dp))

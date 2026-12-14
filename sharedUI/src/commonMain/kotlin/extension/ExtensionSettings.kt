@@ -72,7 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
@@ -80,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.availableHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,6 +25,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
@@ -94,7 +98,7 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         runBlocking { library.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-tab-recent"))
         assertTagCount("link-tab-member", 3)
         assertTagCount("link-member", 3)
@@ -104,7 +108,7 @@ class MediaLinkUiTest {
         subs(alpha, clips)
         val id = link(alpha, clips)
         var closed = false
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = { closed = true }) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = { closed = true }, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertTagCount("link-edit-member", 2)
@@ -145,7 +149,7 @@ class MediaLinkUiTest {
             db.feed().upsertAll(listOf(FeedItem("hub", "m1", "manga-1", "Alpha manga", ContentType.COMIC, "Chapter 1", "https://h/m1")))
         }
         val id = link(alpha, clips)
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertExists(hasTestTag("link-add-member"))

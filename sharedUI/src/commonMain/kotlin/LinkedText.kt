@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_more
@@ -79,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_playlist
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

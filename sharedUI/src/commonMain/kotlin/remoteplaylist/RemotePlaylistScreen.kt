@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,8 +49,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.OriginChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.OriginKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
@@ -60,10 +86,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHidden
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
 internal data class RemotePlaylistRoute(
@@ -77,40 +105,37 @@ internal data class RemotePlaylistRoute(
     val creatorAvatar: String? = null,
 ) : PushedRoute
 
+// why: library still feeds the parts this page shares with other screens (the View button and layout, origin chips, the content gate); they leave it as those features get their own ViewModels (#716, #943)
 @Composable
-internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
+internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    RemotePlaylistContent(state, library, route, onBack, viewModel::refresh, viewModel::loadMore, viewModel::save)
+}
+
+@Composable
+private fun RemotePlaylistContent(
+    state: RemotePlaylistUiState,
+    library: Library,
+    route: RemotePlaylistRoute,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onMore: () -> Unit,
+    onSave: () -> Unit,
+) {
     val density = rememberDensity(library.prefs, LayoutScreen.REMOTE_PLAYLIST)
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    var items by remember(route) { mutableStateOf<List<Item>?>(null) }
-    var cursor by remember(route) { mutableStateOf<String?>(null) }
-    val loader = rememberActionRunner(route)
-    val saver = rememberActionRunner(route)
-    val savedPlaylist by remember(route) { library.playlistRepository.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
+    val items = state.items
+    val cursor = state.cursor
+    val savedPlaylist = state.saved
     val saved = savedPlaylist != null
-
-    fun load(more: Boolean) {
-        loader.runIfIdle {
-            try {
-                val page = library.channels.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
-                items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
-                cursor = page.nextCursor
-            } finally {
-                if (items == null) items = emptyList()
-            }
-        }
-    }
-    DisposableEffect(route) {
-        load(more = false)
-        onDispose {}
-    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
-            if (loader.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            if (state.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val d = density
             val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
                 val loaded = items.orEmpty()
@@ -134,21 +159,17 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                     if (saved) {
                         HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
                     } else {
-                        HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
-                            saver.runIfIdle {
-                                library.playlistRepository.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
-                            }
-                        }, enabled = !saver.busy)
+                        HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), onSave, enabled = !state.saving)
                     }
                 }
             }
             HeaderBeside(width, "playlist", header) { mainWidth, beside ->
                 val layout = gridLayout(d, mainWidth)
                 val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
-                RefreshBox(loader.busy, { load(more = false) }) {
+                RefreshBox(state.busy, onRefresh) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
-                        (loader.error ?: saver.error)?.let { msg ->
+                        state.error?.let { msg ->
                             item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                                 Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                             }
@@ -168,9 +189,9 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                                 MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                             }
                         }
-                        if (cursor != null && !loader.busy) {
+                        if (cursor != null && !state.busy) {
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                                TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                                TextButton(onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                             }
                         }
                     }

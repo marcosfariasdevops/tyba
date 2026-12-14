@@ -140,11 +140,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
-import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.members
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.pickerRows
@@ -228,11 +227,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.slots
-import io.gitlab.marcosfariasdev.tyba.sharedui.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -15,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -56,7 +59,7 @@ globalThis.extension = {
 
     @Test fun theSeasonsAreAShelfAndPickingOneListsItsEpisodes() = runDesktopComposeUiTest(420, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
         onNodeWithTag("volume-s1").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("Season 2"), 5_000)
@@ -70,7 +73,7 @@ globalThis.extension = {
         val lib = library()
         watched(2, 1, finished = true)
         watched(2, 2, finished = false)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
@@ -78,7 +81,7 @@ globalThis.extension = {
 
     @Test fun theOnlySeasonIsStillAShelf() = runDesktopComposeUiTest(420, 900) {
         val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasTestTag("volume-volume:1"), 5_000)
         onNodeWithTag("volume-volume:1").assertIsSelected()
@@ -86,13 +89,13 @@ globalThis.extension = {
 
     @Test fun oneSeasonOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
         val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasText("Seasons"), 5_000)
     }
