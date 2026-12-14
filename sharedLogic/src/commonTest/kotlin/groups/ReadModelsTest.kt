@@ -1,6 +1,24 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -74,7 +92,7 @@ class ReadModelsTest {
     }
 
     @Test fun agreesWithTheFeed() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(subs)
         lib.db.feed().upsertAll(subs.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u") })
         val groups = listOf(
@@ -99,7 +117,7 @@ class ReadModelsTest {
     }
 
     @Test fun flowCarriesMembers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(a, b))
         val id = lib.groups.create("X", members = listOf(a.key))
         assertEquals(1, lib.groups.grouped().first { g -> g.members.isNotEmpty() }.countOf(id))

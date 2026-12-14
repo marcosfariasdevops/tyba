@@ -1,6 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,18 +14,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CategorySplitTest {
-    private suspend fun Library.sub(id: String, category: String?) = db.subscriptions().insertIgnore(listOf(Subscription("s", id, id, category = category)))
+    private suspend fun TestGraph.sub(id: String, category: String?) = db.subscriptions().insertIgnore(listOf(Subscription("s", id, id, category = category)))
 
-    private suspend fun Library.oldCategory(name: String, category: String, vararg members: String, types: Set<ContentType> = emptySet()): Long {
+    private suspend fun TestGraph.oldCategory(name: String, category: String, vararg members: String, types: Set<ContentType> = emptySet()): Long {
         val id = db.groups().insert(Group(name = name, position = db.groups().nextPosition(), types = types, autoCategory = category))
         db.groups().addMembers(members.map { GroupMember(id, "s", it) })
         return id
     }
 
-    private suspend fun Library.categoryMembers(category: String) = db.groups().membersOf(db.groups().byAutoCategory(category)!!.id).map { it.creatorId }.toSet()
+    private suspend fun TestGraph.categoryMembers(category: String) = db.groups().membersOf(db.groups().byAutoCategory(category)!!.id).map { it.creatorId }.toSet()
 
     @Test fun untouchedCategoryStaysAndNoNotice() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.sub("a", "Gaming")
         l.sub("b", "Gaming")
         val id = l.oldCategory("Gaming", "Gaming", "a", "b")
@@ -30,7 +35,7 @@ class CategorySplitTest {
     }
 
     @Test fun editedGroupsBecomeTheUsersAndTheCategoryIsRebuiltBeside() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.sub("a", "Gaming")
         l.sub("b", "Gaming")
         l.sub("c", "Music")
@@ -49,7 +54,7 @@ class CategorySplitTest {
     }
 
     @Test fun runsOnce() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.sub("a", "Gaming")
         l.oldCategory("Mine", "Gaming", "a")
         assertTrue(l.groups.splitCategoriesOnce())

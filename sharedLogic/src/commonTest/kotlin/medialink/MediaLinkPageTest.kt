@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -9,6 +9,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -83,9 +97,9 @@ class MediaLinkPageTest {
     private fun upload(id: String, title: String, at: Long, dur: Long = 600) = """{"id": "$id", "title": "$title", "at": $at, "dur": $dur}"""
     private fun episode(id: String, n: Int, at: Long) = """{"id": "$id", "n": $n, "at": $at}"""
 
-    private suspend fun library(vararg data: String): Library {
+    private suspend fun graph(vararg data: String): TestGraph {
         val keys = Keys()
-        val l = testLibrary(
+        val l = testGraph(
             extensionHttp = HttpFetcher {
                 calls.add(it.url)
                 HttpResponse(it.url, 200, emptyMap(), "{}")
@@ -108,7 +122,7 @@ class MediaLinkPageTest {
     )
 
     /** A page whose unfollowed members are done loading (the fetch happens once per collection, so this waits for it). */
-    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage = withTimeout(10_000) { mediaLinkRepository.mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
+    private suspend fun TestGraph.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage = withTimeout(10_000) { mediaLinkRepository.mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
 
     private fun MediaLinkPage.ids() = recent.map { it.item.itemId }
 
@@ -122,11 +136,11 @@ class MediaLinkPageTest {
     )
 
     @Test fun aMissingLinkIsNull() = runBlocking<Unit> {
-        assertNull(withTimeout(10_000) { library().mediaLinkRepository.mediaLinkPage(9_999).first() })
+        assertNull(withTimeout(10_000) { graph().mediaLinkRepository.mediaLinkPage(9_999).first() })
     }
 
     @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {
-        val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
+        val lib = graph(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0), video(yt, "y2", "Gamma", t0 + 2 * day)))
@@ -140,7 +154,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun copiesOfAFollowedAndAnUnfollowedChannelShowOnceWithTheOtherInOtherCopies() = runBlocking<Unit> {
-        val lib = library(chan("alice", items = "[" + upload("p1", "Rockets explained", t0 + day, 601) + "]"))
+        val lib = graph(chan("alice", items = "[" + upload("p1", "Rockets explained", t0 + day, 601) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.mediaLinkRepository.setSourceOrder(listOf("ch.yt", "ch.pt"))
@@ -156,7 +170,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun copiesOfAFollowedAndAnUnfollowedSeriesMatchByEntryNumber() = runBlocking<Unit> {
-        val lib = library(ser("sb", "Show B", entries = "[" + episode("b1", 1, t0 + day) + "," + episode("b2", 2, t0 + 2 * day) + "]"))
+        val lib = graph(ser("sb", "Show B", entries = "[" + episode("b1", 1, t0 + day) + "," + episode("b2", 2, t0 + 2 * day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(seriesA))
         val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
         lib.mediaLinkRepository.setSourceOrder(listOf("se.a", "se.b"))
@@ -167,7 +181,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun continueGivesOneEntryPerSeriesMemberWithHistoryAndNoneForOneWithout() = runBlocking<Unit> {
-        val lib = library(
+        val lib = graph(
             ser("sa", entries = "[" + episode("a1", 1, t0) + "]"),
             ser("sb", entries = "[" + episode("b1", 1, t0) + "]"),
             ser("sc", entries = "[" + episode("c1", 1, t0) + "]"),
@@ -185,7 +199,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun aFailingUnfollowedMemberShowsItsErrorAndTheOthersItemsStillShow() = runBlocking<Unit> {
-        val lib = library(chan("alice", fail = true))
+        val lib = graph(chan("alice", fail = true))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0)))
@@ -197,7 +211,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun openingThePageUpdatesAnUnfollowedMembersCachedNameAndAvatar() = runBlocking<Unit> {
-        val lib = library(
+        val lib = graph(
             chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
             ser("sa", title = "Fresh Show", poster = "https://example.org/sa.png"),
         )
@@ -214,7 +228,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun followMemberSubscribesAChannelAndASeriesAndUnfollowMemberKeepsTheMember() = runBlocking<Unit> {
-        val lib = library(
+        val lib = graph(
             chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
             ser("sb", title = "Show B", poster = "https://example.org/sb.png", entries = "[" + episode("b1", 1, t0) + "]"),
         )
@@ -237,7 +251,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun followMemberRefusesAReferenceMember() = runBlocking<Unit> {
-        val lib = library()
+        val lib = graph()
         val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ref, "Not on your sources"))
@@ -245,7 +259,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun followedAndReferenceMembersAreNeverFetched() = runBlocking<Unit> {
-        val lib = library(chan("UCa"), ser("sa", entries = "[" + episode("a1", 1, t0) + "]"))
+        val lib = graph(chan("UCa"), ser("sa", entries = "[" + episode("a1", 1, t0) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt, seriesA))
         val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
@@ -261,7 +275,7 @@ class MediaLinkPageTest {
     }
 
     @Test fun theUnfollowedFetchHappensOncePerCollectionNotOnEveryEmission() = runBlocking<Unit> {
-        val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
+        val lib = graph(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0)))

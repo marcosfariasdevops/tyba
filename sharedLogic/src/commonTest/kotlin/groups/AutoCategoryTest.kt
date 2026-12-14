@@ -1,10 +1,30 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AUTO_CATEGORY_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CHANNEL_SAMPLE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_CATEGORY_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WRITE_BATCH
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newestFirst
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -23,9 +43,9 @@ private const val BUNDLE = """globalThis.extension = {
   } };"""
 
 class AutoCategoryTest {
-    private suspend fun library(on: Boolean = true, videos: Boolean = false): Library {
+    private suspend fun graph(on: Boolean = true, videos: Boolean = false): TestGraph {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(manifest().copy(id = "test.ext"))
         l.db.extensions().upsertInstalled(
@@ -36,7 +56,7 @@ class AutoCategoryTest {
         return l
     }
 
-    private suspend fun Library.subWith(id: String, vararg newestFirst: String) {
+    private suspend fun TestGraph.subWith(id: String, vararg newestFirst: String) {
         db.subscriptions().insertIgnore(listOf(Subscription("test.ext", id, id)))
         db.feed().upsertAll(
             newestFirst.mapIndexed { i, c ->
@@ -45,10 +65,10 @@ class AutoCategoryTest {
         )
     }
 
-    private suspend fun Library.groupOf(id: String) = db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
+    private suspend fun TestGraph.groupOf(id: String) = db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
 
     @Test fun aSubscriptionRemovedBeforeTheFlushIsNotFiled() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val a = Subscription("test.ext", "a", "a")
         val b = Subscription("test.ext", "b", "b")
         l.db.subscriptions().insertIgnore(listOf(a, b))
@@ -65,7 +85,7 @@ class AutoCategoryTest {
     }
 
     @Test fun offDoesNothing() = runBlocking<Unit> {
-        val l = library(on = false)
+        val l = graph(on = false)
         l.subWith("a", "Gaming")
         assertEquals(0, l.groups.categorizePending())
         assertEquals(emptyList(), l.db.groups().list())
@@ -73,7 +93,7 @@ class AutoCategoryTest {
     }
 
     @Test fun filesByNewestItemsCategoryIntoOneGroupEach() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.subWith("b", "Gaming")
         l.subWith("c", "Music")
@@ -85,7 +105,7 @@ class AutoCategoryTest {
     }
 
     @Test fun noCategoryIsRememberedFailureAndNoItemsAreRetried() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("none", "none")
         l.subWith("bad", "bad")
         l.subWith("empty")
@@ -97,7 +117,7 @@ class AutoCategoryTest {
     }
 
     @Test fun removalFromACategorySticks() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.groups.categorizePending()
         val g = l.db.groups().byAutoCategory("Gaming")!!
@@ -110,7 +130,7 @@ class AutoCategoryTest {
     }
 
     @Test fun neverAdoptsAUserGroupOfTheSameName() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val mine = l.groups.create("gaming")
         l.groups.create("Music", allChannels = true)
         l.subWith("a", "Gaming")
@@ -123,7 +143,7 @@ class AutoCategoryTest {
     }
 
     @Test fun settingAChannelsGroupsKeepsItsCategory() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.groups.categorizePending()
         val mine = l.groups.create("Mine")
@@ -132,7 +152,7 @@ class AutoCategoryTest {
     }
 
     @Test fun hiddenCategoriesLeaveTheChipsByChannelOnly() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.subWith("b", "Music")
         l.subWith("c", "Music")
@@ -144,7 +164,7 @@ class AutoCategoryTest {
     }
 
     @Test fun offKeepsCategoriesAndClearDeletesThem() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.groups.categorizePending()
         l.groups.setCategoryHidden("Gaming", true)
@@ -158,7 +178,7 @@ class AutoCategoryTest {
     }
 
     @Test fun copyMakesAnIndependentUserGroupWithAFreeName() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Gaming")
         l.subWith("b", "Gaming")
         l.groups.categorizePending()
@@ -178,7 +198,7 @@ class AutoCategoryTest {
     }
 
     @Test fun channelGoesByItsRecentItemsNotOnlyTheNewest() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Music", "Gaming", "Gaming", "Gaming", "Music", "Gaming")
         assertEquals(1, l.groups.categorizePending())
         assertEquals(listOf("Gaming"), l.groupOf("a"))
@@ -186,7 +206,7 @@ class AutoCategoryTest {
     }
 
     @Test fun videoCategoriesFilterTheFeedPerItem() = runBlocking<Unit> {
-        val l = library(on = false, videos = true)
+        val l = graph(on = false, videos = true)
         l.subWith("a", "Music", "Gaming")
         l.subWith("b", "Gaming", "none")
         assertEquals(0, l.groups.categorizePending())
@@ -197,7 +217,7 @@ class AutoCategoryTest {
     }
 
     @Test fun categoriesAreWrittenInBatchesNotPerItem() = runBlocking<Unit> {
-        val l = library(on = false, videos = true)
+        val l = graph(on = false, videos = true)
         val n = 120
         l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
         l.feed.items(FeedFilter(categories = setOf("Gaming")), limit = n).test {
@@ -212,7 +232,7 @@ class AutoCategoryTest {
     }
 
     @Test fun byVideoAChannelIsInEveryCategoryOfItsItems() = runBlocking<Unit> {
-        val l = library(on = false, videos = true)
+        val l = graph(on = false, videos = true)
         l.subWith("a", "Music", "Gaming")
         l.subWith("b", "none")
         l.groups.categorizePending()
@@ -221,7 +241,7 @@ class AutoCategoryTest {
     }
 
     @Test fun byChannelTheFeedFiltersByTheChannelsCategory() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subWith("a", "Music", "Gaming", "Gaming")
         l.subWith("b", "Music")
         l.groups.categorizePending()
@@ -231,7 +251,7 @@ class AutoCategoryTest {
     }
 
     @Test fun choosingAModeSetsExactlyOneSwitch() = runBlocking<Unit> {
-        val l = library(on = false)
+        val l = graph(on = false)
         l.groups.setCategoryMode(CategoryMode.VIDEO)
         assertEquals(false, l.prefs.pref(AutoCategoryPref).first())
         assertEquals(true, l.prefs.pref(VideoCategoriesPref).first())

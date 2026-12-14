@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -11,6 +11,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_EVERY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -62,8 +69,8 @@ class SyncedPlaylistsTest {
 
     private var now = 1_000_000L
 
-    private suspend fun library(): Library {
-        val l = Library(
+    private suspend fun graph(): TestGraph {
+        val l = TestGraph(
             Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
             HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
             HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
@@ -80,12 +87,12 @@ class SyncedPlaylistsTest {
         return l
     }
 
-    private suspend fun Library.setRemote(ids: String) = db.extensions().putStore(StoredValue("p.ext", "ids", ids))
+    private suspend fun TestGraph.setRemote(ids: String) = db.extensions().putStore(StoredValue("p.ext", "ids", ids))
 
-    private suspend fun Library.titles(id: Long) = playlistRepository.playlistEntries(id).first().map { it.title }
+    private suspend fun TestGraph.titles(id: Long) = playlistRepository.playlistEntries(id).first().map { it.title }
 
     @Test fun linkResolvesThroughTheExtensionThatKnowsIt() = runTest {
-        val lib = library()
+        val lib = graph()
         val (source, ref) = lib.playlistRepository.resolvePlaylistLink("  https://e/playlist?list=PL1 ")!!
         assertEquals("p.ext", source)
         assertEquals("PL1", ref.id)
@@ -94,7 +101,7 @@ class SyncedPlaylistsTest {
     }
 
     @Test fun importFillsAllPagesAndIsReadOnly() = runTest {
-        val lib = library()
+        val lib = graph()
         val (source, ref) = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!
         val id = lib.playlistRepository.addSyncedPlaylist(source, ref)
         val p = lib.db.playlists().get(id)!!
@@ -115,7 +122,7 @@ class SyncedPlaylistsTest {
     private val chan = CreatorRef("UC1", "Chan", "https://a")
 
     @Test fun savingStoresTheCreatorAndAnExistingRowGetsIt() = runTest {
-        val lib = library()
+        val lib = graph()
         val ref = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
         val id = lib.playlistRepository.addSyncedPlaylist("p.ext", ref)
         assertNull(lib.db.playlists().get(id)!!.remoteCreatorId)
@@ -126,7 +133,7 @@ class SyncedPlaylistsTest {
     }
 
     @Test fun syncGuessesTheCommonCreatorButKeepsAStoredOne() = runTest {
-        val lib = library()
+        val lib = graph()
         lib.db.extensions().putStore(StoredValue("p.ext", "cr", """{"a":{"id":"U1","name":"One"},"b":{"id":"U2","name":"Two"},"c":{"id":"U2","name":"Two"}}"""))
         val ref = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
         val id = lib.playlistRepository.addSyncedPlaylist("p.ext", ref)
@@ -137,12 +144,12 @@ class SyncedPlaylistsTest {
     }
 
     // why: the sync hops to database threads, so virtual time can't wait for it; poll in real time
-    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(threads.dispatcher) {
+    private suspend fun TestGraph.awaitTitles(id: Long, expected: List<String>) = withContext(threads.dispatcher) {
         withTimeout(10.seconds) { while (titles(id) != expected) delay(10) }
     }
 
     @Test fun syncJobChecksOnItsCadenceAndOnlyTouchesDuePlaylists() = runTest {
-        val lib = library()
+        val lib = graph()
         val id = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
         lib.setRemote("d")
         val job = launch { lib.playlistRepository.runPlaylistSync(30.minutes) }
@@ -163,7 +170,7 @@ class SyncedPlaylistsTest {
     }
 
     @Test fun dueSyncFollowsTheSourceAndKeepsAddedTimes() = runTest {
-        val lib = library()
+        val lib = graph()
         val id = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
         val addedB = lib.playlistRepository.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis
         lib.setRemote("d,b")
@@ -178,7 +185,7 @@ class SyncedPlaylistsTest {
     }
 
     @Test fun cloneIsAnEditableCopy() = runTest {
-        val lib = library()
+        val lib = graph()
         val synced = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
         val copy = lib.playlistRepository.clonePlaylist(synced, "Copy")
         assertEquals(listOf("A", "B", "C"), lib.titles(copy))

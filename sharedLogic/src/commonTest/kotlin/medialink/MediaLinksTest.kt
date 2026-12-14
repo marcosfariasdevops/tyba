@@ -1,6 +1,28 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -19,8 +41,8 @@ class MediaLinksTest {
     private val anime = Subscription("anime.ext", "s1", "Alice: the anime", avatar = "anime-av", kind = SubscriptionKind.SERIES)
     private val ghost = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "Alice: the manga", avatar = "manga-av", type = ContentType.COMIC)
 
-    private suspend fun seeded(): Library = testLibrary().also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, yt2, anime)) }
-    private suspend fun Library.links() = mediaLinkRepository.mediaLinks().first()
+    private suspend fun seeded(): TestGraph = testGraph().also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, yt2, anime)) }
+    private suspend fun TestGraph.links() = mediaLinkRepository.mediaLinks().first()
 
     @Test fun newLinkIsNamedAfterTheFirstAndTakesItsAvatar() = runTest {
         val lib = seeded()

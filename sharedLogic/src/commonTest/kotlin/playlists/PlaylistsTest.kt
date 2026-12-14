@@ -1,6 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -13,7 +17,7 @@ class PlaylistsTest {
     private fun item(id: String, thumb: String? = null) = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", thumbnail = thumb)
 
     @Test fun builtinsExistOnFirstRead() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val first = lib.playlistRepository.playlists().first()
         assertEquals(listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED, BuiltinPlaylist.WATCH_LATER), first.map { it.playlist.builtin })
         assertEquals(listOf(0, 0, 0), first.map { it.count })
@@ -22,7 +26,7 @@ class PlaylistsTest {
     }
 
     @Test fun toggleLikedAndWatchLater() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val i = item("a")
         assertTrue(lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, i))
         assertEquals(setOf(BuiltinPlaylist.LIKED), lib.playlistRepository.builtinsContaining(i).first())
@@ -35,7 +39,7 @@ class PlaylistsTest {
     }
 
     @Test fun likeAndDislikeExclude() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = item("a")
         val user = lib.playlistRepository.createPlaylist("Mix")
         lib.playlistRepository.addToPlaylist(user, a)
@@ -52,7 +56,7 @@ class PlaylistsTest {
     }
 
     @Test fun userPlaylistLifecycle() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createPlaylist("  ") }
         val id = lib.playlistRepository.createPlaylist("  Mix ")
         assertEquals("Mix", lib.db.playlists().get(id)!!.name)
@@ -82,7 +86,7 @@ class PlaylistsTest {
     }
 
     @Test fun summaryCountsAndPreviews() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.playlistRepository.createPlaylist("Mix")
         lib.playlistRepository.addToPlaylist(id, item("a", "t1"))
         lib.playlistRepository.addToPlaylist(id, item("b", "t2"))

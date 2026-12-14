@@ -1,6 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -12,11 +23,11 @@ import kotlin.test.assertTrue
 class SmartPlaylistsTest {
     private fun feed(id: String, title: String, creator: String = "a", duration: Long? = 600, published: Long = id.hashCode().toLong(), type: ContentType = ContentType.VIDEO) = FeedItem("rss", id, creator, "C$creator", type, title, "http://$id", durationSeconds = duration, publishedAtMillis = published)
 
-    private suspend fun Library.subscribed(vararg creators: String) {
+    private suspend fun TestGraph.subscribed(vararg creators: String) {
         for (c in creators) db.subscriptions().upsert(Subscription("rss", c, "C$c"))
     }
 
-    private suspend fun Library.titles(id: Long) = db.playlists().entries(id).map { it.title }
+    private suspend fun TestGraph.titles(id: Long) = db.playlists().entries(id).map { it.title }
 
     @Test fun titleConditionsAreCaseInsensitiveAndAllMustHold() {
         val m = SmartRules(title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"), TitleCondition(TitleOp.CONTAINS, "short", negate = true))).matcher()
@@ -40,7 +51,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun invalidRulesAreRefused() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))) }
         assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, " ")))) }
         assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
@@ -53,7 +64,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun aStoredInvalidRegexMatchesNothingAndNeverBreaksAStore() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         val bad = lib.db.playlists().insert(Playlist(name = "Bad", createdAtMillis = 0, rules = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))))
         val good = lib.playlistRepository.createSmartPlaylist("Good", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "a"))))
@@ -64,7 +75,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun createCollectsTheFeedOldestFirstAndRefreshesAddMore() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a", "b")
         lib.db.feed().upsertAll(listOf(feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1), feed("x", "Vlog", published = 3), feed("b1", "Hardcore b", creator = "b", published = 4)))
         val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
@@ -75,7 +86,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun anItemRemovedByHandIsNotCollectedAgain() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1")))
         val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
@@ -85,7 +96,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun changedRulesFlagOldItemsUntilRemoved() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Creative 1", published = 2)))
         val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
@@ -99,7 +110,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun removeUnmatchedRemovesExactlyTheFlaggedAndRemembersManualRemovals() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2), feed("3", "Creative 1", published = 3)))
         val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
@@ -114,7 +125,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun collectingSkipsPresentAndExcludedItemsPerPlaylistAndSource() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         lib.db.subscriptions().upsert(Subscription("yt", "a", "Ca"))
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2)))
@@ -137,7 +148,7 @@ class SmartPlaylistsTest {
     }
 
     @Test fun collectingAWholeLargeFeedKeepsEveryItemOnce() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.subscribed("a")
         val n = 2_500
         lib.db.feed().upsertAll((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) })
@@ -149,21 +160,21 @@ class SmartPlaylistsTest {
     }
 
     @Test fun plainPlaylistsNeverFlagEntries() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.playlistRepository.createPlaylist("Mix")
         lib.playlistRepository.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u"))
         assertEquals(listOf(false), lib.playlistRepository.playlistItems(id).first().map { it.unmatched })
     }
 
     @Test fun smartPlaylistsTakeNoManualAdds() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules())
         assertFailsWith<IllegalArgumentException> { lib.playlistRepository.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u")) }
     }
 
     @Test fun foldersTagPlaylistsAndKeepThemOnDelete() = runTest {
         var now = 1L
-        val lib = testLibrary(clock = { now++ })
+        val lib = testGraph(clock = { now++ })
         val p = lib.playlistRepository.createPlaylist("Mix")
         val f = lib.playlistRepository.createFolder(" Music ")
         val g = lib.playlistRepository.createFolder("Fav")

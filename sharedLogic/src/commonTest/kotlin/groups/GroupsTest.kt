@@ -1,7 +1,30 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupReason
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nameTermsOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,10 +39,10 @@ class GroupsTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A")
     private val b = Subscription(YOUTUBE_SOURCE, "UCb", "B")
 
-    private suspend fun Library.seed() = db.subscriptions().insertIgnore(listOf(a, b))
+    private suspend fun TestGraph.seed() = db.subscriptions().insertIgnore(listOf(a, b))
 
     @Test fun createAndRenameRejectDuplicates() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.groups.create("  Music ")
         assertEquals("Music", lib.db.groups().get(id)!!.name)
         assertFailsWith<IllegalArgumentException> { lib.groups.create("music") }
@@ -31,7 +54,7 @@ class GroupsTest {
     }
 
     @Test fun moveRenumbers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val x = lib.groups.create("X")
         val y = lib.groups.create("Y")
         val z = lib.groups.create("Z")
@@ -43,7 +66,7 @@ class GroupsTest {
     }
 
     @Test fun deleteCascadesMembers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.seed()
         val id = lib.groups.create("X", members = listOf(a.key))
         assertEquals(1, lib.db.groups().membersOf(id).size)
@@ -52,7 +75,7 @@ class GroupsTest {
     }
 
     @Test fun channelInTwoGroupsAndAlsoIn() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.seed()
         val x = lib.groups.create("X")
         val y = lib.groups.create("Y")
@@ -68,7 +91,7 @@ class GroupsTest {
     private val name = setOf(RuleField.NAME)
 
     @Test fun ruleIsStoredTidyAndAllChannelsTakesNone() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.seed()
         val id = lib.groups.create("Lo-fi", members = listOf(b.key), rule = GroupRule(name, " lofi , LOFI,, chill"))
         val g = lib.db.groups().get(id)!!
@@ -120,7 +143,7 @@ class GroupsTest {
     }
 
     @Test fun membersAreMatchedPlusAddedMinusBanned() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val synth = Subscription(YOUTUBE_SOURCE, "s", "Night Drive", description = "Synthwave every week", tags = "retro\nmusic")
         val game = Subscription(YOUTUBE_SOURCE, "g", "Pixels")
         val other = Subscription(YOUTUBE_SOURCE, "o", "Other")
@@ -141,7 +164,7 @@ class GroupsTest {
     }
 
     @Test fun banAddAndRulePrecedenceHoldsForTheFeedAndTheSubscriptionsList() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val matched = Subscription(YOUTUBE_SOURCE, "m", "Lofi one")
         val matchedBanned = Subscription(YOUTUBE_SOURCE, "mb", "Lofi two")
         val addedBanned = Subscription(YOUTUBE_SOURCE, "ab", "Plain")
@@ -157,7 +180,7 @@ class GroupsTest {
     }
 
     @Test fun tickingAddsOrLiftsABanAndUntickingBansOrDropsTheAdd() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val lofi = Subscription(YOUTUBE_SOURCE, "l", "Lofi beats")
         lib.db.subscriptions().insertIgnore(listOf(lofi, a))
         val rule = lib.groups.create("Lofi", rule = GroupRule(name, "lofi"))
@@ -180,7 +203,7 @@ class GroupsTest {
     }
 
     @Test fun tickingOrBanningOneSubscriptionLeavesTheOthersOfItsMediaLinkAlone() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val yt = Subscription(YOUTUBE_SOURCE, "y", "Lofi on YT")
         val pod = Subscription(RSS_SOURCE, "https://p/feed", "The podcast")
         lib.db.subscriptions().insertIgnore(listOf(yt, pod, a))
@@ -200,7 +223,7 @@ class GroupsTest {
     }
 
     @Test fun subscribingTicksLikeTheGroupsDialog() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val rule = lib.groups.create("Beats", rule = GroupRule(name, "beats"))
         val other = lib.groups.create("Other", rule = GroupRule(name, "beats"))
         val plain = lib.groups.create("Plain")
@@ -215,7 +238,7 @@ class GroupsTest {
     }
 
     @Test fun opmlWritesARuleGroupsCurrentChannels() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val y1 = Subscription(YOUTUBE_SOURCE, "UC1", "Lofi one")
         val y2 = Subscription(YOUTUBE_SOURCE, "UC2", "Lofi two")
         lib.db.subscriptions().insertIgnore(listOf(y1, y2, a))
@@ -232,7 +255,7 @@ class GroupsTest {
     }
 
     @Test fun allChannelsStoresNoMembers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.seed()
         val id = lib.groups.create("Pods", types = setOf(ContentType.PODCAST), allChannels = true, members = listOf(a.key))
         assertTrue(lib.db.groups().membersOf(id).isEmpty())

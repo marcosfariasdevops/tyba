@@ -1,6 +1,24 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkTotals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -15,8 +33,8 @@ class GroupMediaLinksTest {
     private val bob = Subscription(YOUTUBE_SOURCE, "UCb", "Bob")
     private val ghost = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "Alice: the manga", type = ContentType.COMIC)
 
-    private suspend fun seeded() = testLibrary().also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
-    private suspend fun Library.members(group: Long) = groups.grouped().first().membersOf(group).map { it.key }.toSet()
+    private suspend fun seeded() = testGraph().also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
+    private suspend fun TestGraph.members(group: Long) = groups.grouped().first().membersOf(group).map { it.key }.toSet()
 
     @Test fun aTickedLinkBringsItsFollowedMembersAndNotTheUnfollowedOnes() = runTest {
         val lib = seeded()
@@ -137,7 +155,7 @@ class GroupMediaLinksTest {
         val g = src.groups.create("G")
         src.groups.create("Empty")
         src.groups.setMediaLinks(g, setOf(link))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         val groups = dst.groups.grouped().first()
         val restored = groups.userGroups.single { it.name == "G" }
@@ -149,7 +167,7 @@ class GroupMediaLinksTest {
     @Test fun statsCountASubscriptionInTwoLinksUnderTheOldestSoTheShareAddsUp() = runTest {
         var now = 1_000L
         // why: links made in the same millisecond tie on createdAtMillis and fall back to their random ids
-        val lib = testLibrary(clock = { now++ }).also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
+        val lib = testGraph(clock = { now++ }).also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
         val older = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val newer = lib.mediaLinkRepository.newMediaLink(yt.asMember(), rss.asMember())
         lib.db.mediaLinks().rename(older, "Older")

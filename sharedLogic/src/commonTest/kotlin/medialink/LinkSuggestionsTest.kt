@@ -1,8 +1,35 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.firstCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.forCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkPairKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchGroups
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.preferredCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sameVideo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarNames
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarTitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -154,7 +181,7 @@ class LinkSuggestionsTest {
 
     private fun pairs(found: List<LinkSuggestion>) = found.map { setOf(it.a.key, it.b.key) }.toSet()
 
-    private suspend fun Library.withChannels(vararg subs: Subscription) {
+    private suspend fun TestGraph.withChannels(vararg subs: Subscription) {
         db.subscriptions().insertIgnore(subs.toList())
         feedWrites.store(subs.flatMap { videoRun(it, "i-${it.source}-${it.creatorId}-", offsetMillis = if (it.source == "pt") 1000 else 0) })
     }
@@ -164,7 +191,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun channelPairsNeedSimilarNamesThreeMatchesAndDifferentSources() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.withChannels(ytAlice, ptAlice, ptBob, ytAlice2)
         val found = lib.mediaLinkRepository.linkSuggestions().first()
         assertEquals(setOf(setOf(ytAlice.key, ptAlice.key), setOf(ytAlice2.key, ptAlice.key)), pairs(found))
@@ -174,14 +201,14 @@ class LinkSuggestionsTest {
     }
 
     @Test fun twoMatchingVideosAreNotEnough() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(ytAlice, ptAlice))
         lib.feedWrites.store(videoRun(ytAlice, "a").take(2) + videoRun(ptAlice, "b", 1000))
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun aChannelIsNeverPairedWithASeries() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val show = series("pt", "s1", "Alice")
         lib.db.subscriptions().insertIgnore(listOf(ytAlice, show))
         lib.feedWrites.store(videoRun(ytAlice, "a") + (1..3).map { entryItem(show, "e$it", it.toDouble(), ContentType.VIDEO) })
@@ -189,7 +216,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun anAnimeAndAMangaWithTheSameTitleOnOneSourceAreSuggested() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val anime = series("hub", "anime-1")
         val manga = series("hub", "manga-1")
         lib.db.subscriptions().insertIgnore(listOf(anime, manga))
@@ -202,7 +229,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun twoCopiesOfOneTypeOnTwoSourcesAreSuggestedWithTheSharedNumbers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
@@ -216,7 +243,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun sameTitleOnDifferentSourcesIsSuggestedEvenWithoutSharedNumbers() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
@@ -225,7 +252,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun sameSourceAndSameTypeIsNotSuggested() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("hub", "m1")
         val b = series("hub", "m2")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
@@ -234,7 +261,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun differentTitlesAreNotSuggested() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("src.a", "sa", "Frieren")
         val b = series("src.b", "sb", "One Piece")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
@@ -243,7 +270,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun aSeriesWithoutItemsIsOnlyPairedAcrossSources() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val sameSourceA = series("hub", "x1")
         val sameSourceB = series("hub", "x2")
         val other = series("src.b", "x3")
@@ -255,7 +282,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun aDismissedPairIsNotSuggestedAgain() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
@@ -266,7 +293,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun aPairAlreadyInOneLinkIsNotSuggestedButTwoLinksDoNotBlock() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         val c = series("src.c", "sc")
@@ -282,7 +309,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun moreEvidenceComesFirstThenTheNameOfA() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a1 = series("src.a", "a1", "Alpha")
         val a2 = series("src.b", "a2", "Alpha")
         val z1 = series("src.a", "z1", "Zeta")
@@ -296,7 +323,7 @@ class LinkSuggestionsTest {
     }
 
     @Test fun aSeriesTypeIsItsFeedItemsMostCommonTypeElseNone() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val manga = series("hub", "manga-1")
         val bare = series("hub", "empty-1")
         lib.db.subscriptions().insertIgnore(listOf(manga, bare, ytAlice))

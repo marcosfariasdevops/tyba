@@ -1,10 +1,23 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberItems
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.copyGroups
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -47,7 +60,7 @@ class CopiesTest {
     private fun channel(sub: Subscription, vararg items: FeedItem) = MemberItems(sub.memberKey, ContentType.VIDEO, items.toList())
     private fun series(sub: Subscription, type: ContentType?, vararg items: FeedItem) = MemberItems(sub.memberKey, type, items.toList())
 
-    private suspend fun Library.feedKeys() = feed.items(FeedFilter()).first().map { it.itemId }.toSet()
+    private suspend fun TestGraph.feedKeys() = feed.items(FeedFilter()).first().map { it.itemId }.toSet()
 
     // ---- copyGroups, pure
 
@@ -144,8 +157,8 @@ class CopiesTest {
 
     // ---- the library
 
-    private suspend fun seriesLink(): Pair<Library, Long> {
-        val lib = testLibrary()
+    private suspend fun seriesLink(): Pair<TestGraph, Long> {
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(mangaA, mangaB, animeA, animeB))
         val id = lib.mediaLinkRepository.newMediaLink(mangaA.asMember(ContentType.COMIC), mangaB.asMember(ContentType.COMIC))
         lib.mediaLinkRepository.setSourceOrder(listOf("manga.a", "manga.b"))
@@ -172,7 +185,7 @@ class CopiesTest {
     }
 
     @Test fun anItemInTwoLinksHasARowInEachAndEitherCanHideIt() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))
         val a = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val b = lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
@@ -190,7 +203,7 @@ class CopiesTest {
     }
 
     @Test fun theMediaLinkPageIndexUsesOnlyItsOwnLink() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))
         val a = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val b = lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
@@ -214,7 +227,7 @@ class CopiesTest {
     }
 
     @Test fun copiesOfListsTheDistinctCopiesOverAllLinks() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
@@ -225,7 +238,7 @@ class CopiesTest {
     }
 
     @Test fun aFinishedMarkIsSharedAcrossSeriesCopiesButPositionIsNot() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(animeA, animeB))
         lib.mediaLinkRepository.newMediaLink(animeA.asMember(ContentType.VIDEO), animeB.asMember(ContentType.VIDEO))
         val n1 = entry(animeA, "n1", 1.0, type = ContentType.VIDEO, duration = 1400)
@@ -258,7 +271,7 @@ class CopiesTest {
     }
 
     @Test fun videoCopiesStillShareThePositionAndTheMark() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val ya = video(yt, "ya")
@@ -279,7 +292,7 @@ class CopiesTest {
     }
 
     @Test fun aFreshVideoCopiedInAnotherLinkOfItsChannelIsNotNews() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
