@@ -105,7 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyMenuItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowChipRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.RoundRefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
@@ -152,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime

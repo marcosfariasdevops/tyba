@@ -25,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.guestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -40,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permissions_for
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_transfer_host_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_transfer_host_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

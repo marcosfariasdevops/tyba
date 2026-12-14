@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +31,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChangelogView
+import io.gitlab.marcosfariasdev.tyba.sharedui.DiagnosticsPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_assets
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog

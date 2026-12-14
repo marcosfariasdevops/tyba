@@ -32,6 +32,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -44,7 +49,7 @@ internal fun SearchKeysSection(library: Library, shown: SettingsSection?, source
     val texts = LocalExtensionTexts.current
     val effective = searchKeys(searchable.associate { it.key to texts.of(it.extensionId, it.name) }, overrides)
     Section(SettingsSection.SEARCH_KEYS, shown) {
-        ChoiceRow(Setting.searchKeysTrigger, library, SEARCH_TRIGGERS.map { it to it })
+        ChoiceRow(Setting.searchKeysTrigger, library.prefs, SEARCH_TRIGGERS.map { it to it })
         searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${trigger.value}${effective.getValue(it.key)} gta")) }
     }
 }

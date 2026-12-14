@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -22,7 +24,7 @@ class AudioSettingTest {
     @Test
     fun picksOriginalThenAutomatic() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(testSettingsModel(library), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText(s(Res.string.playback_audio)).performClick()
         onNodeWithText(s(Res.string.playback_audio_original)).performClick()
         waitUntil { runBlocking { library.prefs.prefValue(AudioLanguagePref) } == ORIGINAL_AUDIO }
@@ -36,7 +38,7 @@ class AudioSettingTest {
     fun showsAPlayerPickOutsideTheListByItsLanguage() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(AudioLanguagePref, "en-US") }
-        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(testSettingsModel(library), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText("English").assertExists()
     }
 
@@ -44,7 +46,7 @@ class AudioSettingTest {
     fun showsARegionalPickAsItIs() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(AudioLanguagePref, "pt-BR") }
-        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(testSettingsModel(library), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText(languageEntryLabel("pt-BR")).assertExists()
     }
 }

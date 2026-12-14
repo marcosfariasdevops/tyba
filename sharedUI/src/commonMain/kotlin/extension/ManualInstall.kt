@@ -32,12 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
@@ -59,6 +55,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import org.jetbrains.compose.resources.stringResource

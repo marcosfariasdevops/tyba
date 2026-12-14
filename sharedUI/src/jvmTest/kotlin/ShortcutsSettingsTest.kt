@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -32,7 +34,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutsSettingsTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SHORTCUTS, {}, null) } }
 
     private fun Library.keymap() = runBlocking { prefs.pref(ShortcutsPref).first() }
 

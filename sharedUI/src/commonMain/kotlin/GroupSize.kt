@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_value
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import org.jetbrains.compose.resources.stringResource
 
 // why: ADR 0019, presets cover the usual season and volume lengths; Custom keeps any size from 5 to 100
@@ -64,8 +65,8 @@ internal fun CustomGroupSizeField(text: String, onText: (String) -> Unit, modifi
 
 /** The row of a group-size [setting] (a pref of Int): the current size as its status, the dialog of [presets] and Custom on click. */
 @Composable
-internal fun GroupSizeRow(setting: Setting, library: Library, presets: List<Int>) {
-    val pref = rememberPref(library.prefs, setting.prefOf<Int>())
+internal fun GroupSizeRow(setting: Setting, prefs: PrefStore, presets: List<Int>) {
+    val pref = rememberPref(prefs, setting.prefOf<Int>())
     var open by remember { mutableStateOf(false) }
     SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true })
     if (open) GroupSizeDialog(stringResource(setting.title), presets, pref.value, pref::set, { open = false }, setting.hint?.let { stringResource(it) })

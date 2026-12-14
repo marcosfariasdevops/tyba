@@ -14,6 +14,9 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)

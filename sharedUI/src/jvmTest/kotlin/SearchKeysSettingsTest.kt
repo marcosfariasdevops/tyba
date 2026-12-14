@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString

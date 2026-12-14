@@ -41,6 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -50,7 +53,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
-    private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
+    private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null) } }
 
     @Test
     fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SHORTCUTS), SettingsCategory.APPEARANCE.sections)
@@ -75,7 +78,7 @@ class AppearanceSettingsTest {
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()
         var desktop by androidx.compose.runtime.mutableStateOf(false)
-        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null) } }
         onNodeWithTag("close-minimizes").assertDoesNotExist()
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
@@ -109,7 +112,7 @@ class AppearanceSettingsTest {
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
 
-    private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
+    private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 

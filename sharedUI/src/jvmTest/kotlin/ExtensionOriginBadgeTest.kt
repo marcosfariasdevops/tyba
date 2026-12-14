@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.AvailableRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,7 +76,7 @@ class ExtensionOriginBadgeTest {
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest(origin), "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
         waitForIdle()
         onNodeWithText("Ext", substring = true).performClick()
         waitForIdle()

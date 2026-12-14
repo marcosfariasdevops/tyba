@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -36,7 +37,7 @@ class SettingsSearchFocusTest {
         val library = testLibrary()
         setContent {
             TestHost(library, shell = testShell(expanded = wide)) {
-                SettingsScreen(library, null, {}, null)
+                SettingsScreen(null, {}, null)
                 Probe()
             }
         }

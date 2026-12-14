@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupSection
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +33,7 @@ class BackupDialogsTest {
 
     @Test fun autoBackupSectionsCanBePickedBeforeAFolderIsChosen() = runDesktopComposeUiTest(900, 1200) {
         val library = testLibrary()
-        setContent { TestHost(library) { BackupSection(library, null) } }
+        setContent { TestHost(library) { BackupSection(testSettingsModel(library), null) } }
         onNodeWithTag("autobackup-sections").assertExists()
     }
 

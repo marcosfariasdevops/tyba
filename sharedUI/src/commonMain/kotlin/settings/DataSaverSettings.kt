@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -8,9 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_high
@@ -48,39 +49,39 @@ private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>>
 
 /** Downloads & data › Image quality. */
 @Composable
-internal fun ImagesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
+internal fun ImagesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.IMAGES, shown) { ImageRows(model) }
 
 /** Downloads & data › On mobile data. */
 @Composable
-internal fun MeteredSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.METERED, shown) { MeteredRows(library) }
+internal fun MeteredSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.METERED, shown) { MeteredRows(model) }
 
 @Composable
-private fun ImageRows(library: Library) {
+private fun ImageRows(model: SettingsModel) {
     SettingNote(stringResource(Res.string.appearance_images_hint))
     ImageKind.entries.forEach { kind ->
         Box(Modifier.testTag("image-quality-${kind.name}")) {
-            ChoiceRow(kind.setting(metered = false), library, imageQualityOptions())
+            ChoiceRow(kind.setting(metered = false), model.prefs, imageQualityOptions())
         }
     }
 }
 
 @Composable
-private fun MeteredRows(library: Library) {
-    val metered by library.device.metered.collectAsState()
-    val imagesOff = rememberPref(library.prefs, MeteredImagesOffPref)
+private fun MeteredRows(model: SettingsModel) {
+    val metered by model.metered.collectAsState()
+    val imagesOff = rememberPref(model.prefs, MeteredImagesOffPref)
     SettingNote(stringResource(if (metered) Res.string.datasaver_metered_now else Res.string.datasaver_metered_hint))
     Box(Modifier.testTag("metered-video")) {
-        ChoiceRow(Setting.datasaverVideo, library, withSame(qualityOptions()))
+        ChoiceRow(Setting.datasaverVideo, model.prefs, withSame(qualityOptions()))
     }
     Box(Modifier.testTag("metered-audio")) {
-        ChoiceRow(Setting.datasaverAudio, library, withSame(audioQualityOptions()))
+        ChoiceRow(Setting.datasaverAudio, model.prefs, withSame(audioQualityOptions()))
     }
     Box(Modifier.testTag("metered-images-off")) {
-        SwitchRow(Setting.datasaverImagesOff, library)
+        SwitchRow(Setting.datasaverImagesOff, model.prefs)
     }
     ImageKind.entries.forEach { kind ->
         Box(Modifier.testTag("metered-image-${kind.name}")) {
-            ChoiceRow(kind.setting(metered = true), library, withSame(imageQualityOptions()), enabled = !imagesOff.value)
+            ChoiceRow(kind.setting(metered = true), model.prefs, withSame(imageQualityOptions()), enabled = !imagesOff.value)
         }
     }
 }

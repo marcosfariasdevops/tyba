@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_bad_url
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_recap
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -28,7 +30,7 @@ import kotlin.test.assertEquals
 class AniSkipSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.ANISKIP, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ANISKIP, {}, null) } }
 
     @Test fun theSwitchWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()
