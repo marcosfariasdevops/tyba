@@ -1,6 +1,21 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_PASSWORD_MIN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WrongBackupPassword
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decryptBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encryptBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.byte
 import io.kotest.property.arbitrary.byteArray
@@ -20,10 +35,10 @@ class BackupPropertyTest {
 
     @Test fun subscriptionsSurviveAnExportAndARestore() = runTest {
         checkAll(props(25), Arb.list(Arb.string(1..20), 0..5), Arb.long(0..1_000_000_000L)) { names, added ->
-            val src = testLibrary()
+            val src = testGraph()
             val subs = names.mapIndexed { i, n -> Subscription(RSS_SOURCE, "https://h$i.example/rss", n, url = n, addedAtMillis = added + i, description = n, tags = n) }
             src.db.subscriptions().insertIgnore(subs)
-            val dst = testLibrary()
+            val dst = testGraph()
             dst.backup.restore(dst.backup.previewRestore(src.backup.export()))
             assertEquals(subs.sortedBy { it.creatorId }, dst.db.subscriptions().list().sortedBy { it.creatorId })
         }

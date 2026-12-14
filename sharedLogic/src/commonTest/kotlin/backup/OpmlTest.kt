@@ -1,5 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.writeOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.youtubeChannelFromFeedUrl
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,14 +34,14 @@ class OpmlTest {
     }
 
     @Test fun imports() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.backup.importOpml(OPML)
         assertEquals(setOf("Deep", "Tech"), lib.db.groups().list().map { it.name }.toSet())
         assertEquals(setOf(YOUTUBE_SOURCE, RSS_SOURCE), lib.db.subscriptions().list().map { it.source }.toSet())
     }
 
     @Test fun importNormalizesRssUrlsAndSkipsBadOnes() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val r = lib.backup.importOpml("""<opml version="2.0"><body><outline text="A" xmlUrl="example.com/feed.xml"/><outline text="B" xmlUrl="ftp://b.com/x"/></body></opml>""")
         assertEquals(listOf("https://example.com/feed.xml"), lib.db.subscriptions().list().map { it.creatorId })
         assertEquals(1, r.skipped)

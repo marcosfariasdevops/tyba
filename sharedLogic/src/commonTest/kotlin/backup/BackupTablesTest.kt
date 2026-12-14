@@ -1,7 +1,52 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupTables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesGrouping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,7 +69,7 @@ import kotlin.test.assertTrue
 private val REPO_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 /** Fills every table a backup carries but the extensions and the secrets, with rows whose keys hold [tag], so two tags never collide. */
-internal suspend fun Library.seedEveryTable(tag: String) {
+internal suspend fun TestGraph.seedEveryTable(tag: String) {
     val a = Subscription("rss", "c1$tag", "Sub1$tag", addedAtMillis = 1)
     val b = Subscription("youtube", "c2$tag", "Sub2$tag", addedAtMillis = 2)
     db.subscriptions().insertIgnore(listOf(a, b))
@@ -57,7 +102,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
 }
 
 /** A table's rows without the ids and the fields a restore derives again. */
-private val rows: Map<String, suspend Library.() -> Set<Any>> = mapOf(
+private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "subscriptions" to { db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }.toSet() },
     "mediaLinks" to {
         val members = db.mediaLinks().listMembers()
@@ -100,7 +145,7 @@ class BackupTablesTest {
         runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
     }
 
-    private suspend fun srcAndDst(): Pair<Library, Library> = testLibrary().also { it.seedEveryTable("a") } to testLibrary().also { it.seedEveryTable("b") }
+    private suspend fun srcAndDst(): Pair<TestGraph, TestGraph> = testGraph().also { it.seedEveryTable("a") } to testGraph().also { it.seedEveryTable("b") }
 
     @Test fun everyMappedRoomTableIsCarriedByExactlyOneBackupTable() {
         val carried = BackupTables.all.flatMap { it.roomTables }.filter { it != "settings" }
@@ -115,7 +160,7 @@ class BackupTablesTest {
     }
 
     @Test fun theSeedFillsEveryCase() = runTest {
-        val lib = testLibrary().also { it.seedEveryTable("a") }
+        val lib = testGraph().also { it.seedEveryTable("a") }
         val empty = rows.filter { (_, project) -> lib.project(project).isEmpty() }.keys
         assertTrue(empty.isEmpty(), "no rows seeded for $empty")
     }
@@ -123,7 +168,7 @@ class BackupTablesTest {
     @Test fun aPresentTableIsReplacedOrMerged() = runTest {
         val failures = both { name, mode ->
             val (src, dst) = srcAndDst()
-            val bLibrary = testLibrary().also { it.seedEveryTable("b") }
+            val bLibrary = testGraph().also { it.seedEveryTable("b") }
             val table = byName(name)
             dst.restoreTrustingRepos(src.backup.export(), mode)
             val project = rows.getValue(name)
@@ -136,7 +181,7 @@ class BackupTablesTest {
     @Test fun anAbsentTableKeepsTheLocalRows() = runTest {
         val failures = both { name, mode ->
             val (src, dst) = srcAndDst()
-            val bLibrary = testLibrary().also { it.seedEveryTable("b") }
+            val bLibrary = testGraph().also { it.seedEveryTable("b") }
             val decoded = decode(src.backup.export()).backup
             val without = decoded.copy(tables = decoded.tables - name)
             dst.backup.restore(encodeBackup(without, Int.MAX_VALUE), mode)
@@ -149,7 +194,7 @@ class BackupTablesTest {
     @Test fun aSectionNotPickedLeavesItsTablesAlone() = runTest {
         val failures = both { name, mode ->
             val (src, dst) = srcAndDst()
-            val bLibrary = testLibrary().also { it.seedEveryTable("b") }
+            val bLibrary = testGraph().also { it.seedEveryTable("b") }
             val section = byName(name).section
             val bytes = src.backup.export(DEFAULT_BACKUP_SECTIONS - section)
             assertTrue(decode(bytes).backup.tables.keys.none { it == name }, "$name is in the file")
@@ -160,21 +205,21 @@ class BackupTablesTest {
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
 
-    private suspend fun Library.project(f: suspend Library.() -> Set<Any>): Set<Any> = f()
+    private suspend fun TestGraph.project(f: suspend TestGraph.() -> Set<Any>): Set<Any> = f()
 
     @Test fun aFileBeforeFormat5IsRejected() = runTest {
-        val e = assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(gzip("""{"version":4,"createdAtMillis":1,"sections":["TITLES"]}""")) }
+        val e = assertFailsWith<BackupRejected> { testGraph().backup.previewRestore(gzip("""{"version":4,"createdAtMillis":1,"sections":["TITLES"]}""")) }
         assertTrue("Unsupported backup version 4" in e.message.orEmpty())
     }
 
     @Test fun anUnknownTableIsIgnored() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"fromTheFuture":[1,2],"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}]}}"""))
         assertEquals(listOf("A"), lib.db.subscriptions().list().map { it.name })
     }
 
     @Test fun aKnownTableThatDoesNotDecodeRejectsTheFileBeforeAnyWrite() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFailsWith<BackupRejected> {
             lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}],"history":"nope"}}"""))
         }
@@ -183,9 +228,9 @@ class BackupTablesTest {
 
     @Test fun ownVolumesMergeByTheNewerUpdate() = runTest {
         fun volume(id: String, title: String, at: Long) = CustomVolume("rss", "s", id, title, 0, updatedAtMillis = at)
-        val src = testLibrary()
+        val src = testGraph()
         src.db.customVolumes().upsertAll(listOf(volume("v", "Old", 5), volume("w", "New", 20)))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.customVolumes().upsertAll(listOf(volume("v", "Local", 10)))
         val bytes = src.backup.export()
         dst.backup.restore(bytes, RestoreMode.MERGE)
@@ -196,9 +241,9 @@ class BackupTablesTest {
 
     @Test fun seriesGroupingMergesByTheNewerUpdate() = runTest {
         fun grouping(id: String, size: Int, at: Long) = SeriesGrouping("rss", id, size, false, at)
-        val src = testLibrary()
+        val src = testGraph()
         src.db.seriesGrouping().upsertAll(listOf(grouping("a", 10, 5), grouping("b", 20, 20)))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.seriesGrouping().upsertAll(listOf(grouping("a", 15, 10)))
         val bytes = src.backup.export()
         dst.backup.restore(bytes, RestoreMode.MERGE)
@@ -207,22 +252,22 @@ class BackupTablesTest {
         assertEquals(mapOf("a" to 10, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
     }
 
-    private suspend fun Library.link(name: String, vararg refs: String, at: Long = 0): Long {
+    private suspend fun TestGraph.link(name: String, vararg refs: String, at: Long = 0): Long {
         val id = db.mediaLinks().insert(MediaLink(name = name, createdAtMillis = at))
         db.mediaLinks().addMembers(refs.mapIndexed { i, r -> MediaLinkMember(id, "rss", SubscriptionKind.SERIES, r, r, position = i) })
         return id
     }
 
-    private suspend fun Library.linkShape(): List<Pair<String, Set<String>>> {
+    private suspend fun TestGraph.linkShape(): List<Pair<String, Set<String>>> {
         val members = db.mediaLinks().listMembers()
         return db.mediaLinks().list().map { l -> l.name to members.filter { it.linkId == l.id }.map { it.refId }.toSet() }
     }
 
     @Test fun aMergeMatchesALinkByNameAndASharedMember() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.link("foo", "p", "q", at = 1)
         src.link("Foo", "x", "z", at = 2)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.link("Foo", "x", "y")
         dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
         val shape = dst.linkShape()
@@ -232,12 +277,12 @@ class BackupTablesTest {
     }
 
     @Test fun aReplaceKeepsTwoLinksOfOneNameApart() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         val first = src.link("Foo", "a", "b", at = 1)
         val second = src.link("Foo", "c", "d", at = 2)
         val g = src.db.groups().insert(Group(name = "G", position = 0))
         src.db.groups().addMediaLinks(listOf(GroupMediaLink(g, second)))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(setOf(setOf("a", "b"), setOf("c", "d")), dst.linkShape().map { it.second }.toSet())
         val grouped = dst.db.groups().listMediaLinks().single().linkId
@@ -259,7 +304,7 @@ class BackupTablesTest {
                 respond("", HttpStatusCode.InternalServerError)
             },
         ) { expectSuccess = true }
-        val lib = testLibrary(http)
+        val lib = testGraph(http)
         val repos = (1..3).map { "https://r$it.test/index.json" }
         lib.db.extensions().insertRepos(repos.map { Repo(it, REPO_KEY) })
         val list = repos.mapIndexed { i, r -> """{"id":"e$i","repoUrl":"$r","name":"E$i","version":"1.0.0"}""" }.joinToString(",")

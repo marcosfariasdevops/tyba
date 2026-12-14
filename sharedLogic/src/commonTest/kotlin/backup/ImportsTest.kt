@@ -1,8 +1,18 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFreeTube
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseTakeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,14 +39,14 @@ class ImportsTest {
         val p = parseTakeout(takeout)
         assertEquals(listOf("UC1", "UC2", "UC3"), p.subs.map { it.creatorId })
         assertEquals("Two, \"the\" best", p.subs[1].name)
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(ImportResult(3, 0, 0), lib.backup.importTakeout(takeout))
         assertEquals(ImportResult(0, 3, 0), lib.backup.importTakeout(takeout))
     }
 
     @Test
     fun freeTube() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(ImportResult(3, 0, 2), lib.backup.importFreeTube(freeTube))
         val p = parseFreeTube(freeTube)
         assertEquals(listOf("Music", "News"), p.groups.map { it.first })
@@ -84,7 +94,7 @@ class ImportsTest {
             {"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"},
             {"service_id":3,"url":"https://media.ccc.de/c/x","name":"X"},
             {"service_id":0,"url":"https://www.youtube.com/@handle","name":"H"}]}"""
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(ImportResult(1, 0, 0, 2), lib.backup.importNewPipe(j.encodeToByteArray()))
     }
 
@@ -113,7 +123,7 @@ class ImportsTest {
         val p = parseNewPipeZip(bytes)
         assertEquals(listOf("A", "B"), p.groups.map { it.first })
         assertEquals(1, p.skipped)
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(ImportResult(2, 0, 2, 1), lib.backup.importNewPipe(bytes))
         assertEquals(ImportResult(0, 2, 2, 1), lib.backup.importNewPipe(bytes))
         assertFailsWith<IllegalArgumentException> {
@@ -138,16 +148,16 @@ class ImportsTest {
     @Test
     fun importFileDispatchesByNameAndSniff() = runTest {
         fun imported(r: ImportOutcome) = (r as ImportOutcome.Imported).result
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(3, imported(lib.backup.importFile("Subs.CSV", takeout.encodeToByteArray())).added)
         assertEquals(ImportResult(0, 3, 0), imported(lib.backup.importFile("s.csv", takeout.encodeToByteArray())))
-        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().backup.importFile("ft.db", freeTube.encodeToByteArray())))
-        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().backup.importFile("ft.json", freeTube.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testGraph().backup.importFile("ft.db", freeTube.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testGraph().backup.importFile("ft.json", freeTube.encodeToByteArray())))
         val np = """{"app_version":"0.27","subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"}]}"""
-        assertEquals(ImportResult(1, 0, 0), imported(testLibrary().backup.importFile("np.json", np.encodeToByteArray())))
+        assertEquals(ImportResult(1, 0, 0), imported(testGraph().backup.importFile("np.json", np.encodeToByteArray())))
         val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
-        assertEquals(1, imported(testLibrary().backup.importFile("a.opml", opml.encodeToByteArray())).added)
-        assertEquals(1, imported(testLibrary().backup.importFile("a.xml", opml.encodeToByteArray())).added)
+        assertEquals(1, imported(testGraph().backup.importFile("a.opml", opml.encodeToByteArray())).added)
+        assertEquals(1, imported(testGraph().backup.importFile("a.xml", opml.encodeToByteArray())).added)
         val emptyZip = ByteArrayOutputStream().also {
             ZipOutputStream(it).use { z ->
                 z.putNextEntry(ZipEntry("x"))

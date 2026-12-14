@@ -1,6 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -8,7 +16,7 @@ import kotlin.test.assertEquals
 
 class DatabaseTest {
     @Test fun cascadeAndOrder() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val db = lib.db
         db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://a/feed", "A")))
         val g = db.groups().insert(Group(name = "Pods", position = 0, types = setOf(ContentType.PODCAST), sources = setOf("rss"), allChannels = true))
@@ -30,7 +38,7 @@ class DatabaseTest {
     }
 
     @Test fun membersOnlyAndChannelCache() = runTest {
-        val db = testLibrary().db
+        val db = testGraph().db
         db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://a/feed", "A")))
         db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "1", "https://a/feed", "A", ContentType.PODCAST, "t", "u", membersOnly = true)))
         assertEquals(true, db.feed().observe().first().single().toPlayItem().membersOnly)

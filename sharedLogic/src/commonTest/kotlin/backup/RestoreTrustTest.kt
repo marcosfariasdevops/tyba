@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
@@ -7,6 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -21,13 +27,13 @@ class RestoreTrustTest {
     private val same = "https://same.test/index.json"
     private val other = "https://other.test/index.json"
 
-    private suspend fun Library.install(id: String, repo: String, userDomains: Boolean) {
+    private suspend fun TestGraph.install(id: String, repo: String, userDomains: Boolean) {
         val m = manifest(userDomains = userDomains).copy(id = id)
         db.extensions().upsertInstalled(InstalledExtension(id, repo, id, m.version, lenientJson.encodeToString(m), "", ""))
     }
 
     /** A backup whose repos are [fresh] (new key), [same] (pinned key), [other] (pinned under another key), a bad key and local:. */
-    private suspend fun source(grants: List<Grant> = emptyList()): ByteArray = testLibrary().run {
+    private suspend fun source(grants: List<Grant> = emptyList()): ByteArray = testGraph().run {
         db.extensions().insertRepos(
             listOf(
                 Repo(fresh, key(1)),
@@ -43,7 +49,7 @@ class RestoreTrustTest {
         backup.export()
     }
 
-    private suspend fun device(): Library = testLibrary().also {
+    private suspend fun device(): TestGraph = testGraph().also {
         it.db.extensions().insertRepos(listOf(Repo(same, key(2)), Repo(other, key(9))))
     }
 
@@ -59,13 +65,13 @@ class RestoreTrustTest {
             p.repos.sortedBy { it.url },
         )
         assertEquals(listOf(false, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
-        assertTrue(testLibrary().backup.previewRestore(testLibrary().backup.export()).repos.isEmpty())
+        assertTrue(testGraph().backup.previewRestore(testGraph().backup.export()).repos.isEmpty())
     }
 
     @Test fun restoreWithDefaultsLeavesANewRepoOut() = runTest {
         val l = device()
         val m = manifest(userDomains = true).copy(id = "n.ext")
-        val bytes = testLibrary().run {
+        val bytes = testGraph().run {
             db.extensions().insertRepos(listOf(Repo(fresh, key(1))))
             db.extensions().upsertInstalled(InstalledExtension("n.ext", fresh, "n.ext", m.version, lenientJson.encodeToString(m), "", ""))
             db.extensions().addGrants(listOf(Grant("n.ext", "evil.org")))

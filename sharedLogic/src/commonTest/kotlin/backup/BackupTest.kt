@@ -1,9 +1,55 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_BACKUP_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupsToPrune
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,13 +67,13 @@ import kotlin.test.assertTrue
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 /** Restores [bytes] with every repo it holds ticked, as a user would who accepts them all (a new repo is unticked by default). */
-internal suspend fun Library.restoreTrustingRepos(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = backup.previewRestore(bytes).let { backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet(), mode = mode) }
+internal suspend fun TestGraph.restoreTrustingRepos(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = backup.previewRestore(bytes).let { backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet(), mode = mode) }
 
 class BackupTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
     private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
 
-    private suspend fun fill(lib: Library) {
+    private suspend fun fill(lib: TestGraph) {
         lib.db.subscriptions().insertIgnore(listOf(a, b))
         val g1 = lib.db.groups().insert(Group(name = "One", position = 0, types = setOf(ContentType.VIDEO), sources = setOf("rss")))
         val g2 = lib.db.groups().insert(Group(name = "Two", position = 1))
@@ -58,7 +104,7 @@ class BackupTest {
         sizeBytes = 3, detailJson = "{}", createdAtMillis = 1, completedAtMillis = 2,
     )
 
-    private suspend fun snapshot(lib: Library) = listOf(
+    private suspend fun snapshot(lib: TestGraph) = listOf(
         lib.db.subscriptions().list().map { it.copy(lastRefreshMillis = null) },
         lib.db.groups().list().map { it.copy(id = 0) },
         lib.db.groups().list().flatMap { g -> lib.db.groups().listMembers().filter { it.groupId == g.id }.map { g.name to it.source + it.creatorId } }.toSet(),
@@ -77,9 +123,9 @@ class BackupTest {
     )
 
     @Test fun roundTrip() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         fill(src)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.restoreTrustingRepos(src.backup.export())
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
@@ -87,7 +133,7 @@ class BackupTest {
     }
 
     @Test fun mediaLinksTravelWithFollowedAndUnfollowedMembers() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         fill(src)
         val gone = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "manga-av", url = "http://m", type = ContentType.COMIC)
         val id = src.mediaLinkRepository.newMediaLink(b.asMember(), a.asMember())
@@ -96,7 +142,7 @@ class BackupTest {
         src.mediaLinkRepository.setMediaLinkAvatar(id, gone.key)
         src.mediaLinkRepository.setPreferredSource(id, RSS_SOURCE)
         val bytes = src.backup.export()
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(bytes)
         val v = dst.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals("Both", v.name)
@@ -114,7 +160,7 @@ class BackupTest {
     }
 
     @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],
@@ -127,7 +173,7 @@ class BackupTest {
     }
 
     @Test fun restoreOverALibraryKeepsUploadGapDescriptionAndTags() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
         lib.backup.restore(lib.backup.export())
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
@@ -138,9 +184,9 @@ class BackupTest {
     }
 
     @Test fun aBackupRestoresUploadGapDescriptionAndTagsOnAnEmptyLibrary() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive")))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         val sub = dst.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals(86_400_000, sub.uploadGapMillis)
@@ -149,7 +195,7 @@ class BackupTest {
     }
 
     @Test fun aBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
         lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}]}}"""), RestoreMode.REPLACE)
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
@@ -160,27 +206,27 @@ class BackupTest {
     }
 
     @Test fun restoreReplacesBookmarks() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
-        val dst = testLibrary()
+        val dst = testGraph()
         fill(dst)
         dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
     }
 
     @Test fun backupKeepsTheEntryOfABookmark() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
         src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         assertEquals(ref, dst.db.bookmarks().list().single().entry)
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.downloads().upsert(download("gone", "/nonexistent/x.mp4"))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         val d = dst.db.downloads().get("rss", "gone")!!
         assertEquals(DownloadStatus.MISSING, d.status)
@@ -189,18 +235,18 @@ class BackupTest {
     }
 
     @Test fun restoreKeepsLocalDownloads() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         fill(src)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.downloads().upsert(download("X", null, DownloadStatus.QUEUED))
         dst.backup.restore(src.backup.export())
         assertEquals(setOf("X", "d1"), dst.db.downloads().list().map { it.itemId }.toSet())
     }
 
     @Test fun restoreReplaces() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         fill(src)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "old", "Old")))
         dst.db.groups().insert(Group(name = "Old", position = 0))
         dst.db.settings().put(Setting("stale", "1"))
@@ -211,9 +257,9 @@ class BackupTest {
     }
 
     @Test fun restoreKeepsFeedItemsOfKeptSubscriptions() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.subscriptions().insertIgnore(listOf(a.copy(name = "Renamed")))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.subscriptions().insertIgnore(listOf(a, b))
         dst.db.feed().upsertAll(
             listOf(
@@ -227,7 +273,7 @@ class BackupTest {
     }
 
     @Test fun encodeRefusesWhatRestoreWouldRefuse() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         fill(lib)
         val backup = lib.backup.previewRestore(lib.backup.export()).backup.backup
         assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
@@ -271,7 +317,7 @@ class BackupTest {
     }
 
     @Test fun rejectsBadInput() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         fill(lib)
         val before = snapshot(lib)
         val out = ByteArrayOutputStream()
@@ -282,7 +328,7 @@ class BackupTest {
     }
 
     @Test fun aRejectedBackupKeepsItsCause() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val notGzip = assertFailsWith<BackupRejected> { lib.backup.restore("not gzip".encodeToByteArray()) }
         assertTrue(notGzip.cause != null)
         val out = ByteArrayOutputStream()
@@ -292,18 +338,18 @@ class BackupTest {
     }
 
     @Test fun deviceKeysNeverTravel() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.settings().put(Setting("device.a", "1"))
         src.db.settings().put(Setting("a", "1"))
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":5,"createdAtMillis":0,"sections":["SETTINGS"],"tables":{"settings":{"device.b":"1","b":"1"}}}""".encodeToByteArray()) }
-        assertTrue(src.backup.export().let { b -> testLibrary().also { it.backup.restore(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
+        assertTrue(src.backup.export().let { b -> testGraph().also { it.backup.restore(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
         src.backup.restore(out.toByteArray())
         assertNull(src.db.settings().get("device.b"))
         assertEquals("1", src.db.settings().get("b"))
     }
 
-    private fun autoLib(clock: () -> Long) = Library(
+    private fun autoLib(clock: () -> Long) = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = clock,
@@ -426,11 +472,11 @@ class BackupTest {
 
     @Test fun aChapterBackupCarriesItsPageCountsAndIsDoneWhileItsFolderExists() = runTest {
         val folder = java.nio.file.Files.createTempDirectory("tyba-ch").toFile().also { it.deleteOnExit() }
-        val src = testLibrary()
+        val src = testGraph()
         src.db.downloads().upsert(chapter("here", folder.path))
         src.db.downloads().upsert(chapter("empty", ""))
         src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         val here = dst.db.downloads().get("rss", "here")!!
         assertEquals(DownloadStatus.DONE, here.status)
@@ -442,9 +488,9 @@ class BackupTest {
     }
 
     @Test fun aMalformedDownloadPathRestoresAsMissingWithoutAbortingTheRestore() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.downloads().upsert(download("bad", "/tmp/tyba\u0000bad.mp4"))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "bad")!!.status)
     }
@@ -453,9 +499,9 @@ class BackupTest {
         val dir = java.nio.file.Files.createTempDirectory("tyba-link")
         val link = java.nio.file.Files.createSymbolicLink(dir.resolve("video.mp4"), dir.resolve("gone.mp4"))
         try {
-            val src = testLibrary()
+            val src = testGraph()
             src.db.downloads().upsert(download("dangling", link.toString()))
-            val dst = testLibrary()
+            val dst = testGraph()
             dst.backup.restore(src.backup.export())
             assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "dangling")!!.status)
         } finally {

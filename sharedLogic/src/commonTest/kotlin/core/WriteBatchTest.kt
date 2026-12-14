@@ -1,6 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FlushRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WriteBatch
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -23,7 +29,7 @@ class WriteBatchTest {
 
     private data class Row(val sub: SubKey?, val n: Int)
 
-    private class Rig(lib: Library, size: Int = 3) {
+    private class Rig(lib: TestGraph, size: Int = 3) {
         val time = TestTimeSource()
         val written = ArrayList<List<Row>>()
         var failNext = false
@@ -37,7 +43,7 @@ class WriteBatchTest {
     }
 
     private suspend fun rig(vararg subs: String): Rig {
-        val lib = testLibrary()
+        val lib = testGraph()
         for (s in subs) lib.db.subscriptions().upsert(Subscription(SRC, s, s.uppercase()))
         return Rig(lib)
     }
@@ -102,7 +108,7 @@ class WriteBatchTest {
     }
 
     @Test fun rowsOfRemovedSubscriptionsAreDropped() = runBlocking<Unit> {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().upsert(Subscription(SRC, "a", "A"))
         lib.db.subscriptions().upsert(Subscription(SRC, "b", "B"))
         val r = Rig(lib, size = 10)
@@ -124,7 +130,7 @@ class WriteBatchTest {
     }
 
     @Test fun concurrentAddsAreAllWritten() = runBlocking<Unit> {
-        val lib = testLibrary()
+        val lib = testGraph()
         val written = java.util.Collections.synchronizedList(ArrayList<Int>())
         val batch = WriteBatch<Int>(lib.db, subscriptionOf = { null }) { rows -> written += rows }
         (1..100).map { n -> launch(threads.dispatcher) { batch.add(n) } }.joinAll()

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -8,6 +8,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.defaultCategoryTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tachibk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -35,13 +61,13 @@ private const val NR_BUNDLE = """globalThis.extension = { async search(q) { retu
 class MihonImportTest {
     private val requests = mutableListOf<String>()
 
-    private suspend fun library(): Library {
+    private suspend fun graph(): TestGraph {
         val http = HttpClient(
             MockEngine { req ->
                 if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
             },
         ) { expectSuccess = true }
-        val l = testLibrary(
+        val l = testGraph(
             http = http,
             extensionHttp = HttpFetcher {
                 requests += it.url
@@ -62,16 +88,16 @@ class MihonImportTest {
         return l
     }
 
-    private suspend fun Library.hosts() = extensions.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
+    private suspend fun TestGraph.hosts() = extensions.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
 
-    private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) = MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
+    private suspend fun TestGraph.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) = MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
 
-    private suspend fun Library.preview() = backup.previewMihon(sampleMihonBackup())
+    private suspend fun TestGraph.preview() = backup.previewMihon(sampleMihonBackup())
 
     private val laterPaused = mapOf<Long, CategoryTarget>(1L to CategoryTarget.Tag("Reading"), 2L to CategoryTarget.Tag("Favourites"), 3L to CategoryTarget.Status(TrackStatus.PAUSED))
 
     @Test fun previewCountsOnlyLibraryWorks() = runTest {
-        val p = library().preview()
+        val p = graph().preview()
         assertEquals(3, p.works)
         assertEquals(listOf(MihonCategory(1, "Reading", 1), MihonCategory(2, "Favourites", 1), MihonCategory(3, "Later", 1)), p.categories)
         assertEquals(listOf(3003L to "Gone Site", 1001L to "Manga Site", 2002L to "Other Site"), p.sources.map { it.id to it.name })
@@ -79,7 +105,7 @@ class MihonImportTest {
     }
 
     @Test fun previewWritesNothing() = runTest {
-        val l = library()
+        val l = graph()
         l.preview()
         assertTrue(l.db.tracked().list().isEmpty())
         assertTrue(l.db.pendingProgress().list().isEmpty())
@@ -87,7 +113,7 @@ class MihonImportTest {
     }
 
     @Test fun fetchReadsTheIndexes() = runTest {
-        val l = library()
+        val l = graph()
         val h = l.hosts()
         assertEquals("https://www.mangasite.test", h.baseUrls[1001L])
         assertTrue(h.failed.isEmpty())
@@ -97,7 +123,7 @@ class MihonImportTest {
     }
 
     @Test fun matchingByHostThenName() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         assertEquals(
             mapOf(1001L to SourcePick("ms.ext", SourceMatch.DOMAIN), 2002L to SourcePick("os.ext", SourceMatch.NAME), 3003L to null),
@@ -108,7 +134,7 @@ class MihonImportTest {
     }
 
     @Test fun importMergesWorksAndWaitsForChapters() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         val r = l.backup.importMihon(p, l.mapping(p, categories = laterPaused))
         assertEquals(2, r.added)
@@ -155,7 +181,7 @@ class MihonImportTest {
     }
 
     @Test fun aNanScoreCountsAsNoScore() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.backup.previewMihon(
             tachibk {
                 message(1) {
@@ -184,7 +210,7 @@ class MihonImportTest {
     }
 
     @Test fun importIsAMerge() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         l.db.tracked().upsert(TrackedWork("ms.ext", "alpha", ContentType.COMIC, "Alpha", status = TrackStatus.DROPPED, score = 50, addedAtMillis = 1, updatedAtMillis = 1).withTags(listOf("Mine")))
         l.db.externalIds().put(ExternalId("tracked|ms.ext|alpha", "mal", "999", ExternalIdOrigin.USER, true, 1))
@@ -202,14 +228,14 @@ class MihonImportTest {
     }
 
     @Test fun aSkippedCategoryAddsNothing() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         l.backup.importMihon(p, l.mapping(p, categories = p.categories.associate { it.order to CategoryTarget.Skip }))
         assertEquals("", l.db.tracked().get("ms.ext", "alpha")!!.tags)
     }
 
     @Test fun followOffAddsNoSubscription() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         val r = l.backup.importMihon(p, l.mapping(p, follow = false))
         assertEquals(0, r.followed)
@@ -217,7 +243,7 @@ class MihonImportTest {
     }
 
     @Test fun anExtensionThatDoesNotClaimTheLinkIsNotImported() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         val r = l.backup.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "nr.ext")))
         assertEquals(NotImported("Alpha", "Manga Site", NotImportedReason.NOT_RECOGNISED), r.notImported.first { it.title == "Alpha" })
@@ -225,7 +251,7 @@ class MihonImportTest {
     }
 
     @Test fun withoutAnIndexTheExtensionsFirstDomainIsTheBase() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         val r = l.backup.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "ms.ext")))
         assertEquals(1, r.added)
@@ -233,7 +259,7 @@ class MihonImportTest {
     }
 
     @Test fun importingTwiceChangesNothing() = runTest {
-        val l = library()
+        val l = graph()
         val p = l.preview()
         val m = l.mapping(p, categories = laterPaused)
         l.backup.importMihon(p, m)

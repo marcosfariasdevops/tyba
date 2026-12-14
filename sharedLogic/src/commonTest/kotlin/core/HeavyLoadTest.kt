@@ -1,10 +1,31 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_SUBSCRIPTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HourCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.heavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.last24h
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQualityNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -38,7 +59,7 @@ class HeavyLoadTest {
     }
 
     @Test fun dataSaverStaysTheCeiling() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
         l.prefs.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         l.device.metered.value = true
@@ -57,7 +78,7 @@ class HeavyLoadTest {
     }
 
     @Test fun sizeAloneMarksASourceHeavy() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore((0..HEAVY_SUBSCRIPTIONS).map { Subscription("big", "c$it", "c$it") })
         l.db.subscriptions().insertIgnore(listOf(Subscription("small", "c", "c"), Subscription(RSS_SOURCE, "https://h/x", "x")))
         assertTrue(l.networkPolicy.isHeavyLoad("big"))
@@ -69,7 +90,7 @@ class HeavyLoadTest {
     }
 
     @Test fun roundStoresStatsAndClearsHeavyLoadBelowTriggers() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1")))
         l.prefs.set(sourceStatsPref("a"), SourceStats(heavy = true))
         l.feed.refresh()
@@ -80,19 +101,19 @@ class HeavyLoadTest {
     }
 
     @Test fun sourceLimitedChannelsAreNotListedAsFailed() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(5)), Subscription("a", "c2", "c2", lastError = "boom")))
         assertEquals(listOf("c2"), l.subscriptions.failed().first().map { it.creatorId })
     }
 
     // why: the quality reads the settings held in memory, which follow a write a moment later
-    private suspend fun <T> Library.setAndWait(p: Pref<T>, v: T) {
+    private suspend fun <T> TestGraph.setAndWait(p: Pref<T>, v: T) {
         prefs.set(p, v)
         withTimeout(5_000) { prefs.prefState(p).first { it == v } }
     }
 
     @Test fun thumbnailQualityStepsDownUnderHeavyLoad() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality("ext", l.device.metered).first())
         assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQualityNow("ext", l.device.metered.value))
@@ -104,7 +125,7 @@ class HeavyLoadTest {
     }
 
     @Test fun thumbnailQualityUsesSaverWhenMetered() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         l.setAndWait(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
         l.device.metered.value = true
@@ -114,7 +135,7 @@ class HeavyLoadTest {
     }
 
     @Test fun sparesImagesOnSourceLimit() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         assertFalse(l.networkPolicy.sparesImages("a"))
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(l.clock() + 60_000))))
         assertTrue(l.networkPolicy.sparesImages("a"))

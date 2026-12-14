@@ -1,7 +1,39 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -16,7 +48,7 @@ private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toBy
 
 class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
         val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, description = "about", tags = "x\ny")
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
@@ -57,13 +89,13 @@ class BackupMappingTest {
 
         src.db.pendingProgress().insertAll(listOf(PendingProgress("rss", "sr", "/c/1?x=1", 1.5, "C1", true, 3, 81)))
         src.db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "sr", "anilist", "r1", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
-        val dst = testLibrary()
+        val dst = testGraph()
         val t0 = src.clock()
         dst.restoreTrustingRepos(src.backup.export())
 
         assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })
-        suspend fun members(l: Library) = run {
+        suspend fun members(l: TestGraph) = run {
             val gs = l.db.groups()
             val all = gs.listMembers()
             gs.list().flatMap { x -> all.filter { it.groupId == x.id }.map { Triple(x.name, it.source, it.creatorId) } }.toSet()
@@ -90,7 +122,7 @@ class BackupMappingTest {
         assertEquals(src.db.watchSessions().list(), dst.db.watchSessions().list())
         assertEquals(src.db.downloads().list().map { it.copy(downloadedBytes = 0, totalBytes = null, attempts = 0, retryAtMillis = 0, error = null) }, dst.db.downloads().list())
         assertEquals(src.db.playlists().list().map { it.copy(id = 0) }, dst.db.playlists().list().map { it.copy(id = 0) })
-        suspend fun entries(l: Library) = l.db.playlists().listEntries().map { e ->
+        suspend fun entries(l: TestGraph) = l.db.playlists().listEntries().map { e ->
             val p = l.db.playlists().get(e.playlistId)!!
             (p.builtin?.name ?: p.name) to e.copy(playlistId = 0)
         }.toSet()
@@ -98,9 +130,9 @@ class BackupMappingTest {
         assertTrue(entries(dst).isNotEmpty())
         assertEquals(listOf(SIZES), dst.db.playlists().listEntries().map { it.thumbnails })
         assertEquals(src.db.playlists().listFolders().map { it.copy(id = 0) }, dst.db.playlists().listFolders().map { it.copy(id = 0) })
-        suspend fun tagged(l: Library) = l.playlistRepository.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
+        suspend fun tagged(l: TestGraph) = l.playlistRepository.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
         assertEquals(setOf("F" to "Liked", "F" to "Smart"), tagged(dst))
-        suspend fun excluded(l: Library) = l.db.playlists().listExclusions().map { l.db.playlists().get(it.playlistId)!!.name to it.itemId }
+        suspend fun excluded(l: TestGraph) = l.db.playlists().listExclusions().map { l.db.playlists().get(it.playlistId)!!.name to it.itemId }
         assertEquals(excluded(src), excluded(dst))
     }
 }

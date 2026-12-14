@@ -1,13 +1,18 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MergeTest {
     @Test fun mergesAndGroups() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = Subscription(YOUTUBE_SOURCE, "UCa", "A")
         val b = Subscription(YOUTUBE_SOURCE, "UCb", "B")
         assertEquals(ImportResult(1, 0, 1), lib.subscriptions.importAll(listOf(a), listOf("Music" to listOf(a.key))))
@@ -18,7 +23,7 @@ class MergeTest {
     }
 
     @Test fun importedGroupsGetCleanNamesAndReuseExistingOnes() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = Subscription(YOUTUBE_SOURCE, "UCa", "A")
         val b = Subscription(YOUTUBE_SOURCE, "UCb", "B")
         val mine = lib.groups.create("Music")

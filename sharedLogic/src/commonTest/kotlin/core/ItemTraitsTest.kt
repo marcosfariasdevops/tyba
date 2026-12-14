@@ -1,6 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Measure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasDuration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.measure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -1,5 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.IdPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SyncRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TABLES_AT_20
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

@@ -1,5 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.regexProblem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.userRegexOrNull
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull

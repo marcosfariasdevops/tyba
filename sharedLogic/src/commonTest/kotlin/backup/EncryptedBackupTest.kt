@@ -1,11 +1,22 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WrongBackupPassword
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -24,7 +35,7 @@ class EncryptedBackupTest {
 
     private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
 
-    private suspend fun Library.withSecrets() {
+    private suspend fun TestGraph.withSecrets() {
         db.settings().put(Setting("device.net.proxy", "SOCKS:127.0.0.1:9050"))
         db.settings().put(Setting("device.net.proxy.user", "u"))
         db.settings().put(Setting("device.net.proxy.password", "p"))
@@ -33,12 +44,12 @@ class EncryptedBackupTest {
     }
 
     @Test fun anEncryptedBackupRestoresWithItsPasswordOnly() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.subscriptions().insertIgnore(listOf(sub))
         val bytes = (src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         assertTrue(isEncryptedBackup(bytes))
         assertFalse(isEncryptedBackup(src.backup.export()))
-        val dst = testLibrary()
+        val dst = testGraph()
         assertFailsWith<BackupRejected> { dst.backup.previewRestore(bytes) }
         assertFailsWith<WrongBackupPassword> { dst.backup.previewRestore(bytes, "wrong password") }
         assertEquals(emptyList(), dst.db.subscriptions().list())
@@ -47,34 +58,34 @@ class EncryptedBackupTest {
     }
 
     @Test fun aChangedByteIsRejected() = runTest {
-        val bytes = (testLibrary().backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        val bytes = (testGraph().backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         for (i in listOf(12, bytes.size - 1)) {
             val bad = bytes.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
-            assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(bad, pw) }
+            assertFailsWith<BackupRejected> { testGraph().backup.previewRestore(bad, pw) }
         }
     }
 
     @Test fun aHeaderAskingForTooMuchMemoryIsRejectedBeforeDerivingAKey() = runTest {
-        val bytes = (testLibrary().backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        val bytes = (testGraph().backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         val greedy = bytes.copyOf().also { java.nio.ByteBuffer.wrap(it).putInt(14, Int.MAX_VALUE) }
-        assertEquals("Key derivation settings out of bounds", assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(greedy, pw) }.message)
+        assertEquals("Key derivation settings out of bounds", assertFailsWith<BackupRejected> { testGraph().backup.previewRestore(greedy, pw) }.message)
     }
 
     @Test fun secretsNeedAPasswordAndAreNotInABackupByDefault() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.withSecrets()
         assertFailsWith<IllegalArgumentException> { src.backup.export(all) }
         assertFailsWith<IllegalArgumentException> { src.backup.export(DEFAULT_BACKUP_SECTIONS, "short") }
-        val preview = testLibrary().backup.previewRestore((src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
+        val preview = testGraph().backup.previewRestore((src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
         assertFalse(BackupSection.SECRETS in preview.sections)
         assertTrue(preview.backup.tables.none { it.table.name == "secrets" })
     }
 
     @Test fun secretsTravelInAnEncryptedBackup() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.withSecrets()
         val bytes = (src.backup as RoomBackupRepository).export(all, pw, fast)
-        val dst = testLibrary()
+        val dst = testGraph()
         val preview = dst.backup.previewRestore(bytes, pw)
         assertTrue(BackupSection.SECRETS in preview.sections)
         dst.backup.restore(preview)
@@ -85,10 +96,10 @@ class EncryptedBackupTest {
     }
 
     @Test fun theProxyLoginGoesOnlyOntoTheProxyItWasMadeFor() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.withSecrets()
         val bytes = (src.backup as RoomBackupRepository).export(all, pw, fast)
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.settings().put(Setting("device.net.proxy", "HTTP:proxy.other:8080"))
         dst.backup.restore(dst.backup.previewRestore(bytes, pw), sections = setOf(BackupSection.SECRETS))
         assertNull(dst.db.settings().get("device.net.proxy.user"))
@@ -96,28 +107,28 @@ class EncryptedBackupTest {
     }
 
     @Test fun anExtensionSecretTravelsOnlyInAnEncryptedBackup() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.settings().put(Setting(extensionSecretKey("e", "password"), "pw"))
-        val plain = testLibrary()
+        val plain = testGraph()
         plain.backup.restore(plain.backup.previewRestore(src.backup.export(DEFAULT_BACKUP_SECTIONS)))
         assertNull(plain.db.settings().get(extensionSecretKey("e", "password")))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(dst.backup.previewRestore((src.backup as RoomBackupRepository).export(all, pw, fast), pw), sections = all)
         assertEquals("pw", dst.db.settings().get(extensionSecretKey("e", "password")))
         assertNull(dst.db.settings().get(extensionSettingKey("e", "password")))
     }
 
     @Test fun anUntickedSecretsSectionIsNotRestored() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.withSecrets()
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(dst.backup.previewRestore((src.backup as RoomBackupRepository).export(all, pw, fast), pw), sections = DEFAULT_BACKUP_SECTIONS)
         assertNull(dst.db.settings().get("device.lock.secret"))
         assertNull(dst.db.settings().get("device.net.proxy.user"))
     }
 
     @Test fun aFileThatIsNotEncryptedCannotCarrySecrets() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val preview = lib.backup.previewRestore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["SECRETS"],"tables":{"secrets":{"lock":{"device.lock.secret":"x","device.lock.enabled":"true"}}}}""",
