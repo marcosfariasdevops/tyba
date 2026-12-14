@@ -112,10 +112,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
@@ -292,8 +289,8 @@ private fun GroupsList(
     onFocusCategoryConsumed: () -> Unit = {},
 ) {
     // why: null until loaded, so the first frame is not the empty state
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val mode by remember { library.categoryMode() }.collectAsState(null)
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val mode by remember { library.groups.categoryMode() }.collectAsState(null)
     val hidden = rememberPref(library, HiddenCategoriesPref).value
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
@@ -654,9 +651,9 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, modi
 /** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
 @Composable
 internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
-    val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
+    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
     val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val model = grouped
     DisposableEffect(model, categories) {

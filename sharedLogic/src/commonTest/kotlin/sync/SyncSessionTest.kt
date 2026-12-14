@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
@@ -296,14 +295,14 @@ class SyncSessionTest {
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(setOf(s0.key, s1.key), b.library.groupedSubscriptions().first().membersOf(group).map { it.key }.toSet())
+        assertEquals(setOf(s0.key, s1.key), b.library.groups.grouped().first().membersOf(group).map { it.key }.toSet())
         first.cut()
 
         a.library.groups.setMediaLinks(group, emptySet())
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(emptyList(), b.library.groupedSubscriptions().first().membersOf(group))
+        assertEquals(emptyList(), b.library.groups.grouped().first().membersOf(group))
         again.cut()
     }
 

@@ -184,7 +184,7 @@ internal class Refresh(private val lib: Library) {
             add(sub, items, error)
             flush()
         }
-        if (error == null) lib.categorizeLater()
+        if (error == null) lib.groups.categorizeLater()
         return error
     }
 
@@ -366,7 +366,7 @@ private class Round(
         if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         lib.rematchAll()
         lib.storeAllUploadGaps()
-        lib.categorizeLater()
+        lib.groups.categorizeLater()
         if (heavy.isNotEmpty()) lib.feed.fetchMissingAvatarsLater()
     }
 }

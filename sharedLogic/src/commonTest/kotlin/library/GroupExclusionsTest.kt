@@ -15,7 +15,7 @@ class GroupExclusionsTest {
     private val both = Subscription(YOUTUBE_SOURCE, "lb", "Lofi Beats")
     private val study = Subscription(YOUTUBE_SOURCE, "s", "Lofi study")
 
-    private suspend fun Library.members(id: Long) = groupedSubscriptions().first().membersOf(id).map { it.key }.toSet()
+    private suspend fun Library.members(id: Long) = groups.grouped().first().membersOf(id).map { it.key }.toSet()
 
     @Test fun aRuleLeavesOutTheChannelsOfTheGroupsItExcludesButKeepsAddedAndBansWin() = runTest {
         val lib = testLibrary()
@@ -24,7 +24,7 @@ class GroupExclusionsTest {
         val studyGroup = lib.groups.create("Study", members = listOf(study.key))
         val chill = lib.groups.create("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(studyGroup))
         assertEquals(setOf(lofi.key, both.key), lib.members(chill))
-        val m = lib.groupedSubscriptions().first()
+        val m = lib.groups.grouped().first()
         assertEquals(setOf(study.key), m.leftOutOf(chill))
         assertNull(m.reasonOf(chill, study.key))
         assertEquals(listOf("Study"), m.alsoIn(study.key, null))
@@ -32,7 +32,7 @@ class GroupExclusionsTest {
 
         lib.groups.update(lib.db.groups().get(chill)!!, added = listOf(study.key, beats.key), banned = listOf(both.key), excluded = listOf(studyGroup))
         assertEquals(setOf(lofi.key, study.key, beats.key), lib.members(chill))
-        assertEquals(GroupReason.ADDED, lib.groupedSubscriptions().first().reasonOf(chill, study.key))
+        assertEquals(GroupReason.ADDED, lib.groups.grouped().first().reasonOf(chill, study.key))
     }
 
     @Test fun twoGroupsExcludingEachOtherUseEachOthersChannelsBeforeExclusions() = runTest {
@@ -108,7 +108,7 @@ class GroupExclusionsTest {
         val lib = testLibrary()
         val beatsGroup = lib.groups.create("Beats", rule = GroupRule(name, "beats"))
         val chill = lib.groups.create("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(beatsGroup))
-        val m = lib.groupedSubscriptions().first()
+        val m = lib.groups.grouped().first()
         val group = m.groups.single { it.id == chill }
         assertTrue(m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi"))))
         assertTrue(!m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi Beats"))))

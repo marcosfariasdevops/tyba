@@ -84,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -194,7 +193,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val feedEnd by pager.end.collectAsState()
     val more by pager.more.collectAsState()
     val density = rememberDensity(library, LayoutScreen.FEED)
-    val grouped by rememberRetained("feed.grouped", library, null) { library.groupedSubscriptions() }
+    val grouped by rememberRetained("feed.grouped", library, null) { library.groups.grouped() }
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
     val icons = rememberSourceIcons(library)

@@ -37,12 +37,12 @@ internal fun Library.feedBeforeGate(filter: FeedFilter, limit: Int, text: String
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val scope = group.distinctUntilChanged().flatMapLatest { g ->
         if (g != null && !g.allChannels) {
-            groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+            groups.grouped().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
         } else {
             flowOf(GroupScope(g, emptyList()))
         }
     }
-    val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
+    val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else groups.categoryMode()
     return combine(scope, mode, channels.distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
         .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
 }

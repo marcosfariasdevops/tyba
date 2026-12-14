@@ -16,7 +16,7 @@ class GroupMediaLinksTest {
     private val ghost = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "Alice: the manga", type = ContentType.COMIC)
 
     private suspend fun seeded() = testLibrary().also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
-    private suspend fun Library.members(group: Long) = groupedSubscriptions().first().membersOf(group).map { it.key }.toSet()
+    private suspend fun Library.members(group: Long) = groups.grouped().first().membersOf(group).map { it.key }.toSet()
 
     @Test fun aTickedLinkBringsItsFollowedMembersAndNotTheUnfollowedOnes() = runTest {
         val lib = seeded()
@@ -82,7 +82,7 @@ class GroupMediaLinksTest {
         assertEquals(emptySet(), lib.members(byName))
         val byLink = lib.groups.create("Alice", rule = GroupRule(setOf(RuleField.NAME), "alice"))
         assertEquals(setOf(yt.key, pt.key, rss.key), lib.members(byLink))
-        assertEquals(emptySet(), lib.groupedSubscriptions().first().let { m -> m.matchedOf(byName) })
+        assertEquals(emptySet(), lib.groups.grouped().first().let { m -> m.matchedOf(byName) })
     }
 
     @Test fun aRuleGroupTakesTickedLinksOnTopOfItsMatches() = runTest {
@@ -139,7 +139,7 @@ class GroupMediaLinksTest {
         src.groups.setMediaLinks(g, setOf(link))
         val dst = testLibrary()
         dst.restoreBackup(src.exportBackup())
-        val groups = dst.groupedSubscriptions().first()
+        val groups = dst.groups.grouped().first()
         val restored = groups.userGroups.single { it.name == "G" }
         assertEquals(setOf(yt.key, pt.key), groups.membersOf(restored.id).map { it.key }.toSet())
         assertEquals(emptyList(), groups.membersOf(groups.userGroups.single { it.name == "Empty" }.id))

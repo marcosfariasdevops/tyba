@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
@@ -64,7 +63,7 @@ internal fun SubscribeDialog(
     onSubscribed: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val model by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
+    val model by remember(library) { library.groups.grouped() }.collectAsState(null)
     val groups = model?.userGroups.orEmpty()
     fun matches(g: Group) = model?.ruleTakesNew(g, source, ChannelFacts(listOf(creator.name))) == true
     // why: null until the groups load, then the groups whose rule takes the channel start ticked, less the ones it leaves out (docs/library.md); unticking one bans it (docs/library.md)
