@@ -132,7 +132,7 @@ Rules that need a resolved type skip the expressions these errors touch; the res
 
 ### Nightly
 
-The nightly (`.github/workflows/nightly.yml`) runs its jobs side by side: `fuzz` every night; `release-builds`, `flatpak-arm64` and `pitest` only when `dev` changed the modules they cover since they last passed ([ADR 0016](adr/0016-ci-pipeline.md)). `flatpak-arm64` builds the arm64 Flatpak on GitHub's arm64 runner, which the x64 `release-builds` job cannot reach. What each job covers is in [testing.md](testing.md#nightly); the timings that shaped it:
+The nightly (`.github/workflows/nightly.yml`) runs its jobs side by side: `fuzz` every night; `release-builds`, `flatpak-arm64` and `pitest` only when `dev` changed their inputs since they last passed ([ADR 0016](adr/0016-ci-pipeline.md)). `flatpak-arm64` builds the arm64 Flatpak on GitHub's arm64 runner, which the x64 `release-builds` job cannot reach. An x64 planning job checks the desktop modules and Flatpak packaging inputs first, so unchanged nights need no ARM64 runner. An x64 job records the revision only after the Flatpak passes, using the same cache format as the planning job. What each job covers is in [testing.md](testing.md#nightly); the timings that shaped it:
 
 | Job | Time | What it spends |
 |---|---|---|

@@ -23,7 +23,7 @@ player player.* 65 watch.WatchPlaybackTest
 rest network.*,extension.*,download.*,diagnostics.*,integrations.* 0
 '
 
-# Whether a module in $2... changed since the commit recorded for job $1 (true when nothing is recorded or the commit is gone)
+# Whether job $1 has changed inputs, including modules in $2... (true if nothing is recorded or the commit is gone)
 changed() {
     job=$1
     shift
@@ -31,7 +31,14 @@ changed() {
     [ -f "$state/$job.sha" ] || return 0
     last=$(cat "$state/$job.sha")
     git cat-file -e "$last^{commit}" 2>/dev/null || return 0
-    tasks=$(sh scripts/ci/affected.sh "$last..${NIGHTLY_HEAD:-HEAD}" | sed -n 's/^check=//p')
+    range="$last..${NIGHTLY_HEAD:-HEAD}"
+    if [ "$job" = flatpak-arm64 ]; then
+        paths=$(git diff --no-renames --name-only "$range" -- packaging/flatpak scripts/package scripts/release \
+            .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
+        [ -z "$paths" ] || return 0
+    fi
+    outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
+    tasks=$(printf '%s\n' "$outputs" | sed -n 's/^check=//p')
     case " $tasks " in *" check "*) return 0 ;; esac
     for m in "$@"; do
         case " $tasks " in *" :$m:check "*) return 0 ;; esac
