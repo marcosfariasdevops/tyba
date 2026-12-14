@@ -14,11 +14,11 @@ val feedModule: Module = module {
     factory<ArchiveOffer> {
         val library = get<Library>()
         object : ArchiveOffer {
-            override fun shown() = library.archiveOfferShown()
+            override fun shown() = library.prefs.archiveOfferShown()
 
-            override suspend fun accept() = library.acceptArchiveOffer()
+            override suspend fun accept() = library.prefs.acceptArchiveOffer()
 
-            override suspend fun decline() = library.declineArchiveOffer()
+            override suspend fun decline() = library.prefs.declineArchiveOffer()
         }
     }
     factory<FeedRefresher> {

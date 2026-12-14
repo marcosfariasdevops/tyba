@@ -126,7 +126,7 @@ class RefreshTest {
         val b = Subscription(SOURCE, "b", "B")
         lib.db.subscriptions().upsert(a)
         lib.db.subscriptions().upsert(b)
-        val w = RefreshWrites(lib)
+        val w = RefreshWrites(lib.testGraph().get())
         w.add(a, listOf(FeedItem(SOURCE, "ia", "a", "A", ContentType.VIDEO, "ta", "u")), null)
         w.add(b, listOf(FeedItem(SOURCE, "ib", "b", "B", ContentType.VIDEO, "tb", "u")), null)
         lib.db.subscriptions().delete(b.source, b.creatorId)

@@ -6,11 +6,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -116,7 +116,7 @@ public class RelayContext(public val proxy: RelayProxy?) : AbstractCoroutineCont
  * Which sources go through a peer now, on this device (ADR 0007): the route of each source ([relayRoutePref]), the peers the
  * automatic route moved a source to this run, and the block detection that moves it.
  */
-public class SourceRelay internal constructor(private val library: Library, private val peers: RelayPeers) {
+public class SourceRelay internal constructor(private val prefs: PrefStore, private val peers: RelayPeers) {
     private val active = concurrentMap<String, String>()
     private val lastWorked = concurrentMap<String, String>()
     private val blocks = concurrentMap<String, AtomicLong>()
@@ -126,7 +126,7 @@ public class SourceRelay internal constructor(private val library: Library, priv
     public val moved: StateFlow<Map<String, String>> = _moved.asStateFlow()
 
     /** The peer [source] goes through now; null for direct. Throws [RelayUnavailable] for a route through a device that does not relay now. */
-    public suspend fun peerFor(source: String): String? = when (val r = library.prefs.prefValue(relayRoutePref(source))) {
+    public suspend fun peerFor(source: String): String? = when (val r = prefs.prefValue(relayRoutePref(source))) {
         RelayRoute.Off -> null
 
         is RelayRoute.Through -> r.deviceId.takeIf(peers::relays) ?: throw RelayUnavailable(peers.name(r.deviceId))
@@ -164,7 +164,7 @@ public class SourceRelay internal constructor(private val library: Library, priv
             forget(w.source, it)
             return false
         }
-        if (library.prefs.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
+        if (prefs.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
         if ((blocks[w.source]?.load() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
         if (proxySet()) return false
         val candidates = peers.relaying(w.source)
@@ -181,7 +181,7 @@ public class SourceRelay internal constructor(private val library: Library, priv
     }
 
     // why: a peer's requests leave from its own address, around the proxy or WireGuard tunnel set here (ADR 0009); only a route the user picked goes through one then
-    private suspend fun proxySet(): Boolean = library.prefs.prefValue(ProxyPref) != null || library.prefs.prefValue(TunnelOnPref)
+    private suspend fun proxySet(): Boolean = prefs.prefValue(ProxyPref) != null || prefs.prefValue(TunnelOnPref)
 
     private fun forget(source: String, peer: String) {
         if (active.removeIf(source, peer)) _moved.update { it - source }

@@ -16,7 +16,7 @@ private class Switches(members: List<String> = listOf("peer")) {
     val now = AtomicLong(1_000_000)
     val library: Library = testLibrary(clock = { now.get() })
     val store = SyncStore(library.db)
-    val selection = SyncSelection(library, store) { members }
+    val selection = SyncSelection(library.prefs, library.clock, store) { members }
     suspend fun of(peer: String = "peer") = selection.exchange(peer).selection
 }
 

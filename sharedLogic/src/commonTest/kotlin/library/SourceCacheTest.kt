@@ -72,7 +72,7 @@ class SourceCacheTest {
                 setLastModified(now)
             }
             l.sourceCalls.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
-            l.pruneCaches()
+            pruneCaches(l.db.channelCache(), l.cacheDir, l.ioDispatcher, l.clock())
             assertNull(l.db.channelCache().get("s", "old", "creator"))
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())

@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -110,7 +109,7 @@ private fun LockRows(library: Library) {
     Box(Modifier.testTag("lock-switch")) {
         SwitchRow(Setting.lockSwitch, enabled, enabled = available || enabled, hint = hint) { on ->
             when {
-                !on -> scope.launch { LockSecrets(library).disableLock() }
+                !on -> scope.launch { library.lockSecrets.disableLock() }
                 os != null -> scope.launch { if (os.verify(reason)) library.prefs.set(AppLockPref, true) }
                 else -> setup = SetupFor.TURN_ON
             }

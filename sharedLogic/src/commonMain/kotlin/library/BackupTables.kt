@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
@@ -18,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -69,6 +71,9 @@ internal enum class MergeRule {
     BACKUP_WINS,
 }
 
+/** What the backup tables read and write: the database, the settings (whose secrets are sealed) and the extensions a restore installs again. */
+internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository)
+
 /** What an export carries from one table to the next (indexes other tables refer to). */
 internal class ExportRun {
     /** media_links id -> index in the mediaLinks table, set by that table. */
@@ -107,13 +112,13 @@ internal abstract class BackupTable<W>(
     val rule: MergeRule,
     val replaceKeepsLocal: Boolean = false,
 ) {
-    abstract suspend fun export(lib: Library, run: ExportRun): W
+    abstract suspend fun export(lib: BackupStores, run: ExportRun): W
 
     /** Runs inside the restore's one write transaction. */
-    abstract suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun)
+    abstract suspend fun restore(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun)
 
     /** Runs after that transaction commits (reinstalls, the extension store). */
-    open suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {}
+    open suspend fun afterCommit(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) {}
 }
 
 /** A [BackupTable] made of three functions, so a module is one call. */
@@ -124,13 +129,13 @@ internal fun <W> backupTable(
     roomTables: Set<String>,
     rule: MergeRule,
     replaceKeepsLocal: Boolean = false,
-    afterCommit: (suspend Library.(W, Boolean, RestoreRun) -> Unit)? = null,
-    export: suspend Library.(ExportRun) -> W,
-    restore: suspend Library.(W, Boolean, RestoreRun) -> Unit,
+    afterCommit: (suspend BackupStores.(W, Boolean, RestoreRun) -> Unit)? = null,
+    export: suspend BackupStores.(ExportRun) -> W,
+    restore: suspend BackupStores.(W, Boolean, RestoreRun) -> Unit,
 ): BackupTable<W> = object : BackupTable<W>(name, section, serializer, roomTables, rule, replaceKeepsLocal) {
-    override suspend fun export(lib: Library, run: ExportRun): W = lib.export(run)
-    override suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun) = lib.restore(value, replace, run)
-    override suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {
+    override suspend fun export(lib: BackupStores, run: ExportRun): W = lib.export(run)
+    override suspend fun restore(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) = lib.restore(value, replace, run)
+    override suspend fun afterCommit(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) {
         afterCommit?.invoke(lib, value, replace, run)
     }
 }
@@ -145,13 +150,13 @@ internal fun <E, W, K> rowTable(
     room: String,
     wire: KSerializer<W>,
     rule: MergeRule,
-    list: suspend Library.() -> List<E>,
+    list: suspend BackupStores.() -> List<E>,
     toWire: (E) -> W,
     toEntity: (W, RestoreRun) -> E,
     key: (E) -> K,
     time: ((E) -> Long)?,
-    deleteAll: suspend Library.() -> Unit,
-    write: suspend Library.(List<E>) -> Unit,
+    deleteAll: suspend BackupStores.() -> Unit,
+    write: suspend BackupStores.(List<E>) -> Unit,
     replaceKeepsLocal: Boolean = false,
 ): BackupTable<List<W>> = backupTable(name, section, ListSerializer(wire), setOf(room), rule, replaceKeepsLocal, export = { list().map(toWire) }) { value, replace, run ->
     val entities = value.map { toEntity(it, run) }.distinctBy(key)

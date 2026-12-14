@@ -10,7 +10,8 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackgroundReach
@@ -25,10 +26,10 @@ import org.koin.core.component.get
 
 /** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0007). */
 object Reachable {
-    fun attach(context: Context, lib: Library) {
+    fun attach(context: Context, prefs: PrefStore) {
         val app = context.applicationContext
         MainScope().launch {
-            combine(lib.prefs.pref(SyncOnPref), lib.prefs.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
+            combine(prefs.pref(SyncOnPref), prefs.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
                 if (run) SyncKeepAliveService.start(app) else SyncKeepAliveService.stop(app)
             }
         }
@@ -84,8 +85,9 @@ class BootReceiver :
         val pending = goAsync()
         MainScope().launch {
             try {
-                val lib = get<Library>()
-                if (lib.prefs.prefValue(SyncOnPref) && lib.prefs.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
+                get<AndroidStart>()
+                val prefs = get<PrefStore>()
+                if (prefs.prefValue(SyncOnPref) && prefs.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
             } finally {
                 pending.finish()
             }

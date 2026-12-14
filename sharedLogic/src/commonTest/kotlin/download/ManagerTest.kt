@@ -85,7 +85,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
             }
         },
     )
-    val m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
+    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
@@ -342,7 +342,7 @@ class ManagerTest {
         assertEquals(RemovedDownload("ext", "1", "Title 1", null, removed.removedAtMillis), removed)
         t.m.archiveWatched(item("1"), 480, false)
         assertEquals(emptyList(), t.dao.list())
-        t.lib.restoreRemovedDownload(removed.key)
+        t.lib.prefs.restoreRemovedDownload(removed.key)
         t.m.archiveWatched(item("1"), 480, false)
         assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
     }

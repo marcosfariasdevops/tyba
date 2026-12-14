@@ -38,7 +38,7 @@ private class Node(
     dialEveryMillis: Long = 100,
 ) {
     val library: Library = testLibrary(clock = clock, syncHost = host)
-    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
+    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }

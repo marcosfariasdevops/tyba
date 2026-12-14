@@ -189,8 +189,10 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<BookmarkRepository> { library.bookmarkRepository }
     single<QueueRepository> { library.queueRepository }
     single { library.prefs }
-    // why: coreModule's, which this graph leaves out
+    // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { library.syncHost }
+    single { library.deviceSync }
+    single { library.watchTogether }
     single { library.networkPolicy }
     single { player }
     single { player.downloads }

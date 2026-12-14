@@ -165,7 +165,7 @@ public object AppNetwork {
     @Volatile public var settings: NetworkSettings = NetworkSettings()
         private set
 
-    /** Set by the library that owns the tunnel; tests set and clear it themselves. */
+    /** Set by [startAppNetwork]; tests set and clear it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
 
     // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request

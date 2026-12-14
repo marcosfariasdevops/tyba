@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 
 /**
  * The platform's secret store, the one seam secret settings are sealed through (ADR 0023).
- * A platform adapter lives in its app and is handed to the Library; without one, secret settings stay plain text.
+ * A platform adapter lives in its app and is handed to the settings store; without one, secret settings stay plain text.
  */
 public interface SecretVault {
     /** [plain] sealed and bound to [aad]; throws [SecretVaultException] when the store cannot be reached. */
