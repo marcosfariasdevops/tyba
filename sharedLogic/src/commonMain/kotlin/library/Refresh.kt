@@ -119,7 +119,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
 
 private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 
-/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [RoomFeedRepository] holds the one instance. */
+/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; Koin builds one per graph, for the feed repository. */
 internal class Refresh(private val lib: Library, refreshState: RefreshState) {
     private val lock = Mutex()
     private val uploads = Uploads(lib)

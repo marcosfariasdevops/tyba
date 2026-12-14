@@ -133,7 +133,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.TybaHighContrast
-import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.corrected
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
@@ -176,6 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

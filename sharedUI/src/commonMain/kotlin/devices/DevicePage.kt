@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,12 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -49,20 +46,28 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.KnownAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.CheckLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.DeviceLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.Mark
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
@@ -102,7 +107,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_never_synced
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,7 +125,8 @@ private fun looksLikePhone(name: String): Boolean = listOf("pixel", "galaxy", "p
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun DevicePage(library: Library, peer: PeerOverview, onBack: () -> Unit) {
+internal fun DevicePage(peer: PeerOverview, state: DevicesUiState, events: DevicesEvents) {
+    val onBack = events.onClose
     BackHandler { onBack() }
     Column(Modifier.testTag("device-page")) {
         // why: a trail, not a second back arrow under the phone's app bar
@@ -137,10 +142,10 @@ internal fun DevicePage(library: Library, peer: PeerOverview, onBack: () -> Unit
         }
         SettingsGroup {
             Box(Modifier.groupTile().padding(Spacing.gutter)) { DeviceTitle(peer) }
-            Box(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) { DeviceFacts(library, peer) }
+            Box(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) { DeviceFacts(peer, state.page.addresses) }
         }
         SectionHeader(stringResource(Res.string.devices_actions), Spacing.lg + Spacing.gutter)
-        SettingsGroup { Box(Modifier.groupTile().padding(Spacing.gutter)) { DeviceActions(library, peer, onBack) } }
+        SettingsGroup { Box(Modifier.groupTile().padding(Spacing.gutter)) { DeviceActions(peer, state, events) } }
     }
 }
 
@@ -166,12 +171,7 @@ private fun DeviceTitle(p: PeerOverview) = Row(verticalAlignment = Alignment.Cen
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceFacts(library: Library, p: PeerOverview) {
-    val sync = library.deviceSync
-    val found by sync.found.collectAsState()
-    val peers by remember(sync) { sync.peers() }.collectAsState(emptyList())
-    val stored = peers.firstOrNull { it.deviceId == p.device.id }
-    val addresses by produceState(emptyList<KnownAddress>(), found, stored) { value = sync.knownAddresses(p.device.id) }
+private fun DeviceFacts(p: PeerOverview, addresses: List<KnownAddress>) {
     val d = p.details
     val unknown = stringResource(Res.string.devices_unknown_yet)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -287,22 +287,17 @@ internal fun CheckButton(running: Boolean, modifier: Modifier = Modifier, onCont
 }
 
 @Composable
-private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Unit) {
-    val sync = library.deviceSync
-    val scope = rememberCoroutineScope()
-    val peers by remember(sync) { sync.peers() }.collectAsState(emptyList())
-    val saved = peers.firstOrNull { it.deviceId == p.device.id }?.address.orEmpty()
+private fun DeviceActions(p: PeerOverview, state: DevicesUiState, events: DevicesEvents) {
+    val saved = state.page.savedAddress
     var address by remember(p.device.id, saved) { mutableStateOf(saved) }
     var removing by remember { mutableStateOf(false) }
-    val check = remember(sync) { sync.connectionCheck(scope) }
-    val st by check.state.collectAsState()
-    val port by sync.boundPort.collectAsState()
+    val st = state.page.check
     val dc = st.devices[p.device.id]
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        CheckButton(st.running, modifier = Modifier.testTag("device-check")) { check.start(listOf(p.device.id)) }
+        CheckButton(st.running, modifier = Modifier.testTag("device-check")) { events.onCheck(p.device.id) }
         if (st.started) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                if (port == null) {
+                if (state.port == null) {
                     CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
                 } else if (dc?.addresses?.isEmpty() == true) {
                     CheckLine(Mark.FAIL, stringResource(Res.string.devices_check_none))
@@ -320,7 +315,7 @@ private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Un
                 label = { Text(stringResource(Res.string.devices_vpn_address)) },
                 supportingText = { Text(stringResource(Res.string.devices_vpn_address_hint)) },
             )
-            TextButton({ scope.launch { sync.setAddress(p.device.id, address) } }, Modifier.testTag("device-address-save"), enabled = address.trim() != saved) {
+            TextButton({ events.onAddress(p.device.id, address) }, Modifier.testTag("device-address-save"), enabled = address.trim() != saved) {
                 Text(stringResource(Res.string.devices_save))
             }
         }
@@ -330,12 +325,7 @@ private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Un
         ConfirmDialog(
             stringResource(Res.string.devices_remove_title, p.device.name),
             stringResource(Res.string.devices_remove),
-            onConfirm = {
-                scope.launch {
-                    sync.remove(p.device.id)
-                    onRemoved()
-                }
-            },
+            onConfirm = { events.onRemove(p.device.id) },
             onDismiss = { removing = false },
             text = stringResource(Res.string.devices_remove_body),
             destructive = true,

@@ -1,31 +1,33 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
@@ -34,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
+import okio.FileSystem
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -47,6 +50,9 @@ class KoinModulesTest {
     // why: stands in for androidModule and desktopModule, the one place each platform builds these
     private fun platformFakes(f: AppFixture, scope: CoroutineScope): Module = module {
         single { f.library }
+        single { f.db }
+        single(CacheDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache" }
+        single(BooksDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books" }
         single<PlayerEngine> { f.engine }
         single<DownloadHost> { FakeDownloadHost() }
         single<PlayerPlatform> { TestPlatform(get(), VideoDim()) }
@@ -77,17 +83,21 @@ class KoinModulesTest {
             assertSame(f.library.browse, koin.get<BrowseRepository>())
             assertSame(f.library.extensions, koin.get<ExtensionRepository>())
             assertSame(f.library.seriesRepository, koin.get<SeriesRepository>())
-            assertSame(f.library.bookmarkRepository, koin.get<BookmarkRepository>())
-            assertSame(f.library.localBooks, koin.get<LocalBookRepository>())
-            assertSame(f.library.queueRepository, koin.get<QueueRepository>())
             assertSame(f.library.mediaLinkRepository, koin.get<MediaLinkRepository>())
-            assertSame(f.library.tracking, koin.get<TrackingRepository>())
-            assertSame(f.library.updates, koin.get<UpdatesRepository>())
             assertSame(f.library.backup, koin.get<BackupRepository>())
             assertSame(f.library.streams, koin.get<StreamRepository>())
-            assertSame(f.library.artwork, koin.get<ArtworkRepository>())
-            // why: the graph builds these itself (repositoryModule); a hand-built library has its own, and RepositoryModuleTest holds newLibrary to the graph's
-            listOf(koin.get<ChannelRepository>(), koin.get<SubscriptionRepository>(), koin.get<FeedRepository>(), koin.get<GroupRepository>(), koin.get<PlaylistRepository>())
+            // why: Koin builds these from their own dependencies (over the fixture's database), not from Library, once each
+            assertSame(koin.get<ArtworkRepository>(), koin.get<ArtworkRepository>())
+            assertSame(koin.get<BookmarkRepository>(), koin.get<BookmarkRepository>())
+            assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
+            assertSame(koin.get<QueueRepository>(), koin.get<QueueRepository>())
+            assertSame(koin.get<TrackingRepository>(), koin.get<TrackingRepository>())
+            assertSame(koin.get<UpdatesRepository>(), koin.get<UpdatesRepository>())
+            assertSame(koin.get<ChannelRepository>(), koin.get<ChannelRepository>())
+            assertSame(koin.get<SubscriptionRepository>(), koin.get<SubscriptionRepository>())
+            assertSame(koin.get<FeedRepository>(), koin.get<FeedRepository>())
+            assertSame(koin.get<GroupRepository>(), koin.get<GroupRepository>())
+            assertSame(koin.get<PlaylistRepository>(), koin.get<PlaylistRepository>())
         } finally {
             koin.close()
             f.close()
