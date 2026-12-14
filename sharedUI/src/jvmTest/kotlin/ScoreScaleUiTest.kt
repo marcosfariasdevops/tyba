@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

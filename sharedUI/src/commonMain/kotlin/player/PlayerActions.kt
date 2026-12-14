@@ -64,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
@@ -72,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref

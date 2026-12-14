@@ -27,7 +27,7 @@ class WriteBatchTest {
         val time = TestTimeSource()
         val written = ArrayList<List<Row>>()
         var failNext = false
-        val batch = WriteBatch<Row>(lib, FlushRule(size = size, every = 1.seconds, time = time), subscriptionOf = { it.sub }) { rows ->
+        val batch = WriteBatch<Row>(lib.db, FlushRule(size = size, every = 1.seconds, time = time), subscriptionOf = { it.sub }) { rows ->
             if (failNext) {
                 failNext = false
                 throw IllegalStateException("down")
@@ -126,7 +126,7 @@ class WriteBatchTest {
     @Test fun concurrentAddsAreAllWritten() = runBlocking<Unit> {
         val lib = testLibrary()
         val written = java.util.Collections.synchronizedList(ArrayList<Int>())
-        val batch = WriteBatch<Int>(lib, subscriptionOf = { null }) { rows -> written += rows }
+        val batch = WriteBatch<Int>(lib.db, subscriptionOf = { null }) { rows -> written += rows }
         (1..100).map { n -> launch(threads.dispatcher) { batch.add(n) } }.joinAll()
         batch.flush()
         assertEquals((1..100).toList(), written.sorted())
