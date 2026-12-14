@@ -64,7 +64,7 @@ flowchart TD
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
 - Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for. A restored lock starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
-- Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none).
+- Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none). A key this device holds sealed but has no store to seal again is left as it was and named in `RestoreResult.skippedSecrets`; the rest restores.
 - A forgotten password loses the file.
 
 How `exportBackup` builds a file, from the ticked sections to the optional encryption.
