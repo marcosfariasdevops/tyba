@@ -105,6 +105,6 @@ Out of scope: casting.
 - UI tests in `:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
 
 ## Infrastructure
-- `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)); scraper extensions live apart in `tyba-extensions`.
+- `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)).
 - GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
-- `tyba-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.
+- `tyba-official-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.

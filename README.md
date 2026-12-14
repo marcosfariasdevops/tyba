@@ -81,7 +81,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 | Books | EPUB files and HTML chapters in a paged or scrolling reader with fonts, spacing and seven themes; open your own DRM-free EPUB, FB2, Markdown or text file from the device |
 | Audiobooks | Chapters play as one work, with narrators, time left in the book and the place resumed per book |
 
-### Features
+### By area
 
 | Area | Feature | What it does |
 |---|---|---|
@@ -131,7 +131,7 @@ sh scripts/package/flatpak.sh         # build, install and run the Flatpak (--bu
 sh scripts/package/portable.sh        # Windows and macOS packages in build/portable
 ```
 
-The Flatpak build requires `org.flatpak.Builder` and the `org.freedesktop.Platform//26.08` and `Sdk//26.08` runtimes. The Windows MSI requires `msitools` (`wixl`) and ImageMagick.
+The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI requires `msitools` (`wixl`) and ImageMagick.
 
 `./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and signs a repository's `index.json`.
 

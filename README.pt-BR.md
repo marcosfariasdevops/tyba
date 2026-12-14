@@ -85,7 +85,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Livros | Arquivos EPUB e capítulos em HTML em um leitor paginado ou com rolagem, com fontes, espaçamento e sete temas; abra seu próprio EPUB sem DRM, FB2, Markdown ou texto do aparelho |
 | Audiolivros | Os capítulos tocam como uma única obra, com narradores, tempo restante do livro e o ponto retomado por livro |
 
-### Funcionalidades
+### Por área
 
 | Área | Funcionalidade | O que faz |
 |---|---|---|
@@ -139,7 +139,7 @@ sh scripts/package/flatpak.sh         # gera, instala e roda o Flatpak (--bundle
 sh scripts/package/portable.sh        # pacotes de Windows e macOS em build/portable
 ```
 
-O build do Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows precisa do `msitools` (`wixl`) e do ImageMagick.
+O build do Flatpak precisa do `org.flatpak.Builder`; ele instala do Flathub o runtime `org.gnome.Platform//51` e o `org.gnome.Sdk//51`. O MSI de Windows precisa do `msitools` (`wixl`) e do ImageMagick.
 
 `./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP de uma extensão e assina o `index.json` de um repositório.
 
