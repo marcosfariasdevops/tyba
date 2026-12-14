@@ -77,9 +77,7 @@ class ExtensionOriginBadgeTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
-        waitForIdle()
-        onNodeWithText("Ext", substring = true).performClick()
-        waitForIdle()
+        openInstalledExtension("Ext")
         block()
     }
 

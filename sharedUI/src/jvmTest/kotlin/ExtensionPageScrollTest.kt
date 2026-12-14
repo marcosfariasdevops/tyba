@@ -42,9 +42,7 @@ class ExtensionPageScrollTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(library, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
-        waitForIdle()
-        onNodeWithText("Long Ext", substring = true).performClick()
-        waitForIdle()
+        openInstalledExtension("Long Ext")
     }
 
     private fun ComposeUiTest.assertScrollsToUninstall() {

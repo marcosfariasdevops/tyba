@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,12 +28,15 @@ import kotlin.test.assertNull
 class OfficialRepoSettingsTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
+    // why: the repos come from the database through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
+    private fun ComposeUiTest.waitForRepoRow() = waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithContentDescription(s(Res.string.ext_remove)).fetchSemanticsNodes().isNotEmpty() }
+
     @Test fun theSeededRepoShowsByNameAndTheOfferIsHidden() = runDesktopComposeUiTest(400, 800) {
         val lib = testLibrary()
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null) } }
-        waitForIdle()
+        waitForRepoRow()
         onNodeWithText(s(Res.string.ext_official_repo_name)).assertExists()
         onNodeWithTag("official-repo-add").assertDoesNotExist()
     }
@@ -41,15 +47,15 @@ class OfficialRepoSettingsTest {
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null) } }
-        waitForIdle()
+        waitForRepoRow()
         onNodeWithContentDescription(s(Res.string.ext_remove)).performClick()
         onNodeWithText(s(Res.string.ext_remove)).performClick()
-        waitForIdle()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) } == null }
         assertNull(runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) })
-        onNodeWithTag("official-repo-add").assertExists()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("official-repo-add").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("official-repo-add").performClick()
-        waitForIdle()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) } != null }
         assertNotNull(runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) })
-        onNodeWithTag("official-repo-add").assertDoesNotExist()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("official-repo-add").fetchSemanticsNodes().isEmpty() }
     }
 }

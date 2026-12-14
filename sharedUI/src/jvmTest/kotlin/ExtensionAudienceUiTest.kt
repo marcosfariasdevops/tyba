@@ -18,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
@@ -69,14 +68,12 @@ class ExtensionAudienceUiTest {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        val uninstall = runBlocking { getString(Res.string.ext_uninstall) }
         setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
         // why: the installed list and the open page come from the database through the screen's ViewModel, which waitForIdle does not wait for
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
-        onNodeWithText("Test extension").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(uninstall).fetchSemanticsNodes().isNotEmpty() }
+        openInstalledExtension("Test extension")
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
     }
