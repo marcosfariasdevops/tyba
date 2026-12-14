@@ -40,4 +40,4 @@ internal fun remotePlaylistHandle(route: RemotePlaylistRoute): SavedStateHandle 
 private fun remoteItemStatus(library: Library) = ItemStatusUseCase(library.history, library.artwork, library.queueRepository)
 
 // why: the menu's download goes to a manager of its own; no test here downloads from an item's menu
-private fun remoteItemActions(library: Library) = ItemActions(library, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+private fun remoteItemActions(library: Library) = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
