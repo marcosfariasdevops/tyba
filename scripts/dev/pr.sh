@@ -4,7 +4,7 @@
 # (milestone/<m>-<slug> on origin, ADR 0024), titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
 # names one, with the body from --body-file and "Closes #n" first when the body does not already close or fix #n. The body ends with the line
 # that says which tool generated it (AGENTS.md); the script does not add it. Prints the pull request's url, and on stderr the review
-# tier of its head with the reviewer agent to run (scripts/dev/review-tier.sh, which also labels it review:<tier>, #998).
+# tier of the pushed head with the reviewer agent to run (scripts/dev/review-tier.sh, which also labels it review:<tier>, #998).
 # Usage: sh scripts/dev/pr.sh [--title <title>] [--body-file <file>]   (--body-file is needed for a new pull request)
 set -eu
 here=$(dirname "$0")
@@ -21,16 +21,20 @@ branch=$(git symbolic-ref --short -q HEAD) || { echo "pr.sh: HEAD is detached; s
 n=$(printf '%s' "$branch" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
 [ -n "$n" ] || { echo "pr.sh: $branch is not a <type>/<n>-<slug> branch (never dev or master)" >&2; exit 1; }
 
-existing=$(gh pr list --head "$branch" --state open --json number,url | jq -r '.[0].url // empty')
+open=$(gh pr list --head "$branch" --state open --json number,url,baseRefName)
+existing=$(printf '%s' "$open" | jq -r '.[0].url // empty')
 [ -n "$existing" ] || [ -f "$body" ] || { echo "pr.sh: a new pull request needs --body-file <file>" >&2; exit 1; }
 git push -q -u origin "$branch"
-# tier <url>: the review tier of the pull request at the url, on stderr; a failure only warns, since finish.sh recomputes it
+# tier <url> <base>: the review tier of the pushed head against its base, on stderr; read from git, since GitHub's diff can lag a push
+# just made. A failure only warns, since finish.sh recomputes it
 tier() {
-    sh "$here/review-tier.sh" --pr "${1##*/}" >&2 || echo "pr.sh: no review tier; run sh scripts/dev/review-tier.sh --pr ${1##*/}" >&2
+    git fetch -q origin "$2" 2> /dev/null || true
+    sh "$here/review-tier.sh" --label "${1##*/}" "origin/$2...HEAD" >&2 ||
+        echo "pr.sh: no review tier; run sh scripts/dev/review-tier.sh --pr ${1##*/}" >&2
 }
 if [ -n "$existing" ]; then
     echo "$existing"
-    tier "$existing"
+    tier "$existing" "$(printf '%s' "$open" | jq -r '.[0].baseRefName // "dev"')"
     exit 0
 fi
 
@@ -52,4 +56,4 @@ else
 fi
 url=$(gh pr create --base "$base" --draft --title "$title" --body-file "$text")
 echo "$url"
-tier "$url"
+tier "$url" "$base"

@@ -47,7 +47,7 @@ The model review is not part of the gate either, and how deep it goes follows fr
 
 | Tier | Agent | Claude Code | Codex effort | Antigravity | Why |
 |---|---|---|---|---|---|
-| `skip` | none | | | | docs and strings: CI's doc and resource checks are enough |
+| `skip` | none | | | | docs, and strings whose placeholders stay the same: nothing that runs can break |
 | `light` | `reviewer-light` | Sonnet 5.5, low | low | flash | index 26 in 2.5 min; Haiku 5.5 at medium scores 25 with more tokens and time |
 | `standard` | `reviewer` | Opus 5.5, medium | medium | main model | index 48, 7 points over Sonnet 5.5 at high with fewer tokens in the same time |
 | `deep` | `reviewer-deep` | Opus 5.5, xhigh | high | main model | index 58; high to xhigh gains 6 points, max only 1 more |

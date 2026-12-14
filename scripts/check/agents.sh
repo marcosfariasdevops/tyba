@@ -32,7 +32,7 @@ expected_deny() {
 
 # agents: one line per agent the roles generate, "<role> <name> <model> <effort> <Codex effort> <Antigravity model>", "-" for none.
 # A role is one agent; each "variant: <name> model=<m> effort=<e> codex-effort=<c> antigravity=<a>" line in its front matter is one
-# more, taking what it does not set from the role
+# more, taking model and effort from the role when it does not set them (never its codex-effort or antigravity)
 agents() {
     for role in .agents/roles/*.md; do
         awk -v role="$role" '
@@ -41,6 +41,7 @@ agents() {
                 if (codex == "") codex = "-"
                 if (ag == "") ag = "-"
                 if (effort == "") effort = "-"
+                if (model == "") model = "-"
                 print role, name, model, effort, codex, ag
                 for (i = 1; i <= nv; i++) {
                     m = model; e = effort; c = "-"; a = "-"
@@ -75,7 +76,7 @@ role_as() {
             print; next }
         infront && /^name:/ { base = $2; print "name: " n; next }
         infront && /^description:/ { if (n != base) sub(/Review tier: [a-z]+/, "Review tier: " substr(n, length(base) + 2)); print; next }
-        infront && /^model:/ { print "model: " m; next }
+        infront && /^model:/ { if (m != "-") print "model: " m; next }
         infront && /^effort:/ { if (e != "-") print "effort: " e; next }
         infront && /^(variant|codex-effort|antigravity):/ { next }
         { print }
