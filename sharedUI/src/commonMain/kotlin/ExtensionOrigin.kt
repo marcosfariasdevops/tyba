@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ExtensionOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import org.jetbrains.compose.resources.stringResource

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
@@ -31,7 +32,7 @@ class ExtensionErrorNoteTest {
         val db = testDatabase()
         val library = testLibrary(db)
         runBlocking { db.extensions().insertRepos(listOf(Repo("https://r.invalid/index.json", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettings(library) } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         onNodeWithText(runBlocking { getString(Res.string.ext_repos_title) }).performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("ext-repo-error")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(runBlocking { getString(Res.string.ext_repo_unreachable) }).assertExists()

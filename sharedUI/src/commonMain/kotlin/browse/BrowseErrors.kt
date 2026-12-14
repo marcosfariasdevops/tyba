@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +33,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorDetailsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_expand
@@ -44,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_need_setup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

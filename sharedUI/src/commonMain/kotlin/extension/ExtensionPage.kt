@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +54,39 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.InnerPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalInnerPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.OriginBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchKeyRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.SecretSettingField
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.ServerSettingField
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.TextSettingField
+import io.gitlab.marcosfariasdev.tyba.sharedui.TitlesLanguageRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.available
+import io.gitlab.marcosfariasdev.tyba.sharedui.regionNames
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCleartextServer
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_instance
@@ -94,6 +127,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -102,8 +137,17 @@ import org.jetbrains.compose.resources.stringResource
 /** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: List<Grant>, onBack: () -> Unit) {
+internal fun ExtensionPage(
+    ext: InstalledExtension,
+    grants: List<Grant>,
+    onBack: () -> Unit,
+    onAddGrant: suspend (String) -> Unit,
+    onRemoveGrant: suspend (String) -> Unit,
+    onUninstall: suspend () -> Unit,
+) {
     BackHandler { onBack() }
+    // why: the setting rows below still read Library (prefs, comments, relay, WebView) until their own features move
+    val library = LocalPlayerUi.current.library
     val m = remember(ext.manifest) { runCatching { ext.parsedManifest() }.getOrNull() }
     val r = rememberActionRunner()
     var host by remember(ext.id) { mutableStateOf("") }
@@ -153,12 +197,12 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                 SettingNote(stringResource(Res.string.ext_instances_hint))
                 grants.forEach { g ->
                     SettingRow(g.domain) {
-                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.extensions.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { onRemoveGrant(g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
                     r.run {
-                        library.extensions.addGrant(ext.id, host)
+                        onAddGrant(host)
                         host = ""
                     }
                 }
@@ -186,7 +230,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             title = stringResource(Res.string.ext_uninstall_title),
             confirmLabel = stringResource(Res.string.ext_uninstall),
             destructive = true,
-            onConfirm = { r.run { library.extensions.uninstall(ext.id) } },
+            onConfirm = { r.run { onUninstall() } },
             onDismiss = { confirmUninstall = false },
         )
     }

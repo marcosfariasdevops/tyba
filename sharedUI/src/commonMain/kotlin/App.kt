@@ -95,10 +95,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowsePlace
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
@@ -222,7 +232,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
                 }
                 val queueFeedback = remember { QueueFeedback() }
-                val search = remember { BrowseSession(library, scope) }
+                val search: BrowseViewModel = koinViewModel()
                 val tabs = remember(library) { TabMemories(scope) }
                 DisposableEffect(library) {
                     library.start(backupFolder = autoBackupFolder(library))
@@ -454,15 +464,15 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                         composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { navigator.openGroups() }, onBack = back) }
                                         composable(Routes.GROUPS) { GroupsScreen(library, onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                                         composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) } }
-                                        composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(library, search) } }
+                                        composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(search) } }
                                         composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
                                         composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
                                         composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
                                         composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
                                         composable<TagRoute> { entry -> TagScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(library, search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(library, search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
+                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(search, entry.toRoute(), onBack = back) }
+                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(search, entry.toRoute(), onBack = back) }
+                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(search, entry.toRoute(), onBack = back) }
                                         composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                         composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
                                         composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) } }
