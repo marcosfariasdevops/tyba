@@ -53,13 +53,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_loading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_next
@@ -76,12 +76,12 @@ import kotlin.math.roundToInt
 /**
  * What plays while a reader is open, as a floating toolbar over the page (docs/player.md): the cover in a progress ring (a tap opens the player),
  * play or pause, and next. Dragged sideways past [TUCK_DRAG] it tucks into half a cover bubble on that edge, which brings it back on a tap.
- * It sits above the reader's bottom bar while the bars show, and above the page chip while they are hidden.
+ * It sits above the reader's bottom bar while the bars show, and above the page chip while they are hidden. [tuckPref] holds where it is tucked
+ * ([ReaderPlayerTuckPref]).
  */
 @Composable
-internal fun BoxScope.ReaderPlayer(player: PlayerUi, chrome: Boolean) {
+internal fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean) {
     val np = player.controller.nowPlaying.collectAsState().value ?: return
-    val tuckPref = rememberPref(player.library.prefs, ReaderPlayerTuckPref)
     val tuck = tuckPref.value
     val branded = rememberBranded(np.item)
     val label = stringResource(Res.string.reader_player_toolbar, listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))

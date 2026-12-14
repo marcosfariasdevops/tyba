@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,7 +32,7 @@ class ReaderPlayerTest {
     private val chapter = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u")
 
     @Test fun nothingPlayingShowsNoToolbar() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Box(Modifier.fillMaxSize()) { ReaderPlayer(LocalPlayerUi.current, chrome = false) } } }
+        setContent { TestHost(testLibrary()) { Box(Modifier.fillMaxSize()) { ReaderPlayer(LocalPlayerUi.current, rememberPref(LocalPlayerUi.current.library.prefs, ReaderPlayerTuckPref), chrome = false) } } }
         assertEquals(0, onAllNodesWithTagCount("reader-player"))
     }
 
@@ -40,7 +41,7 @@ class ReaderPlayerTest {
         setContent {
             TestHost(testLibrary()) {
                 ui = LocalPlayerUi.current
-                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, chrome = true) }
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(ui.library.prefs, ReaderPlayerTuckPref), chrome = true) }
             }
         }
         runBlocking { ui.controller.play(song) }
@@ -58,7 +59,7 @@ class ReaderPlayerTest {
         setContent {
             TestHost(testLibrary()) {
                 ui = LocalPlayerUi.current
-                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, chrome = false) }
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(ui.library.prefs, ReaderPlayerTuckPref), chrome = false) }
             }
         }
         runBlocking { ui.controller.play(song) }
