@@ -48,7 +48,10 @@ internal const val MIGRATION_MARKER: String = ".migrated"
 
 private const val MARKER_DONE = "done"
 internal const val MARKER_PENDING = "pending "
-private const val LOCK_WAIT_MILLIS = 15_000L
+private const val LOCK_WAIT_MILLIS = 600_000L
+
+/** Another start holds the migration lock and did not release it in time; opening any library now could lose data, so the start stops. */
+public class DataDirLockedException(message: String) : RuntimeException(message)
 
 private val log = System.getLogger("tyba.migration")
 
@@ -64,13 +67,15 @@ private val copyTree: (File, File) -> Unit = { from, to -> from.copyRecursively(
  * library an older build wrote there later is never deleted. The old app must be closed: files that change while they are copied fail
  * the check. Starts are serialised by a lock file beside [target]; one waits for it (bounded) and then sees what the first one did.
  */
-public fun migrateLegacyData(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree): Boolean {
+public fun migrateLegacyData(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree): Boolean = migrate(legacy, target, LOCK_WAIT_MILLIS, copy)
+
+private fun migrate(legacy: File?, target: File, lockWaitMillis: Long, copy: (File, File) -> Unit): Boolean {
     if (legacy == null || !legacy.isDirectory || legacy.canonicalFile == target.canonicalFile) return false
     val staging = File(target.parentFile, "${target.name}.migrating")
     return try {
         target.parentFile.mkdirs()
         FileChannel.open(File(target.parentFile, "${target.name}.migrate.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
-            val lock = waitForLock(channel) ?: return false
+            val lock = waitForLock(channel, lockWaitMillis, target)
             lock.use { moveTree(legacy, target, staging, copy) }
         }
     } catch (e: IOException) {
@@ -84,8 +89,9 @@ public fun migrateLegacyData(legacy: File?, target: File, copy: (File, File) -> 
     }
 }
 
-private fun waitForLock(channel: FileChannel): java.nio.channels.FileLock? {
-    val deadline = System.nanoTime() + LOCK_WAIT_MILLIS * 1_000_000
+// why: giving up must never fall back to the legacy folder, because the holder may still delete it after its snapshot check
+private fun waitForLock(channel: FileChannel, waitMillis: Long, target: File): java.nio.channels.FileLock {
+    val deadline = System.nanoTime() + waitMillis * 1_000_000
     while (true) {
         // why: inside one JVM a held lock throws instead of returning null
         val lock = try {
@@ -93,7 +99,11 @@ private fun waitForLock(channel: FileChannel): java.nio.channels.FileLock? {
         } catch (_: java.nio.channels.OverlappingFileLockException) {
             null
         }
-        if (lock != null || System.nanoTime() > deadline) return lock
+        if (lock != null) return lock
+        if (System.nanoTime() > deadline) {
+            log.log(System.Logger.Level.ERROR, "Another Tyba has been moving the library to $target for ${waitMillis / 1000} s")
+            throw DataDirLockedException("Another Tyba is still moving the library to $target. Close it and start Tyba again.")
+        }
         Thread.sleep(50)
     }
 }
@@ -151,9 +161,10 @@ private fun sameTree(a: File, b: File): Boolean {
  * The folder to use for this run: [target], except while a library is still waiting in [legacy] (the move failed, or [target] already
  * holds other data and nothing is merged), so that no empty library is ever created beside one that was not moved.
  */
-public fun dataDirToUse(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree): File {
-    migrateLegacyData(legacy, target, copy)
-    val legacyHasLibrary = legacy != null && File(legacy, "tyba.db").exists()
+public fun dataDirToUse(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree, lockWaitMillis: Long = LOCK_WAIT_MILLIS): File {
+    migrate(legacy, target, lockWaitMillis, copy)
+    // why: books or downloads alone are data too; the cache folder is rebuildable
+    val legacyHasLibrary = legacy != null && legacy.list().orEmpty().any { it != "Cache" }
     if (legacy != null && legacyHasLibrary && !File(target, MIGRATION_MARKER).exists()) {
         log.log(System.Logger.Level.WARNING, "Using the library in $legacy, which was not moved to $target (the move failed, or $target already holds other data and nothing is merged); to use $target instead, remove or move one of the two folders")
         return legacy

@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DataDirLockedException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
@@ -91,7 +92,13 @@ private suspend fun Library.endWatchForQuit(expected: ActiveWatch? = null) {
 }
 
 fun main() {
-    migrateDesktopData()
+    try {
+        migrateDesktopData()
+    } catch (e: DataDirLockedException) {
+        // why: opening a library while another start may still move or delete the old one could lose data
+        javax.swing.JOptionPane.showMessageDialog(null, e.message, "Tyba", javax.swing.JOptionPane.ERROR_MESSAGE)
+        kotlin.system.exitProcess(1)
+    }
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     scope.launch { appVersion.set(appVersion()) }
