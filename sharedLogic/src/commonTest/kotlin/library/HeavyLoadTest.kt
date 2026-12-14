@@ -73,7 +73,7 @@ class HeavyLoadTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1")))
         l.prefs.set(sourceStatsPref("a"), SourceStats(heavy = true))
         l.feed.refresh()
-        val stats = l.sourceStats("a").first()
+        val stats = l.sourceCalls.sourceStats("a").first()
         assertFalse(stats.heavy)
         assertEquals(1_000_000L, stats.lastRoundMillis)
         assertEquals(1_000_000L, stats.lastFullRefreshMillis)

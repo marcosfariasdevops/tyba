@@ -5,7 +5,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import kotlinx.coroutines.CancellationException
@@ -157,7 +156,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     private suspend fun writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
         if (!library.recordsHistory(item.source)) return
-        val (id, name) = library.thisDevice()
+        val (id, name) = library.thisDevice.idAndName()
         val entry = HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, library.clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
@@ -172,7 +171,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         if (!library.recordsHistory(item.source)) return
         val done = Progress.reached(item.type, positionMillis, durationMillis)
         val now = library.clock()
-        val (id, name) = library.thisDevice()
+        val (id, name) = library.thisDevice.idAndName()
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
         db.history().upsert(
@@ -202,7 +201,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
-        val rows = library.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+        val rows = library.gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
         if (device == DeviceFilter.All) return rows
         return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
     }
@@ -215,7 +214,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         // why: a comic's or a book's duration column is its page count or text length (docs/reader.md, docs/reader.md), never a length in seconds, and its position is the last page or the last character
         val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
         val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
-        val (id, name) = library.thisDevice()
+        val (id, name) = library.thisDevice.idAndName()
         val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = library.clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating))
             .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = library.clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
@@ -284,7 +283,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     override suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
         if (watchedMillis < WATCH_MIN_MILLIS || !library.recordsHistory(item.source)) return
-        val (id, name) = library.thisDevice()
+        val (id, name) = library.thisDevice.idAndName()
         db.watchSessions().upsert(
             WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, library.clock(), watchedMillis, id, name),
         )
@@ -338,7 +337,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
         try {
             val seconds = positionMillis / MILLIS.toDouble()
-            val told = library.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
+            val told = library.sourceCalls.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
             if (told) {
                 val pref = remoteSyncPref(item.source, item.itemId)
                 library.prefs.set(pref, library.prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))

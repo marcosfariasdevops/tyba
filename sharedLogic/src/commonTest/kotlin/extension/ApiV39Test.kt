@@ -238,8 +238,8 @@ class ApiV39Test {
             assertNull(backupSectionOf(webViewUserAgentPref(m1.id).key))
 
             // http.fetch on m1 receives synced cookie & UA; m2 stays isolated
-            lib.callSource(m1.id) { it.search("q") }
-            lib.callSource(m2.id) { it.search("q") }
+            lib.sourceCalls.callSource(m1.id) { it.search("q") }
+            lib.sourceCalls.callSource(m2.id) { it.search("q") }
             assertEquals("session=abc", seenByExt["https://example.org/feed"]?.get("Cookie"))
             assertEquals("InteractiveUA/1.0", seenByExt["https://example.org/feed"]?.get("User-Agent"))
             assertNull(seenByExt["https://other.org/feed"]?.get("Cookie"))

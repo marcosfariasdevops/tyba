@@ -221,7 +221,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - At start and then once a day (`Library.pruneCaches`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 
-How opening a channel or Explore page decides between the cache and the source (`read` and `isFresh` in `SourceCache.kt`; `Library.cachedOrFetch` for the one-read case):
+How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
 
 ```mermaid
 flowchart TD
