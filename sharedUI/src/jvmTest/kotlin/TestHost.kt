@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
@@ -202,8 +203,9 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, bookModule, comicReaderModule)
+    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
     single { library }
+    single<StreamRepository> { library.streams }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }
     single<GroupRepository> { library.groups }
@@ -229,7 +231,6 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<UpdatesRepository> { library.updates }
     single<BookmarkRepository> { library.bookmarkRepository }
     single<QueueRepository> { library.queueRepository }
-    single<StreamRepository> { library.streams }
     single { library.prefs }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { library.syncHost }

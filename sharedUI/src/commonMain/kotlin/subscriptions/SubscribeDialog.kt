@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
@@ -66,8 +67,27 @@ internal fun SubscribeDialog(
     follow: (suspend (Set<Long>, List<String>) -> Unit)? = null,
     onSubscribed: () -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
     val model by remember(library) { library.groups.grouped() }.collectAsState(null)
+    SubscribeDialog(model, source, creator, onDismiss, series = follow != null) { ticked, pending ->
+        if (follow != null) follow(ticked, pending) else library.subscriptions.subscribe(source, creator, ticked, pending)
+        onSubscribed()
+    }
+}
+
+/**
+ * The Subscribe dialog over [model], the user's groups (null while they load): [onConfirm] gets the ticked group ids and the new group names, then the
+ * dialog closes. [series] titles it for following a series (ADR 0019).
+ */
+@Composable
+internal fun SubscribeDialog(
+    model: GroupedSubscriptions?,
+    source: String,
+    creator: CreatorRef,
+    onDismiss: () -> Unit,
+    series: Boolean = false,
+    onConfirm: suspend (Set<Long>, List<String>) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
     val groups = model?.userGroups.orEmpty()
     fun matches(g: Group) = model?.ruleTakesNew(g, source, ChannelFacts(listOf(creator.name))) == true
     // why: null until the groups load, then the groups whose rule takes the channel start ticked, less the ones it leaves out (docs/library.md); unticking one bans it (docs/library.md)
@@ -86,13 +106,12 @@ internal fun SubscribeDialog(
         }
     }
     AdaptiveDialog(
-        stringResource(if (follow != null) Res.string.series_follow_title else Res.string.subscribe_title, creator.name),
+        stringResource(if (series) Res.string.series_follow_title else Res.string.subscribe_title, creator.name),
         onDismiss,
         confirmButton = {
             ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
                 scope.launch {
-                    if (follow != null) follow(ticked, pending.toList()) else library.subscriptions.subscribe(source, creator, ticked, pending.toList())
-                    onSubscribed()
+                    onConfirm(ticked, pending.toList())
                     onDismiss()
                 }
             })

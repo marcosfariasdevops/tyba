@@ -104,7 +104,7 @@ class PlayerScreenStateTest {
         val controller = PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher()))
         val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         lateinit var screen: Screen
-        val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, now = { testScheduler.currentTime })
+        val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, { library.watchTogether.session.value }, { item, at, note -> library.bookmarkRepository.add(item, at, note) }, now = { testScheduler.currentTime })
         screen = Screen(library, s, platform, controller)
         return screen
     }

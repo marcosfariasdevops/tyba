@@ -115,8 +115,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
@@ -890,7 +888,7 @@ internal fun BoxScope.HudOverlayPanel(
     optionRows: List<OptRow>,
     subtitleAppearance: SubtitleAppearance,
     subtitleDelayRange: LongRange,
-    library: Library,
+    queue: PlayerQueue,
     onSelectTab: (PlayerDrawerTab) -> Unit,
     onClose: () -> Unit,
     onOpenTranslate: () -> Unit,
@@ -899,7 +897,6 @@ internal fun BoxScope.HudOverlayPanel(
     onSubtitleBgAlpha: (Float) -> Unit,
     onSubtitleDelay: (Long) -> Unit,
     onSeek: (Long) -> Unit,
-    onPlayQueue: (QueueEntry) -> Unit,
 ) {
     val reduce = reduceMotion()
     val tabs = remember(c.subtitlesMenu, chapters) { availableDrawerTabs(c.subtitlesMenu, chapters.isNotEmpty()) }
@@ -925,7 +922,7 @@ internal fun BoxScope.HudOverlayPanel(
                     optionRows = optionRows,
                     subtitleAppearance = subtitleAppearance,
                     subtitleDelayRange = subtitleDelayRange,
-                    library = library,
+                    queue = queue,
                     onSelectTab = onSelectTab,
                     onClose = onClose,
                     onOpenTranslate = onOpenTranslate,
@@ -934,7 +931,6 @@ internal fun BoxScope.HudOverlayPanel(
                     onSubtitleBgAlpha = onSubtitleBgAlpha,
                     onSubtitleDelay = onSubtitleDelay,
                     onSeek = onSeek,
-                    onPlayQueue = onPlayQueue,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = (maxHeight * 0.78f).coerceAtLeast(240.dp))
@@ -984,7 +980,7 @@ internal fun BoxScope.HudOverlayPanel(
                     optionRows = optionRows,
                     subtitleAppearance = subtitleAppearance,
                     subtitleDelayRange = subtitleDelayRange,
-                    library = library,
+                    queue = queue,
                     onSelectTab = onSelectTab,
                     onClose = onClose,
                     onOpenTranslate = onOpenTranslate,
@@ -993,7 +989,6 @@ internal fun BoxScope.HudOverlayPanel(
                     onSubtitleBgAlpha = onSubtitleBgAlpha,
                     onSubtitleDelay = onSubtitleDelay,
                     onSeek = onSeek,
-                    onPlayQueue = onPlayQueue,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1013,7 +1008,7 @@ private fun HudOverlayPanelContent(
     optionRows: List<OptRow>,
     subtitleAppearance: SubtitleAppearance,
     subtitleDelayRange: LongRange,
-    library: Library,
+    queue: PlayerQueue,
     onSelectTab: (PlayerDrawerTab) -> Unit,
     onClose: () -> Unit,
     onOpenTranslate: () -> Unit,
@@ -1022,7 +1017,6 @@ private fun HudOverlayPanelContent(
     onSubtitleBgAlpha: (Float) -> Unit,
     onSubtitleDelay: (Long) -> Unit,
     onSeek: (Long) -> Unit,
-    onPlayQueue: (QueueEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var optionsSub by remember(current) { mutableStateOf<OptRow.Drillable?>(null) }
@@ -1107,12 +1101,7 @@ private fun HudOverlayPanelContent(
                     Modifier.fillMaxSize(),
                 )
 
-                PlayerDrawerTab.QUEUE -> QueuePanel(
-                    library,
-                    onPlay = onPlayQueue,
-                    modifier = Modifier.fillMaxSize(),
-                    playing = n.item,
-                )
+                PlayerDrawerTab.QUEUE -> QueuePanel(queue, modifier = Modifier.fillMaxSize(), playing = n.item)
             }
         }
     }
