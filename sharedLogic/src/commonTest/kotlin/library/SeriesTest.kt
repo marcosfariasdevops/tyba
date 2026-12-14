@@ -318,10 +318,10 @@ class SeriesTest {
         from.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
         from.db.subscriptions().upsert(Subscription(SOURCE, "ch", "Chan"))
         from.history.recordProgress(PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", entry = ref("s2")), 1_000, 60_000, live = false)
-        val bytes = from.exportBackup()
+        val bytes = from.backup.export()
 
         val to = library()
-        to.restoreBackup(bytes)
+        to.backup.restore(bytes)
         assertEquals(SubscriptionKind.SERIES, to.db.subscriptions().get(SOURCE, "sr")!!.kind)
         assertEquals(SubscriptionKind.CHANNEL, to.db.subscriptions().get(SOURCE, "ch")!!.kind)
         assertEquals(ref("s2"), to.db.history().get(SOURCE, "e21")!!.entry)
@@ -344,7 +344,7 @@ class SeriesTest {
         assertEquals(ref("s2"), l.db.downloads().get(SOURCE, "e21")!!.toPlayItem().entry)
 
         val to = library()
-        to.restoreBackup(l.exportBackup())
+        to.backup.restore(l.backup.export())
         assertEquals(ref("s2"), to.db.playlists().list().first { it.name == "Mix" }.let { to.db.playlists().entries(it.id) }.single().entry)
         assertEquals(ref("s2"), to.db.downloads().get(SOURCE, "e21")?.entry)
         l.scope.cancel()
@@ -356,7 +356,7 @@ class SeriesTest {
             "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}}"""
         val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(old.encodeToByteArray()) } }.toByteArray()
         val l = library()
-        l.restoreBackup(bytes)
+        l.backup.restore(bytes)
         assertEquals(SubscriptionKind.CHANNEL, l.db.subscriptions().get(SOURCE, "c")!!.kind)
         assertNull(l.db.history().get(SOURCE, "h")!!.entry)
         l.scope.cancel()

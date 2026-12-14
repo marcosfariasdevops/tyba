@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.test.runTest
@@ -131,12 +129,12 @@ class LockSecretTest {
         locked.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
         LockSecrets(locked).setSecret(SecretKind.PIN, "1234", iterations = 1)
         val other = testLibrary()
-        other.restoreBackup(locked.exportBackup())
+        other.backup.restore(locked.backup.export())
         assertFalse(other.prefValue(AppLockPref))
         assertEquals(LockTimeout.ONE_MINUTE, other.prefValue(LockTimeoutPref))
         assertNull(LockSecrets(other).kind())
         val open = testLibrary()
-        locked.restoreBackup(open.exportBackup())
+        locked.backup.restore(open.backup.export())
         assertTrue(locked.prefValue(AppLockPref))
         assertEquals(Attempt.Ok, LockSecrets(locked).check("1234"))
     }

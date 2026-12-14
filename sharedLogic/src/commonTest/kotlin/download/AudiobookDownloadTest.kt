@@ -16,8 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -208,12 +206,12 @@ class AudiobookDownloadTest {
     @Test fun aBackupRestoresTheBookDoneWhileItsFolderExistsElseMissing() = runBlocking<Unit> {
         val t = BookEnv()
         val r = t.downloaded()
-        val bytes = t.lib.exportBackup()
-        val here = testLibrary().apply { restoreBackup(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val bytes = t.lib.backup.export()
+        val here = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(3 to 3, here.pagesDone to here.pageCount)
         File(r.path!!).deleteRecursively()
-        val gone = testLibrary().apply { restoreBackup(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val gone = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.MISSING, gone.status)
     }
 

@@ -247,7 +247,7 @@ class SecretSettingsTest {
         val db = testDatabase()
         testLibrary(db = db, secretVault = FakeSecretVault()).set(extensionSecret, "old")
         val plain = testLibrary(db = db)
-        val result = plain.restoreBackup(plain.previewRestore(bytes, "correct horse"))
+        val result = plain.backup.restore(plain.backup.previewRestore(bytes, "correct horse"))
         assertEquals(listOf(extensionSecret.key), result.skippedSecrets)
         assertEquals("t0ken", plain.prefValue(token))
         assertTrue(assertNotNull(plain.raw(extensionSecret.key)).startsWith(SEALED_PREFIX))
@@ -258,11 +258,11 @@ class SecretSettingsTest {
         src.set(extensionSecret, "s3cret")
         val bytes = src.exportBackup(BackupSection.entries.toSet(), "correct horse", fast)
         val sealing = testLibrary(secretVault = FakeSecretVault())
-        sealing.restoreBackup(sealing.previewRestore(bytes, "correct horse"))
+        sealing.backup.restore(sealing.backup.previewRestore(bytes, "correct horse"))
         assertEquals("s3cret", sealing.prefValue(extensionSecret))
         sealing.assertSealed(extensionSecret.key, "s3cret")
         val plain = testLibrary()
-        plain.restoreBackup(plain.previewRestore(bytes, "correct horse"))
+        plain.backup.restore(plain.backup.previewRestore(bytes, "correct horse"))
         assertEquals("s3cret", plain.raw(extensionSecret.key))
     }
 }

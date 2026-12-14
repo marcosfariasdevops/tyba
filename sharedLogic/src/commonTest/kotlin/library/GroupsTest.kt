@@ -220,7 +220,7 @@ class GroupsTest {
         val y2 = Subscription(YOUTUBE_SOURCE, "UC2", "Lofi two")
         lib.db.subscriptions().insertIgnore(listOf(y1, y2, a))
         lib.groups.create("Lofi", members = listOf(a.key), rule = GroupRule(name, "lofi"), banned = listOf(y2.key))
-        val folders = parseOpml(lib.exportOpml()).folders
+        val folders = parseOpml(lib.backup.exportOpml()).folders
         assertEquals(listOf("Lofi" to listOf("UCa", "UC1")), folders.map { (n, urls) -> n to urls.map { it.substringAfter("channel_id=") } })
     }
 
