@@ -2,13 +2,19 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -20,9 +26,13 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
         koinApplication {
             modules(
                 module {
-                    includes(historyModule)
+                    includes(historyModule, feedModule, updatesModule)
                     single { library }
                     single<HistoryRepository> { library.history }
+                    single<FeedRepository> { library.feed }
+                    single<GroupRepository> { library.groups }
+                    single<SubscriptionRepository> { library.subscriptions }
+                    single<UpdatesRepository> { library.updates }
                     single { library.prefs }
                     single { player }
                     single { TrackerConfig(null, null, loopback = false) }

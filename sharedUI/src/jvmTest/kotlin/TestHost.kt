@@ -13,18 +13,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -34,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,9 +95,13 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule)
+    includes(historyModule, feedModule, updatesModule)
     single { library }
     single<HistoryRepository> { library.history }
+    single<FeedRepository> { library.feed }
+    single<GroupRepository> { library.groups }
+    single<SubscriptionRepository> { library.subscriptions }
+    single<UpdatesRepository> { library.updates }
     single { library.prefs }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }

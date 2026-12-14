@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -10,6 +12,6 @@ import org.koin.dsl.module
  * module with its ViewModels (docs/ui.md).
  */
 val uiModule: Module = module {
-    includes(historyModule)
+    includes(historyModule, feedModule, updatesModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

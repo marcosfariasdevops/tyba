@@ -3,15 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -101,7 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
-import kotlinx.coroutines.flow.map
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.UpdatesScreen
 import kotlinx.coroutines.launch
 import okio.Buffer
 import org.jetbrains.compose.resources.StringResource
@@ -183,7 +179,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifi
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
                         LibrarySection.TRACKING -> TrackingSection(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back)) { trackTag = it }
-                        LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
+                        LibrarySection.UPDATES -> UpdatesScreen(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueSection(library, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
