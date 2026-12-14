@@ -21,7 +21,7 @@ class TrackingTest {
 
     private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) = PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
 
-    private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
+    private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.sourceCalls.write(CacheEntry.series("x", "s1"), it) } }
 
     private suspend fun Library.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
     private suspend fun Library.row() = db.tracked().get("x", "s1")
@@ -45,7 +45,7 @@ class TrackingTest {
 
     @Test fun theSettingTurnsAutomaticTrackingOff() = runBlocking {
         val l = lib()
-        l.set(TrackSeriesPref, false)
+        l.prefs.set(TrackSeriesPref, false)
         l.finish(1)
         assertNull(l.row())
     }
@@ -141,10 +141,10 @@ class TrackingTest {
 
     @Test fun firstRunSeedsFromHistoryAndFollowedSeries() = runBlocking {
         val l = lib()
-        l.set(TrackSeriesPref, false)
+        l.prefs.set(TrackSeriesPref, false)
         (1..3).forEach { l.finish(it) }
         l.db.subscriptions().insertIgnore(listOf(Subscription("x", "s2", "Other", kind = SubscriptionKind.SERIES)))
-        l.set(TrackSeriesPref, true)
+        l.prefs.set(TrackSeriesPref, true)
         l.tracking.seedOnce(utc)
         assertEquals(TrackStatus.COMPLETED, l.row()!!.status)
         assertEquals(TrackStatus.PLANNED, l.db.tracked().get("x", "s2")!!.status)
@@ -209,7 +209,7 @@ class TrackingTest {
 
     @Test fun deletingATagTakesItOffEveryWorkAndMarksThemUpdated() = runBlocking {
         var now = 1_000L
-        val l = testLibrary(clock = { now }).also { it.write(CacheEntry.series("x", "s1"), series) }
+        val l = testLibrary(clock = { now }).also { it.sourceCalls.write(CacheEntry.series("x", "s1"), series) }
         l.track("s1", "Cozy", "Best")
         l.track("s2", "Other")
         now = 2_000

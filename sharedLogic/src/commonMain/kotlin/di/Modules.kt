@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
@@ -23,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -49,6 +52,9 @@ public val repositoryModule: Module = module {
     single<BackupRepository> { get<Library>().backup }
     single<StreamRepository> { get<Library>().streams }
     single<ArtworkRepository> { get<Library>().artwork }
+    single<SourceCalls> { get<Library>().sourceCalls }
+    single<ContentGatekeeper> { get<Library>().gatekeeper }
+    single<ThisDevice> { get<Library>().thisDevice }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */

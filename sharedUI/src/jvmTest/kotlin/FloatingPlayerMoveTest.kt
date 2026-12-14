@@ -10,7 +10,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -37,7 +36,7 @@ class FloatingPlayerMoveTest {
         val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions[0].action() }
         // why: the pref is written off the UI thread, so it can land after the action returns
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
-        assertEquals(MiniPlayerAnchor.TOP_LEFT, runBlocking { library.prefValue(MiniPlayerAnchorPref) })
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
+        assertEquals(MiniPlayerAnchor.TOP_LEFT, runBlocking { library.prefs.prefValue(MiniPlayerAnchorPref) })
     }
 }

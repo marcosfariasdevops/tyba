@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -120,7 +119,7 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         public fun following(library: Library, scope: CoroutineScope, needsSecret: Boolean): AppLock {
             val lock = AppLock(scope, library.clock)
             scope.launch {
-                combine(library.pref(AppLockPref), library.pref(LockTimeoutPref), library.pref(LockSecretPref)) { on, timeout, secret ->
+                combine(library.prefs.pref(AppLockPref), library.prefs.pref(LockTimeoutPref), library.prefs.pref(LockSecretPref)) { on, timeout, secret ->
                     (on && (!needsSecret || secret != null)) to timeout
                 }.collect { (on, timeout) -> lock.configure(on, timeout) }
             }

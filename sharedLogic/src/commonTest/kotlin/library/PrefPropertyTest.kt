@@ -29,18 +29,18 @@ class PrefPropertyTest {
     @Test fun aStoredValueReadsBackAndTheDefaultIsNotStored() = runTest {
         val lib = testLibrary()
         checkAll(props(60), Arb.boolean(), Arb.string(), Arb.enum<BackupSection>()) { b, s, e ->
-            lib.set(bool, b)
-            lib.set(text, s)
-            lib.set(maybe, s)
-            lib.set(kind, e)
-            assertEquals(b, lib.prefValue(bool))
-            assertEquals(s, lib.prefValue(text))
-            assertEquals(s, lib.prefValue(maybe))
-            assertEquals(e, lib.prefValue(kind))
+            lib.prefs.set(bool, b)
+            lib.prefs.set(text, s)
+            lib.prefs.set(maybe, s)
+            lib.prefs.set(kind, e)
+            assertEquals(b, lib.prefs.prefValue(bool))
+            assertEquals(s, lib.prefs.prefValue(text))
+            assertEquals(s, lib.prefs.prefValue(maybe))
+            assertEquals(e, lib.prefs.prefValue(kind))
             assertEquals(b != bool.default, lib.db.settings().get(bool.key) != null)
             assertEquals(s != text.default, lib.db.settings().get(text.key) != null)
         }
-        lib.set(maybe, null)
+        lib.prefs.set(maybe, null)
         assertNull(lib.db.settings().get(maybe.key))
     }
 

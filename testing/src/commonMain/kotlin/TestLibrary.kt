@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.ktor.client.HttpClient
@@ -67,11 +68,11 @@ public fun Library(
     booksDir,
     ioDispatcher,
     defaultDispatcher,
+    PrefStore(db, scope, secretVault),
     relayPeers,
     syncHost,
     tunnel,
     webView,
-    secretVault,
 )
 
 public fun testLibrary(

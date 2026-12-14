@@ -14,8 +14,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +23,7 @@ import kotlin.test.assertTrue
 /** docs/ui.md: one language picker for every language selector. */
 @OptIn(ExperimentalTestApi::class)
 class LanguagePickerTest {
-    private fun reading(library: Library) = runBlocking { library.prefValue(ReadingLanguagesPref) }
+    private fun reading(library: Library) = runBlocking { library.prefs.prefValue(ReadingLanguagesPref) }
 
     @Test fun contentPickersOfferEveryIsoLanguageAndTheRegionsSourcesUse() {
         assertTrue(CONTENT_LANGUAGES.size > 150, "only ${CONTENT_LANGUAGES.size}")
@@ -53,7 +51,7 @@ class LanguagePickerTest {
 
     @Test fun aReadingLanguageOutsideTheOldListIsFoundPickedAndOrdered() = runDesktopComposeUiTest(1200, 1400) {
         val library = testLibrary()
-        runBlocking { library.set(ReadingLanguagesPref, "en") }
+        runBlocking { library.prefs.set(ReadingLanguagesPref, "en") }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SectionContent(library, SettingsSection.READING, SettingsSection.READING) } }
         onNodeWithTag("reading-languages").performClick()
         onNodeWithTag("language-en").assertIsOn().assertIsNotEnabled()
@@ -85,6 +83,6 @@ class LanguagePickerTest {
         onNodeWithTag("titles-language").performClick()
         onNodeWithTag("language-search").performTextInput("galic")
         onNodeWithTag("language-gl").performClick()
-        waitUntil { runBlocking { library.prefValue(TitlesLanguagePref) } == "gl" }
+        waitUntil { runBlocking { library.prefs.prefValue(TitlesLanguagePref) } == "gl" }
     }
 }

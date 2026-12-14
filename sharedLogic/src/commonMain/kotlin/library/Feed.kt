@@ -31,7 +31,7 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-// why: FeedRepository.items and Library.hiddenBy read the same rows before the gate; held by Library.feedReads
+// why: FeedRepository.items and ContentGatekeeper.hiddenBy read the same rows before the gate; held by Library.feedReads
 internal class FeedReads(private val library: Library) {
     /** The rows [FeedRepository.items] reads, before the content gate drops any. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,7 +45,7 @@ internal class FeedReads(private val library: Library) {
             }
         }
         val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else library.groups.categoryMode()
-        return combine(scope, mode, library.channels.distractions(), library.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+        return combine(scope, mode, library.channels.distractions(), library.prefs.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
             .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> query(filter, text, g, m, d, w, n) } else query(filter, text, g, m, d, w, limit) }
     }
 

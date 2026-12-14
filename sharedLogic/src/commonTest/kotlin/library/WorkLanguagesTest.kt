@@ -92,11 +92,11 @@ class WorkLanguagesTest {
         l.seriesRepository.sectionEntries(SOURCE, "cm", "v1")
         assertNotNull(l.seriesRepository.cachedSectionEntries(SOURCE, "cm", "v1"))
         l.seriesRepository.pickWorkLanguages(SOURCE, "cm", listOf("ja"))
-        assertEquals("ja", l.prefValue(workLanguagesPref(SOURCE, "cm")))
+        assertEquals("ja", l.prefs.prefValue(workLanguagesPref(SOURCE, "cm")))
         assertNull(l.seriesRepository.cachedSectionEntries(SOURCE, "cm", "v1"))
         assertEquals(listOf("a"), l.seriesRepository.sectionEntries(SOURCE, "cm", "v1").items.map { it.id })
         l.seriesRepository.pickWorkLanguages(SOURCE, "cm", emptyList())
-        assertEquals("", l.prefValue(workLanguagesPref(SOURCE, "cm")))
+        assertEquals("", l.prefs.prefValue(workLanguagesPref(SOURCE, "cm")))
         l.scope.cancel()
     }
 }

@@ -53,8 +53,8 @@ internal fun rememberInstalled(library: Library): List<InstalledExtension>? = re
 /** Every Browse entry of the installed extensions; null until loaded. */
 @Composable
 internal fun rememberBrowseSources(library: Library): List<BrowseSource>? {
-    val max = rememberPref(library, MaxContentRatingPref).value
-    val sfw = rememberPref(library, SfwModePref).value
+    val max = rememberPref(library.prefs, MaxContentRatingPref).value
+    val sfw = rememberPref(library.prefs, SfwModePref).value
     val all = rememberRetained("browseSources", library, null) { library.extensions.installed().map { list -> list.flatMap { it.browseSources() } } }.value
     return remember(all, max, sfw) { all?.filter { !it.adult || adultSourcesShown(max, sfw) } }
 }

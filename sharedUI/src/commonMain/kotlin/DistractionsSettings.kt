@@ -36,7 +36,7 @@ internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
 internal fun RatingSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.RATING, shown) {
     Box(Modifier.testTag("age-rating")) { ChoiceRow(Setting.ageRating, library, ContentRating.entries.map { it to stringResource(it.label) }) }
     // why: SFW mode is only offered while the limit lets adult content through (docs/library.md)
-    if (sfwModeOffered(rememberPref(library, MaxContentRatingPref).value)) {
+    if (sfwModeOffered(rememberPref(library.prefs, MaxContentRatingPref).value)) {
         PrefSwitch(library, "sfw-mode", Setting.sfwMode)
         Box(Modifier.testTag("sfw-style")) {
             ChoiceRow(Setting.sfwStyle, library, listOf(SfwStyle.BLUR to stringResource(Res.string.sfw_style_blur), SfwStyle.HIDE to stringResource(Res.string.sfw_style_hide)))

@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
@@ -47,7 +45,7 @@ class ColorCorrectionSettingsTest {
         if (shown) onNodeWithTag(tag).assertExists() else onNodeWithTag(tag).assertDoesNotExist()
     }
 
-    private fun library(type: CorrectionType) = testLibrary().also { runBlocking { it.set(ColorCorrectionPref, type) } }
+    private fun library(type: CorrectionType) = testLibrary().also { runBlocking { it.prefs.set(ColorCorrectionPref, type) } }
 
     @Test
     fun dotLayoutIsDeterministic() {
@@ -206,7 +204,7 @@ class ColorCorrectionSettingsTest {
         onNodeWithText(str(Res.string.a11y_cc_cc_hint)).assertExists()
         types.forEach { onNodeWithTag("cc-option-${it.name}").assertExists() }
         onNodeWithTag("cc-option-DEUTERANOPIA").performClick()
-        waitUntil { runBlocking { library.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }
+        waitUntil { runBlocking { library.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -217,7 +215,7 @@ class ColorCorrectionSettingsTest {
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("cc-type").performClick()
         onNodeWithTag("cc-option-OFF").performClick()
-        waitUntil { runBlocking { library.pref(ColorCorrectionPref).first() } == CorrectionType.OFF }
+        waitUntil { runBlocking { library.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.OFF }
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isEmpty() }
     }
 }

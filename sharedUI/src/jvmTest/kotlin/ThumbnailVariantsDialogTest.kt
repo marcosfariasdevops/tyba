@@ -14,8 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -86,7 +84,7 @@ class ThumbnailVariantsDialogTest {
 
     @Test fun saveVariantsStoresAndShowsDroppedVariantsOffline() = runDesktopComposeUiTest(1000, 800) {
         val lib = testLibrary()
-        runBlocking { lib.set(SaveThumbnailVariantsPref, true) }
+        runBlocking { lib.prefs.set(SaveThumbnailVariantsPref, true) }
         val bytesByUrl = mapOf(
             "https://e/primary.jpg" to byteArrayOf(10),
             "https://e/a.jpg" to byteArrayOf(20),
@@ -122,7 +120,7 @@ class ThumbnailVariantsDialogTest {
         }
         waitUntil { runCatching { onAllNodesWithText("Keep every thumbnail variant").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
         onNodeWithText("Keep every thumbnail variant").performClick()
-        waitUntil { runBlocking { lib.prefValue(SaveThumbnailVariantsPref) } }
-        assertTrue(runBlocking { lib.prefValue(SaveThumbnailVariantsPref) })
+        waitUntil { runBlocking { lib.prefs.prefValue(SaveThumbnailVariantsPref) } }
+        assertTrue(runBlocking { lib.prefs.prefValue(SaveThumbnailVariantsPref) })
     }
 }

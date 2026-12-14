@@ -13,8 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -60,7 +58,7 @@ class TrackerSettingsTest {
 
     @Test fun aRevokedSignInAsksToSignInAgain() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
+        runBlocking { library.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
         screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), Opened(), library)
         onNodeWithText("Signed out by AniList. Connect again to keep sending changes.").assertExists()
         onNodeWithTag("tracker-connect-anilist").assertExists()
@@ -70,12 +68,12 @@ class TrackerSettingsTest {
     @Test fun aSignedInAccountCanBeDisconnected() = runComposeUiTest {
         val library = testLibrary()
         val pref = trackerAccountPref(TrackerService.ANILIST)
-        runBlocking { library.set(pref, TrackerAccount("t", null, 9, "Ann", "id")) }
+        runBlocking { library.prefs.set(pref, TrackerAccount("t", null, 9, "Ann", "id")) }
         screen(null, Opened(), library)
         onNodeWithText("Signed in as Ann").assertExists()
         onNodeWithTag("tracker-disconnect-anilist").performScrollTo().performClick()
         onAllNodesWithText("Disconnect").onLast().performClick()
-        waitUntil { runBlocking { library.prefValue(pref) } == null }
-        assertNull(runBlocking { library.prefValue(pref) })
+        waitUntil { runBlocking { library.prefs.prefValue(pref) } == null }
+        assertNull(runBlocking { library.prefs.prefValue(pref) })
     }
 }

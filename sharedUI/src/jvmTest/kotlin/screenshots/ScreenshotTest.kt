@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
@@ -112,8 +111,8 @@ class ScreenshotTest {
         val fixture = testFixture(testDatabase()) { d, _ -> Library(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
-            fixture.library.set(ThemePalettePref, ThemePalette.TYBA)
-            fixture.library.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+            fixture.library.prefs.set(ThemePalettePref, ThemePalette.TYBA)
+            fixture.library.prefs.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
         runDesktopComposeUiTest(width.dp, width.height) {
             val library: Library = fixture.library

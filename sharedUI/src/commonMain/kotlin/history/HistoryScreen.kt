@@ -150,7 +150,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
     val search = rememberBarSearch(query, events.onQuery)
     val showStats = state.showStats
     val entries = state.entries
-    val density = rememberDensity(library, LayoutScreen.HISTORY)
+    val density = rememberDensity(library.prefs, LayoutScreen.HISTORY)
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { TimeZone.currentSystemDefault() }
     val gridState = rememberLazyGridState()

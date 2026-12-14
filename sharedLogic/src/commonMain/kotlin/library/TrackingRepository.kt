@@ -128,7 +128,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     override suspend fun seedOnce(zone: TimeZone) {
-        if (library.prefValue(TrackingSeededPref)) return
+        if (library.prefs.prefValue(TrackingSeededPref)) return
         val now = library.clock()
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
         val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
@@ -138,7 +138,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
             val last = rows.maxOf { it.lastWatchedAtMillis }
-            val series = library.read(CacheEntry.series(key.source, key.creatorId))?.value
+            val series = library.sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
             val progress = rows.count { it.finished }
@@ -158,7 +158,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         for (s in db.subscriptions().list()) {
             val key = SubKey(s.source, s.creatorId)
             if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-            val series = library.read(CacheEntry.series(s.source, s.creatorId))?.value
+            val series = library.sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
             db.tracked().upsert(
                 TrackedWork(
                     s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
@@ -166,20 +166,20 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
                 ),
             )
         }
-        library.set(TrackingSeededPref, true)
+        library.prefs.set(TrackingSeededPref, true)
     }
 
     override suspend fun seedScoreScales() {
         val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
         val legacy = LegacyScoreScalePref.decode(raw)
         if (legacy != null) {
-            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.set(scoreScalePref(t), legacy)
+            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.prefs.set(scoreScalePref(t), legacy)
         }
         db.settings().delete(LegacyScoreScalePref.key)
     }
 
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
-        val account = checkNotNull(library.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
+        val account = checkNotNull(library.prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
         return when (service) {
             TrackerService.ANILIST -> AniListClient(library.http).search(query, comic, account.token)
             TrackerService.MAL -> MalClient(library.http, account.clientId).search(query, comic, account.token)
@@ -213,12 +213,12 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
-        val series = library.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val series = library.sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
         val now = library.clock()
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
+        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefs.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 

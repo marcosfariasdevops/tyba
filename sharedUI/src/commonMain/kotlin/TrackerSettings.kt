@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
@@ -56,7 +55,7 @@ internal fun TrackerRows(library: Library) {
 private fun TrackerRow(library: Library, service: TrackerService, setting: Setting) {
     val config = LocalTrackerConfig.current
     val client = config?.of(service)
-    val account = rememberPref(library, trackerAccountPref(service)).value
+    val account = rememberPref(library.prefs, trackerAccountPref(service)).value
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var waiting by remember { mutableStateOf<Job?>(null) }
@@ -115,7 +114,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
             text = stringResource(Res.string.trackers_disconnect_body),
             confirmLabel = stringResource(Res.string.trackers_disconnect),
             destructive = true,
-            onConfirm = { scope.launch { library.set(trackerAccountPref(service), null) } },
+            onConfirm = { scope.launch { library.prefs.set(trackerAccountPref(service), null) } },
             onDismiss = { confirm = false },
         )
     }

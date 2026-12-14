@@ -7,7 +7,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
@@ -111,24 +110,24 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
     }
 
     override suspend fun autoBackupIfDue(folder: AutoBackupFolder): Boolean {
-        if (library.prefValue(AutoBackupFolderPref) == null) return false
-        val interval = library.prefValue(AutoBackupIntervalPref).millis
-        val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { library.prefValue(it)?.toLongOrNull() }.maxOrNull()
+        if (library.prefs.prefValue(AutoBackupFolderPref) == null) return false
+        val interval = library.prefs.prefValue(AutoBackupIntervalPref).millis
+        val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { library.prefs.prefValue(it)?.toLongOrNull() }.maxOrNull()
         if (recent != null && library.clock() - recent < interval) return false
         try {
-            folder.write(backupFileName(library.clock()), export(library.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
+            folder.write(backupFileName(library.clock()), export(library.prefs.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            library.set(AutoBackupTriedPref, library.clock().toString())
+            library.prefs.set(AutoBackupTriedPref, library.clock().toString())
             CrashReports.error("autobackup", e)
             throw e
         }
-        library.set(AutoBackupLastPref, library.clock().toString())
+        library.prefs.set(AutoBackupLastPref, library.clock().toString())
         // why: pruning comes after the write so a failed write never costs an old copy
         try {
-            backupsToPrune(folder.list(), library.prefValue(AutoBackupKeepPref)).forEach { name ->
+            backupsToPrune(folder.list(), library.prefs.prefValue(AutoBackupKeepPref)).forEach { name ->
                 try {
                     folder.delete(name)
                 } catch (e: CancellationException) {
@@ -253,7 +252,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
                 null
             } else {
                 try {
-                    library.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
+                    library.sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
                 } catch (e: CancellationException) {
                     throw e
                 } catch (ignored: Exception) {

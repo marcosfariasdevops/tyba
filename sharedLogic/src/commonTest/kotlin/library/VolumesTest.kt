@@ -304,10 +304,10 @@ class VolumesTest {
 
     @Test fun aStoredBlockSizeRoundTripsAndAnOutOfRangeOneReadsAsTheDefault() = runTest {
         val lib = testLibrary()
-        lib.set(VolumeBlockPref, 25)
-        assertEquals(25, lib.pref(VolumeBlockPref).first())
+        lib.prefs.set(VolumeBlockPref, 25)
+        assertEquals(25, lib.prefs.pref(VolumeBlockPref).first())
         lib.db.settings().put(Setting(VolumeBlockPref.key, "3"))
-        assertEquals(10, lib.pref(VolumeBlockPref).first())
+        assertEquals(10, lib.prefs.pref(VolumeBlockPref).first())
     }
 
     // Library storage

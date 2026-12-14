@@ -149,7 +149,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -274,10 +273,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val es by engine.state.collectAsState()
     val fullscreen by platform.windowMode.fullscreen.collectAsState()
     val inPip by platform.windowMode.inPictureInPicture.collectAsState()
-    val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
+    val gestures by remember(player.library) { player.library.prefs.gestures() }.collectAsState(GestureSettings())
     val levels = platform.levels
-    val systemVolume = rememberPref(player.library, SystemVolumePref).value
-    val systemBrightness = rememberPref(player.library, SystemBrightnessPref).value
+    val systemVolume = rememberPref(player.library.prefs, SystemVolumePref).value
+    val systemBrightness = rememberPref(player.library.prefs, SystemBrightnessPref).value
     DisposableEffect(levels, systemBrightness) {
         levels.playerShown(true, systemBrightness)
         onDispose { levels.playerShown(false, systemBrightness) }
@@ -333,7 +332,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
     val focus = remember { FocusRequester() }
     val playing = es.playing
-    val commentsMode = rememberPref(player.library, CommentsModePref).value
+    val commentsMode = rememberPref(player.library.prefs, CommentsModePref).value
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
     val bookmarkItem = np?.item
     val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarkRepository.of(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -562,7 +561,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 val page = rememberScrollState()
                 val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
                 // why: the width the panel was dragged to stays for the next video and the next session
-                val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
+                val panelWidth = rememberPref(player.library.prefs, PlayerPanelWidthPref)
                 val savedAnchorIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices)
                 val savedAnchor = SidePaneAnchors[savedAnchorIndex]
                 val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = savedAnchorIndex)
@@ -734,8 +733,8 @@ private fun Controls(
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
     val abLoop by controller.abLoop.collectAsState()
-    val subScale by remember(library) { library.pref(SubtitleScalePref) }.collectAsState(1f)
-    val subBgAlpha by remember(library) { library.pref(SubtitleBackgroundAlphaPref) }.collectAsState(0.65f)
+    val subScale by remember(library) { library.prefs.pref(SubtitleScalePref) }.collectAsState(1f)
+    val subBgAlpha by remember(library) { library.prefs.pref(SubtitleBackgroundAlphaPref) }.collectAsState(0.65f)
     val subtitleAppearance = SubtitleAppearance(subScale, subBgAlpha)
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()

@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
@@ -51,7 +50,7 @@ class BookHighlightsTest {
     /** Opens the book with the chrome hidden, so no bar covers the text the tests press on. */
     private fun SkikoComposeUiTest.openBook(library: Library, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
         library.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
-        runBlocking { library.set(TapZonesSeenPref, true) }
+        runBlocking { library.prefs.set(TapZonesSeenPref, true) }
         val book = item(hash)
         lateinit var ui: PlayerUi
         setContent {

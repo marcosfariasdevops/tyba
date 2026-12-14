@@ -8,9 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
@@ -72,7 +70,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
      */
     private suspend fun newUploadsAmong(items: List<FeedItem>, seasoned: Set<SubKey>): List<FeedItem> {
         val now = lib.clock()
-        val d = lib.distractionsNow()
+        val d = lib.prefs.distractionsNow()
         val candidates = items.filter { i ->
             SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hides(Surface.NOTIFICATION, i.candidate())
         }
@@ -85,14 +83,14 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
 
     /** The channels of [subs] whose new uploads are news by [notifies]: refreshed at least once; says nothing of the notifications switch. */
     private suspend fun newsChannels(subs: List<Subscription>): Set<SubKey> {
-        val global = lib.prefValue(NotifyForPref)
+        val global = lib.prefs.prefValue(NotifyForPref)
         val tiers = if (global == NotifyFor.OFTEN) watchTiers(lib.db.history().list(), lib.clock()) else emptyMap()
         return subs.filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
     }
 
     /** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
     private suspend fun notifyingChannels(subs: List<Subscription>): Set<SubKey> {
-        if (lib.onNewUploads == null || !lib.prefValue(NewUploadsPref)) return emptySet()
+        if (lib.onNewUploads == null || !lib.prefs.prefValue(NewUploadsPref)) return emptySet()
         return newsChannels(subs)
     }
 
@@ -100,7 +98,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
     private suspend fun announce(all: List<FeedItem>) {
         if (all.isEmpty()) return
         // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
-        val gate = lib.contentGateNow()
+        val gate = lib.gatekeeper.contentGateNow()
         val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
         if (items.isEmpty()) return
         try {
@@ -147,7 +145,7 @@ internal class Refresh(private val lib: Library) {
             val result = try {
                 withContext(own) {
                     // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
-                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) {
+                    if (lib.prefs.prefValue(SyncOnPref) && lib.deviceSync.isRunning) {
                         try {
                             lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS)
                         } catch (e: CancellationException) {
@@ -157,11 +155,11 @@ internal class Refresh(private val lib: Library) {
                             // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round
                         }
                     }
-                    if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncType.FEED.onPref)) {
+                    if (lib.prefs.prefValue(SyncOnPref) && lib.prefs.prefValue(SyncType.FEED.onPref)) {
                         val id = lib.deviceSync.identity().id
                         val now = lib.clock()
                         val onBattery = lib.onBattery.value
-                        val intervalMillis = lib.prefValue(BackgroundCheckPref).minutes * 60_000
+                        val intervalMillis = lib.prefs.prefValue(BackgroundCheckPref).minutes * 60_000
                         // why: read, check and put in one write transaction, so two rounds on this device cannot both see a free lease and claim it
                         claim = lib.db.useWriterConnection { tx ->
                             tx.immediateTransaction {
@@ -175,7 +173,7 @@ internal class Refresh(private val lib: Library) {
                         } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = lib.db.subscriptions().list()
-                    val plan = planRound(all, channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
+                    val plan = planRound(all, channelSignals(), lib.clock(), mode, lib.prefs.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
                     Round(lib, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
@@ -228,7 +226,7 @@ internal class Refresh(private val lib: Library) {
         val sub = lib.db.subscriptions().get(source, creatorId) ?: return "not subscribed"
         var items = emptyList<FeedItem>()
         val error = try {
-            items = if (source == RSS_SOURCE) uploads.rss(sub) else lib.callSource(source) { rt -> uploads.of(rt, sub) }
+            items = if (source == RSS_SOURCE) uploads.rss(sub) else lib.sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         } catch (e: CancellationException) {
             throw e
@@ -365,7 +363,7 @@ private class Round(
         var fetched = emptyList<FeedItem>()
         var left = group.size
         try {
-            lib.forEachOfSource(source, group, onOutcome = { sub, outcome ->
+            lib.sourceCalls.forEachOfSource(source, group, onOutcome = { sub, outcome ->
                 left--
                 when (outcome) {
                     CallOutcome.Ok -> ok(sub, fetched)
@@ -403,9 +401,9 @@ private class Round(
             // why: a source a stop left unchecked keeps its stats; one that was limited keeps its retry
             val t = tallies[source]?.takeIf { complete || it.attempted > 0 || it.retryAt != null }
             val count = lib.pacers.drain(source)
-            val before = lib.prefValue(sourceStatsPref(source))
+            val before = lib.prefs.prefValue(sourceStatsPref(source))
             val checkedAll = complete && t != null && t.retryAt == null && t.total == subsOf.getValue(source)
-            lib.set(
+            lib.prefs.set(
                 sourceStatsPref(source),
                 before.withCalls(count, now).copy(
                     heavy = if (t == null) {
