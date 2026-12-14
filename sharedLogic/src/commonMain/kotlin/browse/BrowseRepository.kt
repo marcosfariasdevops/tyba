@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
@@ -41,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async

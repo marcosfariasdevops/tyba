@@ -5,6 +5,8 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BStored
@@ -29,6 +31,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
