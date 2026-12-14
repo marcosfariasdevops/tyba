@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,7 +33,7 @@ class FeedChipsTest {
         val lib = testLibrary(db)
         val now = System.currentTimeMillis()
         runBlocking {
-            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
             db.subscriptions().upsert(Subscription("other", "vid", "Vid"))
             db.feed().upsertAll(
@@ -69,7 +68,7 @@ class FeedChipsTest {
 
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(UiLayoutPref, UiLayout.TABLET) }
+        runBlocking { library.prefs.set(UiLayoutPref, UiLayout.TABLET) }
         setContent { TestApp(library, testPlayerUi(library)) }
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")

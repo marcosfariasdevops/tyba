@@ -256,7 +256,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         if (info.error == null) refreshMember(member, series.title, series.poster)
         val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
         val page = library.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
-            ?.withCachedSeriesRating(series.contentRating, library.prefValue(MaxContentRatingPref))
+            ?.withCachedSeriesRating(series.contentRating, library.prefs.prefValue(MaxContentRatingPref))
             ?: library.seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
         val title = series.title.ifBlank { member.name }
         val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
@@ -306,10 +306,10 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
 
     override fun matchIndex(linkId: Long): Flow<MatchIndex> = db.matches().observeFor(linkId).map(::MatchIndex)
 
-    override fun sourceOrder(): Flow<List<String>> = combine(library.pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
+    override fun sourceOrder(): Flow<List<String>> = combine(library.prefs.pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
 
     override suspend fun setSourceOrder(order: List<String>) {
-        library.set(SourceOrderPref, order.distinct())
+        library.prefs.set(SourceOrderPref, order.distinct())
         rematchAll()
     }
 
@@ -332,7 +332,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.pref(DismissedLinksPref), library.copies.feedChanges()) { subs, (c, m), dismissed, _ ->
+    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.prefs.pref(DismissedLinksPref), library.copies.feedChanges()) { subs, (c, m), dismissed, _ ->
         Triple(subs, mediaLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()
@@ -353,6 +353,6 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     override suspend fun dismissLinkSuggestion(s: LinkSuggestion) {
-        library.set(DismissedLinksPref, library.prefValue(DismissedLinksPref) + s.key)
+        library.prefs.set(DismissedLinksPref, library.prefs.prefValue(DismissedLinksPref) + s.key)
     }
 }

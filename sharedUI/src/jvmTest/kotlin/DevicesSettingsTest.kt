@@ -17,8 +17,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
@@ -55,7 +53,7 @@ class DevicesSettingsTest {
         show(library)
         SyncType.entries.forEach { onNodeWithTag("sync-type-${it.name.lowercase()}").assertExists() }
         onNodeWithTag("sync-type-history").performScrollTo().performClick()
-        waitUntil { !runBlocking { library.pref(SyncType.HISTORY.onPref).first() } }
+        waitUntil { !runBlocking { library.prefs.pref(SyncType.HISTORY.onPref).first() } }
     }
 
     @Test
@@ -65,10 +63,10 @@ class DevicesSettingsTest {
         onNodeWithTag("sync-on").assertIsOff()
         onNodeWithTag("pair-device").assertDoesNotExist()
         onNodeWithTag("sync-on").performClick()
-        waitUntil { runBlocking { library.pref(SyncOnPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(SyncOnPref).first() } }
         onNodeWithTag("sync-pause").performClick()
-        waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
-        runBlocking { library.set(SyncOnPref, false) }
+        waitUntil { runBlocking { library.prefs.pref(SyncPausedPref).first() } }
+        runBlocking { library.prefs.set(SyncOnPref, false) }
     }
 
     @Test
@@ -77,11 +75,11 @@ class DevicesSettingsTest {
         show(library)
         val relay = onNodeWithText("Let my devices stream through this one")
         relay.performScrollTo().assertIsNotEnabled()
-        runBlocking { library.set(SyncOnPref, true) }
+        runBlocking { library.prefs.set(SyncOnPref, true) }
         waitUntil { runCatching { relay.assertIsEnabled() }.isSuccess }
         relay.performClick()
-        waitUntil { runBlocking { library.pref(RelayOnPref).first() } }
-        runBlocking { library.set(SyncOnPref, false) }
+        waitUntil { runBlocking { library.prefs.pref(RelayOnPref).first() } }
+        runBlocking { library.prefs.set(SyncOnPref, false) }
     }
 
     @Test
@@ -230,7 +228,7 @@ class DevicesSettingsTest {
         showWith(library, reach)
         onNodeWithTag("battery").assertDoesNotExist()
         onNodeWithTag("reachable").performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(SyncReachablePref).first() } }
         assertEquals(1, reach.asked)
         onNodeWithTag("battery-ask").performScrollTo().performClick()
         assertEquals(2, reach.asked)
@@ -243,7 +241,7 @@ class DevicesSettingsTest {
         val reach = TestReach(exempt = true)
         showWith(library, reach)
         onNodeWithTag("reachable").performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(SyncReachablePref).first() } }
         assertEquals(0, reach.asked)
         onNodeWithTag("battery-ask").assertDoesNotExist()
     }
@@ -263,9 +261,9 @@ class DevicesSettingsTest {
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
         onNodeWithTag("wifi-add").performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(SyncWifiNetworksPref).first() } == listOf("Home") }
+        waitUntil { runBlocking { library.prefs.pref(SyncWifiNetworksPref).first() } == listOf("Home") }
         onNodeWithTag("wifi-remove-Home").performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(SyncWifiNetworksPref).first() }.isEmpty() }
+        waitUntil { runBlocking { library.prefs.pref(SyncWifiNetworksPref).first() }.isEmpty() }
     }
 
     @Test

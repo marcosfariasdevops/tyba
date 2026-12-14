@@ -133,7 +133,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
         val signals = refreshing.channelSignals()
         val now = library.clock()
         return subs.groupBy { it.source }.map { (source, ofSource) ->
-            val stats = library.prefValue(sourceStatsPref(source))
+            val stats = library.prefs.prefValue(sourceStatsPref(source))
             val rss = source == RSS_SOURCE
             SourceOverview(
                 source,

@@ -131,7 +131,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -216,7 +215,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         onDispose { if (fullscreen) windowMode.setImmersive(false) }
     }
     // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (docs/reader.md)
-    ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
+    ReaderBrightness(player.platform.levels, rememberPref(library.prefs, SystemBrightnessPref).value)
     // why: Android holds the orientation only while a chapter is open (the player's own fullscreen still wins); the device rotates freely again on leaving
     val orientation = rememberReaderPref(library, ReaderOrientationPref, chapter).value
     DisposableEffect(windowMode, orientation) {
@@ -269,7 +268,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesRepository.info(chapter.source, it.seriesId).series } }
     val seriesKnown = ref == null || series != null
     val mode by remember(ref?.seriesId, series) {
-        if (ref == null) library.pref(ReadingModePref) else library.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
+        if (ref == null) library.prefs.pref(ReadingModePref) else library.prefs.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
     }.collectAsState(null)
     val skipRead = rememberReaderPref(library, SkipReadPref, chapter).value
     val around by produceState(Around(), ref, skipRead) {

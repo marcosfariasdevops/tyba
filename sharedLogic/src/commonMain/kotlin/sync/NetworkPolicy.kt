@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,4 +64,4 @@ public fun networkVerdict(policy: SyncNetworkPolicy, wifiNetworks: List<String>,
 }
 
 /** The verdict now and on every change, from the prefs and [SyncHost.network] / [SyncHost.onScreen]. */
-public fun Library.syncNetworkVerdict(): Flow<NetworkVerdict> = combine(pref(SyncNetworkPolicyPref), pref(SyncWifiNetworksPref), pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict).distinctUntilChanged()
+public fun Library.syncNetworkVerdict(): Flow<NetworkVerdict> = combine(prefs.pref(SyncNetworkPolicyPref), prefs.pref(SyncWifiNetworksPref), prefs.pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict).distinctUntilChanged()

@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -59,7 +58,7 @@ class BookProgressTest {
 
     @Test fun pausedHistoryRecordsNothing() = runBlocking {
         val l = testLibrary()
-        l.set(HistoryPausedPref, true)
+        l.prefs.set(HistoryPausedPref, true)
         l.history.recordBookProgress(book(), 400, 1000, atEnd = false)
         assertNull(l.db.history().get("a", "b1"))
     }

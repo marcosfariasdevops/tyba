@@ -24,7 +24,7 @@ class UpdateStatsTest {
 
     @Test fun overviewCountsTiersPerSource() = runBlocking<Unit> {
         val l = library()
-        l.set(sourceStatsPref("a"), SourceStats().withCalls(CallCount(12, 2), now))
+        l.prefs.set(sourceStatsPref("a"), SourceStats().withCalls(CallCount(12, 2), now))
         val all = l.feed.updateOverview().first().associateBy { it.source }
         val a = all.getValue("a")
         assertEquals(2, a.subscriptions)
@@ -34,7 +34,7 @@ class UpdateStatsTest {
         assertFalse(a.heavy)
         assertEquals(1, all.getValue("b").subscriptions)
         assertEquals("a", l.feed.updateOverview().first().first().source)
-        l.set(sourceStatsPref("b"), SourceStats(heavy = true))
+        l.prefs.set(sourceStatsPref("b"), SourceStats(heavy = true))
         assertEquals(l.isHeavyLoad("b"), l.feed.updateOverview().first().first { it.source == "b" }.heavy)
     }
 

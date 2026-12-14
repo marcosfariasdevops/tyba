@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -112,30 +110,30 @@ class LockSecretTest {
     @Test fun disableForgetsEverything() = runTest {
         val lib = testLibrary()
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
-        lib.set(AppLockPref, true)
+        lib.prefs.set(AppLockPref, true)
         LockSecrets(lib).check("0000")
         LockSecrets(lib).disableLock()
-        assertFalse(lib.prefValue(AppLockPref))
+        assertFalse(lib.prefs.prefValue(AppLockPref))
         assertNull(LockSecrets(lib).kind())
-        assertNull(lib.prefValue(LockRecoveryPref))
-        assertEquals(0, lib.prefValue(LockFailuresPref))
+        assertNull(lib.prefs.prefValue(LockRecoveryPref))
+        assertEquals(0, lib.prefs.prefValue(LockFailuresPref))
     }
 
     @Test fun backupNeitherCarriesNorClearsALock() = runTest {
         val keys = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref).map { it.key }
         assertTrue(keys.all { it.startsWith("device.lock.") })
         val locked = testLibrary()
-        locked.set(AppLockPref, true)
-        locked.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
+        locked.prefs.set(AppLockPref, true)
+        locked.prefs.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
         LockSecrets(locked).setSecret(SecretKind.PIN, "1234", iterations = 1)
         val other = testLibrary()
         other.backup.restore(locked.backup.export())
-        assertFalse(other.prefValue(AppLockPref))
-        assertEquals(LockTimeout.ONE_MINUTE, other.prefValue(LockTimeoutPref))
+        assertFalse(other.prefs.prefValue(AppLockPref))
+        assertEquals(LockTimeout.ONE_MINUTE, other.prefs.prefValue(LockTimeoutPref))
         assertNull(LockSecrets(other).kind())
         val open = testLibrary()
         locked.backup.restore(open.backup.export())
-        assertTrue(locked.prefValue(AppLockPref))
+        assertTrue(locked.prefs.prefValue(AppLockPref))
         assertEquals(Attempt.Ok, LockSecrets(locked).check("1234"))
     }
 
@@ -145,6 +143,6 @@ class LockSecretTest {
         lib.db.settings().put(Setting(LockRetryAtPref.key, "bogus"))
         lib.db.settings().put(Setting(LockFailuresPref.key, "-3"))
         assertEquals(Attempt.Wrong(0), LockSecrets(lib).check("0000"))
-        assertEquals(1, lib.prefValue(LockFailuresPref))
+        assertEquals(1, lib.prefs.prefValue(LockFailuresPref))
     }
 }

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 
 /** Whether the player shows comments below the video for any source; off overrides every per-source switch. */
 public val CommentsBelowPref: Pref<Boolean> = boolPref("player.commentsBelow", PrefScope.SYNCED, true)
@@ -82,4 +83,4 @@ public data class UpNext(val items: List<Item>, val hidden: Boolean)
  * The switches and words as they are now, for the surfaces that never hide a channel (feed, notifications, smart playlists): safe inside a
  * transaction, since it reads prefs only.
  */
-internal suspend fun Library.distractionsNow(): Distractions = Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HideMembersOnlyPref), prefValue(HiddenWordsPref))
+internal suspend fun PrefStore.distractionsNow(): Distractions = Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HideMembersOnlyPref), prefValue(HiddenWordsPref))

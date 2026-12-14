@@ -9,8 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -44,8 +42,8 @@ class AndroidRoomTest {
         }.koin
         val library = koin.openLibrary(app)
         try {
-            library.set(BookCustomFontPref, "Atkinson")
-            assertEquals("Atkinson", library.prefValue(BookCustomFontPref))
+            library.prefs.set(BookCustomFontPref, "Atkinson")
+            assertEquals("Atkinson", library.prefs.prefValue(BookCustomFontPref))
             assertTrue(app.getDatabasePath("tyba.db").exists())
         } finally {
             // why: Library keeps its database internal and has no close (the app holds it for the process), so the test stops only its

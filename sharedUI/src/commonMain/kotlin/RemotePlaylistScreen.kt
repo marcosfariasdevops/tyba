@@ -78,7 +78,7 @@ internal data class RemotePlaylistRoute(
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
-    val density = rememberDensity(library, LayoutScreen.REMOTE_PLAYLIST)
+    val density = rememberDensity(library.prefs, LayoutScreen.REMOTE_PLAYLIST)
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }

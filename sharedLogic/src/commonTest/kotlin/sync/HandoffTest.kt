@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -121,7 +120,7 @@ class HandoffTest {
     @Test fun aStoredPlaybackFromAPeerClockSlightlyAheadIsTakenUp() = runBlocking<Unit> {
         val (_, b) = pairedPair()
         val ahead = RemotePlayback("other", "Tablet", episode("stored").toWire(), 60_000, false, now.get() + 1_000)
-        b.library.set(HandoffPref, ahead)
+        b.library.prefs.set(HandoffPref, ahead)
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "stored" } }
         assertEquals(HandoffEvent.Prepared("Tablet"), b.events.await { it.firstOrNull() })
     }
@@ -129,7 +128,7 @@ class HandoffTest {
     @Test fun aStoredPlaybackFromAPeerClockFarAheadIsTakenUp() = runBlocking<Unit> {
         val (_, b) = pairedPair()
         val ahead = RemotePlayback("other", "Tablet", episode("stored").toWire(), 60_000, false, now.get() + 10 * 60_000)
-        b.library.set(HandoffPref, ahead)
+        b.library.prefs.set(HandoffPref, ahead)
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "stored" } }
         assertEquals(HandoffEvent.Prepared("Tablet"), b.events.await { it.firstOrNull() })
     }

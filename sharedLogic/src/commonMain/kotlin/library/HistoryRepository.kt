@@ -258,9 +258,9 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
     }
 
     override suspend fun prune(nowMillis: Long): Int {
-        val global = library.prefValue(HistoryKeepPref)
+        val global = library.prefs.prefValue(HistoryKeepPref)
         val cutoffs = db.history().sources().mapNotNull { s ->
-            retentionCutoff(effectiveRetention(global, library.prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
+            retentionCutoff(effectiveRetention(global, library.prefs.prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
         }
         // why: one write transaction, so observers see one change instead of two per row
         return db.useWriterConnection { tx ->
@@ -310,8 +310,8 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     override suspend fun adoptProgress(item: PlayItem, parts: List<Part>, remote: ListeningProgress): Boolean {
         val pref = remoteSyncPref(item.source, item.itemId)
-        val sync = library.prefValue(pref)
-        library.set(pref, sync.copy(seen = remote.updatedAtMillis))
+        val sync = library.prefs.prefValue(pref)
+        library.prefs.set(pref, sync.copy(seen = remote.updatedAtMillis))
         val echo = remote.partId != null && remote.partId == sync.pushedPartId && sync.pushedSeconds?.let { abs(it - remote.positionSeconds) <= ECHO_SECONDS } == true
         val seen = sync.seen
         val changed = when {
@@ -341,7 +341,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             val told = library.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
             if (told) {
                 val pref = remoteSyncPref(item.source, item.itemId)
-                library.set(pref, library.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
+                library.prefs.set(pref, library.prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
             }
         } catch (e: CancellationException) {
             throw e

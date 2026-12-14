@@ -47,7 +47,6 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -177,13 +176,13 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val proxyAddress = rememberPref(library, ProxyPref).value
-    val proxyUser = rememberPref(library, ProxyUserPref).value
-    val proxyPassword = rememberPref(library, ProxyPasswordPref).value
+    val proxyAddress = rememberPref(library.prefs, ProxyPref).value
+    val proxyUser = rememberPref(library.prefs, ProxyUserPref).value
+    val proxyPassword = rememberPref(library.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
-    val doh = rememberPref(library, DohPref).value
+    val doh = rememberPref(library.prefs, DohPref).value
     val networkPrefs = remember(library) { NetworkPreferences(library) }
-    val dohUrl = rememberPref(library, DohUrlPref).value
+    val dohUrl = rememberPref(library.prefs, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
     var editUrl by remember { mutableStateOf(false) }
     SettingNote(stringResource(Res.string.net_hint))
@@ -218,7 +217,7 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
         }
     }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
-    val tunnelOn = rememberPref(library, TunnelOnPref).value
+    val tunnelOn = rememberPref(library.prefs, TunnelOnPref).value
     NavRow(stringResource(Res.string.net_wireguard_title), stringResource(if (tunnelOn) Res.string.net_on else Res.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
@@ -238,15 +237,15 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
 @Composable
 internal fun WireGuardRows(library: Library) {
     val scope = rememberCoroutineScope()
-    val proxySet = rememberPref(library, ProxyPref).value != null
-    val servers = rememberPref(library, TunnelServersPref).value
-    val current = rememberPref(library, TunnelCurrentPref).value
-    val on = rememberPref(library, TunnelOnPref).value
-    val source = rememberPref(library, TunnelSourcePref).value
-    val account = rememberPref(library, TunnelProviderPref).value
-    val relays = rememberPref(library, TunnelRelaysPref).value
-    val filter = rememberPref(library, TunnelFilterPref).value
-    val freeOnly = rememberPref(library, TunnelFreeOnlyPref).value
+    val proxySet = rememberPref(library.prefs, ProxyPref).value != null
+    val servers = rememberPref(library.prefs, TunnelServersPref).value
+    val current = rememberPref(library.prefs, TunnelCurrentPref).value
+    val on = rememberPref(library.prefs, TunnelOnPref).value
+    val source = rememberPref(library.prefs, TunnelSourcePref).value
+    val account = rememberPref(library.prefs, TunnelProviderPref).value
+    val relays = rememberPref(library.prefs, TunnelRelaysPref).value
+    val filter = rememberPref(library.prefs, TunnelFilterPref).value
+    val freeOnly = rememberPref(library.prefs, TunnelFreeOnlyPref).value
     val state = library.tunnelControl.state.collectAsState().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
@@ -376,14 +375,14 @@ internal fun WireGuardRows(library: Library) {
             val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
             Box(Modifier.testTag("tunnel-country")) {
                 ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country, leading = { code -> if (code != null) CountryFlag(code, height = 16.dp) }) {
-                    scope.launch { library.set(TunnelFilterPref, ServerFilter(it)) }
+                    scope.launch { library.prefs.set(TunnelFilterPref, ServerFilter(it)) }
                 }
             }
             val cities = countries.firstOrNull { it.code == filter.country }?.cities
             if (filter.country != null && cities != null) {
                 Box(Modifier.testTag("tunnel-city")) {
                     ChoiceRow(Setting.netTunnelCity, listOf<Pair<String?, String>>(null to anyCity) + cities.map { it to it }, filter.city) {
-                        scope.launch { library.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
+                        scope.launch { library.prefs.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
                     }
                 }
             }
@@ -394,8 +393,8 @@ internal fun WireGuardRows(library: Library) {
                 servers.forEachIndexed { i, server ->
                     TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
                         scope.launch {
-                            library.set(TunnelCurrentPref, i)
-                            library.set(TunnelSourcePref, TunnelSource.FILES)
+                            library.prefs.set(TunnelCurrentPref, i)
+                            library.prefs.set(TunnelSourcePref, TunnelSource.FILES)
                         }
                     }) {
                         scope.launch { library.tunnelControl.removeServer(server.name) }

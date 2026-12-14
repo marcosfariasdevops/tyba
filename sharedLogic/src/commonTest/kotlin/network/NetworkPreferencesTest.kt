@@ -3,8 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -17,11 +15,11 @@ class NetworkPreferencesTest {
     @Test fun `picking a service selects its default variant`() = runTest {
         val lib = testLibrary()
         NetworkPreferences(lib).pickDohService(DohService.QUAD9)
-        assertEquals(DohProvider.QUAD9, lib.prefValue(DohPref))
+        assertEquals(DohProvider.QUAD9, lib.prefs.prefValue(DohPref))
         NetworkPreferences(lib).pickDohVariant(DohProvider.QUAD9_UNFILTERED)
-        assertEquals(DohProvider.QUAD9_UNFILTERED, lib.prefValue(DohPref))
+        assertEquals(DohProvider.QUAD9_UNFILTERED, lib.prefs.prefValue(DohPref))
         NetworkPreferences(lib).pickDohService(DohService.OFF)
-        assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
+        assertEquals(DohProvider.OFF, lib.prefs.prefValue(DohPref))
     }
 
     @Test fun `every service has variants led by its own`() {
@@ -33,20 +31,20 @@ class NetworkPreferencesTest {
     @Test fun `a custom URL survives switching service`() = runTest {
         val lib = testLibrary()
         assertTrue(NetworkPreferences(lib).setCustomDohUrl(" https://dns.example/dns-query "))
-        assertEquals(DohProvider.CUSTOM, lib.prefValue(DohPref))
+        assertEquals(DohProvider.CUSTOM, lib.prefs.prefValue(DohPref))
         NetworkPreferences(lib).pickDohService(DohService.GOOGLE)
-        assertEquals("https://dns.example/dns-query", lib.prefValue(DohUrlPref))
+        assertEquals("https://dns.example/dns-query", lib.prefs.prefValue(DohUrlPref))
         NetworkPreferences(lib).pickDohService(DohService.CUSTOM)
-        assertEquals(DohProvider.CUSTOM, lib.prefValue(DohPref))
+        assertEquals(DohProvider.CUSTOM, lib.prefs.prefValue(DohPref))
     }
 
     @Test fun `an invalid custom URL never leaves a custom choice without a URL`() = runTest {
         val lib = testLibrary()
         listOf("", "  ", "http://dns.example", "dns.example").forEach { assertFalse(NetworkPreferences(lib).setCustomDohUrl(it), it) }
-        assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
+        assertEquals(DohProvider.OFF, lib.prefs.prefValue(DohPref))
         NetworkPreferences(lib).pickDohService(DohService.CUSTOM)
-        assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
-        assertEquals("", lib.prefValue(DohUrlPref))
+        assertEquals(DohProvider.OFF, lib.prefs.prefValue(DohPref))
+        assertEquals("", lib.prefs.prefValue(DohUrlPref))
     }
 
     @Test fun `a proxy overrides the resolver only while the resolver is on`() = runTest {
@@ -55,10 +53,10 @@ class NetworkPreferencesTest {
         assertFalse(NetworkSettings(doh = DohProvider.GOOGLE).proxyOverridesDoh)
         assertTrue(NetworkSettings(proxy, DohProvider.GOOGLE).proxyOverridesDoh)
         val lib = testLibrary()
-        lib.set(ProxyPref, proxy)
-        assertEquals(proxy, lib.prefValue(ProxyPref))
-        lib.set(ProxyPref, null)
-        assertEquals(null, lib.prefValue(ProxyPref))
+        lib.prefs.set(ProxyPref, proxy)
+        assertEquals(proxy, lib.prefs.prefValue(ProxyPref))
+        lib.prefs.set(ProxyPref, null)
+        assertEquals(null, lib.prefs.prefValue(ProxyPref))
     }
 
     @Test fun `the proxy login is stored with the proxy and dropped with it, and never backed up`() = runTest {
@@ -70,7 +68,7 @@ class NetworkPreferencesTest {
         assertEquals(PrefScope.DEVICE, ProxyPasswordPref.scope)
         NetworkPreferences(lib).setProxy(null)
         assertEquals(null, NetworkPreferences(lib).storedProxy())
-        assertEquals("", lib.prefValue(ProxyPasswordPref))
+        assertEquals("", lib.prefs.prefValue(ProxyPasswordPref))
     }
 
     private val evil = "https://evil.example/dns-query"
@@ -122,8 +120,8 @@ class NetworkPreferencesTest {
         NetworkPreferences(lib).applyStored()
         try {
             NetworkPreferences(lib).keepCurrentDoh()
-            assertEquals(DohProvider.CLOUDFLARE, lib.prefValue(DohPref))
-            assertEquals("", lib.prefValue(DohUrlPref))
+            assertEquals(DohProvider.CLOUDFLARE, lib.prefs.prefValue(DohPref))
+            assertEquals("", lib.prefs.prefValue(DohUrlPref))
             assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())

@@ -84,35 +84,35 @@ class BrowseTypesTest {
 
     @Test fun shelvesPrefRoundTripsAndNullIsNeverSet() = runTest {
         val lib = testLibrary()
-        assertNull(lib.pref(BrowseShelvesPref).first())
+        assertNull(lib.prefs.pref(BrowseShelvesPref).first())
         val pins = listOf(ShelfPin("a#b", "trending"), ShelfPin("c", ""))
-        lib.set(BrowseShelvesPref, pins)
-        assertEquals(pins, lib.pref(BrowseShelvesPref).first())
-        lib.set(BrowseShelvesPref, emptyList())
-        assertEquals(emptyList(), lib.pref(BrowseShelvesPref).first())
+        lib.prefs.set(BrowseShelvesPref, pins)
+        assertEquals(pins, lib.prefs.pref(BrowseShelvesPref).first())
+        lib.prefs.set(BrowseShelvesPref, emptyList())
+        assertEquals(emptyList(), lib.prefs.pref(BrowseShelvesPref).first())
         lib.db.settings().put(Setting(BrowseShelvesPref.key, "not json"))
-        assertNull(lib.pref(BrowseShelvesPref).first())
+        assertNull(lib.prefs.pref(BrowseShelvesPref).first())
         assertEquals(PrefScope.SYNCED, BrowseShelvesPref.scope)
     }
 
     @Test fun typePrefRoundTrips() = runTest {
         val lib = testLibrary()
-        assertNull(lib.pref(BrowseTypePref).first())
-        lib.set(BrowseTypePref, ContentType.PODCAST)
-        assertEquals(ContentType.PODCAST, lib.pref(BrowseTypePref).first())
+        assertNull(lib.prefs.pref(BrowseTypePref).first())
+        lib.prefs.set(BrowseTypePref, ContentType.PODCAST)
+        assertEquals(ContentType.PODCAST, lib.prefs.pref(BrowseTypePref).first())
         lib.db.settings().put(Setting(BrowseTypePref.key, "bogus"))
-        assertNull(lib.pref(BrowseTypePref).first())
+        assertNull(lib.prefs.pref(BrowseTypePref).first())
         assertEquals(PrefScope.DEVICE, BrowseTypePref.scope)
     }
 
     @Test fun shelfLabelsPrefRoundTrips() = runTest {
         val lib = testLibrary()
-        assertEquals(emptyList(), lib.pref(BrowseShelfLabelsPref).first())
+        assertEquals(emptyList(), lib.prefs.pref(BrowseShelfLabelsPref).first())
         val labels = listOf(ShelfLabel(ShelfPin("a#b", "x"), "Hot", ContentType.MUSIC), ShelfLabel(ShelfPin("c", ""), "New"))
-        lib.set(BrowseShelfLabelsPref, labels)
-        assertEquals(labels, lib.pref(BrowseShelfLabelsPref).first())
+        lib.prefs.set(BrowseShelfLabelsPref, labels)
+        assertEquals(labels, lib.prefs.pref(BrowseShelfLabelsPref).first())
         lib.db.settings().put(Setting(BrowseShelfLabelsPref.key, "not json"))
-        assertEquals(emptyList(), lib.pref(BrowseShelfLabelsPref).first())
+        assertEquals(emptyList(), lib.prefs.pref(BrowseShelfLabelsPref).first())
         assertEquals(PrefScope.DEVICE, BrowseShelfLabelsPref.scope)
     }
 }

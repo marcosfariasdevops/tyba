@@ -17,8 +17,8 @@ class TitlesReloadTest {
     @Test fun theFirstLookOnlyRecordsTheLanguage() = runBlocking<Unit> {
         val l = testLibrary(now = 2_000)
         l.titles.noteLanguage("x.ext", "en")
-        assertEquals("en", l.prefValue(titlesSeenLanguagePref("x.ext")))
-        assertEquals(0L, l.prefValue(titlesStaleBeforePref("x.ext")))
+        assertEquals("en", l.prefs.prefValue(titlesSeenLanguagePref("x.ext")))
+        assertEquals(0L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
     }
 
     @Test fun aChangeMarksThatSourcesCacheStaleAndTellsTheScreens() = runBlocking<Unit> {
@@ -31,7 +31,7 @@ class TitlesReloadTest {
         val told = async(start = CoroutineStart.UNDISPATCHED) { l.titles.changed.first() }
         l.titles.noteLanguage("x.ext", "pt-BR")
         assertEquals("x.ext", told.await())
-        assertEquals(2_000L, l.prefValue(titlesStaleBeforePref("x.ext")))
+        assertEquals(2_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
         assertFalse(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
         assertTrue(assertNotNull(l.read(CacheEntry.exploreSections("y.ext"))).fresh)
         l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
@@ -62,7 +62,7 @@ class TitlesReloadTest {
     @Test fun aWorkRefreshedSinceTheChangeIsNotAskedAgain() = runBlocking<Unit> {
         val l = testLibrary(now = 3_000)
         l.db.subscriptions().insertIgnore(listOf(Subscription("x.ext", "a", "A", lastRefreshMillis = 2_500)))
-        l.set(titlesStaleBeforePref("x.ext"), 2_000)
+        l.prefs.set(titlesStaleBeforePref("x.ext"), 2_000)
         l.titles.reload(SubKey("x.ext", "a"))
         assertEquals(2_500L, l.db.subscriptions().get("x.ext", "a")?.lastRefreshMillis)
     }

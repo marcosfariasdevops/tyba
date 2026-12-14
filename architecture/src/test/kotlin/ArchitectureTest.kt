@@ -16,8 +16,8 @@ class ArchitectureTest {
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
     /**
-     * A function whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)` adds a name
-     * to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
+     * A function on `Library` or `PrefStore` whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)`,
+     * with or without `prefs.`, adds a name to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
      * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
      * an internal Pref (it is the only way in from outside core).
      */
@@ -28,10 +28,10 @@ class ArchitectureTest {
             .filter { it.type?.name?.startsWith("Pref<") == true }
             .map { it.name }
             .toSet()
-        val forward = Regex("""^=\s*(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
+        val forward = Regex("""^=\s*(?:prefs\.)?(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
         val found = sources.flatMap { it.functions(includeNested = false) }
             .withTopLevel()
-            .filter { it.receiverType?.name == "Library" && it.hasExpressionBody }
+            .filter { it.receiverType?.name in setOf("Library", "PrefStore") && it.hasExpressionBody }
             .filter { f ->
                 val body = f.text.substringAfter(")", "").substringAfter("=", "").let { "=" + it.trim() }
                 val m = forward.matchEntire(body.lines().joinToString(" ") { it.trim() }) ?: return@filter false
