@@ -10,7 +10,7 @@ Gradle downloaded dependencies from Maven Central, Google's Maven, JitPack and t
 - PGP where the publisher signs and a key server has the key; SHA-256 otherwise (unsigned artifacts, keys no key server serves, a signature that does not verify). Most trusted keys cover a whole group, so the next release of the same publisher verifies against the same key.
 - `sh scripts/dev/verification.sh` regenerates both files from scratch: it resolves every configuration of every project and of `build-logic`, and plans the CI, nightly and release task graphs. How it works is in [docs/build-performance.md](../build-performance.md#dependency-verification).
 - `scripts/check/verification.sh` (the `checks` job and `scripts/check/fast.sh`) fails a pull request that changes a dependency without changing the file.
-- Sources and Javadoc jars, which only the IDE fetches, are trusted without an entry. The `dependency-submission` job runs lenient, since the action brings its own plugin.
+- Sources and Javadoc jars, which only the IDE fetches, are trusted without an entry. The `dependency-submission` job runs lenient, since the action brings its own plugin. CI's mirror of Maven Central stays out of the repositories that hold the plugin portal, whose copy of a plugin can differ from Central's.
 
 ## Alternatives
 - SHA-256 only: simpler, but a checksum taken from a tampered artifact trusts it forever; a key carries over to the next release of the same publisher.
@@ -20,4 +20,4 @@ Gradle downloaded dependencies from Maven Central, Google's Maven, JitPack and t
 ## Consequences
 - Every dependency bump, Dependabot's included, needs the script run and both files committed; CI names the script when it is missing.
 - A build that resolves something the file does not list fails, also locally; regenerate rather than turning verification off.
-- The file holds about 1,900 lines of generated XML; review its diff for new keys and for SHA-256 entries that replace a key.
+- The file holds about 1,000 lines of generated XML; review its diff for new keys and for SHA-256 entries that replace a key.
