@@ -367,7 +367,7 @@ internal val GroupInset = Spacing.lg
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: PairingUiState, pairingEvents: PairingEvents) = when (category) {
+private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
     SettingsCategory.SOURCES -> ExtensionSettings(library, section)
     SettingsCategory.DEVICES -> DevicesSettings(devices, devicesEvents, pairing, pairingEvents, null)
@@ -382,7 +382,8 @@ private fun CategoryContent(library: Library, category: SettingsCategory, sectio
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?, devicesViewModel: DevicesViewModel = koinViewModel(), pairingViewModel: PairingViewModel = koinViewModel()) {
     val title = stringResource(Res.string.nav_settings)
     val devices by devicesViewModel.uiState.collectAsState()
-    val pairing by pairingViewModel.uiState.collectAsState()
+    // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
+    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsState().value }
     val devicesEvents = remember(devicesViewModel) {
         DevicesEvents(
             devicesViewModel::setSyncOn,

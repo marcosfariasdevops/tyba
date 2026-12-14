@@ -60,6 +60,8 @@ internal class PairingEvents(
 /**
  * Pairing a device and checking the connection over [sync] (docs/sync.md, docs/ui.md). One check runs per opened connection-check dialog: [PairingEvents.onCheckOpen]
  * starts it from nothing and [PairingEvents.onCheckClose] stops it, as the dialog did when it held the check itself.
+ * why: one [opening] job and one check per instance is enough: App and Settings each take their own instance from their own ViewModel store, and within one
+ * only one connection-check dialog is ever open (Settings opens it from the card, or from the pairing dialog that waits under it).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PairingViewModel(private val sync: SyncService) : ViewModel() {

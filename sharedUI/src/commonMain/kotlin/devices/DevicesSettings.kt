@@ -195,9 +195,12 @@ internal class DevicesEvents(
     val onDiscard: (List<RowKey>) -> Unit,
 )
 
-/** Settings › Devices: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs. */
+/**
+ * Settings › Devices: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
+ * why: [pairing] is read only while a dialog is open, so discovery, the pair link and the device list are not collected for a page that shows neither
+ */
 @Composable
-internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairing: PairingUiState, pairingEvents: PairingEvents, shown: SettingsSection?) {
+internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents, shown: SettingsSection?) {
     DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             events.onOpen(it)
@@ -247,7 +250,7 @@ internal val SyncType.setting: Setting
 // why: one card holds what this device is and what it can do now, so turning sync on, pairing and pausing sit together, out of a list of rows
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing: PairingUiState, pairingEvents: PairingEvents) {
+private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) {
     val on = state.syncOn
     val paused = state.paused
     val port = state.port
@@ -301,7 +304,7 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
             if (on) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
         }
     }
-    if (checking) NetworkCheckDialog(pairing.check, pairingEvents) { checking = false }
+    if (checking) NetworkCheckDialog(pairing().check, pairingEvents) { checking = false }
     if (renaming) {
         PlaylistNameDialog(
             stringResource(Setting.devicesName.title),
@@ -315,7 +318,7 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
             onDismiss = { renaming = false },
         )
     }
-    if (pairingOpen) PairDialog(pairing, pairingEvents) { pairingOpen = false }
+    if (pairingOpen) PairDialog(pairing(), pairingEvents) { pairingOpen = false }
 }
 
 // why: only where the platform can keep running in the background (Android, ADR 0007); asking for the battery exemption happens when the switch is turned on, never earlier
