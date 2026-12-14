@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -125,7 +124,7 @@ class BookDownloadTest {
         assertTrue(t.a.list()!!.none { it.contains(".part") })
         val calls = t.sourceCalls.get()
         val requests = t.requests.size
-        t.lib.openBook(BOOK_SOURCE, "e1").use { assertEquals("A Test Book", it.document.title) }
+        t.lib.localBooks.open(BOOK_SOURCE, "e1").use { assertEquals("A Test Book", it.document.title) }
         assertEquals(calls, t.sourceCalls.get())
         assertEquals(requests, t.requests.size)
     }
@@ -143,7 +142,7 @@ class BookDownloadTest {
         assertEquals(folder.listFiles()!!.sumOf { it.length() }, r.sizeBytes)
         assertEquals(listOf("https://example.org/b/pic.png"), t.requests.filter { it.endsWith(".png") })
         val calls = t.sourceCalls.get()
-        t.lib.openBook(BOOK_SOURCE, "h1").use { b ->
+        t.lib.localBooks.open(BOOK_SOURCE, "h1").use { b ->
             val src = b.document.chapters.single().blocks.filterIsInstance<Block.Image>().single().src
             assertEquals(BookImage.Bytes(bookPng), b.image(src))
         }

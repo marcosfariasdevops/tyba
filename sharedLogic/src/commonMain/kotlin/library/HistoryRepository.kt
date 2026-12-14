@@ -3,13 +3,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
+import kotlin.math.abs
 
 /**
  * What was watched, read and heard, and where to resume it (docs/library.md): the history, part progress and watch session rows.
@@ -89,6 +96,30 @@ public interface HistoryRepository {
 
     /** The device chips of History and Stats, kept current (docs/sync.md). */
     public fun deviceChoices(): Flow<List<DeviceChoice>>
+
+    /** Upserts the session of [item] started at [startedAtMillis]; no-op while history is paused, off for the source, or under [WATCH_MIN_MILLIS]. */
+    public suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long)
+
+    /** Stats of [period], of the sessions [device] played (docs/sync.md). */
+    public fun watchStats(period: StatsPeriod, zone: TimeZone = TimeZone.currentSystemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats>
+
+    /** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
+    public fun mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<MediaLinkTotals>
+
+    /** Marks chapter [part] of audiobook [item] heard or not heard (docs/library.md), and tells the source when it keeps the place. Not gated by history settings: the user asked. */
+    public suspend fun markPartHeard(item: PlayItem, part: Part, heard: Boolean)
+
+    /**
+     * Takes the source's place for audiobook [item] (chapters [parts]) when it changed there (docs/library.md): its chapter and position become the history
+     * row, and its heard chapters are marked. Returns whether it did.
+     * [ListeningProgress.updatedAtMillis] is the source's own write time, on the source's clock, so it is compared with the local clock only the first
+     * time this device reads the book's place. After that the place counts as changed when its time differs from the one last read, so a source clock
+     * that runs ahead or behind neither wins every time nor never. A place that is only the echo of this device's last push changes nothing.
+     */
+    public suspend fun adoptProgress(item: PlayItem, parts: List<Part>, remote: ListeningProgress): Boolean
+
+    /** Tells the source of audiobook [item] where its listening stands, when the source keeps it (docs/library.md). A failure is logged; playback never waits on it. */
+    public suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean)
 }
 
 /** [HistoryRepository] over the Room history, part progress and watch session tables of [library]. */
@@ -241,4 +272,76 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         val me = library.deviceSync.identity().id
         emitAll(combine(db.sync().observeDevices(), db.history().observeDevices()) { paired, seen -> deviceChoices(me, paired.map { it.id to it.name }, seen) })
     }
+
+    override suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
+        if (watchedMillis < WATCH_MIN_MILLIS || !library.recordsHistory(item.source)) return
+        val (id, name) = library.thisDevice()
+        db.watchSessions().upsert(
+            WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, library.clock(), watchedMillis, id, name),
+        )
+    }
+
+    override fun watchStats(period: StatsPeriod, zone: TimeZone, device: DeviceFilter): Flow<WatchStats> {
+        val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
+        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+    }
+
+    override fun mediaLinkTotals(id: Long, period: StatsPeriod, zone: TimeZone): Flow<MediaLinkTotals> {
+        val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
+        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
+    }
+
+    override suspend fun markPartHeard(item: PlayItem, part: Part, heard: Boolean) {
+        val length = part.durationSeconds?.times(MILLIS)
+        val row = db.partProgress().get(item.source, item.itemId, part.id)
+        val position = if (heard) length ?: row?.positionMillis ?: 0 else 0
+        db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, position, length ?: row?.durationMillis, heard, library.clock()))
+        pushProgress(item, part.id, position, heard)
+    }
+
+    override suspend fun adoptProgress(item: PlayItem, parts: List<Part>, remote: ListeningProgress): Boolean {
+        val pref = remoteSyncPref(item.source, item.itemId)
+        val sync = library.prefValue(pref)
+        library.set(pref, sync.copy(seen = remote.updatedAtMillis))
+        val echo = remote.partId != null && remote.partId == sync.pushedPartId && sync.pushedSeconds?.let { abs(it - remote.positionSeconds) <= ECHO_SECONDS } == true
+        val seen = sync.seen
+        val changed = when {
+            echo -> false
+            seen != null -> remote.updatedAtMillis != seen
+            else -> remote.updatedAtMillis > (db.history().get(item.source, item.itemId)?.lastWatchedAtMillis ?: 0)
+        }
+        if (!changed) return false
+        val at = parts.indexOfFirst { it.id == remote.partId }
+        if (at >= 0) {
+            val p = parts[at]
+            recordPartProgress(item, PartRef(p.id, at + 1, parts.size, "parts"), (remote.positionSeconds * MILLIS).toLong().coerceAtLeast(0), p.durationSeconds?.times(MILLIS))
+        }
+        val now = library.clock()
+        parts.filter { it.id in remote.finishedPartIds }.forEach { p ->
+            val length = p.durationSeconds?.times(MILLIS)
+            val row = db.partProgress().get(item.source, item.itemId, p.id)
+            db.partProgress().upsert(PartProgress(item.source, item.itemId, p.id, length ?: row?.positionMillis ?: 0, length ?: row?.durationMillis, true, now))
+        }
+        return true
+    }
+
+    override suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean) {
+        if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
+        try {
+            val seconds = positionMillis / MILLIS.toDouble()
+            val told = library.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
+            if (told) {
+                val pref = remoteSyncPref(item.source, item.itemId)
+                library.set(pref, library.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            println("(tyba.audiobook) saving progress of ${item.itemId} failed: ${e.errorText()}")
+        }
+    }
 }
+
+// why: the source may round the position it stores, so its echo of our own push is matched within this many seconds
+private const val ECHO_SECONDS = 1.0

@@ -13,8 +13,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.runBlocking
@@ -48,7 +46,7 @@ class LocalBookUiTest {
     @Test fun aMissingCopyShowsNotOnThisDevice() = runDesktopComposeUiTest(420, 2000) {
         val lib = testLibrary()
         val hash = assertNotNull(import(lib).hash)
-        runBlocking { lib.removeLocalCopy(hash) }
+        runBlocking { lib.localBooks.removeCopy(hash) }
         open(lib, hash)
         waitFor(hasText("Not on this device"))
         waitFor(hasText("Open a book file") and hasClickAction())
@@ -62,10 +60,10 @@ class LocalBookUiTest {
         onNode(hasContentDescription("More options")).performClick()
         onNode(hasText("Remove from this device")).performClick()
         waitFor(hasText("Remove the file of", substring = true))
-        assertTrue(lib.hasLocalCopy(hash), "nothing is deleted before the user confirms")
+        assertTrue(lib.localBooks.hasCopy(hash), "nothing is deleted before the user confirms")
         onNode(hasText("Remove from this device") and hasClickAction()).performClick()
         waitFor(hasText("Not on this device"))
-        assertTrue(!lib.hasLocalCopy(hash))
+        assertTrue(!lib.localBooks.hasCopy(hash))
     }
 
     @Test fun aDrmBookIsRefusedWithItsReasonAndLeavesNothing() {

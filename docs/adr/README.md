@@ -26,3 +26,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0020](0020-watch-together-sessions.md) | Watch together sessions are ephemeral, outside the sync group, and carry no content | Accepted |
 | [0021](0021-diagrams-are-mermaid.md) | Diagrams are Mermaid blocks in the topic docs | Accepted |
 | [0022](0022-dependency-verification.md) | Gradle verifies every dependency against checksums in the tree | Accepted |
+| [0023](0023-secrets-sealed-at-rest.md) | Secret settings are sealed at rest with a key from the platform's secret store | Accepted |

@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
@@ -100,7 +99,7 @@ class BookReaderTest {
     private fun item(hash: String, source: String = LOCAL_SOURCE) = PlayItem(source, hash, ContentType.BOOK, "Row title", "u")
 
     private fun writeBook(library: Library, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
-        library.localBookFile(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
+        library.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */

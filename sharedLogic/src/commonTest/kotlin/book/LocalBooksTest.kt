@@ -27,11 +27,11 @@ class LocalBooksTest {
     @Test fun importCopiesByHashAndTracksTheWork() = runBlocking {
         val lib = testLibrary()
         val bytes = testEpub()
-        val r = lib.importLocalBook(Buffer().write(bytes))
+        val r = lib.localBooks.importBook(Buffer().write(bytes))
         assertEquals(hex(bytes), r.hash)
         assertEquals("A Test Book", r.title)
         assertFalse(r.alreadyThere)
-        assertTrue(lib.localBookFile(r.hash).toFile().isFile)
+        assertTrue(lib.localBooks.file(r.hash).toFile().isFile)
         val row = lib.db.tracked().get(LOCAL_SOURCE, r.hash)!!
         assertEquals(ContentType.BOOK, row.type)
         assertEquals("A Test Book", row.title)
@@ -42,9 +42,9 @@ class LocalBooksTest {
     @Test fun importingTwiceKeepsOneRowAndItsStatus() = runBlocking {
         val lib = testLibrary()
         val bytes = testEpub()
-        val first = lib.importLocalBook(Buffer().write(bytes))
+        val first = lib.localBooks.importBook(Buffer().write(bytes))
         lib.db.tracked().upsert(lib.db.tracked().get(LOCAL_SOURCE, first.hash)!!.copy(status = TrackStatus.COMPLETED))
-        val second = lib.importLocalBook(Buffer().write(bytes))
+        val second = lib.localBooks.importBook(Buffer().write(bytes))
         assertTrue(second.alreadyThere)
         assertEquals(1, lib.db.tracked().list().size)
         assertEquals(TrackStatus.COMPLETED, lib.db.tracked().get(LOCAL_SOURCE, first.hash)!!.status)
@@ -52,9 +52,9 @@ class LocalBooksTest {
 
     @Test fun drmAndFixedLayoutAreRefusedLeavingNothing() = runBlocking {
         val lib = testLibrary()
-        val e = assertFailsWith<BookRejected> { lib.importLocalBook(Buffer().write(testEpub(drm = EpubDrm.ENCRYPTED))) }
+        val e = assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write(testEpub(drm = EpubDrm.ENCRYPTED))) }
         assertEquals(BookRejection.DRM, e.reason)
-        val f = assertFailsWith<BookRejected> { lib.importLocalBook(Buffer().write(testEpub(fixedLayout = true))) }
+        val f = assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write(testEpub(fixedLayout = true))) }
         assertEquals(BookRejection.FIXED_LAYOUT, f.reason)
         assertEquals(0, lib.booksDir.toFile().list()!!.size)
         assertTrue(lib.db.tracked().list().isEmpty())
@@ -62,7 +62,7 @@ class LocalBooksTest {
 
     @Test fun seriesAndEntriesComeFromTheFile() = runBlocking {
         val lib = testLibrary()
-        val hash = lib.importLocalBook(Buffer().write(testEpub())).hash
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         val info = lib.seriesInfo(LOCAL_SOURCE, hash)
         assertFalse(info.followed)
         assertEquals(1, info.series.sections.size)
@@ -75,9 +75,9 @@ class LocalBooksTest {
 
     @Test fun withoutTheCopyTheRowStillNamesTheWork() = runBlocking {
         val lib = testLibrary()
-        val hash = lib.importLocalBook(Buffer().write(testEpub())).hash
-        lib.removeLocalCopy(hash)
-        assertFalse(lib.hasLocalCopy(hash))
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        lib.localBooks.removeCopy(hash)
+        assertFalse(lib.localBooks.hasCopy(hash))
         val info = lib.seriesInfo(LOCAL_SOURCE, hash)
         assertEquals("A Test Book", info.series.title)
         assertTrue(info.series.sections.isEmpty())
@@ -87,8 +87,8 @@ class LocalBooksTest {
 
     @Test fun openBookReadsTheCopy() = runBlocking {
         val lib = testLibrary()
-        val hash = lib.importLocalBook(Buffer().write(testEpub())).hash
-        lib.openBook(LOCAL_SOURCE, hash).use { assertEquals("A Test Book", it.document.title) }
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        lib.localBooks.open(LOCAL_SOURCE, hash).use { assertEquals("A Test Book", it.document.title) }
     }
 
     @Test fun followIsRefused() = runBlocking {
@@ -99,19 +99,19 @@ class LocalBooksTest {
 
     @Test fun nothingFollowsTheOnlyEntry() = runBlocking {
         val lib = testLibrary()
-        val hash = lib.importLocalBook(Buffer().write(testEpub())).hash
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         assertNull(lib.nextEntry(LOCAL_SOURCE, EntryRef(hash, "A Test Book", "book", 1, 1.0), hash))
     }
 
     @Test fun pruneDeletesOrphansOnly() = runBlocking {
         val lib = testLibrary()
-        val kept = lib.importLocalBook(Buffer().write(testEpub())).hash
-        val orphan = lib.importLocalBook(Buffer().write(testEpub(title = "Other"))).hash
+        val kept = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        val orphan = lib.localBooks.importBook(Buffer().write(testEpub(title = "Other"))).hash
         lib.db.tracked().delete(LOCAL_SOURCE, orphan)
         val unrelated = File(lib.booksDir.toFile(), "notes.txt").apply { writeText("x") }
-        lib.pruneLocalBooks()
-        assertTrue(lib.hasLocalCopy(kept))
-        assertFalse(lib.hasLocalCopy(orphan))
+        lib.localBooks.prune()
+        assertTrue(lib.localBooks.hasCopy(kept))
+        assertFalse(lib.localBooks.hasCopy(orphan))
         assertTrue(unrelated.isFile)
     }
 

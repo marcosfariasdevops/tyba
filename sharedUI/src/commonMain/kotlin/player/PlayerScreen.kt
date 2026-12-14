@@ -146,13 +146,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -340,7 +337,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val commentsMode = rememberPref(player.library, CommentsModePref).value
     val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
     val bookmarkItem = np?.item
-    val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarksOf(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarkRepository.of(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
@@ -950,7 +947,7 @@ private fun Controls(
                         if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
                         controller.seekTo(ms)
                     },
-                    onPlayQueue = { scope.launch { library.playFromQueue(it.id)?.let(player::open) } },
+                    onPlayQueue = { scope.launch { library.queueRepository.playFromQueue(it.id)?.let(player::open) } },
                 )
             }
             if (!failed) {

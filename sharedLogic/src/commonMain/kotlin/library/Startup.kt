@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pruneLocalBooks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.seedOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
@@ -67,13 +66,15 @@ public fun Library.start(
         }
     }
     scope.launch {
+        // why: first, so the plain copies are gone before anything else runs (ADR 0023)
+        attempt { sealPlainSecrets() }
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
         attempt { tracking.seedOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it
-        launch { attempt { pruneLocalBooks() } }
+        launch { attempt { localBooks.prune() } }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
@@ -81,7 +82,7 @@ public fun Library.start(
         launch { attempt { watchTitlesLanguage() } }
         attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         feed.fetchMissingAvatarsLater()
-        launch { runPlaylistSync() }
+        launch { playlistRepository.runPlaylistSync() }
         launch { runTrackerPush() }
         launch {
             while (true) {

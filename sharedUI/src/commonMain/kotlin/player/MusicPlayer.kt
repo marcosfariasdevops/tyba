@@ -87,8 +87,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
@@ -308,7 +306,7 @@ private class Queued(val id: Long, val item: PlayItem)
 @Composable
 private fun rememberQueue(): List<Queued> {
     val library = LocalPlayerUi.current.library
-    val entries by remember(library) { library.queue() }.collectAsState(emptyList())
+    val entries by remember(library) { library.queueRepository.queue() }.collectAsState(emptyList())
     return remember(entries) { entries.upNext().map { Queued(it.id, it.toPlayItem()) } }
 }
 
@@ -316,7 +314,7 @@ private fun rememberQueue(): List<Queued> {
 private fun rememberPlayQueued(): (Queued) -> Unit {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.playFromQueue(q.id)?.let(player::open) } }
+    return { q -> scope.launch { player.library.queueRepository.playFromQueue(q.id)?.let(player::open) } }
 }
 
 @Composable

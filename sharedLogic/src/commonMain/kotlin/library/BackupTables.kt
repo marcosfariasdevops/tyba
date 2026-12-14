@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -94,6 +95,9 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
     var folderIds: List<Long> = emptyList()
     var droppedGrants: Int = 0
     val extensions: MutableList<ExtensionRestore> = mutableListOf()
+
+    /** Secrets this device could not seal again (ADR 0023), left as they were. */
+    val skippedSecrets: MutableList<String> = mutableListOf()
 }
 
 /**
@@ -535,7 +539,8 @@ private fun secrets() = backupTable(
     MergeRule.BACKUP_WINS,
     afterCommit = { value, replace, _ -> restoreStore(value.extensionStore, replace) },
     export = {
-        val settings = db.settings().list()
+        // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
+        val settings = secrets.list()
         val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }.toSet()
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
@@ -545,15 +550,24 @@ private fun secrets() = backupTable(
             extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
         )
     },
-) { s, _, _ ->
+) { s, _, run ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
-        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) db.settings().put(Setting(k, v))
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) putSecret(k, v, run)
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
-    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) db.settings().put(Setting(k, v))
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) putSecret(k, v, run)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
+    }
+}
+
+/** Writes a restored secret, or adds [key] to the skipped ones when it cannot be sealed again here, so the rest of the restore goes on. */
+private suspend fun Library.putSecret(key: String, value: String, run: RestoreRun) {
+    try {
+        secrets.put(key, value)
+    } catch (_: SecretVaultException) {
+        run.skippedSecrets += key
     }
 }
 

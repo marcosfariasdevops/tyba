@@ -237,8 +237,8 @@ class FeedTest {
 
     @Test fun refreshTalliesTheSameWithSmartPlaylistsCollecting() = runBlocking<Unit> {
         val l = mixedLibrary()
-        val all = l.createSmartPlaylist("All", SmartRules())
-        val none = l.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
+        val all = l.playlistRepository.createSmartPlaylist("All", SmartRules())
+        val none = l.playlistRepository.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
         val r = l.feed.refresh()
         assertEquals(RefreshResult(2, r.failed, 1), r)
         assertEquals(setOf(SubKey(RSS_SOURCE, "https://h/bad")), r.failed.keys)
