@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel

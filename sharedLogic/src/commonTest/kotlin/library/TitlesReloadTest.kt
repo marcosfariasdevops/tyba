@@ -24,18 +24,18 @@ class TitlesReloadTest {
     @Test fun aChangeMarksThatSourcesCacheStaleAndTellsTheScreens() = runBlocking<Unit> {
         var now = 1_000L
         val l = testLibrary(clock = { now })
-        l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
-        l.write(CacheEntry.exploreSections("y.ext"), listOf(FeedSection("b", "B")))
+        l.sourceCalls.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
+        l.sourceCalls.write(CacheEntry.exploreSections("y.ext"), listOf(FeedSection("b", "B")))
         l.titles.noteLanguage("x.ext", "en")
         now = 2_000
         val told = async(start = CoroutineStart.UNDISPATCHED) { l.titles.changed.first() }
         l.titles.noteLanguage("x.ext", "pt-BR")
         assertEquals("x.ext", told.await())
         assertEquals(2_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
-        assertFalse(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
-        assertTrue(assertNotNull(l.read(CacheEntry.exploreSections("y.ext"))).fresh)
-        l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
-        assertTrue(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
+        assertFalse(assertNotNull(l.sourceCalls.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
+        assertTrue(assertNotNull(l.sourceCalls.read(CacheEntry.exploreSections("y.ext"))).fresh)
+        l.sourceCalls.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
+        assertTrue(assertNotNull(l.sourceCalls.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
     }
 
     @Test fun aChangeReloadsTheSourcesWorksFetchedBeforeIt() = runBlocking<Unit> {

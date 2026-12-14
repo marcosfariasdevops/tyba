@@ -24,8 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseTypeBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.HomeLoading

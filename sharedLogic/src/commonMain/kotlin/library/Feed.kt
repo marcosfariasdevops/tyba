@@ -31,7 +31,7 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-// why: FeedRepository.items and Library.hiddenBy read the same rows before the gate; held by Library.feedReads
+// why: FeedRepository.items and ContentGatekeeper.hiddenBy read the same rows before the gate; held by Library.feedReads
 internal class FeedReads(private val library: Library) {
     /** The rows [FeedRepository.items] reads, before the content gate drops any. */
     @OptIn(ExperimentalCoroutinesApi::class)

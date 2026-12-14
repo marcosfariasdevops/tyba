@@ -69,7 +69,7 @@ flowchart LR
     tyba --> uiModule
     main --> uiModule
     sharedLogicModules --> coreModule["coreModule<br/>TybaDatabase and its DAOs, HttpClient, HttpFetcher,<br/>BackgroundScope, Clock, IoDispatcher, DefaultDispatcher,<br/>Pacers, ChatConnector, StoreWrites,<br/>DeviceState, NetworkPolicy"]
-    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository, GroupRepository,<br/>SubscriptionRepository, FeedRepository,<br/>BrowseRepository, and the empty slots<br/>for the domains still on Library (on Library)"]
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository, GroupRepository,<br/>SubscriptionRepository, FeedRepository,<br/>BrowseRepository, SourceCalls,<br/>ContentGatekeeper, ThisDevice, and the<br/>other domains still on Library (on Library)"]
     sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
     sharedLogicModules --> playerModule["playerModule<br/>PlayerController"]
     uiModule --> playerUi["PlayerUi"]
@@ -84,7 +84,7 @@ flowchart LR
     desktopModule --> paths
     paths --> coreModule
     coreModule -->|"newLibrary"| platform
-    platform -->|"Library.history, groups, subscriptions, feed"| repositoryModule
+    platform -->|"Library.history, groups, subscriptions, feed,<br/>sourceCalls, gatekeeper, thisDevice"| repositoryModule
     platform --> app["App takes Library, PlayerUi and TrackerConfig with koinInject"]
     playerUi --> app
 ```

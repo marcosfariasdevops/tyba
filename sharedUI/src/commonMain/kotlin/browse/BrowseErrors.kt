@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_expand

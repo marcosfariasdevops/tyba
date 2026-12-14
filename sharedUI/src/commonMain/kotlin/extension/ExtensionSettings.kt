@@ -79,7 +79,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.availableHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.repoTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -122,12 +126,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.shownName
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.webUrl
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
@@ -268,7 +275,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                             ext.name,
                             rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
                             { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
-                            { openId = ext.id },
+                            { viewModel.openExtension(ext.id) },
                         ) {
                             if (update != null) {
                                 FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {

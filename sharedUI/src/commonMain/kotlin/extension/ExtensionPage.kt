@@ -81,6 +81,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TextSettingField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TitlesLanguageRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.available
 import io.gitlab.marcosfariasdev.tyba.sharedui.regionNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCleartextServer

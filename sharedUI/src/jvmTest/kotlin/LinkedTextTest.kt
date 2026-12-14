@@ -14,8 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -159,7 +157,7 @@ class LinkedTextTest {
 
     @Test fun cancelOpensNothing() = runComposeUiTest {
         val lib = library()
-        runBlocking { lib.setLinkDomainTrusted("other.test", true) }
+        runBlocking { lib.gatekeeper.setLinkDomainTrusted("other.test", true) }
         val uris = Uris()
         show(lib, "https://elsewhere.test/page", uris)
         onNodeWithText("https://elsewhere.test/page").performClick()

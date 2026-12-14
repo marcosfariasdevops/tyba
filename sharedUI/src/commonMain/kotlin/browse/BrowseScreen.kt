@@ -50,6 +50,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
 import io.gitlab.marcosfariasdev.tyba.sharedui.AddToMediaLinkPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.CreatorAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
@@ -65,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -88,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

@@ -43,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import kotlinx.coroutines.withContext
 import okio.Buffer
 import okio.Path
@@ -241,7 +240,7 @@ internal class RoomLocalBookRepository(private val library: Library) : LocalBook
     }
 
     private suspend fun openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
-        val content = library.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+        val content = library.sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
         val epubUrl = content.epub
         if (epubUrl != null) {
             val epub = dir / "$key.epub"

@@ -35,6 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
@@ -51,9 +54,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
-import io.gitlab.marcosfariasdev.tyba.sharedui.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
@@ -69,23 +73,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** One source's page over Browse (docs/library.md): its pinned sections as shelves, the rest as chips. [source] is the source key. */
-@Serializable
-internal data class BrowseSourceRoute(val source: String) : PushedRoute
-
-/** One section's page over Browse: its paged grid, with a pin action. */
-@Serializable
-internal data class BrowseSectionRoute(val source: String, val section: String) : PushedRoute
-
-/** "See all N" of a search: the full results of [query] in one source. */
-@Serializable
-internal data class BrowseResultsRoute(val source: String, val query: String) : PushedRoute
 
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog. */
 @Composable

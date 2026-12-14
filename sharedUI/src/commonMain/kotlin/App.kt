@@ -95,14 +95,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowsePlace
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host

@@ -54,9 +54,9 @@ public interface QueueRepository {
 internal class RoomQueueRepository(private val library: Library) : QueueRepository {
     private val db get() = library.db
 
-    override fun queue(): Flow<List<QueueEntry>> = library.gated(db.queue().observe())
+    override fun queue(): Flow<List<QueueEntry>> = library.gatekeeper.gated(db.queue().observe())
 
-    override fun navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), library.contentGate()) { list, gate ->
+    override fun navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), library.gatekeeper.contentGate()) { list, gate ->
         val shown = gate.visible(list).mapTo(HashSet()) { it.id }
         list.filter { it.current || it.id in shown }
     }
@@ -137,7 +137,7 @@ internal class RoomQueueRepository(private val library: Library) : QueueReposito
     }
 
     override suspend fun advanceQueue(): PlayItem? {
-        val gate = library.contentGateNow()
+        val gate = library.gatekeeper.contentGateNow()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.queue()
@@ -154,7 +154,7 @@ internal class RoomQueueRepository(private val library: Library) : QueueReposito
     }
 
     override suspend fun retreatQueue(playing: PlayItem): PlayItem? {
-        val gate = library.contentGateNow()
+        val gate = library.gatekeeper.contentGateNow()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.queue()

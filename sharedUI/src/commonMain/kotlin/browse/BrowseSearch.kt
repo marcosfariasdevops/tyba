@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.SearchOffers
 import io.gitlab.marcosfariasdev.tyba.sharedui.SearchTopBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear

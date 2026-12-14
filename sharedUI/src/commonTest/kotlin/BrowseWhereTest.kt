@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.reorderBy
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.rowsPerSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.searchedKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.shelfRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.shelvesOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.typeSources
 import kotlin.test.Test
 import kotlin.test.assertEquals
