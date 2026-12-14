@@ -28,13 +28,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import kotlinx.coroutines.flow.emptyFlow
 
 // why: the library sections' ViewModels take the shared use cases of core, which Koin builds at the destination; a test builds them over the same in-memory library
 
 /** The item menu's actions over [library] and its fixture's downloads, as Koin builds them. */
-internal fun sectionItemActions(library: Library): ItemActions = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, testPlayerUi(library).downloads)
+internal fun sectionItemActions(library: Library): ItemActions = testItemActions(library)
 
 internal fun sectionItemStatus(library: Library, history: HistoryRepository = library.history) = ItemStatusUseCase(history, library.artwork, library.queueRepository)
 

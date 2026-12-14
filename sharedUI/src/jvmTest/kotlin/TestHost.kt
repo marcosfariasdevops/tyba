@@ -9,7 +9,6 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -55,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
@@ -85,12 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
@@ -139,7 +136,7 @@ internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookRead
 )
 
 /** Settings' ViewModel over [library], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(library: Library): SettingsViewModel = SettingsViewModel(
+internal fun testSettingsViewModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsViewModel = SettingsViewModel(
     prefs = library.prefs,
     feed = library.feed,
     streams = library.streams,
@@ -157,37 +154,17 @@ internal fun testSettingsViewModel(library: Library): SettingsViewModel = Settin
     networkPreferences = library.networkPreferences,
     tunnelProviders = TunnelProviders(library.prefs, library.http, library.clock),
     lockSecrets = library.lockSecrets,
+    trackers = trackers,
+    downloads = fixtureOf(library).downloads,
+    books = library.localBooks,
+    platform = TestPlatform(fixtureOf(library).engine, levels),
     background = library.scope,
     clock = library.clock,
     ioDispatcher = library.ioDispatcher,
 )
 
 /** The pages' [SettingsModel] over [library]. */
-internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
-
-/** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
-
-/** The Groups ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testGroupsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): GroupsViewModel = GroupsViewModel(library.groups, library.prefs, handle)
-
-/** The Failed subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testFailedSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): FailedSubscriptionsViewModel = FailedSubscriptionsViewModel(library.subscriptions, library.feed, handle)
-
-/** The Channel ViewModel of [route] over [library], as Koin builds it at the destination (docs/ui.md): Navigation puts the route's arguments in the saved state. */
-internal fun testChannelViewModel(library: Library, route: ChannelRoute, handle: SavedStateHandle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))): ChannelViewModel = ChannelViewModel(library.subscriptions, library.channels, library.mediaLinkRepository, library.feed, library.prefs, handle)
-
-/** The editor of group [groupId] (a new one when null) over [library], with a draft of its own, as Groups draws it. */
-@Composable
-internal fun TestGroupEditor(library: Library, groupId: Long?, onDone: () -> Unit) = TestGroupEditor(library, remember { GroupDraft(groupId) }, onDone)
-
-/** The editor of [draft] over [library], as Groups draws it. */
-@Composable
-internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit) {
-    val grouped by remember { library.groups.grouped() }.collectAsState(null)
-    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
-    GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
-}
+internal fun testSettingsModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(library, levels, trackers).model
 
 /** The comic reader's ViewModel over [library] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
 internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(
@@ -230,14 +207,22 @@ internal class TestWindowMode : WindowMode {
     }
 }
 
+/** The item actions over [library], as Koin builds them (docs/ui.md). */
+internal fun testItemActions(library: Library): ItemActions = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, fixtureOf(library).downloads)
+
+/** What a link does over [library], as Koin builds [LinkTrustUseCase] (ADR 0003). */
+internal fun testLinkEvents(library: Library): LinkEvents = LinkTrustUseCase(library.linkResolver, library.gatekeeper).events()
+
+private fun fixtureOf(library: Library): AppFixture = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
-    val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+    val f = fixtureOf(library)
     return PlayerUi(library, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single { library }
     single<StreamRepository> { library.streams }
     single<HistoryRepository> { library.history }
@@ -279,7 +264,10 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<CoroutineDispatcher>(IoDispatcher) { library.ioDispatcher }
     single<CoroutineScope>(BackgroundScope) { library.scope }
     single { library.networkPolicy }
+    single(CacheDir) { library.cacheDir }
+    single { library.branding }
     single { player }
+    single { player.platform }
     single { player.controller }
     single(Clock) { library.clock }
     single { player.downloads }

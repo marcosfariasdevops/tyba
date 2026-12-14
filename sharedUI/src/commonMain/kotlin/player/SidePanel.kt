@@ -55,9 +55,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_chapter_go
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
@@ -131,7 +131,8 @@ internal fun SidePanel(
     val entries = queue.entries
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.chapters
-    val upNext = rememberUpNext(n.detail, n.item.source)
+    val host = LocalPlayerActions.current
+    val upNext = host.upNext()
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.list.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
@@ -191,11 +192,11 @@ internal fun SidePanel(
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(play, { player.open(play) }, thumbnail = thumbnail)
+                    MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
                 }
             }
 
-            PanelTab.QUEUE -> QueuePanel(queue, modifier = content, thumbnail = thumbnail, playing = n.item)
+            PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
         }
     }
 }

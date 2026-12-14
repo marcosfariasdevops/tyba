@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
@@ -89,8 +88,7 @@ internal fun GesturesSection(model: SettingsModel, shown: SettingsSection?) = Se
             SwitchRow(setting, model.prefs, enabled = all.value)
         }
     }
-    val levels = LocalPlayerUi.current.platform.levels
-    if (levels.offersSystem) {
+    if (model.offersSystemLevels) {
         val scopes = listOf(false to stringResource(Res.string.gestures_scope_app), true to stringResource(Res.string.gestures_scope_system))
         Box(Modifier.testTag("gestures-volume-scope")) {
             ChoiceRow(Setting.gesturesVolumeScope, model.prefs, scopes, enabled = all.value)
@@ -99,7 +97,7 @@ internal fun GesturesSection(model: SettingsModel, shown: SettingsSection?) = Se
         Box(Modifier.testTag("gestures-brightness-scope")) {
             ChoiceRow(Setting.gesturesBrightnessScope, scopes, brightness.value, enabled = all.value) { system ->
                 brightness.set(system)
-                if (system) levels.requestSystemBrightness()
+                if (system) model.requestSystemBrightness()
             }
         }
     }

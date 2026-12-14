@@ -74,7 +74,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -82,11 +87,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
@@ -129,11 +134,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reas
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalTrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.autoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
@@ -146,12 +149,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import okio.Path
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -218,15 +224,24 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Suppress("MutableParams")
 fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
+    // why: only the route lines below still hand the screens the Library, until #1031 drops their parameter
     val library = koinInject<Library>()
     val player = koinInject<PlayerUi>()
-    val trackers = koinInject<TrackerConfig>()
     val startup = koinInject<AppStartup>()
+    val network = koinInject<NetworkPolicy>()
+    val lockSecrets = koinInject<LockSecrets>()
+    val clock = koinInject<() -> Long>(Clock)
+    val cacheDir = koinInject<Path>(CacheDir)
+    val background = koinInject<CoroutineScope>(BackgroundScope)
     val shell = koinViewModel<AppViewModel>()
     val io = koinInject<CoroutineDispatcher>(IoDispatcher)
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
-        AppLanguage(library.prefs, library.extensions) {
-            DataSaverImageLoader(library, player.downloads)
+    val books = koinInject<LocalBookRepository>()
+    val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
+    val language by shell.language.collectAsState()
+    val manifests by shell.manifests.collectAsState()
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
+        AppLanguage(language, manifests) {
+            DataSaverImageLoader(network, cacheDir, background, player.downloads)
             val shellState by shell.uiState.collectAsState()
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))
@@ -250,9 +265,9 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val queueFeedback = remember { QueueFeedback() }
                 val search: BrowseViewModel = koinViewModel()
-                val tabs = remember(library) { TabMemories(scope) }
+                val tabs = remember { TabMemories(scope) }
                 DisposableEffect(startup) {
-                    startup.start(backupFolder = autoBackupFolder(library.prefs))
+                    startup.start(backupFolder = shell.backupFolder())
                     onDispose {}
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
@@ -309,7 +324,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 // why: ADR 0012, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
                 if (lockUi != null && lockState != LockState.OPEN) {
                     CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
-                        if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                        if (lockState == LockState.LOCKED) LockScreen(lockSecrets, clock, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                     }
                     return@TybaTheme
                 }
@@ -353,7 +368,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
                 val keymap = shellState.keymap
-                val gate = rememberContentGate(library)
+                val gate by shell.gate.collectAsState()
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
                 if (pairFromTray) {
@@ -501,8 +516,9 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                         }
                     }
-                    val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkPolicy.networkImagesBlocked().first() || (s != null && library.networkPolicy.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
+                    val branding = remember(shell, deArrow) { shell.branding(deArrow) }
+                    val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
@@ -568,7 +584,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = lift))
                             }
                         }
-                        WatchNavigation(player, watchSession, notices)
+                        WatchNavigation(player, watchSession, notices, hasBookCopy)
                         WatchTogetherUi(watchUi, watchSession)
                     }
                 }

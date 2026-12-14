@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -76,7 +78,13 @@ class RefreshBoxTest {
                 System.currentTimeMillis()
             })
         }.library
-        setContent { TestHost(library) { RoundRefreshBox(library) { list() } } }
+        // why: a screen on a ViewModel takes its running flag from the feed's updates and starts the round with refreshLater, as SubscriptionsViewModel does
+        setContent {
+            TestHost(library) {
+                val updates by library.feed.updates.collectAsState()
+                RefreshBox(updates.running, { library.feed.refreshLater() }) { list() }
+            }
+        }
         waitForIdle()
         val before = clockReads.get()
         onNodeWithTag("list").performTouchInput { swipeDown() }

@@ -46,7 +46,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
@@ -77,7 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
@@ -113,14 +112,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.rememberMatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarSearch
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
@@ -172,16 +168,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -190,8 +183,8 @@ private const val LOAD_AHEAD = 40
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-// why: library still feeds the parts the Feed shares with other screens (the View button and layout, installed sources and their icons, copies, the content gate, the chip channels dialog);
-// they leave it as those features get their own ViewModels (#716)
+// why: the destination keeps its library parameter, unused, until the shell stops passing it
+@Suppress("UNUSED_PARAMETER")
 internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
@@ -205,11 +198,11 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
     val items = state.items
     val feedEnd = state.end
     val more = state.more
-    val density = rememberDensity(library.prefs, LayoutScreen.FEED)
+    val density = state.density
     val subs = state.subscriptions
     val installed = state.installed
-    val icons = rememberSourceIcons(library)
-    val matches = rememberMatchIndex(library)
+    val icons = state.sources.sourceIcons
+    val matches = state.matches
     val player = LocalPlayerUi.current
     val archiveOffer = state.archiveOffer
     val refreshing = state.running
@@ -294,7 +287,7 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                     trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
                 ),
             ) {
-                SfwAction(library)
+                SfwAction(state.sfw, viewModel::setSfw)
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) {
@@ -302,7 +295,7 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                 } else if (LocalDesktop.current) {
                     BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
                 }
-                ViewAction(library, LayoutScreen.FEED, density, width)
+                ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
                 OverflowAction { close ->
                     OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
                         close()
@@ -337,7 +330,7 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                    FeedView.FILTERED_EMPTY -> GateOrEmpty(library, feedList) {
+                    FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
                         if (searched.isNotEmpty()) {
                             EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                         } else {
@@ -348,18 +341,13 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                     FeedView.ALL_WATCHED ->
                         EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
 
-                    FeedView.NO_ITEMS -> GateOrEmpty(library, feedList) {
+                    FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                     }
 
                     FeedView.ITEMS -> if (current != null) {
                         val zone = remember { TimeZone.currentSystemDefault() }
-                        val today by produceState(dayOf(library, zone), library, zone) {
-                            while (true) {
-                                value = dayOf(library, zone)
-                                delay(untilMidnight(library, zone))
-                            }
-                        }
+                        val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
                         val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                         val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState, margin) {
@@ -367,12 +355,14 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
-                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons)
+                                    val ui = remember(play, state.statuses) { state.statuses.of(play) }
+                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons, player::open)
                                     val creator = creatorLine(play, extras.copies)
                                     val open = remember(play, player) { { player.open(play) } }
                                     val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
                                     MediaEntry(
-                                        play,
+                                        ui,
+                                        viewModel.menu,
                                         open,
                                         layout,
                                         meta = metaLine(creator, item.publishedAtMillis),
@@ -393,7 +383,8 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
     }
     state.inspecting?.let { target ->
         ChipChannelsDialog(
-            library = library,
+            grouped = state.grouped,
+            categoriesOf = state.categoriesOf,
             target = target,
             onDismiss = { viewModel.inspect(null) },
             onManage = { shell.nav.openGroups(it) },
@@ -594,9 +585,6 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
     }
 }
 
-private fun dayOf(library: Library, zone: TimeZone): LocalDate = localDateOf(library.clock(), zone)
-
-private fun untilMidnight(library: Library, zone: TimeZone): Long {
-    val now = library.clock()
-    return (dayOf(library, zone).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds() - now).coerceAtLeast(1)
-}
+/** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
+@Composable
+private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsState(null).value

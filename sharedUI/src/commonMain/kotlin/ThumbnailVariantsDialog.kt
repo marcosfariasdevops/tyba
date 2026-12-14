@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,11 +30,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_title
@@ -43,12 +41,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_pinned
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.ParametersDefinition
+import org.koin.core.parameter.parametersOf
+import kotlin.random.Random
 
 private const val OWN_VARIANT_KEY = "own"
 private const val DEARROW_VARIANT_ID = "dearrow"
@@ -105,38 +104,34 @@ private fun buildThumbnailChoices(
     }
 }
 
-private suspend fun fetchThumbnailBytes(library: Library, url: String): ByteArray? = try {
-    library.http.get(url).body<ByteArray>()
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-    // why: a missing or unreachable variant image is reported via notice or skipped on background save; CancellationException is rethrown above
-    null
-}
-
 /**
  * Browses an item's thumbnail variants (the source's own, DeArrow when enabled, each source variant, and any variants saved on disk,
  * docs/library.md) and lets the user pin one, keeping its image on the device, or go back to the source's own.
  */
 @Composable
-internal fun ThumbnailVariantsDialog(
-    item: PlayItem,
-    onDismiss: () -> Unit,
-    deArrowThumbnail: String? = rememberBranding(item)?.thumbnail,
-    fetchImage: (suspend (String) -> ByteArray?)? = null,
-) {
-    val library = LocalPlayerUi.current.library
+internal fun ThumbnailVariantsScreen(item: PlayItem, onDismiss: () -> Unit, deArrowThumbnail: String? = rememberBranding(item)?.thumbnail) {
+    // why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the chooser takes a key of its own
+    val session = rememberSaveable { Random.nextLong() }
+    val viewModel: ThumbnailVariantsViewModel = koinViewModel(key = "thumbnail-variants-$session", parameters = thumbnailParameters(item))
+    val state by viewModel.uiState.collectAsState()
+    ThumbnailVariantsDialog(item, state, viewModel.events, deArrowThumbnail, onDismiss)
+}
+
+private fun thumbnailParameters(item: PlayItem): ParametersDefinition = { parametersOf(item) }
+
+/** The chooser's dialog of [item] in [state], doing what [events] say; [deArrowThumbnail] is DeArrow's thumbnail while DeArrow is on. */
+@Composable
+internal fun ThumbnailVariantsDialog(item: PlayItem, state: ThumbnailVariantsUiState, events: ThumbnailVariantsEvents, deArrowThumbnail: String?, onDismiss: () -> Unit) {
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
-    val fetch: suspend (String) -> ByteArray? = fetchImage ?: { url -> fetchThumbnailBytes(library, url) }
-    val pinned by remember(item.source, item.itemId) { library.artwork.pinnedThumbnailRow(item.source, item.itemId) }.collectAsState(null)
-    val stored by remember(item.source, item.itemId) { library.artwork.storedThumbnails(item.source, item.itemId) }.collectAsState(emptyMap())
+    val pinned = state.pinned
+    val stored = state.stored
     val deArrowLabel = stringResource(Res.string.dearrow_title)
     val savedLabel = stringResource(Res.string.thumbnails_saved)
     val choices = remember(item, deArrowThumbnail, deArrowLabel, savedLabel, stored, pinned) {
         buildThumbnailChoices(item, deArrowThumbnail, deArrowLabel, savedLabel, stored, pinned)
     }
-    val saveAll = rememberPref(library.prefs, SaveThumbnailVariantsPref).value
+    val saveAll = state.saveAll
     var pinningKey by remember { mutableStateOf<String?>(null) }
 
     // why: the opt-in setting keeps every variant's image on disk once the user opens the chooser, so a losing variant stays after the source drops it
@@ -146,10 +141,10 @@ internal fun ThumbnailVariantsDialog(
             for (choice in choices) {
                 if (choice.storageKey in stored) continue
                 val url = choice.best ?: continue
-                fetch(url)?.let { put(choice.storageKey, it) }
+                events.fetch(url)?.let { put(choice.storageKey, it) }
             }
         }
-        if (images.isNotEmpty()) library.artwork.storeThumbnailVariants(item.source, item.itemId, images)
+        if (images.isNotEmpty()) events.store(images)
     }
 
     AdaptiveDialog(
@@ -160,7 +155,7 @@ internal fun ThumbnailVariantsDialog(
     ) {
         Column {
             if (pinned != null) {
-                TextButton({ scope.launch { library.artwork.clearPinnedThumbnail(item.source, item.itemId) } }) {
+                TextButton(events.clearPin) {
                     Text(stringResource(Res.string.thumbnails_reset))
                 }
             }
@@ -170,7 +165,7 @@ internal fun ThumbnailVariantsDialog(
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 items(choices, key = { it.storageKey }) { choice ->
-                    val isPinned = pinned != null && pinned?.variantId == choice.id
+                    val isPinned = pinned != null && pinned.variantId == choice.id
                     val shape = MaterialTheme.shapes.small
                     val thumbMod = Modifier
                         .fillMaxWidth()
@@ -182,9 +177,9 @@ internal fun ThumbnailVariantsDialog(
                             scope.launch {
                                 pinningKey = choice.storageKey
                                 try {
-                                    val bytes = choice.localBytes ?: choice.best?.let { fetch(it) }
+                                    val bytes = choice.localBytes ?: choice.best?.let { events.fetch(it) }
                                     if (bytes != null) {
-                                        library.artwork.setPinnedThumbnail(item.source, item.itemId, choice.id, bytes)
+                                        events.pin(choice.id, bytes)
                                     } else {
                                         notices.show(getString(Res.string.thumbnails_pin_failed))
                                     }

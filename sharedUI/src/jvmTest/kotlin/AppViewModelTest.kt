@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -20,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** AppViewModel over a test library (docs/ui.md): the stored settings on the first frame, and the shortcuts' and the mini-player's writes. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -35,7 +37,15 @@ class AppViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(lib: Library) = AppViewModel(lib.prefs, lib.streams, lib.updates, HandoffParts(lib.deviceSync, lib.watchTogether, testPlayerUi(lib).controller, lib.clock)).also { made += it }
+    private fun viewModel(lib: Library) = AppViewModel(
+        lib.prefs,
+        lib.streams,
+        lib.updates,
+        HandoffParts(lib.deviceSync, lib.watchTogether, testPlayerUi(lib).controller, lib.clock),
+        lib.extensions,
+        ContentGateUseCase(lib.prefs, lib.gatekeeper),
+        ShellImages(lib.branding, lib.device),
+    ).also { made += it }
 
     @Test fun theStoredAnchorIsThereBeforeAnyCollection() = runTest {
         val lib = testLibrary()
@@ -57,6 +67,18 @@ class AppViewModelTest {
         lib.prefs.pref(ReaderPlayerTuckPref).first { it == ReaderPlayerTuck.END }
         vm.toggleReaderTuck()
         lib.prefs.pref(ReaderPlayerTuckPref).first { it == ReaderPlayerTuck.SHOWN }
+    }
+
+    @Test fun theStoredLanguageIsThereBeforeAnyCollection() = runTest {
+        val lib = testLibrary()
+        lib.prefs.set(LanguagePref, "pt-BR")
+        assertEquals("pt-BR", viewModel(lib).language.value)
+    }
+
+    @Test fun safeForWorkModeGatesTheFirstFrame() = runTest {
+        val lib = testLibrary()
+        lib.prefs.set(SfwModePref, true)
+        assertTrue(viewModel(lib).gate.value.sfwMode)
     }
 
     @Test fun theShortcutTurnsSafeForWorkModeOn() = runTest {

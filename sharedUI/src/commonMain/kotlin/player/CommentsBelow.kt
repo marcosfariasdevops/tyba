@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -84,6 +85,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -122,6 +125,10 @@ import org.jetbrains.compose.resources.stringResource
 private const val COLLAPSED_LINES = 6
 private val PREFETCH_DISTANCE = 600.dp
 
+/** What the links in comments do (ADR 0003): [links] resolves and opens them, a claimed video's menu does what [menu] says, and [onPlay] plays it. */
+@Stable
+internal class CommentLinks(val links: LinkEvents, val menu: ItemMenuEvents, val onPlay: (PlayItem) -> Unit)
+
 /** The comments under the video's description, in the page's own scroll ([page]): pages load as the page nears its end, replies when a thread is expanded. */
 @Composable
 internal fun CommentsBelow(
@@ -129,6 +136,8 @@ internal fun CommentsBelow(
     item: PlayItem,
     onSeek: (Long) -> Unit,
     page: ScrollState,
+    /** What a link in a comment does, a claimed video's menu, and what plays it. */
+    links: CommentLinks,
     modifier: Modifier = Modifier,
     order: CommentOrder = CommentOrder.LIKED,
     onOrder: (CommentOrder) -> Unit = {},
@@ -164,7 +173,7 @@ internal fun CommentsBelow(
         val shown = orderThreads(state.threads, order, offered)
         shown.forEach { t ->
             key(t.comment.id) {
-                ThreadView(t, context, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
+                ThreadView(t, context, links, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
             }
         }
         Footer(
@@ -206,9 +215,9 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearte
 }
 
 @Composable
-private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, onToggle: () -> Unit, onMore: () -> Unit) {
+private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLinks, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, onToggle: () -> Unit, onMore: () -> Unit) {
     Column {
-        CommentView(t.comment, context, item, onSeek, use)
+        CommentView(t.comment, context, links, item, onSeek, use)
         val count = t.comment.replies
         if (t.comment.repliesCursor != null) {
             TextButton(onToggle, Modifier.padding(start = 44.dp)) {
@@ -225,7 +234,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
         }
         if (t.expanded) {
             Column(Modifier.padding(start = 44.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                t.replies.forEach { CommentView(it, context, item, onSeek, use, reply = true) }
+                t.replies.forEach { CommentView(it, context, links, item, onSeek, use, reply = true) }
                 when {
                     t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
                     t.repliesFailed -> TextButton(onMore) { Text(stringResource(Res.string.player_retry)) }
@@ -237,7 +246,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
 }
 
 @Composable
-private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
+private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val author = c.author
     val name = author?.name.orEmpty()
@@ -287,6 +296,9 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
                         LinkedText(
                             c.text,
                             context,
+                            links.links,
+                            links.menu,
+                            links.onPlay,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
                             overflow = TextOverflow.Ellipsis,

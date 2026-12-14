@@ -5,11 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.group
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +39,9 @@ internal data class GroupsUiState(
     val deleting: Group? = null,
     val channelsOf: Group? = null,
     val confirmDiscard: Boolean = false,
+    val density: FeedDensity = LayoutScreen.GROUPS.default,
+    /** The installed sources, for the media links' member icons. */
+    val sources: InstalledSources = InstalledSources(),
 )
 
 /** What the groups and categories list changes, as plain functions (docs/ui.md); [GroupsViewModel] does it. */
@@ -54,7 +63,13 @@ internal const val NEW_GROUP = -1L
  * death; the editor's draft is [GroupDraft], which the screen keeps with its own saver.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefStore, handle: SavedStateHandle) : ViewModel() {
+internal class GroupsViewModel(
+    private val groups: GroupRepository,
+    private val prefs: PrefStore,
+    layout: LayoutDensityUseCase,
+    installedSources: InstalledSourcesUseCase,
+    handle: SavedStateHandle,
+) : ViewModel() {
     private val selected = handle.getMutableStateFlow<Long?>(SELECTED, null)
     private val deleting = handle.getMutableStateFlow<Long?>(DELETING, null)
     private val channelsOf = handle.getMutableStateFlow<Long?>(CHANNELS_OF, null)
@@ -66,7 +81,11 @@ internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefS
 
     private val data = combine(groups.grouped(), groups.categoryMode(), prefs.pref(HiddenCategoriesPref), categories) { grouped, mode, hidden, cats -> Data(grouped, mode, hidden, cats) }
 
-    val uiState: StateFlow<GroupsUiState> = combine(data, dialogs) { d, dlg ->
+    private val density = layout.density(LayoutScreen.GROUPS)
+
+    private val shown = combine(density, installedSources.sources()) { d, sources -> Shown(d, sources) }
+
+    val uiState: StateFlow<GroupsUiState> = combine(data, dialogs, shown) { d, dlg, shown ->
         val all = d.grouped
         GroupsUiState(
             all,
@@ -77,8 +96,10 @@ internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefS
             all.userGroups.firstOrNull { it.id == dlg.deleting },
             (all.userGroups + all.categories).firstOrNull { it.id == dlg.channelsOf },
             dlg.confirmDiscard,
+            shown.density,
+            shown.sources,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), GroupsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), GroupsUiState(density = density.value))
 
     /** Opens the editor on group [id], or on a new one when null. */
     fun openEditor(id: Long?) {
@@ -112,6 +133,11 @@ internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefS
         channelsOf.value = group?.id
     }
 
+    /** Stores the View button's pick as the Groups list's layout. */
+    fun setDensity(density: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.GROUPS.pref, density) }
+    }
+
     fun move(id: Long, toIndex: Int) {
         viewModelScope.launch { groups.move(id, toIndex) }
     }
@@ -136,6 +162,8 @@ internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefS
     suspend fun save(draft: GroupDraft): Boolean = draft.save(groups)
 
     private class Data(val grouped: GroupedSubscriptions, val mode: CategoryMode, val hidden: Set<String>, val channelCategories: Map<SubKey, Set<String>>)
+
+    private class Shown(val density: FeedDensity, val sources: InstalledSources)
 
     private class Dialogs(val selected: Long?, val deleting: Long?, val channelsOf: Long?, val confirmDiscard: Boolean)
 

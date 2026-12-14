@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemMenu
@@ -65,10 +67,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
@@ -101,8 +104,16 @@ internal class PlayerActionsHost(
     val player: PlayerUi,
     val scope: CoroutineScope,
     val notices: Notices,
+    /** What an item's menu in the player does, from the player's ViewModel. */
+    val menu: ItemMenuEvents,
+    /** What a link in the player's texts does, from the player's ViewModel. */
+    val links: LinkEvents,
+    /** The context the actions bar offers the playing item's actions in, from the player's ViewModel. */
+    val context: (NowPlaying) -> ItemContext.Player,
     /** The playing item's Return YouTube Dislike counts, from the player's ViewModel; null while loading or when the integration is off. */
     val votes: () -> Votes? = { null },
+    /** What plays after the playing item, from the player's ViewModel. */
+    val upNext: () -> UpNext = { UpNext(emptyList(), false) },
 )
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -128,13 +139,13 @@ internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes 
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
-    val itemActions = rememberItemActions()
-    val context = remember(itemActions, n.item, n.live, n.offline, n.streams, n.audioOnly) { itemActions.player(n) }
-    val offered by remember(itemActions, n.item, context) { itemActions.offered(n.item, context) }
-        .collectAsState(remember(itemActions, n.item, context) { itemActions.offeredNow(n.item, context) })
+    val menu = host.menu
+    val context = remember(host, n.item, n.live, n.offline, n.streams, n.audioOnly) { host.context(n) }
+    val offered by remember(menu, n.item, context) { menu.offered(n.item, context) }
+        .collectAsState(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
-    val perform = rememberPerform(itemActions, n.item, notices, host.scope, { saving = true })
+    val perform = rememberPerform(menu.perform, n.item, notices, host.scope, { saving = true })
     val votes = playerVotes()
     val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)
@@ -311,7 +322,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
             }
             Box {
                 Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
-                ItemMenu(more, { more = false }, n.item, extra = listOfNotNull(watchAction), creatorLink = false)
+                ItemMenu(more, { more = false }, n.item, LocalPlayerActions.current.menu, extra = listOfNotNull(watchAction), creatorLink = false)
             }
         }
     }
