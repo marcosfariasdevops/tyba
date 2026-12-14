@@ -41,13 +41,7 @@ import kotlinx.coroutines.launch
 
 /** One item of a source playlist as its page draws it: [ui] with its status, and when the source says it was published. */
 @Immutable
-internal class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long?) {
-    override fun equals(other: Any?): Boolean = this === other || (other is RemoteEntry && ui == other.ui && publishedAtMillis == other.publishedAtMillis)
-
-    override fun hashCode(): Int = ui.hashCode() * HASH_PRIME + publishedAtMillis.hashCode()
-}
-
-private const val HASH_PRIME = 31
+internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long?)
 
 /**
  * What a source playlist's page draws (docs/library.md). [items] is null until the first page answers; [cursor] is the next page's, null on the last;

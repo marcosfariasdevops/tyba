@@ -269,9 +269,11 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     } else {
         null
     }
+    val hiddenBy = content?.hiddenBy
+    val channelItems = remember(items.statuses, hiddenBy, events, player) { ChannelItemsUi(items.statuses, events.menu, events.links, hiddenBy, events.onSfwOff, events.playlistArt) { player.open(it) } }
     val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) {
         key(memberKey) {
-            val seriesItems = SeriesItemsUi(items.statuses, events.menu, events.onSfwOff, items.covers, events.setOwnCover)
+            val seriesItems = remember(items.statuses, items.covers, events) { SeriesItemsUi(items.statuses, events.menu, events.onSfwOff, items.covers, events.setOwnCover) }
             rememberSeriesBody(events.sections, seriesItems, memberKey.source, memberKey.refId, content?.series, reload, selected.view.member.type)
         }
     } else {
@@ -338,10 +340,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_reference_note), Modifier.heightIn(max = 320.dp))
                                 }
 
-                                channel != null -> {
-                                    val channelItems = ChannelItemsUi(items.statuses, events.menu, events.links, content?.hiddenBy, events.onSfwOff, events.playlistArt) { player.open(it) }
-                                    channelBody(channel, layout, mainWidth, channelItems, { player.open(it) }, shell.nav::openPlaylist)
-                                }
+                                channel != null -> channelBody(channel, layout, mainWidth, channelItems, { player.open(it) }, shell.nav::openPlaylist)
 
                                 series != null -> seriesBody(series, layout) { player.open(it) }
                             }

@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -169,6 +170,8 @@ internal class SeriesViewModel(
         tracking.works().onStart { emit(emptyList()) },
         seriesRepository.seriesContinue(source, seriesId).onStart<SeriesContinue?> { emit(null) },
     ) { i, s, t, all, c -> Data(i, s, t, all, c) }
+        // why: the page, the score scale and the language pick read one load, so a load asks the source once
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
     private val extras = combine(
         flow { emit(seriesRepository.browsesTags(source)) }.onStart { emit(false) },
@@ -189,7 +192,7 @@ internal class SeriesViewModel(
     private val scale: Flow<ScoreScale> = data.map { it.tracked?.type ?: it.info?.series?.type ?: ContentType.VIDEO }.distinctUntilChanged().flatMapLatest { prefs.pref(scoreScalePref(it)) }
 
     // why: the pick is stored under the id the source gives the series, known once it loads
-    private val workLanguages: Flow<String> = info.map { it?.series?.id }.distinctUntilChanged().flatMapLatest { id -> id?.let { prefs.pref(workLanguagesPref(source, it)) } ?: flowOf("") }
+    private val workLanguages: Flow<String> = data.map { it.info?.series?.id }.distinctUntilChanged().flatMapLatest { id -> id?.let { prefs.pref(workLanguagesPref(source, it)) } ?: flowOf("") }
 
     private val settings = combine(density, sources.sources().onStart { emit(InstalledSources()) }, scale.onStart { emit(SeriesSettings().scale) }, workLanguages, prefs.pref(ReadingLanguagesPref)) { d, s, sc, w, r ->
         SeriesSettings(d, s, sc, w, r)
