@@ -9,7 +9,7 @@ Tyba's surface is a desktop window (Compose for Desktop on XWayland) plus an And
 
 | Path | What is real | What is not | Use it for |
 |---|---|---|---|
-| **Journey** (`scripts/journey.sh`) | `App`, navigation, every screen, `Library` on a real SQLite file, the signed `fake-channel` and `fake-sources` extensions running in the JS runtime | Player engine (`FakeEngine`, which reports itself as playing at 12:34), download host, network (the start-up refresh is off), window frame and tray | Proving almost any UI feature, plus its DB side effects |
+| **Journey** (`scripts/journey.sh`) | `App`, navigation, every screen, the Room database on a real SQLite file, the signed `fake-channel` and `fake-sources` extensions running in the JS runtime | Player engine (`FakeEngine`, which reports itself as playing at 12:34), download host, network (the start-up refresh is off), window frame and tray | Proving almost any UI feature, plus its DB side effects |
 | **Live** (`scripts/live.sh`) | The installed Flatpak: window, tray, mpv, network | You cannot click inside it from a script. Only screenshots. It runs the **installed** build, not this checkout | Proving the window launches, how it looks, and playback by eye |
 
 All paths below are relative to the repo root. Helpers live in `.agents/skills/verify-tyba/scripts/`. Evidence goes to `build/verify/<run>/`. Back it up before `./gradlew clean`, which deletes `build/`.
