@@ -4,7 +4,8 @@
 # Gradle tests, detekt and Android lint stay in CI (docs/testing.md).
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
-# - the shell tests of scripts/dev/tests and scripts/ci, when a path they read changed (the checks job's conditions)
+# - the shell tests of scripts/dev/tests and scripts/ci when a path they read changed (the checks job's conditions; it runs the
+#   pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
@@ -51,10 +52,12 @@ run agents sh scripts/check/agents.sh
 
 # why: the shell tests take seconds and the checks job runs them on the same paths (ci.yml), so a red one costs a CI run (#1022);
 # their output shows only when one fails
-changed() { ! git diff --quiet "$base" -- "$@"; }
+# why: the committed range, as the checks job reads it; the working tree would count a file a test regenerated in its own copy
+changed() { ! git diff --quiet "$base" HEAD -- "$@"; }
 # why: a git hook exports GIT_DIR and friends, which would point the tests' throwaway repositories at this one
 quiet() {
-    out=$(unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_QUARANTINE_PATH; "$@" 2>&1) || {
+    # shellcheck disable=SC2046 # one name per word
+    out=$(unset $(git rev-parse --local-env-vars); "$@" 2>&1) || {
         printf '%s\n' "$out" >&2
         return 1
     }

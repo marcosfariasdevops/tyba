@@ -8,15 +8,16 @@ command=$(jq -r '.tool_input.command // ""')
 printf '%s' "$command" | grep -Eq '(gradlew|tyba-gradle)' || exit 0
 # why: a task is a whole word, maybe with a :module: prefix, so compileTestKotlinJvm and :testing:compileKotlinJvm pass
 blocked='(^|[[:space:]]|:)(build|check|test|allTests|jvmTest|desktopTest|testDebugUnitTest|testReleaseUnitTest|test[A-Za-z]*HostTest|spotlessCheck|detekt[A-Za-z]*|lint[A-Za-z]*|kover[A-Za-z]*Report|coverageRatchet|pitest)([[:space:]]|$|;|&|\|)'
-# why: one module's tests filtered with --tests take seconds to a minute and answer what a push would wait minutes for (#1022); a whole
-# suite, check, coverage and the static tasks stay in CI
-single='(^|[[:space:]]):[A-Za-z0-9-]+:(jvmTest|test|testDebugUnitTest|test[A-Za-z]*HostTest)([[:space:]]|$)'
-others='(^|[[:space:]]|:)(build|check|allTests|desktopTest|testReleaseUnitTest|spotlessCheck|detekt[A-Za-z]*|lint[A-Za-z]*|kover[A-Za-z]*Report|coverageRatchet|pitest)([[:space:]]|$|;|&|\|)'
-if printf '%s' "$command" | grep -Eq -- '--tests[[:space:]=]' && printf '%s' "$command" | grep -Eq "$single" &&
-    ! printf '%s' "$command" | grep -Eq "$others" && ! printf '%s' "$command" | grep -Eq '(^|[[:space:]])(test|jvmTest)([[:space:]]|$)'; then
+# why: one test task filtered with --tests takes seconds to a minute and answers what a push would wait minutes for (#1022). Gradle
+# applies --tests only to the task right before it, so the whole command must be one gradlew or tyba-gradle call of one
+# :module:test task, its --tests filters and options; a second task, a chained command or an unfiltered suite stays in CI
+opt='(--[A-Za-z-]+(=[^[:space:];&|]+)?|-P[^[:space:];&|]+|-q)'
+filter="--tests([[:space:]]+|=)('[^']*'|\"[^\"]*\"|[^[:space:];&|'\"]+)"
+single="^[[:space:]]*(cd [^;&|]+ && )?(\./gradlew|tyba-gradle)([[:space:]]+$opt)*[[:space:]]+:[A-Za-z0-9-]+:(jvmTest|test|testDebugUnitTest|test[A-Za-z]*HostTest)([[:space:]]+$filter)+([[:space:]]+$opt)*[[:space:]]*$"
+if printf '%s' "$command" | grep -Eq -- "$single"; then
     exit 0
 fi
 if printf '%s' "$command" | grep -Eq "$blocked"; then
-    echo "gradle-guard: CI is the only gate, so build, test suites, check, spotless, detekt, lint and coverage tasks never run locally. Allowed: compile tasks, one module's tests filtered with --tests (tyba-gradle :sharedLogic:jvmTest --tests '*FooTest'), sh scripts/check/compile.sh and sh scripts/check/detekt.sh. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md)." >&2
+    echo "gradle-guard: CI is the only gate, so build, test suites, check, spotless, detekt, lint and coverage tasks never run locally. Allowed: compile tasks, one module's tests filtered with --tests (tyba-gradle :sharedLogic:jvmTest --tests '*FooTest'), sh scripts/check/compile.sh [--detekt]. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md)." >&2
     exit 2
 fi

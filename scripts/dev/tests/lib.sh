@@ -4,7 +4,8 @@
 # (a file under $FAKE_GH) for the next call.
 set -eu
 # why: run from a git hook, GIT_DIR and friends point at the real repository, and git init --bare here then rewrote its config (#1022)
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_QUARANTINE_PATH
+# shellcheck disable=SC2046 # one name per word
+unset $(git rev-parse --local-env-vars)
 scripts=$(cd "$(dirname "$0")/../.." && pwd)
 failed=0
 tmp=$(mktemp -d)
