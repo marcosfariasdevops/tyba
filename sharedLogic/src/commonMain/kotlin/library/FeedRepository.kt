@@ -2,24 +2,30 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * The feed (docs/library.md): the subscriptions' uploads, the refresh rounds that fetch them, and the channel avatars and details
@@ -98,7 +104,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     override val updates: StateFlow<UpdatesState> get() = refreshing.state
 
-    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = library.gated(library.feedBeforeGate(filter, limit, text))
+    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = library.gated(library.feedReads.beforeGate(filter, limit, text))
 
     override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, library.channels.autoload(AutoloadList.FEED), limit)
 
@@ -124,7 +130,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     /** The lines of [updateOverview] for [subs]. */
     private suspend fun overviewOf(subs: List<Subscription>): List<SourceOverview> {
-        val signals = library.channelSignals()
+        val signals = refreshing.channelSignals()
         val now = library.clock()
         return subs.groupBy { it.source }.map { (source, ofSource) ->
             val stats = library.prefValue(sourceStatsPref(source))
@@ -143,7 +149,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
     }
 
     override suspend fun channelUpdates(source: String): List<ChannelUpdate> {
-        val signals = library.channelSignals()
+        val signals = refreshing.channelSignals()
         val subs = db.subscriptions().list().filter { it.source == source }
         val order = planRound(subs, signals, library.clock(), RefreshMode.ALL, smart = true).due
         return order.map { sub ->
@@ -155,7 +161,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)
         db.subscriptions().missingDetails().groupBy { it.source }.filterKeys { library.channels.supportsCreator(it) }
-            .map { (source, found) -> async { library.avatarsOf(source, found, gate) } }.awaitAll().sum()
+            .map { (source, found) -> async { avatarsOf(source, found, gate) } }.awaitAll().sum()
     }
 
     override fun fetchMissingAvatarsLater(): Job = synchronized(this) {
@@ -183,7 +189,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
                         continue
                     }
                     try {
-                        library.callSourceOrNull(source) { rt -> for (sub in subs) library.fetchAvatar(rt, sub) }
+                        library.callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (ignored: Exception) {
@@ -193,5 +199,55 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
                 }
             }
         }
+    }
+
+    /** One source's share of [FeedRepository.fetchMissingAvatars]: its workers take [found] (or, under heavy load, the channels refreshed without error) from one queue. */
+    private suspend fun avatarsOf(source: String, found: List<Subscription>, gate: Semaphore): Int = coroutineScope {
+        val heavy = library.isHeavyLoad(source)
+        if (heavy) updates.first { !it.running }
+        val subs = if (heavy) db.subscriptions().missingDetails().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
+        val queue = Channel<Subscription>(Channel.UNLIMITED).also { q ->
+            subs.forEach { q.trySend(it) }
+            q.close()
+        }
+        val workers = if (heavy) 1 else minOf(AVATAR_CONCURRENCY, subs.size)
+        List(workers) {
+            async {
+                // runtimes are per worker: QuickJS is not shared between coroutines
+                try {
+                    library.callSourceOrNull(source) { rt ->
+                        var saved = 0
+                        for (sub in queue) {
+                            if (gate.withPermit { fetchAvatar(rt, sub) }) saved++
+                            if (heavy) delay(HEAVY_AVATAR_PAUSE_MILLIS)
+                        }
+                        saved
+                    } ?: 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    0
+                }
+            }
+        }.awaitAll().sum()
+    }
+
+    /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. */
+    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = try {
+        val c = rt.creator(sub.creatorId)
+        db.storeDetails(library.clock, sub.source, sub.creatorId, c)
+        val avatar = c.avatar
+        if (sub.avatar == null && !avatar.isNullOrBlank()) {
+            db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar)
+            true
+        } else {
+            false
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
+        if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
+        false
     }
 }

@@ -35,7 +35,7 @@ class MatchesTest {
 
     @Test fun feedShowsOneCopyFromThePreferredSource() = runTest {
         val (lib, id) = linked()
-        lib.storeFeed(listOf(ytA, ptA, ytB, bobA))
+        lib.feedWrites.store(listOf(ytA, ptA, ytB, bobA))
         assertEquals(setOf("ya", "yb", "ba"), lib.feedKeys())
         assertEquals(setOf("pa", "ba"), lib.feedKeys(FeedFilter(sources = setOf("peertube"))))
         lib.mediaLinkRepository.setPreferredSource(id, "peertube")
@@ -47,7 +47,7 @@ class MatchesTest {
 
     @Test fun indexListsTheOtherCopiesAndTheMediaLinkPageKeepsOne() = runTest {
         val (lib, id) = linked()
-        lib.storeFeed(listOf(ytA, ptA, ytB))
+        lib.feedWrites.store(listOf(ytA, ptA, ytB))
         val index = lib.mediaLinkRepository.matchIndex().first()
         assertEquals(listOf(ptA), index.otherCopies(ItemKey(ytA.source, ytA.itemId)))
         assertEquals(listOf(ytA), index.otherCopies(ItemKey(ptA.source, ptA.itemId)))
@@ -59,14 +59,14 @@ class MatchesTest {
 
     @Test fun matchingStaysInsideOneMediaLink() = runTest {
         val (lib, _) = linked()
-        lib.storeFeed(listOf(ytA, bobA))
+        lib.feedWrites.store(listOf(ytA, bobA))
         assertTrue(lib.db.matches().list().isEmpty())
     }
 
     @Test fun groupsFollowLinkingAndLeavingTheLink() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
-        lib.storeFeed(listOf(ytA, ptA))
+        lib.feedWrites.store(listOf(ytA, ptA))
         assertTrue(lib.db.matches().list().isEmpty())
         val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         assertEquals(2, lib.db.matches().list().size)
@@ -79,7 +79,7 @@ class MatchesTest {
         val (lib, id) = linked(od)
         lib.mediaLinkRepository.addToMediaLink(id, od.asMember())
         val odA = item(od, "oa", "Rockets explained", at = t0 + day)
-        lib.storeFeed(listOf(ytA, ptA, odA))
+        lib.feedWrites.store(listOf(ytA, ptA, odA))
         assertEquals(setOf("ya"), lib.feedKeys())
         lib.subscriptions.remove(yt.source, yt.creatorId)
         assertEquals(1, lib.feedKeys().size)
@@ -88,7 +88,7 @@ class MatchesTest {
 
     @Test fun progressAndWatchedMarksApplyToEveryCopy() = runTest {
         val (lib, _) = linked()
-        lib.storeFeed(listOf(ytA, ptA, ytB))
+        lib.feedWrites.store(listOf(ytA, ptA, ytB))
         lib.history.recordProgress(ytA.toPlayItem(), 120_000, 600_000, live = false)
         assertEquals(120_000, lib.db.history().get(pt.source, "pa")?.positionMillis)
         assertEquals(120_000, lib.history.resumePosition(ptA.toPlayItem()))
@@ -105,7 +105,7 @@ class MatchesTest {
 
     @Test fun aCopyOfAKnownItemIsNotNews() = runTest {
         val (lib, _) = linked()
-        lib.storeFeed(listOf(ytA))
+        lib.feedWrites.store(listOf(ytA))
         val ptNew = item(pt, "pn", "Something else", at = t0 + day)
         assertEquals(listOf(ptNew), lib.onlyFirstCopies(listOf(ptA, ptNew)))
         assertEquals(listOf(bobA), lib.onlyFirstCopies(listOf(bobA)))
@@ -114,7 +114,7 @@ class MatchesTest {
     @Test fun suggestionsNeedSimilarNamesAndThreeMatchesAndStayDismissed() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, bob))
-        lib.storeFeed((1..3).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day + 60_000)) })
+        lib.feedWrites.store((1..3).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day + 60_000)) })
         val found = lib.mediaLinkRepository.linkSuggestions().first()
         assertEquals(1, found.size)
         val s = found.single()
@@ -130,7 +130,7 @@ class MatchesTest {
     @Test fun twoMatchesAreNotEnough() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
-        lib.storeFeed((1..2).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day)) })
+        lib.feedWrites.store((1..2).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day)) })
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
@@ -156,13 +156,13 @@ class MatchesTest {
         val yt3 = Subscription(YOUTUBE_SOURCE, "UCc", "Alice clips")
         lib.db.subscriptions().insertIgnore(listOf(yt, yt3))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), yt3.asMember())
-        lib.storeFeed(listOf(ytA, item(yt3, "yc", "Rockets explained", at = t0 + day)))
+        lib.feedWrites.store(listOf(ytA, item(yt3, "yc", "Rockets explained", at = t0 + day)))
         assertTrue(lib.db.matches().list().isEmpty())
     }
 
     @Test fun anUnfollowedMemberIsNotMatched() = runTest {
         val (lib, _) = linked()
-        lib.storeFeed(listOf(ytA, ptA))
+        lib.feedWrites.store(listOf(ytA, ptA))
         assertEquals(2, lib.db.matches().list().size)
         lib.subscriptions.remove(pt.source, pt.creatorId)
         assertTrue(lib.db.matches().list().isEmpty())
@@ -172,7 +172,7 @@ class MatchesTest {
         val (lib, a) = linked(od)
         val b = lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
         val odA = item(od, "oa", "Rockets explained", at = t0 + day)
-        lib.storeFeed(listOf(ytA, ptA, odA))
+        lib.feedWrites.store(listOf(ytA, ptA, odA))
         assertEquals(2, lib.db.matches().list().count { it.linkId == a })
         assertEquals(2, lib.db.matches().list().count { it.linkId == b })
         assertEquals(setOf("ya"), lib.feedKeys())
@@ -182,7 +182,7 @@ class MatchesTest {
 
     @Test fun removingTheLinkRemovesItsMatches() = runTest {
         val (lib, id) = linked()
-        lib.storeFeed(listOf(ytA, ptA))
+        lib.feedWrites.store(listOf(ytA, ptA))
         lib.mediaLinkRepository.removeFromMediaLink(id, pt.memberKey)
         assertTrue(lib.db.matches().list().isEmpty())
         assertEquals(setOf("ya", "pa"), lib.feedKeys())
@@ -196,7 +196,7 @@ class MatchesTest {
         val ptB = item(pt, "pb", "Boats", at = t0 + 3 * day)
         val odA = item(bobOd, "oa", "Rockets explained", at = t0 + day)
         val loneOd = item(od, "lone", "Rockets explained", at = t0 + day)
-        lib.storeFeed(listOf(ytA, ptA, ytB, ptB, bobA, odA, loneOd))
+        lib.feedWrites.store(listOf(ytA, ptA, ytB, ptB, bobA, odA, loneOd))
         val groups = lib.db.matches().list().map { Triple(it.linkId, it.source, it.itemId) }.toSet()
         assertEquals(
             setOf(

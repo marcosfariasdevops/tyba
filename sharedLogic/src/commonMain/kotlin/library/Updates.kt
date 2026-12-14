@@ -11,14 +11,3 @@ public data class UpdateRound(val atMillis: Long, val entries: List<UpdateEntry>
 /** [entries] grouped by the round that saw them, newest round first, each round's items newest published first. */
 public fun groupRounds(entries: List<UpdateEntry>): List<UpdateRound> = entries.groupBy { it.roundAtMillis }.toList().sortedByDescending { it.first }
     .map { (at, list) -> UpdateRound(at, list.sortedWith(compareByDescending<UpdateEntry> { it.publishedAtMillis ?: 0 }.thenBy { it.itemId })) }
-
-/** Lists [items] as seen by the round at [roundAt] and drops what is older than [UPDATES_KEEP_MILLIS]. */
-internal suspend fun Library.recordUpdates(items: List<FeedItem>, roundAt: Long) {
-    db.updates().deleteBefore(clock() - UPDATES_KEEP_MILLIS)
-    if (items.isEmpty()) return
-    db.updates().insertIgnore(
-        items.map {
-            UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating)
-        },
-    )
-}

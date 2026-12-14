@@ -108,7 +108,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     private suspend fun countAsCheck(source: String, creatorId: String, items: List<Item>) {
         val sub = db.subscriptions().get(source, creatorId) ?: return
         val now = library.clock()
-        library.storeFeed(items.map { it.toFeedItem(sub, now) })
+        library.feedWrites.store(items.map { it.toFeedItem(sub, now) })
         db.subscriptions().setRefreshed(source, creatorId, now, null)
     }
 
@@ -138,7 +138,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
             val c = library.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
             library.write(entry, c)
             if (sub != null) {
-                library.storeDetails(source, creatorId, c)
+                db.storeDetails(library.clock, source, creatorId, c)
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
                 db.rememberCreatorIds(library.clock, source, c, creatorId)
             }

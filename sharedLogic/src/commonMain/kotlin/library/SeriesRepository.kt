@@ -205,7 +205,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         db.rememberSeriesIds(library.clock, source, series)
         val now = library.clock()
         val error = try {
-            library.callSource(source) { rt -> library.storeFeed(library.seriesFeed(rt, sub, now, series)) }
+            library.callSource(source) { rt -> library.feedWrites.store(library.seriesFeed(rt, sub, now, series)) }
             null
         } catch (e: CancellationException) {
             throw e

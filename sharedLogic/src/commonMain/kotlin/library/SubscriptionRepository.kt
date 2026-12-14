@@ -83,7 +83,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
         val details = library.channels.supportsCreator(source)
         val error = try {
             library.callSource(source) { rt ->
-                library.storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+                library.feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
@@ -100,7 +100,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
     private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
         try {
-            library.storeDetails(source, creatorId, rt.creator(creatorId))
+            db.storeDetails(library.clock, source, creatorId, rt.creator(creatorId))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {
@@ -159,7 +159,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
         )
         db.subscriptions().upsert(sub)
         db.rememberUrlId(library.clock, sub.memberKey, sub.url)
-        library.storeFeed(feed.items)
+        library.feedWrites.store(feed.items)
         return sub
     }
 
