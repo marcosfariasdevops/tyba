@@ -81,20 +81,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setMediaLinkAvatar
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setPreferredSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unfollowMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -154,7 +146,7 @@ private val MemberView.tabKey: String get() = key.source + "/" + key.kind + "/" 
  */
 @Composable
 internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: () -> Unit) {
-    val loaded by remember(route.id) { library.mediaLinkPage(route.id) }.collectAsState(Unit)
+    val loaded by remember(route.id) { library.mediaLinkRepository.mediaLinkPage(route.id) }.collectAsState(Unit)
     val page = loaded as? MediaLinkPage
     val link = page?.link
     val totals by remember(route.id) { library.history.mediaLinkTotals(route.id) }.collectAsState(null)
@@ -280,7 +272,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.media_link_name)) }, singleLine = true) },
             confirmButton = {
                 ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                    scope.launch { library.renameMediaLink(l.id, name) }
+                    scope.launch { library.mediaLinkRepository.renameMediaLink(l.id, name) }
                     renaming = false
                 }, enabled = name.isNotBlank())
             },
@@ -345,7 +337,7 @@ private fun LinkHeader(
                             { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             {
                                 picking = false
-                                scope.launch { library.setMediaLinkAvatar(link.id, m.key) }
+                                scope.launch { library.mediaLinkRepository.setMediaLinkAvatar(link.id, m.key) }
                             },
                             leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp) } },
                             trailingIcon = if (m.key == link.avatarMember) ({ Icon(Icons.Default.Check, null) }) else null,
@@ -361,7 +353,7 @@ private fun LinkHeader(
                 DropdownMenu(preferring, { preferring = false }) {
                     PreferenceChoices(link.sources.filter { it.isNotEmpty() }, link.link.preferredSource, extensions) { s ->
                         preferring = false
-                        scope.launch { library.setPreferredSource(link.id, s) }
+                        scope.launch { library.mediaLinkRepository.setPreferredSource(link.id, s) }
                     }
                 }
             }
@@ -497,7 +489,7 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("link-edit-list")) {
                 actions.error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(bottom = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                ReorderableItems(link.members, onCommit = { order -> run { order.forEachIndexed { i, m -> library.moveMember(link.id, m.key, i) } } }) { m, reorder ->
+                ReorderableItems(link.members, onCommit = { order -> run { order.forEachIndexed { i, m -> library.mediaLinkRepository.moveMember(link.id, m.key, i) } } }) { m, reorder ->
                     val up = stringResource(Res.string.source_order_up, m.name)
                     val down = stringResource(Res.string.source_order_down, m.name)
                     val state = states.firstOrNull { it.view.key == m.key } ?: MemberState(m, loading = false, error = null)
@@ -542,9 +534,9 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
                         }
                         if (!m.key.isReference) {
                             if (m.followed) {
-                                TextButton({ run { library.unfollowMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_unfollow)) }
+                                TextButton({ run { library.mediaLinkRepository.unfollowMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_unfollow)) }
                             } else {
-                                TextButton({ run { library.followMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_follow)) }
+                                TextButton({ run { library.mediaLinkRepository.followMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_follow)) }
                             }
                         }
                         IconAction(Icons.Default.LinkOff, stringResource(Res.string.media_link_unlink), { removing = m })
@@ -560,7 +552,7 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
             title = stringResource(Res.string.media_link_unlink_title, m.name),
             text = stringResource(Res.string.media_link_unlink_body),
             confirmLabel = stringResource(Res.string.media_link_unlink),
-            onConfirm = { run { library.removeFromMediaLink(link.id, m.key) } },
+            onConfirm = { run { library.mediaLinkRepository.removeFromMediaLink(link.id, m.key) } },
             onDismiss = { removing = null },
         )
     }

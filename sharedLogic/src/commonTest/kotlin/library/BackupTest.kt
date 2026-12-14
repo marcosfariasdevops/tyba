@@ -90,15 +90,15 @@ class BackupTest {
         val src = testLibrary()
         fill(src)
         val gone = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "manga-av", url = "http://m", type = ContentType.COMIC)
-        val id = src.newMediaLink(b.asMember(), a.asMember())
-        src.addToMediaLink(id, gone)
-        src.renameMediaLink(id, "Both")
-        src.setMediaLinkAvatar(id, gone.key)
-        src.setPreferredSource(id, RSS_SOURCE)
+        val id = src.mediaLinkRepository.newMediaLink(b.asMember(), a.asMember())
+        src.mediaLinkRepository.addToMediaLink(id, gone)
+        src.mediaLinkRepository.renameMediaLink(id, "Both")
+        src.mediaLinkRepository.setMediaLinkAvatar(id, gone.key)
+        src.mediaLinkRepository.setPreferredSource(id, RSS_SOURCE)
         val bytes = src.exportBackup()
         val dst = testLibrary()
         dst.restoreBackup(bytes)
-        val v = dst.mediaLinks().first().links.single()
+        val v = dst.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals("Both", v.name)
         assertEquals(listOf(b.memberKey, a.memberKey, gone.key), v.keys)
         assertEquals(gone.key, v.avatarMember)
@@ -106,7 +106,7 @@ class BackupTest {
         assertEquals(listOf(true, true, false), v.members.map { it.followed })
         val m = v.members[2].member
         assertEquals(listOf("The manga", "manga-av", "http://m", ContentType.COMIC), listOf(m.name, m.avatar, m.url, m.type))
-        assertEquals(src.mediaLinks().first().links.single().link.createdAtMillis, v.link.createdAtMillis)
+        assertEquals(src.mediaLinkRepository.mediaLinks().first().links.single().link.createdAtMillis, v.link.createdAtMillis)
     }
 
     @Test fun backupFormatIsFive() = runTest {
@@ -121,7 +121,7 @@ class BackupTest {
             "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}""",
             ),
         )
-        val v = dst.mediaLinks().first().links.single()
+        val v = dst.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals(listOf(true, false), v.members.map { it.followed })
         assertEquals(2, v.members.size)
     }

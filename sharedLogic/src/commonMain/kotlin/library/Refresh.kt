@@ -364,7 +364,7 @@ private class Round(
         }
         // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
         if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
-        lib.rematchAll()
+        lib.mediaLinkRepository.rematchAll()
         lib.storeAllUploadGaps()
         lib.groups.categorizeLater()
         if (heavy.isNotEmpty()) lib.feed.fetchMissingAvatarsLater()

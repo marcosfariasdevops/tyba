@@ -74,8 +74,8 @@ class ExternalIdsTest {
         val a = NewMember(MemberKey(YOUTUBE_SOURCE, SubscriptionKind.CHANNEL, UC), "Chan", url = "https://www.youtube.com/channel/$UC")
         val b = NewMember(MemberKey("twitch", SubscriptionKind.CHANNEL, "shroud"), "Shroud", url = "https://www.twitch.tv/Shroud")
         val c = NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "Manga", url = "https://example.org/m")
-        val id = l.newMediaLink(a, b)
-        l.addToMediaLink(id, c)
+        val id = l.mediaLinkRepository.newMediaLink(a, b)
+        l.mediaLinkRepository.addToMediaLink(id, c)
         assertEquals(listOf(listOf("youtube", UC, ExternalIdOrigin.URL, false)), l.ids(LocalKeys.member(a.key)).brief())
         assertEquals(listOf(listOf("twitch", "shroud", ExternalIdOrigin.URL, false)), l.ids(LocalKeys.member(b.key)).brief())
         assertEquals(emptyList(), l.ids(LocalKeys.member(c.key)))
@@ -85,8 +85,8 @@ class ExternalIdsTest {
         val l = library()
         val a = NewMember(chan.memberKey, "Chan", url = chan.url)
         val other = NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "Manga")
-        l.newMediaLink(a, other)
-        l.newMediaLink(a, NewMember(MemberKey("y.ext", SubscriptionKind.SERIES, "n"), "Other"))
+        l.mediaLinkRepository.newMediaLink(a, other)
+        l.mediaLinkRepository.newMediaLink(a, NewMember(MemberKey("y.ext", SubscriptionKind.SERIES, "n"), "Other"))
         assertEquals(1, l.ids(chanKey).size)
     }
 
@@ -115,15 +115,15 @@ class ExternalIdsTest {
         assertEquals(listOf(listOf("youtube", UC, ExternalIdOrigin.URL, false)), l.ids(k).brief())
         l.channels.info("c.ext", "ch1")
         assertEquals(listOf(listOf("youtube", UC_EXT, ExternalIdOrigin.EXTENSION, false)), l.ids(k).brief())
-        l.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/$UC"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
+        l.mediaLinkRepository.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/$UC"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
         assertEquals(listOf(listOf("youtube", UC_EXT, ExternalIdOrigin.EXTENSION, false)), l.ids(k).brief())
     }
 
     @Test fun aNewerUrlRowReplacesAnOlderUrlRow() = runTest {
         val l = library()
         val member = MemberKey(YOUTUBE_SOURCE, SubscriptionKind.CHANNEL, UC)
-        l.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/UC_aaaaaaaaaaaaaaaaaaaaaa"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
-        l.addToMediaLink(l.mediaLinks().first().links.single().id, NewMember(MemberKey("z.ext", SubscriptionKind.SERIES, "z"), "Z"))
+        l.mediaLinkRepository.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/UC_aaaaaaaaaaaaaaaaaaaaaa"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
+        l.mediaLinkRepository.addToMediaLink(l.mediaLinkRepository.mediaLinks().first().links.single().id, NewMember(MemberKey("z.ext", SubscriptionKind.SERIES, "z"), "Z"))
         l.groups.addSubscription(chan, emptySet(), emptyList())
         assertEquals(listOf(listOf("youtube", UC, ExternalIdOrigin.URL, false)), l.ids(chanKey).brief())
     }
@@ -135,7 +135,7 @@ class ExternalIdsTest {
         l.setExternalId(k, "youtube", "UCmine")
         l.groups.addSubscription(Subscription("c.ext", "ch1", "Chan", url = "https://www.youtube.com/channel/$UC"), emptySet(), emptyList())
         l.channels.info("c.ext", "ch1")
-        l.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/$UC"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
+        l.mediaLinkRepository.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/$UC"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
         assertEquals(listOf(listOf("youtube", "UCmine", ExternalIdOrigin.USER, true)), l.ids(k).brief())
     }
 

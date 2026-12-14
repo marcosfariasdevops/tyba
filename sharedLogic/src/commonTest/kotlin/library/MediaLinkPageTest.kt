@@ -108,7 +108,7 @@ class MediaLinkPageTest {
     )
 
     /** A page whose unfollowed members are done loading (the fetch happens once per collection, so this waits for it). */
-    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage = withTimeout(10_000) { mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
+    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage = withTimeout(10_000) { mediaLinkRepository.mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
 
     private fun MediaLinkPage.ids() = recent.map { it.item.itemId }
 
@@ -122,13 +122,13 @@ class MediaLinkPageTest {
     )
 
     @Test fun aMissingLinkIsNull() = runBlocking<Unit> {
-        assertNull(withTimeout(10_000) { library().mediaLinkPage(9_999).first() })
+        assertNull(withTimeout(10_000) { library().mediaLinkRepository.mediaLinkPage(9_999).first() })
     }
 
     @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {
         val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0), video(yt, "y2", "Gamma", t0 + 2 * day)))
         val page = lib.settled(id)
         assertEquals(listOf("y2", "p1", "y1"), page.ids())
@@ -142,13 +142,13 @@ class MediaLinkPageTest {
     @Test fun copiesOfAFollowedAndAnUnfollowedChannelShowOnceWithTheOtherInOtherCopies() = runBlocking<Unit> {
         val lib = library(chan("alice", items = "[" + upload("p1", "Rockets explained", t0 + day, 601) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
-        lib.setSourceOrder(listOf("ch.yt", "ch.pt"))
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        lib.mediaLinkRepository.setSourceOrder(listOf("ch.yt", "ch.pt"))
         lib.storeFeed(listOf(video(yt, "y1", "Rockets explained", t0)))
         val page = lib.settled(id)
         assertEquals(listOf("y1"), page.ids())
         assertEquals(listOf("p1"), page.recent.single().otherCopies.map { it.itemId })
-        lib.setPreferredSource(id, "ch.pt")
+        lib.mediaLinkRepository.setPreferredSource(id, "ch.pt")
         val other = lib.settled(id)
         assertEquals(listOf("p1"), other.ids())
         assertEquals(listOf("y1"), other.recent.single().otherCopies.map { it.itemId })
@@ -158,8 +158,8 @@ class MediaLinkPageTest {
     @Test fun copiesOfAFollowedAndAnUnfollowedSeriesMatchByEntryNumber() = runBlocking<Unit> {
         val lib = library(ser("sb", "Show B", entries = "[" + episode("b1", 1, t0 + day) + "," + episode("b2", 2, t0 + 2 * day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(seriesA))
-        val id = lib.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
-        lib.setSourceOrder(listOf("se.a", "se.b"))
+        val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        lib.mediaLinkRepository.setSourceOrder(listOf("se.a", "se.b"))
         lib.storeFeed(listOf(episodeItem(seriesA, "a1", 1.0, t0)))
         val page = lib.settled(id)
         assertEquals(listOf("b2", "a1"), page.ids())
@@ -173,8 +173,8 @@ class MediaLinkPageTest {
             ser("sc", entries = "[" + episode("c1", 1, t0) + "]"),
         )
         lib.db.subscriptions().insertIgnore(listOf(seriesA, seriesC))
-        val id = lib.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesC.memberKey, "Show C", type = ContentType.VIDEO))
-        lib.addToMediaLink(id, NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesC.memberKey, "Show C", type = ContentType.VIDEO))
+        lib.mediaLinkRepository.addToMediaLink(id, NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
         lib.history.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
         lib.history.recordProgress(watch(seriesB, "b1", 1.0), 30_000, 60_000, live = false)
         val page = lib.settled(id) { it.continues.size == 2 }
@@ -187,7 +187,7 @@ class MediaLinkPageTest {
     @Test fun aFailingUnfollowedMemberShowsItsErrorAndTheOthersItemsStillShow() = runBlocking<Unit> {
         val lib = library(chan("alice", fail = true))
         lib.db.subscriptions().insertIgnore(listOf(yt))
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
         val page = lib.settled(id)
         assertEquals(listOf("y1"), page.ids())
@@ -201,7 +201,7 @@ class MediaLinkPageTest {
             chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
             ser("sa", title = "Fresh Show", poster = "https://example.org/sa.png"),
         )
-        val id = lib.newMediaLink(
+        val id = lib.mediaLinkRepository.newMediaLink(
             NewMember(ptKey, "Old Alice", type = ContentType.VIDEO),
             NewMember(seriesA.memberKey, "Old Show", type = ContentType.VIDEO),
         )
@@ -218,9 +218,9 @@ class MediaLinkPageTest {
             chan("alice", name = "Fresh Alice", avatar = "https://example.org/alice.png"),
             ser("sb", title = "Show B", poster = "https://example.org/sb.png", entries = "[" + episode("b1", 1, t0) + "]"),
         )
-        val id = lib.newMediaLink(NewMember(ptKey, "Alice", type = ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
-        lib.followMember(id, ptKey)
-        lib.followMember(id, seriesB.memberKey)
+        val id = lib.mediaLinkRepository.newMediaLink(NewMember(ptKey, "Alice", type = ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
+        lib.mediaLinkRepository.followMember(id, ptKey)
+        lib.mediaLinkRepository.followMember(id, seriesB.memberKey)
         val channel = lib.db.subscriptions().get("ch.pt", "alice")
         assertNotNull(channel)
         assertEquals(SubscriptionKind.CHANNEL, channel.kind)
@@ -228,8 +228,8 @@ class MediaLinkPageTest {
         assertNotNull(series)
         assertEquals(SubscriptionKind.SERIES, series.kind)
         assertEquals(listOf(true, true), lib.settled(id).members.map { it.view.followed })
-        lib.unfollowMember(id, ptKey)
-        lib.unfollowMember(id, seriesB.memberKey)
+        lib.mediaLinkRepository.unfollowMember(id, ptKey)
+        lib.mediaLinkRepository.unfollowMember(id, seriesB.memberKey)
         assertNull(lib.db.subscriptions().get("ch.pt", "alice"))
         assertNull(lib.db.subscriptions().get("se.b", "sb"))
         assertEquals(setOf(ptKey, seriesB.memberKey), lib.db.mediaLinks().members(id).map { it.key }.toSet())
@@ -240,16 +240,16 @@ class MediaLinkPageTest {
         val lib = library()
         val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
         lib.db.subscriptions().insertIgnore(listOf(yt))
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ref, "Not on your sources"))
-        assertFailsWith<IllegalArgumentException> { lib.followMember(id, ref) }
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ref, "Not on your sources"))
+        assertFailsWith<IllegalArgumentException> { lib.mediaLinkRepository.followMember(id, ref) }
     }
 
     @Test fun followedAndReferenceMembersAreNeverFetched() = runBlocking<Unit> {
         val lib = library(chan("UCa"), ser("sa", entries = "[" + episode("a1", 1, t0) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt, seriesA))
         val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
-        lib.addToMediaLink(id, NewMember(ref, "Not on your sources"))
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
+        lib.mediaLinkRepository.addToMediaLink(id, NewMember(ref, "Not on your sources"))
         lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
         lib.history.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
         val page = lib.settled(id) { it.continues.size == 1 }
@@ -263,11 +263,11 @@ class MediaLinkPageTest {
     @Test fun theUnfollowedFetchHappensOncePerCollectionNotOnEveryEmission() = runBlocking<Unit> {
         val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
-        val id = lib.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
         withTimeout(10_000) {
             var emissions = 0
-            lib.mediaLinkPage(id).filterNotNull().first { p ->
+            lib.mediaLinkRepository.mediaLinkPage(id).filterNotNull().first { p ->
                 if (p.members.any { it.loading }) return@first false
                 if (++emissions == 1) lib.storeFeed(listOf(video(yt, "y2", "Gamma", t0 + 2 * day)))
                 p.ids().contains("y2")
