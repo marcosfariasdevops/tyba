@@ -98,7 +98,7 @@ class KeychainVaultTest {
         val keychain = FakeKeychain()
         val sealed = keychainVault(keychain, counting()).seal(plain, aad)
         keychain.item = null
-        val after = keychainVault(keychain, counting())
+        val after = keychainVault(keychain) { size -> ByteArray(size) { 7 } }
         assertFailsWith<SecretVaultException> { after.open(sealed, aad) }
         assertContentEquals(plain, after.open(after.seal(plain, aad), aad))
     }

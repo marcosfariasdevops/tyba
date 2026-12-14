@@ -64,11 +64,11 @@ class DpapiVaultTest {
     @Test fun aBlobCopiedToAnotherUserIsKeyLostAndTheNextSealMakesANewKey() = runTest {
         val dir = dir()
         val sealed = dpapiVault(dir, FakeDpapi("alice"), counting()).seal(plain, aad)
-        val bob = dpapiVault(dir, FakeDpapi("bob"), counting())
+        val bob = dpapiVault(dir, FakeDpapi("bob")) { size -> ByteArray(size) { 7 } }
         assertFailsWith<SecretVaultException> { bob.open(sealed, aad) }
         val fresh = bob.seal(plain, aad)
-        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("bob"), counting()).open(fresh, aad))
-        assertFailsWith<SecretVaultException> { dpapiVault(dir, FakeDpapi("alice"), counting()).open(sealed, aad) }
+        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("bob")) { size -> ByteArray(size) { 8 } }.open(fresh, aad))
+        assertFailsWith<SecretVaultException> { dpapiVault(dir, FakeDpapi("alice")) { size -> ByteArray(size) { 9 } }.open(sealed, aad) }
     }
 
     @Test fun aCorruptBlobIsKeyLost() = runTest {
