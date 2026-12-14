@@ -30,7 +30,7 @@ private class UpdatesFx {
 
     suspend fun setUp() {
         lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = now - HOUR)))
-        lib.onNewUploads = { items -> posted += items.map { it.itemId } }
+        lib.device.onNewUploads = { items -> posted += items.map { it.itemId } }
     }
 
     suspend fun round() {
@@ -60,7 +60,7 @@ class UpdatesTest {
         assertEquals(emptyList(), f.posted)
         assertEquals(listOf("a"), f.titles())
         f.lib.prefs.set(NewUploadsPref, true)
-        f.lib.onNewUploads = null
+        f.lib.device.onNewUploads = null
         f.entries += "b" to START - HOUR
         f.round()
         assertEquals(setOf("a", "b"), f.titles().toSet())

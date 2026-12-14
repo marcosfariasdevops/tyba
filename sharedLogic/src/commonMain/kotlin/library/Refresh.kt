@@ -92,7 +92,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
 
     /** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
     private suspend fun notifyingChannels(subs: List<Subscription>): Set<SubKey> {
-        if (lib.onNewUploads == null || !lib.prefs.prefValue(NewUploadsPref)) return emptySet()
+        if (lib.device.onNewUploads == null || !lib.prefs.prefValue(NewUploadsPref)) return emptySet()
         return newsChannels(subs)
     }
 
@@ -104,7 +104,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
         val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
         if (items.isEmpty()) return
         try {
-            lib.onNewUploads?.invoke(items)
+            lib.device.onNewUploads?.invoke(items)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -160,7 +160,7 @@ internal class Refresh(private val lib: Library) {
                     if (lib.prefs.prefValue(SyncOnPref) && lib.prefs.prefValue(SyncType.FEED.onPref)) {
                         val id = lib.deviceSync.identity().id
                         val now = lib.clock()
-                        val onBattery = lib.onBattery.value
+                        val onBattery = lib.device.onBattery.value
                         val intervalMillis = lib.prefs.prefValue(BackgroundCheckPref).minutes * 60_000
                         // why: read, check and put in one write transaction, so two rounds on this device cannot both see a free lease and claim it
                         claim = lib.db.useWriterConnection { tx ->
@@ -176,7 +176,7 @@ internal class Refresh(private val lib: Library) {
                     }
                     val all = lib.db.subscriptions().list()
                     val plan = planRound(all, channelSignals(), lib.clock(), mode, lib.prefs.prefValue(SmartUpdatesPref))
-                    val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
+                    val heavy = plan.due.map { it.source }.distinct().filter { lib.networkPolicy.isHeavyLoad(it) }.toSet()
                     Round(lib, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {

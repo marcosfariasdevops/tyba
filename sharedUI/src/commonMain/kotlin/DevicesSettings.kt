@@ -86,7 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -325,7 +324,7 @@ private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
     val networks = rememberPref(library.prefs, SyncWifiNetworksPref)
     val allowed by reach.wifiNameAllowed.collectAsState()
     val current by library.syncHost.network.collectAsState()
-    val verdict by remember(library) { library.syncNetworkVerdict() }.collectAsState(NetworkVerdict.ALL)
+    val verdict by remember(library) { library.networkPolicy.syncNetworkVerdict() }.collectAsState(NetworkVerdict.ALL)
     val options = listOf(
         SyncNetworkPolicy.AUTOMATIC to stringResource(Res.string.devices_network_automatic),
         SyncNetworkPolicy.WIFI_LIST to stringResource(Res.string.devices_network_wifi_list),

@@ -425,7 +425,7 @@ public class PlayerController internal constructor(
             val r = library.streams.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
-            val prefs = library.prefs.playbackPrefs(library.metered.value)
+            val prefs = library.prefs.playbackPrefs(library.device.metered.value)
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = startMillis ?: if (part != null) library.history.resumePartPosition(item, part.id) else library.history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
