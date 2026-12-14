@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.ktor.client.engine.HttpClientEngine
+import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -21,8 +22,9 @@ class AndroidModuleTest {
             // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
             // constructor is internal, which verify() does not check; Library, DownloadManager, PlayerController and PlayerUi take only
             // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
-            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
-            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
+            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel, and Library's graph
+            // is the Koin that builds it (newLibrary).
+            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class),
         )
     }
 }
