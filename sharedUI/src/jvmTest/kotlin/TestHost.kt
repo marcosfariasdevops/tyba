@@ -72,6 +72,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.comicReaderModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
@@ -151,6 +154,20 @@ internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> 
     GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
 }
 
+/** The comic reader's ViewModel over [library] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
+internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(
+    library.seriesRepository,
+    library.history,
+    library.bookmarkRepository,
+    library.workReader,
+    library.networkPolicy,
+    library.device,
+    library.watchTogether,
+    library.prefs,
+    library.scope,
+    ReaderOpen(chapter, startPage),
+)
+
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
 internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
 
@@ -185,7 +202,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, bookModule)
+    includes(appModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, bookModule, comicReaderModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
@@ -77,10 +76,6 @@ internal class TapZonesHint(first: Boolean, private val markSeen: () -> Unit) {
         visible = false
     }
 }
-
-/** The hint of a reader that has just opened: visible if this device has never shown it and the zones are not off. */
-@Composable
-internal fun rememberTapZonesHint(library: Library, zones: TapZones): TapZonesHint = rememberTapZonesHint(library.prefs, zones)
 
 /** The hint of a reader that has just opened: visible if this device, as [prefs] remembers, has never shown it and the zones are not off. */
 @Composable
