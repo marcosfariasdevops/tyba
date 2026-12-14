@@ -24,6 +24,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
+- Code: `BackupRepository.kt`.
 
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched.

@@ -66,6 +66,42 @@ public class Library(
     /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
     public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
 
+    /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
+    public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
+
+    /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
+    public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
+
+    /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
+    public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
+
+    /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */
+    public val bookmarkRepository: BookmarkRepository by lazy { RoomBookmarkRepository(this) }
+
+    /** Books opened from this device; Koin hands the same instance to whoever asks for a [LocalBookRepository]. */
+    public val localBooks: LocalBookRepository by lazy { RoomLocalBookRepository(this) }
+
+    /** Playlists; Koin hands the same instance to whoever asks for a [PlaylistRepository]. */
+    public val playlistRepository: PlaylistRepository by lazy { RoomPlaylistRepository(this) }
+
+    /** The play queue; Koin hands the same instance to whoever asks for a [QueueRepository]. */
+    public val queueRepository: QueueRepository by lazy { RoomQueueRepository(this) }
+
+    /** Media links; Koin hands the same instance to whoever asks for a [MediaLinkRepository]. */
+    public val mediaLinkRepository: MediaLinkRepository by lazy { RoomMediaLinkRepository(this) }
+
+    /** Tracking statuses, scores and tags; Koin hands the same instance to whoever asks for a [TrackingRepository]. */
+    public val tracking: TrackingRepository by lazy { RoomTrackingRepository(this) }
+
+    /** The Updates tab; Koin hands the same instance to whoever asks for an [UpdatesRepository]. */
+    public val updates: UpdatesRepository by lazy { RoomUpdatesRepository(this) }
+
+    /** Backup and restore; Koin hands the same instance to whoever asks for a [BackupRepository]. */
+    public val backup: BackupRepository by lazy { RoomBackupRepository(this) }
+
+    /** Resolving what an item plays; Koin hands the same instance to whoever asks for a [StreamRepository]. */
+    public val streams: StreamRepository by lazy { RoomStreamRepository(this) }
+
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
 
