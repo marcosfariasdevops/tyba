@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pickWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages_default
@@ -37,7 +36,7 @@ internal fun WorkLanguagesAction(library: Library, source: String, series: Serie
     val scope = rememberCoroutineScope()
     fun save(tags: List<String>) {
         scope.launch {
-            library.pickWorkLanguages(source, series.id, tags)
+            library.seriesRepository.pickWorkLanguages(source, series.id, tags)
             onChanged()
         }
     }

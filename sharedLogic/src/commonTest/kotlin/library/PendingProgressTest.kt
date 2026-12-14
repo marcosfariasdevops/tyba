@@ -70,7 +70,7 @@ class PendingProgressTest {
         val l = library()
         l.db.tracked().upsert(work(progress = 2))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a1"), pending("/chapter/a3", finished = false, page = 4), pending("/chapter/zz")))
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         val a1 = l.db.history().get(SRC, "a1")!!
         val a3 = l.db.history().get(SRC, "a3")!!
         assertTrue(a1.finished)
@@ -100,7 +100,7 @@ class PendingProgressTest {
         l.db.history().upsert(HistoryEntry(SRC, "a1", ContentType.COMIC, "x", "u", positionMillis = 9, durationMillis = 20, lastWatchedAtMillis = 3, finished = true, entry = ref))
         l.db.history().upsert(HistoryEntry(SRC, "a3", ContentType.COMIC, "x", "u", positionMillis = 7, durationMillis = 20, lastWatchedAtMillis = 3, entry = ref))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a1"), pending("/chapter/a3", finished = false, page = 2)))
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         assertEquals(9, l.db.history().get(SRC, "a1")!!.positionMillis)
         assertEquals(3, l.db.history().get(SRC, "a1")!!.lastWatchedAtMillis)
         assertEquals(7, l.db.history().get(SRC, "a3")!!.pageIndex)
@@ -128,7 +128,7 @@ class PendingProgressTest {
 
     @Test fun noPendingNoWork() = runBlocking<Unit> {
         val l = library()
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         assertTrue(l.db.history().list().isEmpty())
         l.scope.cancel()
     }

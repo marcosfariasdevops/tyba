@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -93,7 +92,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = 
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()

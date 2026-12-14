@@ -39,7 +39,7 @@ public class SectionWalk internal constructor(
     public suspend fun load(containing: String? = null, cached: Boolean = false): SectionWalk {
         val id = sectionId ?: return this
         if (cached) {
-            library.cachedSectionEntries(source, ref.seriesId, id, series)?.let { hit ->
+            library.seriesRepository.cachedSectionEntries(source, ref.seriesId, id, series)?.let { hit ->
                 if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(library, source, ref, hit.items, hit.nextCursor, series)
             }
         }
@@ -59,7 +59,7 @@ public class SectionWalk internal constructor(
         var seen = emptySet<String>()
         var pages = 0
         do {
-            val page = library.sectionEntries(source, ref.seriesId, id, next, series)
+            val page = library.seriesRepository.sectionEntries(source, ref.seriesId, id, next, series)
             all = all + page.items
             val step = follow(seen, next, page.nextCursor)
             seen = step.first
@@ -72,7 +72,7 @@ public class SectionWalk internal constructor(
     public suspend fun more(): SectionWalk {
         val id = sectionId ?: return this
         val from = cursor ?: return this
-        val page = library.sectionEntries(source, ref.seriesId, id, from, series)
+        val page = library.seriesRepository.sectionEntries(source, ref.seriesId, id, from, series)
         val step = follow(followed, from, page.nextCursor)
         return SectionWalk(library, source, ref, items + page.items, step.second, step.first, series)
     }
@@ -147,7 +147,7 @@ public class SectionWalk internal constructor(
         return at >= 0 && items.drop(at + 1).none { it.openable } && cursor == null && seriesDetails().sections.lastOrNull()?.id.let { it == null || it == sectionId }
     }
 
-    private suspend fun seriesDetails() = series ?: library.seriesInfo(source, ref.seriesId).series
+    private suspend fun seriesDetails() = series ?: library.seriesRepository.info(source, ref.seriesId).series
 
     private fun neighbour(sectionId: String, number: Int?, work: Series) = SectionWalk(library, source, ref.copy(sectionId = sectionId, section = number, number = null), series = work)
 }
@@ -160,16 +160,3 @@ internal fun Item.withEntry(ref: EntryRef): Item {
 
 /** Whether the source can open this entry (API 1.29.0): an unavailable one is listed but skipped by navigation. */
 internal val Item.openable: Boolean get() = unavailable == null
-
-/**
- * The entry after [currentId] in the section [ref] names, else the first entry of the next section in [io.gitlab.marcosfariasdev.tyba.extensionapi.Series.sections]
- * order (an empty section is skipped); null at the very end, when [ref] has no section or [currentId] is not in its first pages. Source errors propagate.
- */
-public suspend fun Library.nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? = SectionWalk(this, source, ref).load(currentId).next(currentId, visit)
-
-/**
- * The entry before [currentId] in the section [ref] names, else the last entry of the section before it (an empty section is skipped, a
- * section is read up to its first few pages); null at the very start, when [ref] has no section or [currentId] is not in its first pages.
- * Source errors propagate.
- */
-public suspend fun Library.previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? = SectionWalk(this, source, ref).load(currentId).previous(currentId, visit)

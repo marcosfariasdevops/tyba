@@ -23,7 +23,6 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customVolumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
@@ -125,7 +124,7 @@ globalThis.extension = {
         onNodeWithTag("volume-title").performTextInput("Picks")
         onNode(hasText("Save") and hasClickAction()).performClick()
         waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
-        val ids = runBlocking { lib.customVolumes("c.ext", "m").first() }.single().itemIds
+        val ids = runBlocking { lib.seriesRepository.customVolumes("c.ext", "m").first() }.single().itemIds
         assertTrue(ids.containsAll(listOf("c1-ja", "c1-en", "c1-pt", "c1-ko")), ids.toString())
     }
 }

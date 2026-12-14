@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 /** A media link's page (ADR 0006 "The page"): its header, a Continue per series member, the merged Recent list and each member's state. */
 public data class MediaLinkPage(
     val link: MediaLinkView,
-    /** One per series member, followed or not, that has history in its series ([seriesContinue], docs/library.md), in member order. */
+    /** One per series member, followed or not, that has history in its series ([SeriesRepository.seriesContinue], docs/library.md), in member order. */
     val continues: List<MemberContinue>,
     /** Every member's items newest first, each copy group once from its preferred copy. */
     val recent: List<RecentItem>,
@@ -104,13 +104,13 @@ private suspend fun Library.fetchChannel(member: MediaLinkMember): Fetched {
 }
 
 private suspend fun Library.fetchSeries(member: MediaLinkMember): Fetched {
-    val info = seriesInfo(member.source, member.refId)
+    val info = seriesRepository.info(member.source, member.refId)
     val series = info.series
     if (info.error == null) refreshMember(member, series.title, series.poster)
     val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
     val page = read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
         ?.withCachedSeriesRating(series.contentRating, prefValue(MaxContentRatingPref))
-        ?: sectionEntries(member.source, member.refId, section.id, series = series)
+        ?: seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
     val title = series.title.ifBlank { member.name }
     val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
     val now = clock()

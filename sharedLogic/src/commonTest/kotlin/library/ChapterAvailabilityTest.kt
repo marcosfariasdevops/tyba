@@ -57,7 +57,7 @@ class ChapterAvailabilityTest {
 
     @Test fun aListedUnavailableChapterKeepsItsPlaceAndItsCounts() = runBlocking<Unit> {
         val l = library()
-        val items = l.sectionEntries(SOURCE, "cm", "v1").items
+        val items = l.seriesRepository.sectionEntries(SOURCE, "cm", "v1").items
         assertEquals(listOf("c1", "c2", "c3", "c4"), items.map { it.id }, "unavailable chapters are listed, not dropped")
         assertEquals(ItemStats(views = 1200, likes = 34), items.first().stats)
         assertEquals("Removed", items[1].unavailable)
@@ -68,18 +68,18 @@ class ChapterAvailabilityTest {
 
     @Test fun nextAndPreviousPassOverUnavailableChaptersAlsoAcrossSections() = runBlocking<Unit> {
         val l = library()
-        assertEquals("c1", l.previousEntry(SOURCE, ref(1), "c4")!!.id)
-        assertEquals("c4", l.nextEntry(SOURCE, ref(1), "c1")!!.id, "two unavailable chapters in the middle")
-        assertEquals("c11", l.nextEntry(SOURCE, ref(1), "c4")!!.id, "the first entry of the next section is unavailable too")
-        assertEquals("c4", l.previousEntry(SOURCE, ref(2), "c11")!!.id)
-        assertNull(l.nextEntry(SOURCE, ref(2), "c11"), "nothing openable follows")
+        assertEquals("c1", l.seriesRepository.previousEntry(SOURCE, ref(1), "c4")!!.id)
+        assertEquals("c4", l.seriesRepository.nextEntry(SOURCE, ref(1), "c1")!!.id, "two unavailable chapters in the middle")
+        assertEquals("c11", l.seriesRepository.nextEntry(SOURCE, ref(1), "c4")!!.id, "the first entry of the next section is unavailable too")
+        assertEquals("c4", l.seriesRepository.previousEntry(SOURCE, ref(2), "c11")!!.id)
+        assertNull(l.seriesRepository.nextEntry(SOURCE, ref(2), "c11"), "nothing openable follows")
         l.scope.cancel()
     }
 
     @Test fun aFollowedSeriesFeedLeavesUnavailableChaptersOut() = runBlocking<Unit> {
         val l = library()
-        val series = l.seriesInfo(SOURCE, "cm").series
-        l.followSeries(SOURCE, series, emptySet())
+        val series = l.seriesRepository.info(SOURCE, "cm").series
+        l.seriesRepository.followSeries(SOURCE, series, emptySet())
         val stored = l.db.feed().observeByCreator(SOURCE, "cm").first()
         assertEquals(listOf("c11"), stored.map { it.itemId })
         l.scope.cancel()

@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -92,7 +91,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
     fun load(more: Boolean) {
         loader.runIfIdle {
             try {
-                val page = library.tagged(route.source, route.tagId, if (more) cursor else null)
+                val page = library.seriesRepository.tagged(route.source, route.tagId, if (more) cursor else null)
                 items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
                 cursor = page.nextCursor
             } finally {
