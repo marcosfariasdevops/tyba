@@ -26,13 +26,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,13 +53,18 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
@@ -67,9 +75,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSearchSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -95,6 +110,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.random.Random
 
 /** [this] channel of a Browse result as a member to add (ADR 0006), whether followed or not. */
 internal fun ChannelRoute.asMember(): NewMember = NewMember(MemberKey(source, SubscriptionKind.CHANNEL, creatorId), name ?: creatorId, avatar)
@@ -126,11 +143,47 @@ internal fun linkChoices(links: List<MediaLinkView>, member: NewMember, other: N
     }
 }
 
+/** What the media link pickers show (ADR 0006): the media links and the subscriptions, null until loaded, and the searchable sources. */
+@Immutable
+internal data class LinkPickerState(
+    val links: MediaLinks? = null,
+    val subscriptions: List<Subscription>? = null,
+    val sources: InstalledSources = InstalledSources(),
+    val keys: SearchKeys = SearchKeys(),
+)
+
 /**
- * Add to media link… (ADR 0006 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member
- * from the subscriptions or a search of the sources. With [other] (an accepted suggestion) the pair is preselected. A new media link's page
- * opens. [onLinked] runs once a link is made or joined. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
+ * What the media link pickers do, over `MediaLinkRepository`: [newLink] makes a media link of two members and gives its id, [addTo] adds a
+ * member to a link, and [typed] gives a series member its content type. The first two throw IllegalArgumentException with what went wrong.
  */
+@Stable
+internal class LinkPickerEvents(
+    val newLink: suspend (NewMember, NewMember) -> Long,
+    val addTo: suspend (linkId: Long, member: NewMember) -> Unit,
+    val typed: suspend (NewMember) -> NewMember,
+)
+
+/** The pickers' events over this repository; each member is [typed] before it is stored. */
+internal fun MediaLinkRepository.pickerEvents(): LinkPickerEvents = LinkPickerEvents(
+    { a, b -> newMediaLink(typed(a), typed(b)) },
+    { id, m -> addToMediaLink(id, typed(m)) },
+    { m -> typed(m) },
+)
+
+/** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
+private suspend fun MediaLinkRepository.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
+
+/** The pickers' state over [library], for the forms that still take it. */
+@Composable
+private fun rememberPickerState(library: Library): LinkPickerState {
+    val links by remember(library) { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
+    val subs by remember(library) { library.subscriptions.all() }.collectAsState(null)
+    val trigger = rememberPref(library.prefs, SearchTriggerPref).value
+    val overrides by remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap())
+    return LinkPickerState(links, subs, InstalledSources(browseSources = rememberBrowseSources(library), sourceIcons = rememberSourceIcons(library), installed = rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)), SearchKeys(trigger, overrides))
+}
+
+/** [AddToMediaLinkPicker] over [library]; a screen opens [AddToMediaLinkScreen] instead. */
 @Composable
 internal fun AddToMediaLinkPicker(
     library: Library,
@@ -140,23 +193,71 @@ internal fun AddToMediaLinkPicker(
     onLinked: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(library, member, other, onLinked, onDismiss, it) }
+    val scope = rememberCoroutineScope()
+    val search = remember(library) { library.browse.searchSession(scope) }
+    val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
+    AddToMediaLinkPicker(rememberPickerState(library), search, events, member, other, wide, onLinked, onDismiss)
+}
+
+/**
+ * Add to media link… (ADR 0006 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member
+ * from the subscriptions or a search of the sources. With [other] (an accepted suggestion) the pair is preselected. A new media link's page
+ * opens. [onLinked] runs once a link is made or joined. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
+ * Its own destination, over a [MediaLinkPickerViewModel] of its own: a screen opens it in place of the dialog.
+ */
+@Composable
+internal fun AddToMediaLinkScreen(member: NewMember, other: NewMember? = null, wide: Boolean = dialogFits(), onLinked: () -> Unit = {}, onDismiss: () -> Unit) {
+    val viewModel = pickerViewModel()
+    val state by viewModel.uiState.collectAsState()
+    AddToMediaLinkPicker(state, viewModel.search, viewModel.events, member, other, wide, onLinked, onDismiss)
+}
+
+/** The Add to media link dialog over [state], searching with [search] and storing through [events]. */
+@Composable
+internal fun AddToMediaLinkPicker(
+    state: LinkPickerState,
+    search: SearchSession,
+    events: LinkPickerEvents,
+    member: NewMember,
+    other: NewMember?,
+    wide: Boolean,
+    onLinked: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(state, search, events, member, other, onLinked, onDismiss, it) }
+}
+
+/** [AddMemberPicker] over [library]; a screen opens [AddMemberScreen] instead. */
+@Composable
+internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val search = remember(library) { library.browse.searchSession(scope) }
+    val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
+    AddMemberPicker(rememberPickerState(library), search, events, link, wide, onDismiss)
 }
 
 /**
  * Add member (ADR 0006 "Making one", the page edits its members): the subscriptions and a search across the sources, prefilled with
- * media link [link]'s name; the picked channel or series joins [link], followed or not.
+ * media link [link]'s name; the picked channel or series joins [link], followed or not. Its own destination, over a [MediaLinkPickerViewModel].
  */
 @Composable
-internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+internal fun AddMemberScreen(link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    val viewModel = pickerViewModel()
+    val state by viewModel.uiState.collectAsState()
+    AddMemberPicker(state, viewModel.search, viewModel.events, link, wide, onDismiss)
+}
+
+/** The Add member dialog over [state], searching with [search] and storing through [events]. */
+@Composable
+internal fun AddMemberPicker(state: LinkPickerState, search: SearchSession, events: LinkPickerEvents, link: MediaLinkView, wide: Boolean, onDismiss: () -> Unit) {
     AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { modifier ->
         val scope = rememberCoroutineScope()
         var error by remember { mutableStateOf<String?>(null) }
         Column(modifier) {
-            NewLinkStep(library, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
+            NewLinkStep(state, search, events, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
                 scope.launch {
                     try {
-                        library.mediaLinkRepository.addToMediaLink(link.id, library.typed(m))
+                        events.addTo(link.id, m)
                         onDismiss()
                     } catch (e: IllegalArgumentException) {
                         error = e.errorText()
@@ -170,11 +271,16 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
     }
 }
 
-/** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
-private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = mediaLinkRepository.seriesTypeOf(m.key))
+// why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of a picker takes a key of its own and starts with no
+// search; the key is saved, so a restored picker finds its state again
+@Composable
+private fun pickerViewModel(): MediaLinkPickerViewModel {
+    val session = rememberSaveable { Random.nextLong() }
+    return koinViewModel(key = "media-link-picker-$session")
+}
 
 @Composable
-private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
+private fun PickerSteps(state: LinkPickerState, search: SearchSession, events: LinkPickerEvents, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var creating by remember { mutableStateOf(false) }
@@ -182,7 +288,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val create: (NewMember, NewMember) -> Unit = { a, b ->
         scope.launch {
             try {
-                val id = library.mediaLinkRepository.newMediaLink(library.typed(a), library.typed(b))
+                val id = events.newLink(a, b)
                 onDismiss()
                 onLinked()
                 shell.nav.openMediaLink(MediaLinkRoute(id, a.name))
@@ -194,7 +300,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     val add: (Long, NewMember) -> Unit = { id, m ->
         scope.launch {
             try {
-                library.mediaLinkRepository.addToMediaLink(id, library.typed(m))
+                events.addTo(id, m)
                 onDismiss()
                 onLinked()
             } catch (e: IllegalArgumentException) {
@@ -204,9 +310,9 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
     }
     Column(modifier) {
         if (creating) {
-            NewLinkStep(library, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
+            NewLinkStep(state, search, events, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
         } else {
-            LinkStep(library, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
+            LinkStep(state, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
             TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
@@ -215,8 +321,8 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
 }
 
 @Composable
-private fun ColumnScope.LinkStep(library: Library, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
-    val links by remember(library) { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
+private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
+    val links = state.links
     var query by remember { mutableStateOf("") }
     val choices = links?.let { linkChoices(it.links, member, other, query) }
     Text(
@@ -250,7 +356,7 @@ private fun ColumnScope.LinkStep(library: Library, member: NewMember, other: New
                 if (adds == null) stringResource(Res.string.media_link_already_in) else null,
                 Modifier.testTag("link-picker-link"),
                 leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.link.name, c.link.avatar) } },
-                icons = { MemberIcons(library, c.link.members.map { it.key to it.member.type }, 14.dp) },
+                icons = { MemberIcons(c.link.members.map { it.key to it.member.type }, state.sources, 14.dp) },
                 enabled = adds != null,
             ) { if (adds != null) onAdd(c.link.id, adds) }
         }
@@ -263,13 +369,21 @@ private fun ColumnScope.LinkStep(library: Library, member: NewMember, other: New
 }
 
 @Composable
-private fun ColumnScope.NewLinkStep(library: Library, title: String, prefill: String, exclude: Set<MemberKey>, error: String?, onBack: (() -> Unit)?, onPick: (NewMember) -> Unit) {
-    val scope = rememberCoroutineScope()
-    val subs by remember(library) { library.subscriptions.all() }.collectAsState(null)
+private fun ColumnScope.NewLinkStep(
+    state: LinkPickerState,
+    search: SearchSession,
+    events: LinkPickerEvents,
+    title: String,
+    prefill: String,
+    exclude: Set<MemberKey>,
+    error: String?,
+    onBack: (() -> Unit)?,
+    onPick: (NewMember) -> Unit,
+) {
+    val subs = state.subscriptions
     var query by remember { mutableStateOf(prefill) }
-    val ss = rememberSearchSources(library)
+    val ss = rememberSearchSources(state.sources, state.keys)
     val keys = ss.sources.map { it.key }
-    val search = remember(library) { library.browse.searchSession(scope) }
     val st by search.state.collectAsState()
     DisposableEffect(keys) {
         search.setScope(keys)
@@ -306,13 +420,13 @@ private fun ColumnScope.NewLinkStep(library: Library, title: String, prefill: St
         items(mine, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->
             val m = s.asMember()
             // why: a subscription has no stored content type; a series takes the type of its feed items, as when it is added
-            val type by produceState(m.type, m.key) { value = library.typed(m).type }
+            val type by produceState(m.type, m.key) { value = events.typed(m).type }
             PickRow(
                 s.name,
                 null,
                 Modifier.testTag("link-picker-sub"),
                 leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) },
+                icons = { MemberIcons(listOf(m.key to type), state.sources, 14.dp) },
             ) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(Res.string.media_link_found), inset = 0.dp) }
@@ -323,7 +437,7 @@ private fun ColumnScope.NewLinkStep(library: Library, title: String, prefill: St
                 null,
                 Modifier.testTag("link-picker-found"),
                 leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) },
+                icons = { MemberIcons(listOf(m.key to m.type), state.sources, 14.dp) },
             ) { onPick(m) }
         }
         if (found.isEmpty() && !st.loading && st.error == null && st.results != null) item(key = "found-none") { Note(stringResource(Res.string.media_link_found_none)) }

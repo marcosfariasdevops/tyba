@@ -57,10 +57,14 @@ internal fun rememberCustomFont(library: Library, ref: String): CustomFont = rem
 
 /** What the imported-font setting [ref] resolves to among the fonts [books] holds. */
 @Composable
-internal fun rememberCustomFont(books: LocalBookRepository, ref: String): CustomFont = remember(books, ref, fontsVersion.intValue) {
+internal fun rememberCustomFont(books: LocalBookRepository, ref: String): CustomFont = rememberCustomFont(ref, books::fontFile)
+
+/** What the imported-font setting [ref] resolves to, with [fontFile] (a ViewModel's `LocalBookRepository.fontFile`) finding a stored font's file. */
+@Composable
+internal fun rememberCustomFont(ref: String, fontFile: (String) -> Path?): CustomFont = remember(fontFile, ref, fontsVersion.intValue) {
     when {
         ref.isEmpty() -> CustomFont.None
-        else -> books.fontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
+        else -> fontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
     }
 }
 
@@ -70,7 +74,14 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
 
 /** Opens the system picker for a .ttf or .otf file and imports it into [books]; [onDone] gets the new ref, or null when the file is not a usable font. */
 @Composable
-internal fun rememberFontImporter(books: LocalBookRepository, onDone: (String?) -> Unit): () -> Unit {
+internal fun rememberFontImporter(books: LocalBookRepository, onDone: (String?) -> Unit): () -> Unit = rememberFontImporter(books::importFont, onDone)
+
+/**
+ * Opens the system picker for a .ttf or .otf file and hands it to [importFont] (a ViewModel's `LocalBookRepository.importFont`); [onDone] gets
+ * the new ref, or null when the file is not a usable font.
+ */
+@Composable
+internal fun rememberFontImporter(importFont: suspend (bytes: ByteArray, loads: (Path) -> Boolean) -> String, onDone: (String?) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val picker = rememberFilePickerLauncher(type = FileKitType.File(setOf("ttf", "otf")), mode = FileKitMode.Single) { file ->
@@ -81,7 +92,7 @@ internal fun rememberFontImporter(books: LocalBookRepository, onDone: (String?) 
                 // why: a platform font loader can throw anything on a file with valid magic bytes; any failure is "not a usable font", and busy always resets
                 val ref = try {
                     if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
-                    books.importFont(file.readBytes(), ::customFontLoads)
+                    importFont(file.readBytes(), ::customFontLoads)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (ignored: Exception) {

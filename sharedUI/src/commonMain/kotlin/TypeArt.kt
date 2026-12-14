@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_kind_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
@@ -119,11 +120,15 @@ internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVe
 @Composable
 internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String = if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
 
-/** Each member's source icon with its type icon beside it; a reference member (ADR 0006) shows a globe. Each icon is labelled. */
+/** [MemberIcons] that reads the installed extensions from [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
 @Composable
-internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) {
-    val icons = rememberExtensionIcons(library)
-    val extensions = rememberInstalled(library).orEmpty()
+internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) = MemberIcons(members, InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)), size)
+
+/** Each member's source icon with its type icon beside it, the icons and names from [sources]; a reference member (ADR 0006) shows a globe. Each icon is labelled. */
+@Composable
+internal fun MemberIcons(members: List<Pair<MemberKey, ContentType?>>, sources: InstalledSources, size: Dp = 16.dp) {
+    val icons = sources.extensionIcons
+    val extensions = sources.installed.orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         members.forEach { (key, type) ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {

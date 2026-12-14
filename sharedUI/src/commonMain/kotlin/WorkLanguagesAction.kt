@@ -28,18 +28,28 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The series page's language button (docs/library.md and docs/ui.md): the language picker over the languages the work lists, the checked ones in the order they are asked for and reorderable, saved for this work only; "Use default" clears the pick. [onChanged] reloads the entries. */
 @Composable
-internal fun WorkLanguagesAction(library: Library, source: String, series: Series, onChanged: () -> Unit) = Box {
-    var open by remember { mutableStateOf(false) }
-    val pick = rememberPref(library.prefs, workLanguagesPref(source, series.id))
-    val global = readingLanguagesFor(rememberPref(library.prefs, ReadingLanguagesPref).value, Locale.current.toLanguageTag())
-    val checked = effectiveWorkLanguages(pick.value, global, series.languages)
+internal fun WorkLanguagesAction(library: Library, source: String, series: Series, onChanged: () -> Unit) {
+    val pick = rememberPref(library.prefs, workLanguagesPref(source, series.id)).value
+    val reading = rememberPref(library.prefs, ReadingLanguagesPref).value
     val scope = rememberCoroutineScope()
-    fun save(tags: List<String>) {
+    WorkLanguagesAction(series, pick, reading) { tags ->
         scope.launch {
             library.seriesRepository.pickWorkLanguages(source, series.id, tags)
             onChanged()
         }
     }
+}
+
+/**
+ * [WorkLanguagesAction] over a ViewModel's state: [pick] is the work's stored pick (`workLanguagesPref`, blank for the default) and
+ * [readingLanguages] the global `ReadingLanguagesPref`; [onPick] saves the tags (`SeriesRepository.pickWorkLanguages`, empty for "Use
+ * default") and reloads the entries.
+ */
+@Composable
+internal fun WorkLanguagesAction(series: Series, pick: String, readingLanguages: String, onPick: (List<String>) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    val global = readingLanguagesFor(readingLanguages, Locale.current.toLanguageTag())
+    val checked = effectiveWorkLanguages(pick, global, series.languages)
     BarAction(Icons.Default.Translate, stringResource(Res.string.series_languages), { open = true })
     if (open) {
         LanguagePicker(
@@ -51,13 +61,13 @@ internal fun WorkLanguagesAction(library: Library, source: String, series: Serie
             dismissButton = {
                 TextButton(
                     {
-                        save(emptyList())
+                        onPick(emptyList())
                         open = false
                     },
                     Modifier.testTag("work-language-default"),
-                    enabled = pick.value.isNotBlank(),
+                    enabled = pick.isNotBlank(),
                 ) { Text(stringResource(Res.string.series_languages_default)) }
             },
-        ) { save(it) }
+        ) { onPick(it) }
     }
 }

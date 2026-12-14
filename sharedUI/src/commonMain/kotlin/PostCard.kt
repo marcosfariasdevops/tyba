@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,9 +43,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
@@ -55,11 +60,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
 
-/** A read-only community post; the card opens the post's page in the browser. */
+/** [PostCard] that reads its video's status and resolves its links itself; a screen on a ViewModel takes the form with its state. */
 @Composable
 internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier) {
-    val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
+    val library = player.library
+    val video = remember(post.video, source) { post.video?.toPlayItem(source) }
+    val status = video?.let { v -> remember(library, v.source, v.itemId) { library.history.status(v.source, v.itemId) }.collectAsState(library.history.statusNow(v.source, v.itemId)).value }
+    val statuses = remember(video, status) { if (video != null && status != null) ItemStatuses(mapOf("${video.source}/${video.itemId}" to status)) else ItemStatuses.EMPTY }
+    PostCard(post, source, statuses, rememberItemMenuEvents(), rememberLinkEvents(), player::open, modifier)
+}
+
+/**
+ * A read-only community post; the card opens the post's page in the browser. Its video is drawn from [statuses] with its menu doing what [menu]
+ * says, its text's links go through [links], and [onPlay] plays the video or a linked one.
+ */
+@Composable
+internal fun PostCard(post: Post, source: String, statuses: ItemStatuses, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // why: a post can credit several channels; the row opens the list when it does (docs/library.md)
@@ -91,6 +109,9 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                 LinkedText(
                     post.text,
                     LinkContext(source),
+                    links,
+                    menu,
+                    onPlay,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (expanded) Int.MAX_VALUE else 6,
                     overflow = TextOverflow.Ellipsis,
@@ -112,7 +133,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             }
             post.video?.let { v ->
                 val play = v.toPlayItem(source)
-                MediaRow(play, { player.open(play) })
+                MediaRow(statuses.of(play), menu, { onPlay(play) })
             }
             post.poll?.let { poll ->
                 poll.choices.forEach { c ->

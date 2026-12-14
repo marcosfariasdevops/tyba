@@ -67,12 +67,19 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
 
 /** Opens the system's image picker; the image chosen becomes the cover of work [refId] on [source], or a notice says why it cannot. */
 @Composable
-internal fun rememberCoverPicker(library: Library, source: String, refId: String, scope: CoroutineScope, notices: Notices): () -> Unit {
+internal fun rememberCoverPicker(library: Library, source: String, refId: String, scope: CoroutineScope, notices: Notices): () -> Unit = rememberCoverPicker({ bytes -> library.artwork.setCustomCover(source, refId, bytes) }, scope, notices)
+
+/**
+ * Opens the system's image picker and hands the image chosen to [setCover] (a ViewModel's call to `ArtworkRepository.setCustomCover`), or a
+ * notice says why it cannot be a cover, when [setCover] throws [CoverRejected].
+ */
+@Composable
+internal fun rememberCoverPicker(setCover: suspend (ByteArray) -> Unit, scope: CoroutineScope, notices: Notices): () -> Unit {
     val launcher = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
         if (file != null) {
             scope.launch {
                 try {
-                    library.artwork.setCustomCover(source, refId, file.readBytes())
+                    setCover(file.readBytes())
                 } catch (e: CoverRejected) {
                     notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) Res.string.series_cover_too_large else Res.string.series_cover_not_image))
                 }

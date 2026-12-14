@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
@@ -104,10 +106,7 @@ private suspend fun AwaitPointerEventScope.consumeUntilReleased(first: PointerEv
     }
 }
 
-/**
- * Lists the subscribed channels currently included or matched in [target] (user group or auto-category),
- * letting the user jump straight to a channel or open [GroupsScreen] focused on it.
- */
+/** [ChipChannelsDialog] that reads the groups from [library]; a screen on a ViewModel takes the form with the groups. */
 @Composable
 internal fun ChipChannelsDialog(
     library: Library,
@@ -115,11 +114,27 @@ internal fun ChipChannelsDialog(
     onDismiss: () -> Unit,
     onManage: (GroupsFocus) -> Unit,
 ) {
-    val shell = LocalShell.current
     val grouped by remember(library) { library.groups.grouped() }.collectAsState(null)
     val categoriesOf by remember(library, target) {
         if (target is ChipInspect.AutoCategory) library.groups.channelCategories() else flowOf(emptyMap())
     }.collectAsState(emptyMap())
+    ChipChannelsDialog(grouped, categoriesOf, target, onDismiss, onManage)
+}
+
+/**
+ * Lists the subscribed channels currently included or matched in [target] (user group or auto-category),
+ * letting the user jump straight to a channel or open [GroupsScreen] focused on it. [grouped] is `GroupRepository.grouped`, null while it
+ * loads; [categoriesOf] is `GroupRepository.channelCategories`, read only for an auto-category.
+ */
+@Composable
+internal fun ChipChannelsDialog(
+    grouped: GroupedSubscriptions?,
+    categoriesOf: Map<SubKey, Set<String>>,
+    target: ChipInspect,
+    onDismiss: () -> Unit,
+    onManage: (GroupsFocus) -> Unit,
+) {
+    val shell = LocalShell.current
     val all = grouped
     val channels = remember(all, categoriesOf, target) {
         if (all == null) {

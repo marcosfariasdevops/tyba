@@ -56,6 +56,7 @@ import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -257,8 +258,11 @@ private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
 /** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
-internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
-    val book = library.localBooks.importBook(Buffer().write(bytes), fileName)
+internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = importBookFile(library.localBooks, bytes, fileName)
+
+/** Imports [bytes] (a file named [fileName]) into [books] and says how it went, as [rememberBookFilePicker] tells it; a ViewModel's import. */
+internal suspend fun importBookFile(books: LocalBookRepository, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
+    val book = books.importBook(Buffer().write(bytes), fileName)
     BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
 } catch (e: BookRejected) {
     val reason = when (e.reason) {
@@ -274,14 +278,18 @@ internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName
  * with the work's id and title. The file is read once and its place forgotten (docs/reader.md).
  */
 @Composable
-internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit {
+internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit = rememberBookFilePicker({ bytes, name -> importBookFile(library, bytes, name) }, onOpen)
+
+/** [rememberBookFilePicker] whose pick goes to [import] (a ViewModel's [importBookFile] over `LocalBookRepository`). */
+@Composable
+internal fun rememberBookFilePicker(import: suspend (bytes: ByteArray, fileName: String?) -> BookFileImport, onOpen: (hash: String, title: String) -> Unit): () -> Unit {
     val notices = LocalNotices.current
     val runner = rememberActionRunner()
     val open by rememberUpdatedState(onOpen)
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = BOOK_FILE_EXTENSIONS)) { file ->
         if (file != null) {
             runner.run {
-                val result = importBookFile(library, file.readBytes(), file.name)
+                val result = import(file.readBytes(), file.name)
                 notices.show(result.message)
                 result.hash?.let { open(it, result.title.orEmpty()) }
             }

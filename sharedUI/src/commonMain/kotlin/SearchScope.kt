@@ -35,6 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_suggestion_search
@@ -49,15 +51,21 @@ internal class SearchSources(
     val keys: Map<String, String>,
 )
 
+/** [rememberSearchSources] over [library]; a screen on a ViewModel takes the form with [InstalledSources] and [SearchKeys]. */
 @Composable
 internal fun rememberSearchSources(library: Library): SearchSources {
-    val searchable = rememberBrowseSources(library).orEmpty().filter { Capability.SEARCH in it.capabilities }
-    val icons = rememberSourceIcons(library)
-    val texts = LocalExtensionTexts.current
     val trigger = rememberPref(library.prefs, SearchTriggerPref).value
     val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
+    return rememberSearchSources(InstalledSources(browseSources = rememberBrowseSources(library), sourceIcons = rememberSourceIcons(library)), SearchKeys(trigger, overrides))
+}
+
+/** What the search fields need, from [sources] (`InstalledSourcesUseCase`) and [keys] (`SearchKeysUseCase`): the searchable sources, named in the app's language. */
+@Composable
+internal fun rememberSearchSources(sources: InstalledSources, keys: SearchKeys): SearchSources {
+    val searchable = sources.browseSources.orEmpty().filter { Capability.SEARCH in it.capabilities }
+    val texts = LocalExtensionTexts.current
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
-    return SearchSources(searchable, icons, names, trigger, searchKeys(names, overrides))
+    return SearchSources(searchable, sources.sourceIcons, names, keys.trigger, searchKeys(names, keys.overrides))
 }
 
 /** What the expanded search offers: past searches and the sources' suggestions for the typed text. */

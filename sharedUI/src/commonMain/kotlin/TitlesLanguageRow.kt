@@ -20,24 +20,33 @@ import org.jetbrains.compose.resources.stringResource
 private const val ROMANIZED = "-ro"
 private val ROMANIZABLE = listOf("ja", "ko", "zh")
 
-/** The extension page's "Titles language" row (docs/library.md): the source's own pick, or the global default. [sourceLanguages] are the tags the source publishes in. */
+/** [TitlesLanguageRow] over [library]'s settings; a screen on a ViewModel takes the form with the stored values. */
 @Composable
 internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLanguages: List<String>) {
     val own = rememberPref(library.prefs, sourceTitlesLanguagePref(extensionId))
-    val global = rememberPref(library.prefs, TitlesLanguagePref)
+    val global = rememberPref(library.prefs, TitlesLanguagePref).value
+    TitlesLanguageRow(sourceLanguages, own.value, global, own::set)
+}
+
+/**
+ * The extension page's "Titles language" row (docs/library.md): the source's own pick [own] (`sourceTitlesLanguagePref`), or the global
+ * default [global] (`TitlesLanguagePref`); [onSet] stores a pick. [sourceLanguages] are the tags the source publishes in.
+ */
+@Composable
+internal fun TitlesLanguageRow(sourceLanguages: List<String>, own: String, global: String, onSet: (String) -> Unit) {
     val appLabel = stringResource(Res.string.playback_captions_app, displayLanguage(Locale.current.language))
     val originalLabel = stringResource(Res.string.lang_titles_original)
     val tags = (sourceLanguages + CONTENT_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
-    val current = own.value.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }
+    val current = own.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }
     val languages = (tags + listOfNotNull(current)).distinct()
     // why: a romanized tag is not a locale Java knows, so it is named from its base language
     val romanized = languages.filter { it.endsWith(ROMANIZED) }.associateWith { stringResource(Res.string.ext_titles_romanized, languageName(it.removeSuffix(ROMANIZED))) }
     val label: (String) -> String = { romanized[it] ?: languageEntryLabel(it) }
-    val globalLabel = when (val g = global.value) {
+    val globalLabel = when (val g = global) {
         "", APP_LANGUAGE -> appLabel
         ORIGINAL_TEXT -> originalLabel
         else -> label(g)
     }
     val extras = listOf("" to stringResource(Res.string.ext_titles_default, globalLabel), APP_LANGUAGE to appLabel, ORIGINAL_TEXT to originalLabel)
-    LanguageRow(stringResource(Res.string.ext_titles_language), stringResource(Res.string.ext_titles_language_hint), languages, own.value, extras, label) { own.set(it) }
+    LanguageRow(stringResource(Res.string.ext_titles_language), stringResource(Res.string.ext_titles_language_hint), languages, own, extras, label, onSet)
 }

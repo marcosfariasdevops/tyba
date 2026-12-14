@@ -20,9 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
@@ -41,23 +39,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class OriginKind { LOCAL, SYNCED, REMOTE }
 
 internal data class PlaylistOrigin(val kind: OriginKind, val extensionId: String?, val syncedAtMillis: Long?, val channel: ChannelRoute?)
 
-/** The channel chip (when the playlist has one) and the status chip: Synced, Remote or Local. */
+/** [OriginChips] that reads the installed extensions from [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
+@Composable
+internal fun OriginChips(library: Library, origin: PlaylistOrigin) = OriginChips(origin, InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)))
+
+/** The channel chip (when the playlist has one) and the status chip: Synced, Remote or Local, with the extension's icon and name from [sources]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
+internal fun OriginChips(origin: PlaylistOrigin, sources: InstalledSources) {
     val shell = LocalShell.current
-    val icons = rememberExtensionIcons(library)
-    val extName = origin.extensionId?.let { id ->
-        val names by remember(library) { library.extensions.installed().map { l -> l.associate { it.id to it.name } } }.collectAsState(emptyMap())
-        LocalExtensionTexts.current.of(id, names[id] ?: id)
-    }.orEmpty()
+    val icons = sources.extensionIcons
+    val extName = origin.extensionId?.let { id -> LocalExtensionTexts.current.of(id, sources.names[id] ?: id) }.orEmpty()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         origin.channel?.let { c ->
             val name = c.name ?: c.creatorId
@@ -102,14 +100,20 @@ private fun RowScope.StatusChip(fill: Color, border: BorderStroke?, icon: ImageV
     }
 }
 
-/** The Library card badge of a synced playlist, top-left of the mosaic. */
+/** [SyncedBadge] that reads the extension's icon from [library]; a screen on a ViewModel takes the form with the icon. */
 @Composable
 internal fun SyncedBadge(library: Library, extensionId: String?, modifier: Modifier = Modifier) {
     val icons = rememberExtensionIcons(library)
+    SyncedBadge(extensionId, extensionId?.let(icons::get), modifier)
+}
+
+/** The Library card badge of a synced playlist, top-left of the mosaic: the sync icon and [extensionId]'s [icon] (`InstalledSources.extensionIcons`). */
+@Composable
+internal fun SyncedBadge(extensionId: String?, icon: ByteArray?, modifier: Modifier = Modifier) {
     Surface(modifier.padding(6.dp).clearAndSetSemantics {}, MaterialTheme.shapes.small, MaterialTheme.colorScheme.tertiary) {
         Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Sync, null, Modifier.size(14.dp), MaterialTheme.colorScheme.onTertiary)
-            if (extensionId != null) ExtensionIcon(extensionId, icons[extensionId], 14.dp)
+            if (extensionId != null) ExtensionIcon(extensionId, icon, 14.dp)
         }
     }
 }

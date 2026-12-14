@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
@@ -59,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
@@ -100,7 +102,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** Every matched copy (docs/library.md), for the "also on" icons and Play on of a list. */
+/** Every matched copy (docs/library.md), for the "also on" icons and Play on of a list; a ViewModel holds `MediaLinkRepository.matchIndex` in its state instead. */
 @Composable
 internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.mediaLinkRepository.matchIndex() }.value
 
@@ -110,14 +112,20 @@ internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>
 @Composable
 internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
     val player = LocalPlayerUi.current
+    return copyExtras(source, itemId, index, installed, icons, player::open)
+}
+
+/** What a list shows for item [itemId] of [source]'s other copies in [index]; a copy's Play on hands it to [onPlay]. */
+@Composable
+internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>, onPlay: (PlayItem) -> Unit): CopyExtras {
     val others = remember(index, source, itemId) { index.otherCopies(ItemKey(source, itemId)) }
     val names = others.map { sourceLabel(it.source, installed) }
     val playOn = names.map { stringResource(Res.string.match_play_on, it) }
     val own = sourceLabel(source, installed)
     // why: a card calls this on every recomposition; the same inputs must give the same objects so the card can skip
-    return remember(player, others, names, playOn, own, icons, source) {
+    return remember(onPlay, others, names, playOn, own, icons, source) {
         val also = others.mapIndexed { i, copy -> SourceBadge(names[i], icons[copy.source]) }
-        val actions = others.mapIndexed { i, copy -> ItemAction(playOn[i], Icons.Default.PlayArrow) { player.open(copy.toPlayItem()) } }
+        val actions = others.mapIndexed { i, copy -> ItemAction(playOn[i], Icons.Default.PlayArrow) { onPlay(copy.toPlayItem()) } }
         CopyExtras(SourceBadge(own, icons[source], also), actions, others)
     }
 }
@@ -139,11 +147,33 @@ internal fun SuggestedLinksEntry(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker or dismiss (ADR 0006 and docs/library.md). */
+/** [SuggestedLinksDialog] over [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
 @Composable
 internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSuggestion>, onDismiss: () -> Unit) {
-    val extensions = rememberInstalled(library).orEmpty()
     val scope = rememberCoroutineScope()
+    val sources = InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library))
+    SuggestedLinks(suggestions, sources, { s -> scope.launch { library.mediaLinkRepository.dismissLinkSuggestion(s) } }, onDismiss) { a, b, done ->
+        AddToMediaLinkPicker(library, a, b, onLinked = onDismiss, onDismiss = done)
+    }
+}
+
+/**
+ * The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker ([AddToMediaLinkScreen])
+ * or dismiss with [onDismissSuggestion] (`MediaLinkRepository.dismissLinkSuggestion`), ADR 0006 and docs/library.md. [sources] names the
+ * sources and draws their icons.
+ */
+@Composable
+internal fun SuggestedLinksDialog(suggestions: List<LinkSuggestion>, sources: InstalledSources, onDismissSuggestion: (LinkSuggestion) -> Unit, onDismiss: () -> Unit) = SuggestedLinks(suggestions, sources, onDismissSuggestion, onDismiss) { a, b, done -> AddToMediaLinkScreen(a, b, onLinked = onDismiss, onDismiss = done) }
+
+@Composable
+private fun SuggestedLinks(
+    suggestions: List<LinkSuggestion>,
+    sources: InstalledSources,
+    onDismissSuggestion: (LinkSuggestion) -> Unit,
+    onDismiss: () -> Unit,
+    picker: @Composable (NewMember, NewMember, done: () -> Unit) -> Unit,
+) {
+    val extensions = sources.installed.orEmpty()
     var accepting by remember { mutableStateOf<LinkSuggestion?>(null) }
     AdaptiveDialog(
         stringResource(Res.string.match_suggested_title),
@@ -157,7 +187,7 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
         } else {
             LazyColumn(Modifier.padding(top = Spacing.sm)) {
                 items(suggestions, key = { it.key }) { s ->
-                    SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.mediaLinkRepository.dismissLinkSuggestion(s) } })
+                    SuggestionRow(s, sources, extensions, onLink = { accepting = s }, onDismiss = { onDismissSuggestion(s) })
                     HorizontalDivider()
                 }
             }
@@ -165,7 +195,7 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
     }
     accepting?.let { s ->
         val (a, b) = s.members()
-        AddToMediaLinkPicker(library, a, b, onLinked = onDismiss) { accepting = null }
+        picker(a, b) { accepting = null }
     }
 }
 
@@ -190,13 +220,13 @@ internal fun evidenceText(s: LinkSuggestion): String? {
 }
 
 @Composable
-private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<InstalledExtension>, onLink: () -> Unit, onDismiss: () -> Unit) {
+private fun SuggestionRow(s: LinkSuggestion, sources: InstalledSources, extensions: List<InstalledExtension>, onLink: () -> Unit, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val (ma, mb) = s.members()
     Column(Modifier.testTag("suggestion").fillMaxWidth().padding(vertical = Spacing.sm)) {
         listOf(s.a to ma, s.b to mb).forEach { (sub, m) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                MemberIcons(library, listOf(m.key to m.type))
+                MemberIcons(listOf(m.key to m.type), sources)
                 Text(sub.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(sourceLabel(sub.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
@@ -230,17 +260,28 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
     }
 }
 
-/** Settings › Extensions › Source order: the order copies of one video are picked in, dragged by each row's grip; Move up and Move down are the same change without dragging. */
+/** [SourceOrderSection] over [library]; a screen on a ViewModel takes the form with the order. */
 @Composable
 internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
     val order by remember(library) { library.mediaLinkRepository.sourceOrder() }.collectAsState(null)
-    val installed = rememberInstalled(library).orEmpty()
-    val icons = rememberExtensionIcons(library)
     val scope = rememberCoroutineScope()
-    val sources = order ?: return
+    val sources = InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library))
+    SourceOrderSection(shown, order, sources) { scope.launch { library.mediaLinkRepository.setSourceOrder(it) } }
+}
+
+/**
+ * Settings › Extensions › Source order: the order copies of one video are picked in ([order], `MediaLinkRepository.sourceOrder`, null while it
+ * loads), dragged by each row's grip; Move up and Move down are the same change without dragging. [onReorder] stores a new order
+ * (`setSourceOrder`); [sources] names the sources and draws their icons.
+ */
+@Composable
+internal fun SourceOrderSection(shown: SettingsSection?, order: List<String>?, sources: InstalledSources, onReorder: (List<String>) -> Unit) {
+    val installed = sources.installed.orEmpty()
+    val icons = sources.extensionIcons
+    val list = order ?: return
     Section(SettingsSection.SOURCE_ORDER, shown) {
         SettingNote(stringResource(Res.string.source_order_hint))
-        ReorderableItems(sources, onCommit = { scope.launch { library.mediaLinkRepository.setSourceOrder(it) } }) { s, reorder ->
+        ReorderableItems(list, onCommit = onReorder) { s, reorder ->
             val name = sourceLabel(s, installed)
             val up = stringResource(Res.string.source_order_up, name)
             val down = stringResource(Res.string.source_order_down, name)

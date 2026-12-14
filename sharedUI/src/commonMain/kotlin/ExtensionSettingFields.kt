@@ -111,26 +111,35 @@ internal fun ServerSettingField(title: String, hint: String?, stored: String?, t
     )
 }
 
+/** [SecretSettingField] over [library]'s settings; a screen on a ViewModel takes the form with the stored state. */
 @Composable
 internal fun SecretSettingField(library: Library, extensionId: String, spec: SettingSpec, title: String, hint: String?, cleartextHost: String?) {
     val secret = rememberPref(library.prefs, extensionSecretPref(extensionId, spec.key))
+    SecretSettingField(spec, title, hint, cleartextHost, secret.value != null, secret::set)
+}
+
+/**
+ * A secret of an extension's settings (`extensionSecretPref`): never shown back, only whether one is [stored]; [onSet] stores the one typed, or
+ * null to clear it. [cleartextHost] names the server it would go to unencrypted ([cleartextServer]).
+ */
+@Composable
+internal fun SecretSettingField(spec: SettingSpec, title: String, hint: String?, cleartextHost: String?, stored: Boolean, onSet: (String?) -> Unit) {
     var draft by remember { mutableStateOf("") }
-    val stored = secret.value != null
     SettingFieldRow(
         title, hint, draft, { draft = it }, "ext-setting-${spec.key}", masked = true, keyboard = KeyboardType.Password,
         canSave = draft.isNotEmpty(),
         onSave = {
-            secret.set(draft)
+            onSet(draft)
             draft = ""
         },
-        onClear = if (stored) ({ secret.set(null) }) else null,
+        onClear = if (stored) ({ onSet(null) }) else null,
         note = stringResource(if (stored) Res.string.ext_secret_saved else Res.string.ext_secret_unset),
     )
     if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), MaterialTheme.colorScheme.error)
 }
 
 @Composable
-internal fun rememberCleartextServer(library: Library, extensionId: String, specs: List<SettingSpec>): String? {
-    val values = specs.filter { it.type == SETTING_SERVER }.map { spec -> key(spec.key) { rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key)).value } }
-    return values.firstOrNull { it != null && sendsSecretInClear(it) }?.substringAfter("://")?.substringBefore('/')
-}
+internal fun rememberCleartextServer(library: Library, extensionId: String, specs: List<SettingSpec>): String? = cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { spec -> key(spec.key) { rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key)).value } })
+
+/** The host of the first of [servers] (the values of an extension's server settings) a secret would go to unencrypted, or null for none. */
+internal fun cleartextServer(servers: List<String?>): String? = servers.firstOrNull { it != null && sendsSecretInClear(it) }?.substringAfter("://")?.substringBefore('/')

@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,17 +66,33 @@ internal fun trackerName(service: TrackerService): String = if (service == Track
 
 private const val MAL_MIN_QUERY = 3
 
-// why: ADR 0006 and docs/library.md: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
+/** What the tracker link dialog does, handed down from a ViewModel: `TrackingRepository`'s `searchTracker`, `link` and `unlink`. */
+@Stable
+internal class TrackerLinkEvents(
+    val search: suspend (service: TrackerService, query: String, comic: Boolean) -> List<TrackerMatch>,
+    val link: suspend (work: TrackedWork, service: TrackerService, id: String) -> Unit,
+    val unlink: suspend (work: TrackedWork, service: TrackerService) -> Unit,
+)
+
+/** [TrackerLinkDialog] over [library]'s trackers; a screen on a ViewModel takes the form with [TrackerLinkEvents]. */
 @Composable
 internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
-    AdaptiveDialog(onDismiss, wide, tag = "tracker-link-dialog") { padding -> LinkBody(library, work, service, onDismiss, padding) }
+    val linked = remember(library, work) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap()).value[service]
+    val events = remember(library) { library.tracking.let { TrackerLinkEvents(it::searchTracker, it::link, it::unlink) } }
+    TrackerLinkDialog(work, service, linked, events, wide, onDismiss)
+}
+
+/** Links [work] to an entry on [service], or unlinks the one it has ([linked], the entry's id there, null for none). */
+// why: ADR 0006 and docs/library.md: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
+@Composable
+internal fun TrackerLinkDialog(work: TrackedWork, service: TrackerService, linked: String?, events: TrackerLinkEvents, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    AdaptiveDialog(onDismiss, wide, tag = "tracker-link-dialog") { padding -> LinkBody(work, service, linked, events, onDismiss, padding) }
 }
 
 @Composable
-private fun LinkBody(library: Library, work: TrackedWork, service: TrackerService, onDismiss: () -> Unit, modifier: Modifier) {
+private fun LinkBody(work: TrackedWork, service: TrackerService, current: String?, events: TrackerLinkEvents, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val name = trackerName(service)
-    val current = remember(library, work) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap()).value[service]
     var query by remember { mutableStateOf(work.title) }
     var results by remember { mutableStateOf<List<TrackerMatch>?>(null) }
     var selected by remember { mutableStateOf<TrackerMatch?>(null) }
@@ -87,7 +104,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
         if (current != null) {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.tracker_link_current, current), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton({ scope.launch { library.tracking.unlink(work, service) } }, Modifier.testTag("tracker-unlink")) { Text(stringResource(Res.string.tracker_unlink)) }
+                TextButton({ scope.launch { events.unlink(work, service) } }, Modifier.testTag("tracker-unlink")) { Text(stringResource(Res.string.tracker_unlink)) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -106,7 +123,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
                     selected = null
                     scope.launch {
                         try {
-                            results = library.tracking.searchTracker(service, query.trim(), work.type == ContentType.COMIC)
+                            results = events.search(service, query.trim(), work.type == ContentType.COMIC)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -139,7 +156,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
                 {
                     val m = selected ?: return@Button
                     scope.launch {
-                        library.tracking.link(work, service, m.id)
+                        events.link(work, service, m.id)
                         onDismiss()
                     }
                 },
