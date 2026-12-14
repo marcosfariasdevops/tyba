@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

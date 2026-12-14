@@ -4,10 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
 import kotlinx.coroutines.flow.Flow

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +53,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingFailure
@@ -73,20 +70,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RowKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOverview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.FirewallGuide
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalBackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.MDNS_PORT
+import io.gitlab.marcosfariasdev.tyba.sharedui.NetworkCheckDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
+import io.gitlab.marcosfariasdev.tyba.sharedui.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_lan
@@ -162,44 +174,65 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_receive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_send
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_tunnels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_up_to_date
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchJoinRow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** What Settings › Devices asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
+internal class DevicesEvents(
+    val onSyncOn: (Boolean) -> Unit,
+    val onPaused: (Boolean) -> Unit,
+    val onRename: (String) -> Unit,
+    val onSyncNow: () -> Unit,
+    val onReachable: (Boolean) -> Unit,
+    val onPolicy: (SyncNetworkPolicy) -> Unit,
+    val onWifiNetworks: (List<String>) -> Unit,
+    val onVpn: (Boolean) -> Unit,
+    val onRelay: (Boolean) -> Unit,
+    val onSyncType: (SyncType, Boolean) -> Unit,
+    val onOpen: (String) -> Unit,
+    val onClose: () -> Unit,
+    val onCheck: (String) -> Unit,
+    val onAddress: (String, String) -> Unit,
+    val onRemove: (String) -> Unit,
+    val onRestore: (List<RowKey>) -> Unit,
+    val onDiscard: (List<RowKey>) -> Unit,
+)
+
+// why: [library] only feeds the pairing and connection-check dialogs, which still read it until the pairing flow gets its own ViewModel (#716)
 @Composable
-internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
-    val sync = library.deviceSync
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun DevicesSettings(library: Library, state: DevicesUiState, events: DevicesEvents, shown: SettingsSection?) {
     DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
-            openId = it
+            events.onOpen(it)
             requestedDevicePage.value = null
         }
         onDispose {}
     }
-    val open = overview?.peers?.firstOrNull { it.device.id == openId }
-    if (open != null) return DevicePage(library, open) { openId = null }
+    val overview = state.overview
+    val open = overview?.peers?.firstOrNull { it.device.id == state.open }
+    if (open != null) return DevicePage(open, state, events)
     // why: the device was removed while its page was open
-    DisposableEffect(overview, openId) {
-        if (overview != null && openId != null) openId = null
+    DisposableEffect(overview, state.open) {
+        if (overview != null && state.open != null) events.onClose()
         onDispose {}
     }
     Section(SettingsSection.THIS_DEVICE, shown) {
-        ThisDeviceCard(library)
+        ThisDeviceCard(library, state, events)
         LocalBackgroundReach.current?.let {
-            ReachableRows(library, it)
-            NetworkPolicyRows(library, it)
+            ReachableRows(state, events, it)
+            NetworkPolicyRows(state, events, it)
         }
-        RelaySwitch(library)
+        RelaySwitch(state, events)
     }
-    Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
+    Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview, events.onOpen) }
     Section(SettingsSection.SYNC_DATA, shown) {
-        SyncReviewNotices(library)
-        SyncDataChips(library)
+        SyncReviewNotices(state.review, events.onRestore, events.onDiscard)
+        SyncDataChips(state, events)
     }
     Section(SettingsSection.CONNECTION, shown) {
-        ConnectionRows(library)
+        ConnectionRows(state)
         WatchJoinRow()
     }
 }
@@ -219,18 +252,15 @@ internal val SyncType.setting: Setting
 // why: one card holds what this device is and what it can do now, so turning sync on, pairing and pausing sit together, out of a list of rows
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThisDeviceCard(library: Library) {
-    val sync = library.deviceSync
-    val on = rememberPref(library.prefs, SyncOnPref)
-    val paused = rememberPref(library.prefs, SyncPausedPref)
-    val name = rememberPref(library.prefs, DeviceNamePref)
-    val port by sync.boundPort.collectAsState()
+private fun ThisDeviceCard(library: Library, state: DevicesUiState, events: DevicesEvents) {
+    val on = state.syncOn
+    val paused = state.paused
+    val port = state.port
     var renaming by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address }.map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
-    val scope = rememberCoroutineScope()
-    val shownName = name.value ?: library.syncHost.deviceName
+    val shownName = state.name
     val syncLabel = stringResource(Setting.devicesSync.title)
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(Spacing.lg).testTag("this-device"),
@@ -244,36 +274,36 @@ private fun ThisDeviceCard(library: Library) {
                         Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                         IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.testTag("rename-device"))
                     }
-                    Text(reachLine(on.value, port, paused.value), style = MaterialTheme.typography.bodyMedium)
+                    Text(reachLine(on, port, paused), style = MaterialTheme.typography.bodyMedium)
                 }
-                Switch(on.value, { on.set(it) }, Modifier.testTag("sync-on").semantics { contentDescription = syncLabel })
+                Switch(on, { events.onSyncOn(it) }, Modifier.testTag("sync-on").semantics { contentDescription = syncLabel })
             }
-            if (on.value) {
+            if (on) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
                         Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(Setting.devicesPair.title))
                     }
-                    OutlinedButton({ sync.syncNow() }, Modifier.testTag("sync-now"), enabled = !paused.value) {
+                    OutlinedButton({ events.onSyncNow() }, Modifier.testTag("sync-now"), enabled = !paused) {
                         Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(Setting.syncNow.title))
                     }
-                    TextButton({ paused.set(!paused.value) }, Modifier.testTag("sync-pause")) {
-                        Icon(if (paused.value) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
+                    TextButton({ events.onPaused(!paused) }, Modifier.testTag("sync-pause")) {
+                        Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(if (paused.value) Res.string.sync_resume else Res.string.sync_pause_short))
+                        Text(stringResource(if (paused) Res.string.sync_resume else Res.string.sync_pause_short))
                     }
                 }
             }
-            if (on.value && addresses.isNotEmpty()) {
+            if (on && addresses.isNotEmpty()) {
                 Text(stringResource(Res.string.devices_this_addresses), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     addresses.forEach { (a, text) -> CopyChip(stringResource(if (a.vpn) Res.string.devices_address_vpn else Res.string.devices_address_lan), text, onContainer = true) }
                 }
             }
-            if (on.value) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
+            if (on) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
         }
     }
     if (checking) NetworkCheckDialog(library) { checking = false }
@@ -284,7 +314,7 @@ private fun ThisDeviceCard(library: Library) {
             stringResource(Res.string.devices_save),
             Icons.Default.Check,
             onConfirm = { n ->
-                scope.launch { sync.rename(n) }
+                events.onRename(n)
                 renaming = false
             },
             onDismiss = { renaming = false },
@@ -295,17 +325,17 @@ private fun ThisDeviceCard(library: Library) {
 
 // why: only where the platform can keep running in the background (Android, ADR 0007); asking for the battery exemption happens when the switch is turned on, never earlier
 @Composable
-private fun ReachableRows(library: Library, reach: BackgroundReach) {
-    val on = rememberPref(library.prefs, SyncReachablePref)
+private fun ReachableRows(state: DevicesUiState, events: DevicesEvents, reach: BackgroundReach) {
+    val on = state.net.reachable
     val exempt by reach.batteryExempt.collectAsState()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Box(Modifier.testTag("reachable")) {
-        SwitchRow(Setting.devicesReachable, on.value) { v ->
-            on.set(v)
+        SwitchRow(Setting.devicesReachable, on) { v ->
+            events.onReachable(v)
             if (v && !exempt) reach.requestBatteryExemption()
         }
     }
-    if (on.value) {
+    if (on) {
         SettingRow(
             Setting.devicesBattery,
             stringResource(if (exempt) Res.string.devices_battery_ok else Res.string.devices_battery_off),
@@ -319,27 +349,27 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
 
 // why: which networks sync may use is an Android matter (docs/sync.md); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
 @Composable
-private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
-    val policy = rememberPref(library.prefs, SyncNetworkPolicyPref)
-    val networks = rememberPref(library.prefs, SyncWifiNetworksPref)
+private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reach: BackgroundReach) {
+    val policy = state.net.policy
+    val networks = state.net.wifiNetworks
     val allowed by reach.wifiNameAllowed.collectAsState()
-    val current by library.syncHost.network.collectAsState()
-    val verdict by remember(library) { library.networkPolicy.syncNetworkVerdict() }.collectAsState(NetworkVerdict.ALL)
+    val current = state.net.network
+    val verdict = state.net.verdict
     val options = listOf(
         SyncNetworkPolicy.AUTOMATIC to stringResource(Res.string.devices_network_automatic),
         SyncNetworkPolicy.WIFI_LIST to stringResource(Res.string.devices_network_wifi_list),
         SyncNetworkPolicy.ALWAYS to stringResource(Res.string.devices_network_always),
     )
     Box(Modifier.testTag("sync-network")) {
-        ChoiceRow(Setting.devicesNetwork, options, policy.value) { v ->
-            policy.set(v)
+        ChoiceRow(Setting.devicesNetwork, options, policy) { v ->
+            events.onPolicy(v)
             if (v == SyncNetworkPolicy.WIFI_LIST && !allowed) reach.requestWifiName()
         }
     }
-    if (policy.value == SyncNetworkPolicy.WIFI_LIST) {
-        networks.value.forEach { name ->
+    if (policy == SyncNetworkPolicy.WIFI_LIST) {
+        networks.forEach { name ->
             SettingRow(name, modifier = Modifier.testTag("wifi-$name")) {
-                IconAction(Icons.Default.Close, stringResource(Res.string.devices_remove), { networks.set(networks.value - name) }, Modifier.testTag("wifi-remove-$name"))
+                IconAction(Icons.Default.Close, stringResource(Res.string.devices_remove), { events.onWifiNetworks(networks - name) }, Modifier.testTag("wifi-remove-$name"))
             }
         }
         val ssid = current.wifi
@@ -349,13 +379,13 @@ private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
                 stringResource(Res.string.devices_network_no_wifi).takeIf { ssid == null && allowed },
                 onClick = {
                     when {
-                        ssid != null -> if (ssid !in networks.value) networks.set(networks.value + ssid)
+                        ssid != null -> if (ssid !in networks) events.onWifiNetworks(networks + ssid)
                         !allowed -> reach.requestWifiName()
                     }
                 },
             ) { Icon(Icons.Default.Add, null) }
         }
-        SwitchRow(Setting.devicesNetworkVpn, library)
+        SwitchRow(Setting.devicesNetworkVpn, state.net.vpn, onChange = events.onVpn)
     }
     val state = when (verdict) {
         NetworkVerdict.NONE -> if (current.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
@@ -368,19 +398,15 @@ private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
 private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 
 @Composable
-private fun RelaySwitch(library: Library) {
-    val on = rememberPref(library.prefs, SyncOnPref)
-    val relay = rememberPref(library.prefs, RelayOnPref)
-    val allowed by library.syncHost.relayAllowed.collectAsState()
-    val proxy = rememberPref(library.prefs, ProxyPref).value
+private fun RelaySwitch(state: DevicesUiState, events: DevicesEvents) {
     val hint = stringResource(
         when {
-            proxy != null -> Res.string.devices_relay_proxy
-            relay.value && !allowed -> Res.string.devices_relay_metered
+            state.proxied -> Res.string.devices_relay_proxy
+            state.relayOn && !state.relayAllowed -> Res.string.devices_relay_metered
             else -> Res.string.devices_relay_hint
         },
     )
-    SwitchRow(Setting.devicesRelay, library, enabled = on.value, hint = hint)
+    SwitchRow(Setting.devicesRelay, state.relayOn, enabled = state.syncOn, hint = hint, onChange = events.onRelay)
 }
 
 @Composable
@@ -451,28 +477,24 @@ internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SyncDataChips(library: Library) {
-    val sync = library.deviceSync
-    val paused = rememberPref(library.prefs, SyncPausedPref)
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
-    val scope = rememberCoroutineScope()
+private fun SyncDataChips(state: DevicesUiState, events: DevicesEvents) {
     FlowRow(
         Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         SyncType.entries.forEach { type ->
-            val on = rememberPref(library.prefs, type.onPref)
-            val rows = overview?.types?.firstOrNull { it.type == type }?.rows?.takeIf { type != SyncType.HANDOFF }
+            val on = type in state.syncedTypes
+            val rows = state.overview?.types?.firstOrNull { it.type == type }?.rows?.takeIf { type != SyncType.HANDOFF }
             val title = stringResource(type.setting.title)
             val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title
             FilterChip(
-                on.value,
-                { scope.launch { sync.selection.setSyncs(type, !on.value) } },
+                on,
+                { events.onSyncType(type, !on) },
                 { Text(label) },
                 Modifier.testTag("sync-type-${type.name.lowercase()}"),
-                enabled = !paused.value,
-                leadingIcon = if (on.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                enabled = !state.paused,
+                leadingIcon = if (on) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
             )
         }
     }
@@ -482,8 +504,8 @@ private fun SyncDataChips(library: Library) {
 private fun Long.toQuantity(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 @Composable
-private fun ConnectionRows(library: Library) {
-    val port by library.deviceSync.boundPort.collectAsState()
+private fun ConnectionRows(state: DevicesUiState) {
+    val port = state.port
     var guide by remember { mutableStateOf(false) }
     SettingRow(
         Setting.firewallTitle,

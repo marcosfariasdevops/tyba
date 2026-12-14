@@ -96,6 +96,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
@@ -115,6 +117,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.LocalWatchUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -127,6 +134,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 private val Destination.icon: ImageVector get() = when (this) {
     Destination.Feed -> Icons.Default.Home
@@ -203,8 +211,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val reduce = reduceMotion()
                 val scope = rememberCoroutineScope()
                 val notices = remember { Notices(SnackbarHostState(), scope) }
-                val watchUi = remember(library, scope, notices) { WatchUi(library, scope, notices) }
-                WatchNotices(watchUi)
+                val watchUi = koinViewModel<WatchTogetherViewModel>()
+                WatchNotices(watchUi, notices)
                 // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (docs/reader.md)
                 LaunchedEffect(player.blocked) {
                     val item = player.blocked ?: return@LaunchedEffect
