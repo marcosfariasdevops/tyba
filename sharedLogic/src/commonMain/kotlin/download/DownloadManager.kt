@@ -27,18 +27,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -50,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -94,9 +89,9 @@ public class DownloadManager(
     private val scope: CoroutineScope = library.scope,
     private val systemLanguage: () -> String = ::deviceLanguage,
     /** Detail + streams for an item; tests replace it. */
-    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
+    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.streams.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it
-    internal val pages: suspend (PlayItem) -> Pages = { library.chapterPages(it.source, it.itemId, forDownload = true) },
+    internal val pages: suspend (PlayItem) -> Pages = { library.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
 ) {
     private val dao get() = library.db.downloads()
     private val store = DownloadStore(library, host)
@@ -165,7 +160,7 @@ public class DownloadManager(
 
     /** Every chapter of the series, every section walked to its end, in section order then entry order; unopenable entries left out. read from history (finished), downloaded from the downloads table. */
     public suspend fun seriesChapters(source: String, seriesId: String, seriesTitle: String): List<SeriesChapter> {
-        val series = library.seriesInfo(source, seriesId).series
+        val series = library.seriesRepository.info(source, seriesId).series
         val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
         val items = series.sections.flatMap { section ->
             SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number), series = series).toEnd().items
@@ -213,7 +208,7 @@ public class DownloadManager(
         if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
         if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
-        val plan = library.archivePlan(item, height, audioOnly) ?: return
+        val plan = library.streams.archivePlan(item, height, audioOnly) ?: return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
         kick()
     }
@@ -523,7 +518,7 @@ public class DownloadManager(
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
     private suspend fun processBook(e: DownloadEntry, dir: Path, base: String) {
         val content = try {
-            library.bookContent(e.source, e.itemId)
+            library.streams.bookContent(e.source, e.itemId)
         } catch (_: BookUnsupported) {
             null
         }
@@ -621,7 +616,7 @@ public class DownloadManager(
     // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
     private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
         val skipRead = library.workReaderSetting(SkipReadPref, source, ref.seriesId).first()
-        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) library.nextUnreadEntry(source, at, id) else library.nextEntry(source, at, id) }
+        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) library.seriesRepository.nextUnreadEntry(source, at, id) else library.seriesRepository.nextEntry(source, at, id) }
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {

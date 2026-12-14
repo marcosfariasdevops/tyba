@@ -65,17 +65,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCategories
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportOpml
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -200,13 +192,13 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         }
     }
     val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) ops.run { show(library.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
+        if (file != null) ops.run { show(library.backup.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) {
             launchOp {
-                file.writeString(library.exportOpml())
+                file.writeString(library.backup.exportOpml())
                 getString(Res.string.data_exported)
             }
         }
@@ -215,7 +207,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         val password = backupPassword.also { backupPassword = null }
         if (file != null) {
             launchOp {
-                file.write(library.exportBackup(backupSections, password))
+                file.write(library.backup.export(backupSections, password))
                 getString(Res.string.data_backed_up)
             }
         }
@@ -263,7 +255,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     pendingRestore?.let { preview ->
         RestoreDialog(preview, { pendingRestore = null }) { trusted, sections, mode ->
             launchOp {
-                val r = library.restoreBackup(preview, trusted, sections, mode)
+                val r = library.backup.restore(preview, trusted, sections, mode)
                 val failed = r.extensions.filter { !it.installed }
                 listOfNotNull(
                     if (r.droppedGrants == 0) getString(Res.string.data_restored) else getString(Res.string.data_restored_dropped, r.droppedGrants),
@@ -283,7 +275,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
-            val mode by remember { library.categoryMode() }.collectAsState(CategoryMode.OFF)
+            val mode by remember { library.groups.categoryMode() }.collectAsState(CategoryMode.OFF)
             val modeHint = when (mode) {
                 CategoryMode.OFF -> Res.string.data_category_off_hint
                 CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
@@ -310,7 +302,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                 ),
                 mode,
                 hint = stringResource(modeHint),
-            ) { scope.launch { library.setCategoryMode(it) } }
+            ) { scope.launch { library.groups.setCategoryMode(it) } }
             var confirmClear by remember { mutableStateOf(false) }
             ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
             if (confirmClear) {
@@ -321,7 +313,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     destructive = true,
                     onConfirm = {
                         launchOp {
-                            library.clearCategories()
+                            library.groups.clearCategories()
                             getString(Res.string.data_categories_cleared)
                         }
                     },
@@ -432,7 +424,7 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
                 Icons.Default.Add,
                 {
                     add.run {
-                        library.addRssFeed(url.trim())
+                        library.subscriptions.addRssFeed(url.trim())
                         onDismiss()
                     }
                 },

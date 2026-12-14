@@ -20,13 +20,13 @@ class BackupSectionsTest {
     @Test fun anExportHoldsOnlyThePickedSectionsAndARestoreTouchesNothingElse() = runTest {
         val src = testLibrary()
         src.db.subscriptions().insertIgnore(listOf(sub))
-        src.addToPlaylist(src.createPlaylist("Mix"), PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1"))
-        val bytes = src.exportBackup(setOf(BackupSection.PLAYLISTS))
+        src.playlistRepository.addToPlaylist(src.playlistRepository.createPlaylist("Mix"), PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1"))
+        val bytes = src.backup.export(setOf(BackupSection.PLAYLISTS))
         val dst = testLibrary()
         dst.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "http://b", "B")))
-        val preview = dst.previewRestore(bytes)
+        val preview = dst.backup.previewRestore(bytes)
         assertEquals(setOf(BackupSection.PLAYLISTS), preview.sections)
-        dst.restoreBackup(preview, mode = RestoreMode.REPLACE)
+        dst.backup.restore(preview, mode = RestoreMode.REPLACE)
         assertEquals(listOf("B"), dst.db.subscriptions().list().map { it.name })
         assertEquals(setOf("p1"), dst.db.playlists().listEntries().map { it.itemId }.toSet())
     }
@@ -36,7 +36,7 @@ class BackupSectionsTest {
         src.db.subscriptions().insertIgnore(listOf(sub))
         src.db.history().upsert(hist("h", 9))
         val dst = testLibrary()
-        dst.restoreBackup(dst.previewRestore(src.exportBackup()), sections = setOf(BackupSection.HISTORY))
+        dst.backup.restore(dst.backup.previewRestore(src.backup.export()), sections = setOf(BackupSection.HISTORY))
         assertEquals(emptyList(), dst.db.subscriptions().list())
         assertEquals(listOf("h"), dst.db.history().list().map { it.itemId })
     }
@@ -48,7 +48,7 @@ class BackupSectionsTest {
         val dst = testLibrary()
         dst.db.history().insertAll(listOf(hist("old", 10, pos = 9), hist("new", 10, pos = 9)))
         dst.db.tracked().insertAll(listOf(work("w1", 10, "local"), work("w2", 10, "local")))
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val h = dst.db.history().list().associateBy { it.itemId }
         assertEquals(9, h.getValue("old").positionMillis)
         assertEquals(2, h.getValue("new").positionMillis)
@@ -64,16 +64,16 @@ class BackupSectionsTest {
         src.db.subscriptions().insertIgnore(listOf(sub, b))
         val g = src.db.groups().insert(Group(name = "News", position = 0))
         src.db.groups().addMembers(listOf(GroupMember(g, sub.source, sub.creatorId)))
-        src.addToPlaylist(src.createPlaylist("Mix"), PlayItem("rss", "p2", ContentType.VIDEO, "P2", "http://p2"))
-        val bytes = src.exportBackup()
+        src.playlistRepository.addToPlaylist(src.playlistRepository.createPlaylist("Mix"), PlayItem("rss", "p2", ContentType.VIDEO, "P2", "http://p2"))
+        val bytes = src.backup.export()
         val dst = testLibrary()
         dst.db.subscriptions().insertIgnore(listOf(b))
         val local = dst.db.groups().insert(Group(name = "news", position = 0, allChannels = false))
         dst.db.groups().addMembers(listOf(GroupMember(local, b.source, b.creatorId)))
-        val mix = dst.createPlaylist("MIX")
-        dst.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1"))
-        dst.restoreBackup(bytes)
-        dst.restoreBackup(bytes)
+        val mix = dst.playlistRepository.createPlaylist("MIX")
+        dst.playlistRepository.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1"))
+        dst.backup.restore(bytes)
+        dst.backup.restore(bytes)
         assertEquals(listOf("news"), dst.db.groups().list().map { it.name })
         assertEquals(setOf("http://a", "http://b"), dst.db.groups().membersOf(local).map { it.creatorId }.toSet())
         assertEquals(listOf("p1", "p2"), dst.db.playlists().entries(mix).map { it.itemId })
@@ -89,7 +89,7 @@ class BackupSectionsTest {
         dst.db.updates().insertIgnore(listOf(update("u1", read = null), update("u2", read = 3)))
         dst.db.queue().insert(queued("q0", 0, current = true))
         dst.db.queue().insert(queued("q2", 1))
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val u = dst.db.updates().list().associateBy { it.itemId }
         assertEquals(mapOf("u1" to 7L, "u2" to 3L, "u3" to 8L), u.mapValues { it.value.readAtMillis })
         val q = dst.db.queue().list()
@@ -103,7 +103,7 @@ class BackupSectionsTest {
         val dst = testLibrary()
         dst.db.queue().insert(queued("q0", 0))
         dst.db.updates().insertIgnore(listOf(update("u0", null)))
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(listOf("q1"), dst.db.queue().list().map { it.itemId })
         assertEquals(emptyList(), dst.db.updates().list())
     }
@@ -117,14 +117,14 @@ class BackupSectionsTest {
         src.db.settings().put(Setting("device.lock.secret", "s"))
         src.db.settings().put(Setting("device.sync.identity", "i"))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val keys = dst.db.settings().list().map { it.key }.toSet()
         assertEquals(setOf("device.theme.palette", "device.feed.density", "device.net.proxy"), keys.filter { it.startsWith("device.") }.toSet())
     }
 
     @Test fun aCraftedBackupCannotWriteDeviceStateThroughPersonalization() = runTest {
         val lib = testLibrary()
-        lib.restoreBackup(
+        lib.backup.restore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["PERSONALIZATION","NETWORK"],"tables":{"personalization":{"device.lock.secret":"x","device.theme.mode":"\"DARK\""},"network":{"device.net.proxy.user":"u"}}}""",
             ),
@@ -140,7 +140,7 @@ class BackupSectionsTest {
         val dst = testLibrary()
         dst.db.settings().put(Setting("theme", "light"))
         dst.db.settings().put(Setting("other", "1"))
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         assertEquals("dark", dst.db.settings().get("theme"))
         assertEquals("1", dst.db.settings().get("other"))
     }

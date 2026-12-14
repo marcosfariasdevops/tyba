@@ -32,17 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -250,8 +246,8 @@ class ControllerTest {
 
     @Test fun endOfItemSleepPausesInsteadOfAdvancing() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("a"))
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("a"))
+        l.queueRepository.enqueue(rss("b"))
         c.play(rss("a"))
         c.sleepTimer.endOfItem()
         c.onEvent(EngineEvent.Ended)
@@ -380,7 +376,7 @@ class ControllerTest {
 
     @Test fun endedAdvancesQueueAndPreviousGoesBack() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         e.navigationFlow.await { it == (false to true) }
         c.play(rss("a"))
         e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 600_000, durationMillis = 600_000)
@@ -390,7 +386,7 @@ class ControllerTest {
         e.navigationFlow.await { it == (true to false) }
         c.previous() // b is at ~0 s
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
-        assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+        assertEquals(listOf("b"), l.queueRepository.queue().first().map { it.itemId })
     }
 
     @Test fun anEngineErrorShowsOnNowPlayingAndAsANotice() = runTest {
@@ -406,7 +402,7 @@ class ControllerTest {
 
     @Test fun aPrematureEndIsNotFinished() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         e.navigationFlow.await { it == (false to true) }
         c.play(rss("a"))
         e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 100_000, durationMillis = 600_000)
@@ -418,7 +414,7 @@ class ControllerTest {
 
     @Test fun anEndWithinAnEstimatedDurationsMarginIsTheEnd() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         e.navigationFlow.await { it == (false to true) }
         c.play(rss("a"))
         e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 570_000, durationMillis = 600_000)
@@ -429,7 +425,7 @@ class ControllerTest {
 
     @Test fun aLongItemDroppedMinutesBeforeItsEndIsNotFinished() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         e.navigationFlow.await { it == (false to true) }
         c.play(rss("a"))
         e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 6_600_000, durationMillis = 7_200_000)
@@ -443,7 +439,7 @@ class ControllerTest {
         val (l, _, c) = setup()
         val handed = mutableListOf<String>()
         c.unplayable = UnplayableSink { handed += it.itemId }
-        l.enqueue(rss("comic", ContentType.COMIC))
+        l.queueRepository.enqueue(rss("comic", ContentType.COMIC))
         c.play(rss("a"))
         c.next()
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
@@ -454,8 +450,8 @@ class ControllerTest {
         val (l, _, c) = setup()
         val handed = mutableListOf<String>()
         c.unplayable = UnplayableSink { handed += it.itemId }
-        l.enqueue(rss("comic", ContentType.COMIC))
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("comic", ContentType.COMIC))
+        l.queueRepository.enqueue(rss("b"))
         c.play(rss("x"))
         c.next()
         c.next()
@@ -479,14 +475,14 @@ class ControllerTest {
 
     @Test fun nextAndPreviousWalkThePersistedQueue() = runTest {
         val (l, _, c) = setup()
-        listOf("a", "b", "c").forEach { l.enqueue(rss(it)) }
+        listOf("a", "b", "c").forEach { l.queueRepository.enqueue(rss(it)) }
         c.play(rss("x"))
         c.next()
         c.next()
         assertEquals("b", c.nowPlaying.value!!.item.itemId)
         c.previous()
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
-        val q = l.queue().first()
+        val q = l.queueRepository.queue().first()
         assertEquals(listOf("a", "b", "c"), q.map { it.itemId })
         assertEquals(0, q.pointerIndex())
         c.next()
@@ -495,7 +491,7 @@ class ControllerTest {
 
     @Test fun performRunsPlaybackActions() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         c.play(rss("a"))
         e.state.update { it.copy(durationMillis = 100_000, positionMillis = 10_000, subtitleTracks = listOf(Track("s1", null, "en"))) }
         assertTrue(c.perform(PlayerAction.TogglePlay))
@@ -578,7 +574,7 @@ class ControllerTest {
 
     @Test fun loopReplaysInsteadOfNext() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         c.play(rss("a"))
         c.setLoop(true)
         e.state.value = EngineState(loaded = true, started = true, playing = false, positionMillis = 600_000, durationMillis = 600_000)
@@ -586,7 +582,7 @@ class ControllerTest {
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(0, e.seeks.last())
         assertTrue(e.state.value.playing)
-        assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+        assertEquals(listOf("b"), l.queueRepository.queue().first().map { it.itemId })
     }
 
     @Test fun failedItemDoesNotLeaveThePreviousOnePlaying() = runTest {
@@ -923,7 +919,7 @@ class ControllerTest {
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
         l.set(segmentActionPref(sponsor), SegmentAction.ASK)
-        l.segmentActions().await { it[sponsor] == SegmentAction.ASK }
+        l.streams.segmentActions().await { it[sponsor] == SegmentAction.ASK }
         threads.run { c.play(item) }
         c.nowPlaying.await { it!!.segments.isNotEmpty() }
         advanceUntilIdle()
@@ -1071,7 +1067,7 @@ class ControllerTest {
         l.db.extensions().upsertInstalled(
             InstalledExtension("slow.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
         )
-        l.enqueue(PlayItem("slow.ext", "b", ContentType.VIDEO, "Tb", "https://e/b"))
+        l.queueRepository.enqueue(PlayItem("slow.ext", "b", ContentType.VIDEO, "Tb", "https://e/b"))
         val next = backgroundScope.launch { c.next() }
         threads.run { withTimeout(10_000) { fetched.await() } }
         c.open(rss("c"))
@@ -1110,7 +1106,7 @@ class ControllerTest {
                 e.loadCount.await { it == 2 }
             }
             assertEquals("https://e/p2@vid", e.loaded.last().url)
-            assertEquals(true, l.partProgress("pt.ext", "v1")["p1"]?.finished)
+            assertEquals(true, l.history.partProgress("pt.ext", "v1")["p1"]?.finished)
             assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
 
             e.state.update { it.copy(positionMillis = 1_000) }
@@ -1132,7 +1128,7 @@ class ControllerTest {
             assertEquals(40_000, e.loaded.last().startMillis)
 
             // the last part ends: the queue takes over, and the item counts as finished
-            l.enqueue(rss("q"))
+            l.queueRepository.enqueue(rss("q"))
             end()
             threads.run { c.onEvent(EngineEvent.Ended) }
             assertEquals("https://x/q.mp3", e.loaded.last().url)
@@ -1241,7 +1237,7 @@ class ControllerTest {
     @Test fun theQueueWinsOverTheNextEntry() = runTest {
         withSeries { l, e, c ->
             c.play(entry("e11", 1))
-            l.enqueue(rss("q"))
+            l.queueRepository.enqueue(rss("q"))
             e.end()
             c.onEvent(EngineEvent.Ended)
             assertEquals("https://x/q.mp3", e.loaded.last().url)
@@ -1338,7 +1334,7 @@ class ControllerTest {
 
     @Test fun nextIsNonSuspendingAtTheSeam() = runTest {
         val (l, e, c) = setup()
-        l.enqueue(rss("b"))
+        l.queueRepository.enqueue(rss("b"))
         e.navigationFlow.await { it == (false to true) }
         c.play(rss("a"))
         c.perform(PlayerAction.Next)
@@ -1350,8 +1346,8 @@ class ControllerTest {
         val l = testLibrary(tunnel = tunnel)
         val c = PlayerController(l, FakeEngine(), backgroundScope)
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
-        l.importTunnelServer("s1.conf", conf.format(Locale.ROOT, "s1"))
-        l.importTunnelServer("s2.conf", conf.format(Locale.ROOT, "s2"))
+        l.tunnelControl.importServer("s1.conf", conf.format(Locale.ROOT, "s1"))
+        l.tunnelControl.importServer("s2.conf", conf.format(Locale.ROOT, "s2"))
         l.set(TunnelRotateVideoPref, true)
         l.set(TunnelOnPref, true)
         l.tunnelControl.start()

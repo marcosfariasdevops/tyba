@@ -21,10 +21,8 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customVolumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
@@ -53,7 +51,7 @@ globalThis.extension = {
     private fun library(): Library {
         val lib = testLibrary(testDatabase())
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         runBlocking { lib.set(ReadingLanguagesPref, "pt,en,ja,ko") }
         return lib
     }
@@ -126,7 +124,7 @@ globalThis.extension = {
         onNodeWithTag("volume-title").performTextInput("Picks")
         onNode(hasText("Save") and hasClickAction()).performClick()
         waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
-        val ids = runBlocking { lib.customVolumes("c.ext", "m").first() }.single().itemIds
+        val ids = runBlocking { lib.seriesRepository.customVolumes("c.ext", "m").first() }.single().itemIds
         assertTrue(ids.containsAll(listOf("c1-ja", "c1-en", "c1-pt", "c1-ko")), ids.toString())
     }
 }

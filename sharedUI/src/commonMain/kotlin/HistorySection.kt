@@ -48,16 +48,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
@@ -108,10 +104,10 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
     var device by remember { mutableStateOf<DeviceFilter>(DeviceFilter.All) }
-    val devices by rememberRetained("history.devices", library, emptyList()) { library.deviceChoices() }
+    val devices by rememberRetained("history.devices", library, emptyList()) { library.history.deviceChoices() }
     // why: a chip that went away (a removed device with no entries left) falls back to All
     val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
-    val entries by rememberRetained("history.entries", query to filter, null) { library.history(query, filter) }
+    val entries by rememberRetained("history.entries", query to filter, null) { library.history.entries(query, filter) }
     val density = rememberDensity(library, LayoutScreen.HISTORY)
     val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
@@ -180,7 +176,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             val item = remember(e) { e.toPlayItem() }
                             val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
                             val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
-                                scope.launch { (if (r is HistoryRow.Run) r.entries else listOf(e)).forEach { library.removeFromHistory(it.source, it.itemId) } }
+                                scope.launch { (if (r is HistoryRow.Run) r.entries else listOf(e)).forEach { library.history.remove(it.source, it.itemId) } }
                             }
                             if (r is HistoryRow.Run) {
                                 val key = runKey(r)
@@ -225,7 +221,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             text = stringResource(Res.string.history_clear_body),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.clearHistory() } },
+            onConfirm = { scope.launch { library.history.clear() } },
             onDismiss = { confirmClear = false },
         )
     }

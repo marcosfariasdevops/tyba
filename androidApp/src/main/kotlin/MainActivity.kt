@@ -22,11 +22,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -94,7 +92,7 @@ class MainActivity : FragmentActivity() {
             get<DownloadManager>().busy.first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val l = lock ?: lib.appLock(MainScope(), needsSecret = false).also { lock = it }
+        val l = lock ?: AppLock.following(lib, MainScope(), needsSecret = false).also { lock = it }
         val auth = AndroidOsAuth(this)
         val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
         // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
@@ -160,7 +158,7 @@ class MainActivity : FragmentActivity() {
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
         val lib = get<Library>()
         val open = {
-            lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+            lifecycleScope.launch { lib.feed.item(source, itemId)?.let { player?.open(it.toPlayItem()) } }
             Unit
         }
         // why: ADR 0012, an item opened from a notification waits for the unlock

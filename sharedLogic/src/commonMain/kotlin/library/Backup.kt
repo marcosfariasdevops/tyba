@@ -1,14 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.deferredTransaction
-import androidx.room.useReaderConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -549,28 +544,7 @@ private val json = Json {
     encodeDefaults = true
 }
 
-/**
- * The [sections] of the library as a gzip backup (ADR 0008), encrypted with [password] when one is given (ADR 0008). Secrets need a password.
- * Throws [BackupRejected] when it is larger than a restore accepts (512 MB of JSON).
- */
-public suspend fun Library.exportBackup(sections: Set<BackupSection> = DEFAULT_BACKUP_SECTIONS, password: String? = null): ByteArray = exportBackup(sections, password, DEFAULT_KDF)
-
-internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
-    require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
-    require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
-    val gzip = encodeBackup(readBackup(sections))
-    return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
-}
-
-// why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
-    tx.deferredTransaction {
-        val run = ExportRun()
-        Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(this@readBackup, run) })
-    }
-}
-
-private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
+internal suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
 @OptIn(ExperimentalSerializationApi::class)
 internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {
@@ -679,38 +653,3 @@ internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = Tim
         val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)
         name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone))
     }.sortedWith(compareByDescending<Pair<String, Instant>> { it.second }.thenByDescending { it.first }).drop(keep).map { it.first }
-
-/**
- * Writes a backup of the auto-backup sections into [folder] when one is set and the interval has passed, then deletes the copies beyond
- * [AutoBackupKeepPref]. Returns whether it wrote. A failed attempt is logged and waits one interval; it leaves the last-backup time and every old copy alone; a failed prune does not undo the backup.
- */
-public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
-    if (prefValue(AutoBackupFolderPref) == null) return false
-    val interval = prefValue(AutoBackupIntervalPref).millis
-    val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefValue(it)?.toLongOrNull() }.maxOrNull()
-    if (recent != null && clock() - recent < interval) return false
-    try {
-        folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        set(AutoBackupTriedPref, clock().toString())
-        CrashReports.error("autobackup", e)
-        throw e
-    }
-    set(AutoBackupLastPref, clock().toString())
-    // why: pruning comes after the write so a failed write never costs an old copy
-    try {
-        backupsToPrune(folder.list(), prefValue(AutoBackupKeepPref)).forEach { name ->
-            try {
-                folder.delete(name)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {}
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {}
-    return true
-}

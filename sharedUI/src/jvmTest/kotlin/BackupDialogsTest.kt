@@ -12,8 +12,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previewRestore
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -100,7 +98,7 @@ class BackupDialogsTest {
 
     @Test fun theRestoreDialogOffersTheFilesSectionsAndMergesUnlessReplaceIsPicked() = runDesktopComposeUiTest(900, 1200) {
         val library = testLibrary()
-        val preview = runBlocking { library.previewRestore(library.exportBackup(setOf(BackupSection.TITLES, BackupSection.HISTORY))) }
+        val preview = runBlocking { library.backup.previewRestore(library.backup.export(setOf(BackupSection.TITLES, BackupSection.HISTORY))) }
         var got: Pair<Set<BackupSection>, RestoreMode>? = null
         setContent { TestHost(library) { RestoreDialog(preview, {}) { _, sections, mode -> got = sections to mode } } }
         waitForIdle()
@@ -113,7 +111,7 @@ class BackupDialogsTest {
 
     @Test fun replaceIsPassedOn() = runDesktopComposeUiTest(900, 1200) {
         val library = testLibrary()
-        val preview = runBlocking { library.previewRestore(library.exportBackup(setOf(BackupSection.SETTINGS))) }
+        val preview = runBlocking { library.backup.previewRestore(library.backup.export(setOf(BackupSection.SETTINGS))) }
         var mode: RestoreMode? = null
         setContent { TestHost(library) { RestoreDialog(preview, {}) { _, _, m -> mode = m } } }
         waitForIdle()

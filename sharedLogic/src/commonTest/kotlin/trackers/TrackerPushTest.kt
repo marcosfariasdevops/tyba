@@ -76,7 +76,7 @@ class TrackerPushTest {
 
     private suspend fun link(id: String, scheme: String, remote: String, confirmed: Boolean = true) = library.db.externalIds().put(ExternalId(LocalKeys.tracked("x", id), scheme, remote, ExternalIdOrigin.USER, confirmed, 1))
 
-    private suspend fun push() = library.pushTrackersOnce(pace = Duration.ZERO)
+    private suspend fun push() = library.trackerPush.pushOnce(pace = Duration.ZERO)
 
     private fun saves() = calls.filter { it.body.contains("SaveMediaListEntry") }
 

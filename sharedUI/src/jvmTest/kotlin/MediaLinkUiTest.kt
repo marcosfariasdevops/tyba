@@ -21,11 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,8 +43,8 @@ class MediaLinkUiTest {
     private val library: Library = testLibrary(db)
 
     private fun subs(vararg s: Subscription) = runBlocking { db.subscriptions().insertIgnore(s.toList()) }
-    private fun link(a: Subscription, b: Subscription): Long = runBlocking { library.newMediaLink(a.asMember(), b.asMember()) }
-    private fun links(): MediaLinks = runBlocking { library.mediaLinks().first() }
+    private fun link(a: Subscription, b: Subscription): Long = runBlocking { library.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember()) }
+    private fun links(): MediaLinks = runBlocking { library.mediaLinkRepository.mediaLinks().first() }
 
     private fun ComposeUiTest.assertTagCount(tag: String, count: Int) {
         waitForIdle()
@@ -93,7 +90,7 @@ class MediaLinkUiTest {
     @Test fun thePageShowsRecentThenOneTabPerMember() = runDesktopComposeUiTest(1000, 900) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
-        runBlocking { library.addToMediaLink(id, gamma.asMember()) }
+        runBlocking { library.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
         setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
         assertExists(hasTestTag("link-tab-recent"))
         assertTagCount("link-tab-member", 3)

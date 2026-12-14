@@ -37,13 +37,13 @@ class VisibilityTest {
 
     @Test fun everySurfaceAppliesItsRows() = runBlocking {
         val l = testLibrary()
-        l.addHiddenWord(HiddenWord("spoiler"))
-        l.addHiddenWord(HiddenWord("loud", inChannel = true))
-        l.addHiddenWord(HiddenWord("quiet"))
-        l.hideChannel(HiddenChannel("src", "noisy", "Noisy"))
-        l.hideChannel(HiddenChannel("src", "followed", "Followed"))
+        l.channels.addHiddenWord(HiddenWord("spoiler"))
+        l.channels.addHiddenWord(HiddenWord("loud", inChannel = true))
+        l.channels.addHiddenWord(HiddenWord("quiet"))
+        l.channels.hide(HiddenChannel("src", "noisy", "Noisy"))
+        l.channels.hide(HiddenChannel("src", "followed", "Followed"))
         l.db.subscriptions().insertIgnore(listOf(Subscription("src", "followed", "Followed")))
-        val d = l.distractions().first()
+        val d = l.channels.distractions().first()
         val noSwitches = Distractions(words = d.words, channels = d.channels)
         for (s in Surface.entries) {
             for (c in Case.entries) {

@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previewMihon
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.ktor.client.HttpClient
@@ -68,7 +67,7 @@ class MihonImportScreenTest {
 
     @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runDesktopComposeUiTest(900, 1200) {
         val l = library()
-        val preview = runBlocking { l.previewMihon(sampleMihonBackup()) }
+        val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { r, n -> done = r to n } } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
@@ -93,7 +92,7 @@ class MihonImportScreenTest {
 
     @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
         val l = library()
-        val preview = runBlocking { l.previewMihon(sampleMihonBackup()) }
+        val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { _, _ -> } } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-repo-0"))

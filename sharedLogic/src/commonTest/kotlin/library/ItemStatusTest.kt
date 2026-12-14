@@ -25,17 +25,17 @@ class ItemStatusTest {
     )
 
     @Test fun noneForUnknownItem() = runTest {
-        assertEquals(ItemStatus.NONE, testLibrary().itemStatus("s", "i").first())
+        assertEquals(ItemStatus.NONE, testLibrary().history.status("s", "i").first())
     }
 
     @Test fun historyGivesWatchedAndProgress() = runTest {
         val lib = testLibrary()
         lib.db.history().upsert(history(30_000, 60_000))
-        assertEquals(ItemStatus(false, 0.5f), lib.itemStatus("s", "i").first { it != ItemStatus.NONE })
+        assertEquals(ItemStatus(false, 0.5f), lib.history.status("s", "i").first { it != ItemStatus.NONE })
         lib.db.history().upsert(history(30_000, 60_000, finished = true))
-        assertEquals(ItemStatus(true, 1f), lib.itemStatus("s", "i").first { it.watched })
+        assertEquals(ItemStatus(true, 1f), lib.history.status("s", "i").first { it.watched })
         lib.db.history().upsert(history(30_000, null))
-        assertNull(lib.itemStatus("s", "i").first { !it.watched }.progress)
+        assertNull(lib.history.status("s", "i").first { !it.watched }.progress)
     }
 
     @Test fun doneDownloadIsDownloaded() = runTest {
@@ -43,19 +43,19 @@ class ItemStatusTest {
         for (s in DownloadStatus.entries) {
             lib.db.downloads().upsert(download(s, "i-$s"))
             if (s == DownloadStatus.DONE) {
-                assertEquals(true, lib.itemStatus("s", "i-$s").first { it.downloaded }.downloaded)
+                assertEquals(true, lib.history.status("s", "i-$s").first { it.downloaded }.downloaded)
             } else {
                 // a non-DONE row looks like no row: a DONE sentinel written after it proves the lookup has seen it
                 lib.db.downloads().upsert(download(DownloadStatus.DONE, "sentinel-$s"))
-                lib.itemStatus("s", "sentinel-$s").first { it.downloaded }
-                assertEquals(false, lib.itemStatus("s", "i-$s").first().downloaded, "$s")
+                lib.history.status("s", "sentinel-$s").first { it.downloaded }
+                assertEquals(false, lib.history.status("s", "i-$s").first().downloaded, "$s")
             }
         }
     }
 
     @Test fun updatesOnChange() = runTest {
         val lib = testLibrary()
-        lib.itemStatus("s", "i").test {
+        lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
             lib.db.history().upsert(history(30_000, 60_000))
             assertEquals(ItemStatus(false, 0.5f), awaitItem())
@@ -68,7 +68,7 @@ class ItemStatusTest {
     @Test fun aProgressTickInsideTheSameWholePercentEmitsNothing() = runTest {
         val lib = testLibrary()
         lib.db.history().upsert(history(30_000, 100_000))
-        lib.itemStatus("s", "i").test {
+        lib.history.status("s", "i").test {
             assertEquals(ItemStatus(false, 0.3f), awaitItem())
             lib.db.history().upsert(history(30_100, 100_000))
             expectNoEvents()
@@ -80,7 +80,7 @@ class ItemStatusTest {
     @Test fun aDownloadProgressWriteEmitsNothing() = runTest {
         val lib = testLibrary()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
-        lib.itemStatus("s", "i").test {
+        lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
             lib.db.downloads().setProgress("s", "i", 1, 2)
             expectNoEvents()
@@ -93,7 +93,7 @@ class ItemStatusTest {
     @Test fun aDownloadTurningDoneEmitsOnce() = runTest {
         val lib = testLibrary()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
-        lib.itemStatus("s", "i").test {
+        lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
             lib.db.downloads().upsert(download(DownloadStatus.DONE))
             assertEquals(true, awaitItem().downloaded)
@@ -104,7 +104,7 @@ class ItemStatusTest {
     @Test fun anItemFinishingEmitsOnce() = runTest {
         val lib = testLibrary()
         lib.db.history().upsert(history(30_000, 60_000))
-        lib.itemStatus("s", "i").test {
+        lib.history.status("s", "i").test {
             assertEquals(ItemStatus(false, 0.5f), awaitItem())
             lib.db.history().upsert(history(30_000, 60_000, finished = true))
             assertEquals(ItemStatus(true, 1f), awaitItem())

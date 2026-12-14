@@ -18,15 +18,12 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -53,7 +50,7 @@ class BookHighlightsTest {
 
     /** Opens the book with the chrome hidden, so no bar covers the text the tests press on. */
     private fun SkikoComposeUiTest.openBook(library: Library, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
-        library.localBookFile(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
+        library.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
         runBlocking { library.set(TapZonesSeenPref, true) }
         val book = item(hash)
         lateinit var ui: PlayerUi
@@ -94,8 +91,8 @@ class BookHighlightsTest {
 
     private fun SkikoComposeUiTest.stored(library: Library, book: PlayItem, expected: Int): List<BookHighlight> {
         // why: the write runs on the library's own IO scope, so the row lands after the test clock has idled
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookHighlightsOf(book).first() }.size == expected }
-        return runBlocking { library.bookHighlightsOf(book).first() }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookmarkRepository.highlightsOf(book).first() }.size == expected }
+        return runBlocking { library.bookmarkRepository.highlightsOf(book).first() }
     }
 
     @Test fun aHighlightAddedFromTheSelectionActionsIsStoredEvenThoughTheActionsLeaveTheScreen() = runDesktopComposeUiTest(400, 800) {
@@ -111,11 +108,11 @@ class BookHighlightsTest {
     @Test fun tappingASavedHighlightRecolorsItAndThenRemovesIt() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         val book = openBook(library, "hl2", "P001", "c1.xhtml" to paragraphs(20))
-        runBlocking { library.addBookHighlight(book, 0, 20, "P001 lorem ipsum dol", BookHighlightColor.YELLOW) }
+        runBlocking { library.bookmarkRepository.addHighlight(book, 0, 20, "P001 lorem ipsum dol", BookHighlightColor.YELLOW) }
         onRoot().performMouseInput { click(pointIn("P001")) }
         waitForIdle()
         saveWith("Green", menu = "Change color")
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookHighlightsOf(book).first() }.singleOrNull()?.color == BookHighlightColor.GREEN }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookmarkRepository.highlightsOf(book).first() }.singleOrNull()?.color == BookHighlightColor.GREEN }
         onRoot().performMouseInput { click(pointIn("P001")) }
         waitForIdle()
         onNodeWithText("Remove highlight").performClick()

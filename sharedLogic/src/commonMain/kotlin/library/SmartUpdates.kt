@@ -176,13 +176,6 @@ public fun planRound(
 /** On by default; off = every subscription every refresh, paced by the Pacer. */
 public val SmartUpdatesPref: Pref<Boolean> = boolPref("updates.smart", PrefScope.SYNCED, true)
 
-// why: tiers come from history, cadence from the known uploads already in the feed, so planning a round costs no calls
-internal suspend fun Library.channelSignals(): Map<SubKey, ChannelSignals> {
-    val watch = watchTiers(db.history().list(), clock())
-    val uploads = db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })
-    return (watch.keys + uploads.keys).associateWith { k -> ChannelSignals(watch[k] ?: UNWATCHED, uploads[k]?.let(::uploadCadence), uploads[k]?.let { weeklySlot(it) }) }
-}
-
 // why: kept in lastError (no schema change); a source limit is not a failure, so readers ask [failed], and SubscriptionDao.observeFailed leaves it out
 internal const val SOURCE_LIMIT_PREFIX = "source-limit@"
 

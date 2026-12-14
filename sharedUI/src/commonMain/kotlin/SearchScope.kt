@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
@@ -55,7 +54,7 @@ internal fun rememberSearchSources(library: Library): SearchSources {
     val icons = rememberSourceIcons(library)
     val texts = LocalExtensionTexts.current
     val trigger = rememberPref(library, SearchTriggerPref).value
-    val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
+    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
     return SearchSources(searchable, icons, names, trigger, searchKeys(names, overrides))
 }

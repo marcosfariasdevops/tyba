@@ -37,10 +37,10 @@ class SegmentsTest {
 
     @Test fun actionsDefaultAndRoundTrip() = runBlocking<Unit> {
         val l = testLibrary()
-        assertEquals(all, l.segmentActions().first())
+        assertEquals(all, l.streams.segmentActions().first())
         l.set(segmentActionPref(SegmentCategory.INTRO), SegmentAction.ASK)
-        assertEquals(SegmentAction.ASK, l.segmentActions().first().getValue(SegmentCategory.INTRO))
-        assertEquals(SegmentAction.SKIP, l.segmentActions().first().getValue(SegmentCategory.SPONSOR))
+        assertEquals(SegmentAction.ASK, l.streams.segmentActions().first().getValue(SegmentCategory.INTRO))
+        assertEquals(SegmentAction.SKIP, l.streams.segmentActions().first().getValue(SegmentCategory.SPONSOR))
     }
 
     @Test fun fetch() = runBlocking<Unit> {
@@ -65,7 +65,7 @@ class SegmentsTest {
         val item = PlayItem("youtube", "abc", ContentType.VIDEO, "t", "https://youtube.com/watch?v=abc")
         assertEquals(
             listOf(Segment(1.0, 2.0, SegmentCategory.INTRO), Segment(30.0, 40.0, SegmentCategory.OUTRO)),
-            l.fetchSegments(item),
+            l.streams.fetchSegments(item),
         )
     }
 
@@ -83,7 +83,7 @@ class SegmentsTest {
         }
         val item = PlayItem("youtube", "abc", ContentType.VIDEO, "t", "https://youtube.com/watch?v=abc")
         val started = System.nanoTime()
-        assertEquals(listOf(Segment(1.0, 2.0, SegmentCategory.INTRO)), l.fetchSegments(item))
+        assertEquals(listOf(Segment(1.0, 2.0, SegmentCategory.INTRO)), l.streams.fetchSegments(item))
         assertTrue((System.nanoTime() - started) / 1_000_000 < 1100)
     }
 }

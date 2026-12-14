@@ -129,20 +129,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerPrevious
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -262,7 +254,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
         value = try {
-            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), startPage ?: library.resumePage(chapter))
+            ChapterLoad.Ready(library.seriesRepository.chapterPages(chapter.source, chapter.itemId), startPage ?: library.history.resumePage(chapter))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: PagesUnsupported) {
@@ -274,7 +266,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     }
     val ref = chapter.entry
     // why: the work's reading-mode hint and its terms come with the series; a chapter with no series has neither, and needs no wait
-    val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesInfo(chapter.source, it.seriesId).series } }
+    val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesRepository.info(chapter.source, it.seriesId).series } }
     val seriesKnown = ref == null || series != null
     val mode by remember(ref?.seriesId, series) {
         if (ref == null) library.pref(ReadingModePref) else library.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
@@ -285,8 +277,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
             Around(known = true)
         } else {
             Around(
-                previous = neighbour { library.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour { library.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
+                previous = neighbour { library.seriesRepository.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
+                next = neighbour { library.seriesRepository.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
                 known = true,
             )
         }
@@ -423,7 +415,7 @@ private fun Pages(
         if (sizes.getOrNull(i) == null) sizes[i] = scan.original
         cropped[i] = scan.cropped
     }
-    val marks by remember(chapter.source, chapter.itemId) { library.bookmarksOf(chapter) }.collectAsState(emptyList())
+    val marks by remember(chapter.source, chapter.itemId) { library.bookmarkRepository.of(chapter) }.collectAsState(emptyList())
     val snack = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf<PageMenuTarget?>(null) }
     val pageActions = remember(actions) { actions.available() }
@@ -455,14 +447,14 @@ private fun Pages(
     val seenNow by rememberUpdatedState(seen)
     LaunchedEffect(seen) {
         delay(PROGRESS_DEBOUNCE_MS)
-        if (count > 0) library.recordPageProgress(chapter, seen, count)
+        if (count > 0) library.history.recordPageProgress(chapter, seen, count)
     }
     // why: leaving inside the debounce would lose the last page, so it is written once more on the library's scope, which outlives this screen
-    DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.recordPageProgress(chapter, seenNow, count) } } }
+    DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.history.recordPageProgress(chapter, seenNow, count) } } }
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect
-        val upcoming = neighbour { library.chapterPages(next.source, next.itemId) } ?: return@LaunchedEffect
+        val upcoming = neighbour { library.seriesRepository.chapterPages(next.source, next.itemId) } ?: return@LaunchedEffect
         upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers)) }
     }
     val nextNow by rememberUpdatedState(next)
@@ -668,7 +660,7 @@ private fun Pages(
                 chapterLabel,
                 onClose,
                 bookmarked = marks.any { it.positionMillis == page.toLong() },
-                onBookmark = { scope.launch { library.toggleChapterBookmark(chapter, page) } },
+                onBookmark = { scope.launch { library.bookmarkRepository.toggleChapter(chapter, page) } },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
                 onWatch = rememberWatchStart(chapter, reader = { ReaderPosition(page, 0L) }),

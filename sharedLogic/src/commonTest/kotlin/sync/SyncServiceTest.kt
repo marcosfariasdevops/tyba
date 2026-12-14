@@ -9,11 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -146,13 +142,13 @@ class SyncServiceTest {
         val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
         // why: the library's own service reads the identity the node's service stored, so both name the same device
         assertEquals(a.id(), a.library.deviceSync.identity().id)
-        a.library.recordProgress(item, 30_000, 100_000, live = false)
-        a.library.recordWatch(item, 1, 30_000)
+        a.library.history.recordProgress(item, 30_000, 100_000, live = false)
+        a.library.history.recordWatch(item, 1, 30_000)
         val row = eventually { b.library.db.history().get("yt", "v") }
         assertEquals(a.id() to "Desktop", row.deviceId to row.deviceName)
         val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
         assertEquals(a.id(), session.deviceId)
-        assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
+        assertEquals(listOf("v"), b.library.history.entries(device = DeviceFilter.On(a.id())).first().map { it.itemId })
     }
 
     @Test fun prunedHistoryRowsStayOnThePeer() = runBlocking<Unit> {
@@ -165,7 +161,7 @@ class SyncServiceTest {
         eventually { b.library.db.history().get("yt", "old") }
         eventually { b.library.db.history().get("yt", "new") }
         a.library.set(HistoryKeepPref, Retention.DAYS_30)
-        assertEquals(1, a.library.pruneHistory(nowMillis = 401 * day))
+        assertEquals(1, a.library.history.prune(nowMillis = 401 * day))
         a.library.db.history().upsert(HistoryEntry("yt", "marker", ContentType.VIDEO, "marker", "u", lastWatchedAtMillis = 401 * day))
         eventually { b.library.db.history().get("yt", "marker") }
         assertNotNull(b.library.db.history().get("yt", "old"))
@@ -523,8 +519,12 @@ class SyncServiceTest {
         assertTrue(SyncType.QUEUE !in syncs)
 
         b.sync.stop()
-        val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
-        assertTrue(after.details.received >= live.details.received)
+        // why: the overview reads the stored details through an observer that can lag the write, so it is awaited until it shows what is stored
+        val after = eventually {
+            a.sync.overview().first().peers.single().takeIf { !it.status.connected && it.details.received == a.library.prefValue(PeerDetailsPref)[b.id()]?.received }
+        }
+        // why: the count is the open connection's, and a newer connection replacing the first starts it at 0, so it is no floor from `live`; what stays is what was stored
+        assertEquals(live.details.syncs, after.details.syncs)
         assertEquals("0.14.2", after.details.app)
 
         a.sync.remove(b.id())

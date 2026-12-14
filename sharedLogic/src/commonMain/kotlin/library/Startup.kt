@@ -1,16 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pruneLocalBooks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.seedOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.watchNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.runTrackerPush
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -61,31 +57,33 @@ public fun Library.start(
     prefsLoaded
     scope.launch {
         while (true) {
-            attempt { pruneHistory() }
+            attempt { history.prune(clock()) }
             attempt { pruneCaches() }
             delay(1.days)
         }
     }
     scope.launch {
+        // why: first, so the plain copies are gone before anything else runs (ADR 0023)
+        attempt { sealPlainSecrets() }
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
-        attempt { seedOfficialRepo() }
-        if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
-        attempt { seedScoreScales() }
-        attempt { seedTrackingOnce() }
+        attempt { extensions.seedOfficialRepo() }
+        if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { tracking.seedScoreScales() }
+        attempt { tracking.seedOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it
-        launch { attempt { pruneLocalBooks() } }
+        launch { attempt { localBooks.prune() } }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
-        launch { attempt { watchTitlesLanguage() } }
-        attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
-        fetchMissingAvatarsLater()
-        launch { runPlaylistSync() }
-        launch { runTrackerPush() }
+        launch { attempt { titles.watchLanguage() } }
+        attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
+        feed.fetchMissingAvatarsLater()
+        launch { playlistRepository.runPlaylistSync() }
+        launch { trackerPush.run() }
         launch {
             while (true) {
-                attempt { autoBackupIfDue(backupFolder) }
+                attempt { backup.autoBackupIfDue(backupFolder) }
                 delay(backupEvery)
             }
         }
@@ -113,7 +111,7 @@ internal suspend fun Library.runDeviceSync() = coroutineScope {
  * the round without its finish, and its stats and retries would not be stored. Its notices go where the start-up ones go ([startupNotices]).
  */
 public fun Library.refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = scope.launch {
-    refresh(mode).notices().forEach { startupChannel.send(it) }
+    feed.refresh(mode).notices().forEach { startupChannel.send(it) }
 }
 
 /** The notices [start] reports; they wait in a buffer until collected, each reaching one collector. */
@@ -132,6 +130,7 @@ private suspend fun <T> attempt(block: suspend () -> T): T? = try {
 internal fun Library.withNetwork(): Library = apply {
     AppNetwork.tunnelHooks = tunnelControl
     tunnelControl.start()
-    runBlocking { applyNetwork() }
-    watchNetwork()
+    val network = NetworkPreferences(this)
+    runBlocking { network.applyStored() }
+    network.watch()
 }

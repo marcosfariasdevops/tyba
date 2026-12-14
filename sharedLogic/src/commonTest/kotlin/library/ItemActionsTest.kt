@@ -190,7 +190,7 @@ class ItemActionsTest {
         assertTrue(ItemAction.Queue(false) in a.offered(item(), menu).first())
         a.perform(item(), ItemAction.Queue(false))
         assertNull(a.perform(item(), ItemAction.Queue(true)))
-        assertTrue(lib.queue().first().isEmpty())
+        assertTrue(lib.queueRepository.queue().first().isEmpty())
     }
 
     @Test fun hideReportsTheChannel() = runTest {
@@ -217,9 +217,9 @@ class ItemActionsTest {
 
     @Test fun stateFollowsLibrary() = runTest {
         val lib = testLibrary()
-        lib.itemState(item(), ItemContext.Menu(channel = false)).test {
+        actions(lib).state(item(), ItemContext.Menu(channel = false)).test {
             assertEquals(ItemState(), awaitItem())
-            lib.toggleBuiltin(BuiltinPlaylist.LIKED, item())
+            lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item())
             assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED)), awaitItem())
             lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
             assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED)), awaitItem())

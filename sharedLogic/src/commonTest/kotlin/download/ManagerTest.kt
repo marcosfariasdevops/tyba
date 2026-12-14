@@ -309,7 +309,7 @@ class ManagerTest {
         t.m.download(series)
         t.m.archive(series, 480, false)
         assertNull(t.dao.get("ext", "s"))
-        assertNull(t.lib.archivePlan(comic, 480, false))
+        assertNull(t.lib.streams.archivePlan(comic, 480, false))
     }
 
     @Test fun alwaysArchive() = runTest {

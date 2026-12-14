@@ -24,8 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -68,7 +66,7 @@ internal fun ColumnScope.EntryLanguagesSection(entry: EntryTranslations, source:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     entry.translations.forEach { t ->
-        val status by remember(library, source, t.id) { library.itemStatus(source, t.id) }.collectAsState(library.itemStatusNow(source, t.id))
+        val status by remember(library, source, t.id) { library.history.status(source, t.id) }.collectAsState(library.history.statusNow(source, t.id))
         val label = listOfNotNull(t.language?.let(::languageName), t.group).joinToString(" · ").ifEmpty { t.title }
         DropdownMenuItem(
             text = { Text(label) },

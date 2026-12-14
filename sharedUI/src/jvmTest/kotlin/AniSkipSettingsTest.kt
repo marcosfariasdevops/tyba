@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -47,7 +46,7 @@ class AniSkipSettingsTest {
         onNode(hasSetTextAction() and hasText(IntegrationServer.ANISKIP.default)).performTextReplacement("not a url")
         onNodeWithText(str(Res.string.integrations_save)).performClick()
         waitUntil { onAllNodes(hasText(str(Res.string.integrations_bad_url))).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(IntegrationServer.ANISKIP.default, runBlocking { library.integrationServer(IntegrationServer.ANISKIP).first() })
+        assertEquals(IntegrationServer.ANISKIP.default, runBlocking { library.streams.integrationServer(IntegrationServer.ANISKIP).first() })
     }
 
     @Test fun theRecapRowIsThere() = runComposeUiTest {

@@ -23,9 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.linkTracker
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -81,7 +79,7 @@ class TrackerLinkDialogTest {
         onNodeWithTag("tracker-result").performClick()
         onNodeWithTag("tracker-link-confirm").assertIsEnabled().performClick()
         waitUntil(timeoutMillis = 15_000) { !open }
-        assertEquals(mapOf(TrackerService.ANILIST to "7"), runBlocking { lib.trackerLinks("s", "1").first() })
+        assertEquals(mapOf(TrackerService.ANILIST to "7"), runBlocking { lib.tracking.links("s", "1").first() })
     }
 
     @Test fun aPickedResultIsSelectedForAssistiveTech() = runComposeUiTest {
@@ -96,7 +94,7 @@ class TrackerLinkDialogTest {
 
     @Test fun aLinkedWorkShowsItsLinkAndUnlinks() = runComposeUiTest {
         val lib = library()
-        runBlocking { lib.linkTracker(work, TrackerService.ANILIST, "7") }
+        runBlocking { lib.tracking.link(work, TrackerService.ANILIST, "7") }
         setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
         onNodeWithTag("tracker-unlink").performClick()
     }

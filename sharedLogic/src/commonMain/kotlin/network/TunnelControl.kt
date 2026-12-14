@@ -53,6 +53,9 @@ public class TunnelControl internal constructor(private val library: Library, pr
     private val switching = Mutex()
     private val playing = MutableStateFlow(false)
 
+    // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
+    internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
+
     internal var minuteMillis: Long = 60_000L
     internal var random: Random = Random.Default
 
@@ -79,9 +82,8 @@ public class TunnelControl internal constructor(private val library: Library, pr
                     if (m <= 0) return@collectLatest
                     while (true) {
                         delay(m * minuteMillis)
-                        // why: a timed switch never cuts playback, so it waits until no video is open
-                        playing.first { !it }
-                        rotate()
+                        // why: a timed switch never cuts playback, so it waits until no video is open; a playback that started while it waited for the switch lock sends it back to waiting
+                        do playing.first { !it } while (!rotateUnlessPlaying())
                     }
                 }
         }
@@ -158,13 +160,13 @@ public class TunnelControl internal constructor(private val library: Library, pr
                 Target.NoMatch -> return
             }
             val route = t.start(config)
+            // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
+            if (target is Target.Provider && library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
             _route.value = route
             _state.value = TunnelState.Up(name)
             // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
             if (target is Target.Provider) {
-                // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts
-                if (library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
-                library.scope.launch { library.refreshProviderRelays() }
+                library.scope.launch { TunnelProviders(library).refreshRelays() }
             }
         } catch (e: CancellationException) {
             throw e
@@ -229,8 +231,18 @@ public class TunnelControl internal constructor(private val library: Library, pr
         }
     }
 
-    internal suspend fun rotate(): Boolean = switching.withLock {
-        if (_state.value !is TunnelState.Up) return@withLock false
+    internal suspend fun rotate(): Boolean = switching.withLock { rotateLocked() }
+
+    /** False, without switching, when playback is active once the switch lock is held; true once a rotation was tried. */
+    private suspend fun rotateUnlessPlaying(): Boolean = switching.withLock {
+        // why: the switch for a new video can hold the lock while that video starts, so playback is checked again under it
+        if (playing.value) return@withLock false
+        rotateLocked()
+        true
+    }
+
+    private suspend fun rotateLocked(): Boolean {
+        if (_state.value !is TunnelState.Up) return false
         val settled = moveTo {
             if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
                 val candidates = providerCandidates()
@@ -247,13 +259,44 @@ public class TunnelControl internal constructor(private val library: Library, pr
                 servers[next].name
             }
         }
-        settled is TunnelState.Up
+        return settled is TunnelState.Up
     }
 
     /** Called by the player before a new item's stream is resolved; moves to a random other server when "rotate on each video" is on. */
     public suspend fun beforeNewVideo() {
         if (!library.prefValue(TunnelOnPref) || !library.prefValue(TunnelRotateVideoPref)) return
         rotate()
+    }
+
+    /** Parses [text] and appends it as a server named after [fileName]. */
+    public suspend fun importServer(fileName: String, text: String): TunnelImport {
+        val servers = library.prefValue(TunnelServersPref)
+        val name = serverName(fileName, servers.map { it.name })
+        try {
+            parseWireGuardConfig(name, text)
+        } catch (e: WireGuardConfigException) {
+            return TunnelImport.Invalid(e.problem)
+        }
+        library.set(TunnelServersPref, servers + TunnelServer(name, text))
+        return TunnelImport.Added(name)
+    }
+
+    /** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
+    public suspend fun removeServer(name: String) {
+        val servers = library.prefValue(TunnelServersPref)
+        val index = servers.indexOfFirst { it.name == name }
+        if (index < 0) return
+        val current = library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
+        val left = servers - servers[index]
+        // why: the chosen server stays chosen when an earlier one goes; when the chosen one goes the first takes over
+        val next = when {
+            left.isEmpty() || index == current -> 0
+            index < current -> current - 1
+            else -> current
+        }
+        if (left.isEmpty() && library.prefValue(TunnelSourcePref) == TunnelSource.FILES) library.set(TunnelOnPref, false)
+        library.set(TunnelCurrentPref, next)
+        library.set(TunnelServersPref, left)
     }
 }
 
@@ -264,35 +307,4 @@ public sealed interface TunnelImport {
 
     /** The file was refused and nothing was stored. */
     public data class Invalid(val problem: ConfigProblem) : TunnelImport
-}
-
-/** Parses [text] and appends it as a server named after [fileName]. */
-public suspend fun Library.importTunnelServer(fileName: String, text: String): TunnelImport {
-    val servers = prefValue(TunnelServersPref)
-    val name = serverName(fileName, servers.map { it.name })
-    try {
-        parseWireGuardConfig(name, text)
-    } catch (e: WireGuardConfigException) {
-        return TunnelImport.Invalid(e.problem)
-    }
-    set(TunnelServersPref, servers + TunnelServer(name, text))
-    return TunnelImport.Added(name)
-}
-
-/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
-public suspend fun Library.removeTunnelServer(name: String) {
-    val servers = prefValue(TunnelServersPref)
-    val index = servers.indexOfFirst { it.name == name }
-    if (index < 0) return
-    val current = prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
-    val left = servers - servers[index]
-    // why: the chosen server stays chosen when an earlier one goes; when the chosen one goes the first takes over
-    val next = when {
-        left.isEmpty() || index == current -> 0
-        index < current -> current - 1
-        else -> current
-    }
-    if (left.isEmpty() && prefValue(TunnelSourcePref) == TunnelSource.FILES) set(TunnelOnPref, false)
-    set(TunnelCurrentPref, next)
-    set(TunnelServersPref, left)
 }

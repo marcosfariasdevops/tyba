@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +78,7 @@ globalThis.extension = {
     private fun library(code: String): Library {
         val lib = testLibrary(db = db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }
 
@@ -90,8 +89,8 @@ globalThis.extension = {
     }
 
     private fun shelf(lib: Library, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): SeriesShelf = runBlocking {
-        val series: Series = lib.seriesInfo(SRC, "m").series
-        lib.seriesShelf(scope, SRC, series, chosen, selectable)
+        val series: Series = lib.seriesRepository.info(SRC, "m").series
+        lib.seriesRepository.shelf(scope, SRC, series, chosen, selectable)
     }
 
     private fun run(code: String, body: suspend (Library, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
@@ -119,7 +118,7 @@ globalThis.extension = {
 
     @Test fun aWorksSizeBeatsTheGlobalPref() = run(pagedCode(25)) { lib, _, make ->
         lib.set(VolumeBlockPref, 10)
-        lib.setSeriesGrouping(SRC, "m", 20, false)
+        lib.seriesRepository.setGrouping(SRC, "m", 20, false)
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.grouping != null }
         assertEquals(listOf(20, 5), s.volumes.map { it.chapters.size })
         assertEquals(10, s.blockSize)
@@ -128,17 +127,17 @@ globalThis.extension = {
     @Test fun forcingOverSourceSectionsWalksAndBlocks() = run(sectionsCode()) { lib, _, make ->
         val shelf = make(null, false)
         assertEquals(ShelfWalk.NOT_NEEDED, shelf.until { it.open?.chapters?.isNotEmpty() == true }.walk)
-        lib.setSeriesGrouping(SRC, "m", 5, true)
+        lib.seriesRepository.setGrouping(SRC, "m", 5, true)
         val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
         assertEquals(listOf(5), s.volumes.map { it.chapters.size })
     }
 
     @Test fun clearingTheGroupingFallsBackToTheGlobalSize() = run(pagedCode(25)) { lib, _, make ->
         lib.set(VolumeBlockPref, 10)
-        lib.setSeriesGrouping(SRC, "m", 20, false)
+        lib.seriesRepository.setGrouping(SRC, "m", 20, false)
         val shelf = make(null, false)
         shelf.until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
-        lib.clearSeriesGrouping(SRC, "m")
+        lib.seriesRepository.clearGrouping(SRC, "m")
         val s = shelf.until { it.volumes.size == 3 }
         assertEquals(listOf(10, 10, 5), s.volumes.map { it.chapters.size })
     }
@@ -182,7 +181,7 @@ globalThis.extension = {
     @Test fun anOwnVolumeMadeLaterStartsTheWalk() = run(sectionsCode()) { lib, _, make ->
         val shelf = make(null, false)
         shelf.until { it.open?.chapters?.isNotEmpty() == true }
-        lib.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
+        lib.seriesRepository.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
         val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.any { v -> v.volume.kind == VolumeKind.CUSTOM } }
         assertEquals(listOf(VolumeKind.CUSTOM, VolumeKind.LOOSE), s.volumes.map { it.volume.kind })
         assertEquals(listOf(VolumeTitle.Named("Mine"), VolumeTitle.Other), s.volumes.map { it.title })

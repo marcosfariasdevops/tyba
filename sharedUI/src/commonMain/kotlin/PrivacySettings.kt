@@ -23,12 +23,11 @@ import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSearchHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.disableLock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint_android
@@ -74,7 +73,7 @@ private fun SearchPrivacyRows(library: Library) {
             stringResource(Res.string.privacy_search_clear_action),
             onConfirm = {
                 scope.launch {
-                    library.clearSearchHistory()
+                    library.browse.clearSearchHistory()
                     notices.show(getString(Res.string.privacy_search_cleared))
                 }
             },
@@ -112,7 +111,7 @@ private fun LockRows(library: Library) {
     Box(Modifier.testTag("lock-switch")) {
         SwitchRow(Setting.lockSwitch, enabled, enabled = available || enabled, hint = hint) { on ->
             when {
-                !on -> scope.launch { library.disableLock() }
+                !on -> scope.launch { LockSecrets(library).disableLock() }
                 os != null -> scope.launch { if (os.verify(reason)) library.set(AppLockPref, true) }
                 else -> setup = SetupFor.TURN_ON
             }

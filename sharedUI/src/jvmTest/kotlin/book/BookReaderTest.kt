@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
@@ -48,8 +47,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -102,7 +99,7 @@ class BookReaderTest {
     private fun item(hash: String, source: String = LOCAL_SOURCE) = PlayItem(source, hash, ContentType.BOOK, "Row title", "u")
 
     private fun writeBook(library: Library, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
-        library.localBookFile(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
+        library.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
@@ -146,8 +143,8 @@ class BookReaderTest {
     private fun SkikoComposeUiTest.saved(library: Library, item: PlayItem): Int {
         pastTheDebounce()
         // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.resumeOffset(item) } > 0 }
-        return runBlocking { library.resumeOffset(item) }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { library.history.resumeOffset(item) } > 0 }
+        return runBlocking { library.history.resumeOffset(item) }
     }
 
     @Test fun anHtmlChapterShowsItsHeadingAndText() = runDesktopComposeUiTest(400, 800) {
@@ -229,7 +226,7 @@ class BookReaderTest {
         val library = testLibrary()
         writeBook(library, "h2", "c1.xhtml" to paragraphs(60))
         val book = item("h2")
-        runBlocking { library.recordBookProgress(book, 3_000, 10_000, false) }
+        runBlocking { library.history.recordBookProgress(book, 3_000, 10_000, false) }
         mount(library)
         open(book)
         waitForText("lorem")

@@ -4,7 +4,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
@@ -86,13 +85,13 @@ class ManualTest {
     @Test fun storeWritesAreVisibleToTheNextRuntime() = runBlocking<Unit> {
         val l = testLibrary()
         val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
-        l.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
-        repeat(40) { i -> l.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+        l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
+        repeat(40) { i -> l.extensions.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
     }
 
     @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
         val l = testLibrary()
-        l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
+        l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         launch(threads.dispatcher) {
@@ -105,7 +104,7 @@ class ManualTest {
         }
         held.await()
         DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
-        val flushed = async { l.awaitStoreWrites() }
+        val flushed = async { l.storeWrites.await() }
         try {
             // why: the write cannot finish while the transaction holds the writer, so the wait must not either
             assertNull(withTimeoutOrNull(300) { flushed.await() })
@@ -162,21 +161,21 @@ class ManualTest {
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
         val l = testLibrary()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.installUnsigned(ext))
-        assertEquals(InstallResult.Installed, l.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.installUnsigned(ext))
+        assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
-        l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
-        assertEquals(InstallResult.Installed, l.installUnsigned(ext))
-        assertFalse(LOCAL_REPO in l.exportBackup().decodeToString())
-        l.uninstall("test.ext")
-        assertEquals(null, l.openRuntime("test.ext"))
+        l.extensions.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
+        assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext))
+        assertFalse(LOCAL_REPO in l.backup.export().decodeToString())
+        l.extensions.uninstall("test.ext")
+        assertEquals(null, l.extensions.openRuntime("test.ext"))
     }
 
     @Test fun unsignedApprovalCoversOnlyTheDomainsShown() = runBlocking<Unit> {
         val l = testLibrary()
         val two = lenientJson.encodeToString(manifest(domains = listOf("example.org", "b.org"))).encodeToByteArray()
         val ext = parseUnsignedExtension(two, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertEquals(null, l.db.extensions().installed("test.ext"))
     }
 
@@ -184,12 +183,12 @@ class ManualTest {
         val l = testLibrary()
         val dao = l.db.extensions()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        l.installUnsigned(ext, approved = setOf("example.org"))
+        l.extensions.installUnsigned(ext, approved = setOf("example.org"))
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
-        l.uninstall("test.ext")
+        l.extensions.uninstall("test.ext")
         assertTrue(dao.grantsOf("test.ext").isEmpty())
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
-        l.installUnsigned(ext, approved = setOf("example.org"))
+        l.extensions.installUnsigned(ext, approved = setOf("example.org"))
         assertTrue(dao.grantsOf("test.ext").isEmpty())
     }
 

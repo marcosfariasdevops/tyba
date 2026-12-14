@@ -551,7 +551,7 @@ class BrowseCatalogTest {
         assertNull(extensionIdFromSettingKey("browse.shelves"))
 
         val lib = testLibrary()
-        lib.extensionSettingsChanged().test {
+        RoomBrowseRepository(lib).extensionSettingsChanged().test {
             expectNoEvents()
             lib.set(extensionSettingPref("a", "server"), "https://nas.local")
             assertEquals("a", awaitItem())

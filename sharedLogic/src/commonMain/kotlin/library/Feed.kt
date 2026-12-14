@@ -31,27 +31,46 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-/**
- * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
- * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
- * with hidden words set it reads more as needed to fill the page.
- */
-public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> = gated(feedBeforeGate(filter, limit, text))
+// why: FeedRepository.items and Library.hiddenBy read the same rows before the gate; held by Library.feedReads
+internal class FeedReads(private val library: Library) {
+    /** The rows [FeedRepository.items] reads, before the content gate drops any. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun beforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
+        val group = filter.groupId?.let { id -> library.db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
+        val scope = group.distinctUntilChanged().flatMapLatest { g ->
+            if (g != null && !g.allChannels) {
+                library.groups.grouped().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+            } else {
+                flowOf(GroupScope(g, emptyList()))
+            }
+        }
+        val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else library.groups.categoryMode()
+        return combine(scope, mode, library.channels.distractions(), library.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+            .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> query(filter, text, g, m, d, w, n) } else query(filter, text, g, m, d, w, limit) }
+    }
 
-/** The rows [feed] reads, before the content gate drops any. */
-@OptIn(ExperimentalCoroutinesApi::class)
-internal fun Library.feedBeforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
-    val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
-    val scope = group.distinctUntilChanged().flatMapLatest { g ->
-        if (g != null && !g.allChannels) {
-            groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
-        } else {
-            flowOf(GroupScope(g, emptyList()))
+    // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
+    private fun query(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = rows(filter, text, scope, mode, d, hideWatched, limit).settled()
+
+    private fun rows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
+        val dao = library.db.feed()
+        when {
+            categories.isEmpty() -> dao.observeFiltered(
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
+            )
+
+            mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
+            )
+
+            else -> dao.observeFilteredByItemCategory(
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
+            )
         }
     }
-    val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
-    return combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-        .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
 }
 
 /** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */
@@ -104,9 +123,6 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val textPattern = "%" + text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 }
 
-// why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = feedRows(filter, text, scope, mode, d, hideWatched, limit).settled()
-
 // why: a refresh and every applied sync batch write feed_items many times; each write re-reads the page and recomposes the grid.
 // The first read of a query (a new filter or setting) stays immediate.
 private const val FEED_DEBOUNCE_MILLIS = 1_000L
@@ -115,24 +131,4 @@ private const val FEED_DEBOUNCE_MILLIS = 1_000L
 private fun Flow<List<FeedItem>>.settled(): Flow<List<FeedItem>> = flow {
     var first = true
     emitAll(debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
-}
-
-private fun Library.feedRows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
-    val dao = db.feed()
-    when {
-        categories.isEmpty() -> dao.observeFiltered(
-            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
-        )
-
-        mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
-        )
-
-        else -> dao.observeFilteredByItemCategory(
-            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-            types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
-        )
-    }
 }

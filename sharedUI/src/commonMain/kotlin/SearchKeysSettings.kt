@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGERS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -42,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SearchKeysSection(library: Library, shown: SettingsSection?, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
     val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
     val trigger = rememberPref(library, SearchTriggerPref)
-    val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
+    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val effective = searchKeys(searchable.associate { it.key to texts.of(it.extensionId, it.name) }, overrides)
     Section(SettingsSection.SEARCH_KEYS, shown) {
@@ -59,7 +58,7 @@ internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<
     if (mine.isEmpty()) return
     val scope = rememberCoroutineScope()
     val trigger = rememberPref(library, SearchTriggerPref)
-    val overrides = remember(library) { library.searchKeyOverrides() }.collectAsState(emptyMap()).value
+    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val sourceNames = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
     val defaults = searchKeys(sourceNames, emptyMap())

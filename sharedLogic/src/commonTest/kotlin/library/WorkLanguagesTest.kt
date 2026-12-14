@@ -89,13 +89,13 @@ class WorkLanguagesTest {
 
     @Test fun aPickFiltersTheSectionAndDropsItsCachedPage() = runBlocking<Unit> {
         val l = library()
-        l.sectionEntries(SOURCE, "cm", "v1")
-        assertNotNull(l.cachedSectionEntries(SOURCE, "cm", "v1"))
-        l.pickWorkLanguages(SOURCE, "cm", listOf("ja"))
+        l.seriesRepository.sectionEntries(SOURCE, "cm", "v1")
+        assertNotNull(l.seriesRepository.cachedSectionEntries(SOURCE, "cm", "v1"))
+        l.seriesRepository.pickWorkLanguages(SOURCE, "cm", listOf("ja"))
         assertEquals("ja", l.prefValue(workLanguagesPref(SOURCE, "cm")))
-        assertNull(l.cachedSectionEntries(SOURCE, "cm", "v1"))
-        assertEquals(listOf("a"), l.sectionEntries(SOURCE, "cm", "v1").items.map { it.id })
-        l.pickWorkLanguages(SOURCE, "cm", emptyList())
+        assertNull(l.seriesRepository.cachedSectionEntries(SOURCE, "cm", "v1"))
+        assertEquals(listOf("a"), l.seriesRepository.sectionEntries(SOURCE, "cm", "v1").items.map { it.id })
+        l.seriesRepository.pickWorkLanguages(SOURCE, "cm", emptyList())
         assertEquals("", l.prefValue(workLanguagesPref(SOURCE, "cm")))
         l.scope.cancel()
     }

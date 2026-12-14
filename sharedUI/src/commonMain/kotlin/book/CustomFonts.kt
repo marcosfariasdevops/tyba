@@ -16,8 +16,6 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.customFontFile
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importCustomFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -56,7 +54,7 @@ internal fun notifyFontsChanged() {
 internal fun rememberCustomFont(library: Library, ref: String): CustomFont = remember(library, ref, fontsVersion.intValue) {
     when {
         ref.isEmpty() -> CustomFont.None
-        else -> library.customFontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
+        else -> library.localBooks.fontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
     }
 }
 
@@ -73,7 +71,7 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
                 // why: a platform font loader can throw anything on a file with valid magic bytes; any failure is "not a usable font", and busy always resets
                 val ref = try {
                     if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
-                    library.importCustomFont(file.readBytes(), ::customFontLoads)
+                    library.localBooks.importFont(file.readBytes(), ::customFontLoads)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (ignored: Exception) {

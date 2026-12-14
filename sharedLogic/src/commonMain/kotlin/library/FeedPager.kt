@@ -109,5 +109,3 @@ public class FeedPager(
     // why: a full page means more may exist; the next one is asked for only once this one has arrived
     private fun sync() = puller.update(itemsFlow.value.let { it != null && it.size >= limit }, false, itemsFlow.value?.size ?: 0)
 }
-
-public fun Library.feedPager(scope: CoroutineScope, limit: Int = FEED_PAGE): FeedPager = FeedPager(scope, { f, t, n -> feed(f, n, t) }, autoload(AutoloadList.FEED), limit)

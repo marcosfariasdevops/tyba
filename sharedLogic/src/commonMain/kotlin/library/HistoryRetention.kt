@@ -29,35 +29,3 @@ public fun effectiveRetention(global: Retention, perSource: Retention?): Retenti
 public fun retentionCutoff(retention: Retention, nowMillis: Long): Long? = retention.days?.let { nowMillis - it * DAY_MILLIS }
 
 internal suspend fun Library.recordsHistory(source: String): Boolean = !prefValue(HistoryPausedPref) && prefValue(historyRecordPref(source))
-
-/**
- * Deletes the history rows older than their source's effective retention, with their part progress; watch sessions stay.
- * Retention is local to each device (ADR 0007): the deletes leave no tombstone, so a peer keeps its rows; a later edit from a peer
- * brings a row back and the next prune takes it again. A manual removal or clear still travels. Returns how many rows went.
- */
-public suspend fun Library.pruneHistory(nowMillis: Long = clock()): Int {
-    val global = prefValue(HistoryKeepPref)
-    val cutoffs = db.history().sources().mapNotNull { s ->
-        retentionCutoff(effectiveRetention(global, prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
-    }
-    // why: one write transaction, so observers see one change instead of two per row
-    return db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            withoutSyncDeletes {
-                var removed = 0
-                for ((source, cutoff) in cutoffs) {
-                    db.partProgress().deleteOfHistoryOlderThan(source, cutoff)
-                    removed += db.history().deleteOlderThan(source, cutoff)
-                }
-                removed
-            }
-        }
-    }
-}
-
-/** Clears [source]'s history, part progress and watch sessions, as [clearHistory] does for every source. */
-public suspend fun Library.clearHistory(source: String) {
-    db.history().deleteForSource(source)
-    db.partProgress().deleteForSource(source)
-    db.watchSessions().deleteForSource(source)
-}

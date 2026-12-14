@@ -13,12 +13,12 @@ class BookMarginNotesTest {
 
     @Test fun aNoteCanBeEditedOrRemovedWithoutChangingTheHighlight() = runTest {
         val lib = testLibrary()
-        val id = lib.addBookHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
-        val original = lib.bookHighlightsOf(item).first().single()
-        lib.setBookHighlightNote(id, "  First idea  ")
-        assertEquals(original.copy(note = "First idea"), lib.bookHighlightsOf(item).first().single())
-        lib.setBookHighlightNote(id, " ")
-        assertEquals(original, lib.bookHighlightsOf(item).first().single())
+        val id = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
+        val original = lib.bookmarkRepository.highlightsOf(item).first().single()
+        lib.bookmarkRepository.setHighlightNote(id, "  First idea  ")
+        assertEquals(original.copy(note = "First idea"), lib.bookmarkRepository.highlightsOf(item).first().single())
+        lib.bookmarkRepository.setHighlightNote(id, " ")
+        assertEquals(original, lib.bookmarkRepository.highlightsOf(item).first().single())
     }
 
     @Test fun highlightFromAnOlderBackupDecodesWithoutANote() {
@@ -30,11 +30,11 @@ class BookMarginNotesTest {
     @Test fun backupRoundTripPreservesNotesAndUnannotatedHighlights() = runTest {
         val source = testLibrary()
         val target = testLibrary()
-        val annotated = source.addBookHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
-        source.setBookHighlightNote(annotated, "First line\nSecond line")
-        source.addBookHighlight(item, 10, 14, "more", BookHighlightColor.PINK)
-        target.restoreBackup(source.exportBackup(setOf(BackupSection.PLAYLISTS)), RestoreMode.MERGE)
-        val rows = target.bookHighlightsOf(item).first()
+        val annotated = source.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
+        source.bookmarkRepository.setHighlightNote(annotated, "First line\nSecond line")
+        source.bookmarkRepository.addHighlight(item, 10, 14, "more", BookHighlightColor.PINK)
+        target.backup.restore(source.backup.export(setOf(BackupSection.PLAYLISTS)), RestoreMode.MERGE)
+        val rows = target.bookmarkRepository.highlightsOf(item).first()
         assertEquals("First line\nSecond line", rows.first().note)
         assertNull(rows.last().note)
     }

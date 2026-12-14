@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Suggested links (ADR 0006, docs/library.md): the matching rules and [linkSuggestions] for channel and series pairs. */
+/** Suggested links (ADR 0006, docs/library.md): the matching rules and [MediaLinkRepository.linkSuggestions] for channel and series pairs. */
 class LinkSuggestionsTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L
@@ -155,7 +155,7 @@ class LinkSuggestionsTest {
 
     private suspend fun Library.withChannels(vararg subs: Subscription) {
         db.subscriptions().insertIgnore(subs.toList())
-        storeFeed(subs.flatMap { videoRun(it, "i-${it.source}-${it.creatorId}-", offsetMillis = if (it.source == "pt") 1000 else 0) })
+        feedWrites.store(subs.flatMap { videoRun(it, "i-${it.source}-${it.creatorId}-", offsetMillis = if (it.source == "pt") 1000 else 0) })
     }
 
     @Test fun pairKeyIgnoresOrder() {
@@ -165,7 +165,7 @@ class LinkSuggestionsTest {
     @Test fun channelPairsNeedSimilarNamesThreeMatchesAndDifferentSources() = runTest {
         val lib = testLibrary()
         lib.withChannels(ytAlice, ptAlice, ptBob, ytAlice2)
-        val found = lib.linkSuggestions().first()
+        val found = lib.mediaLinkRepository.linkSuggestions().first()
         assertEquals(setOf(setOf(ytAlice.key, ptAlice.key), setOf(ytAlice2.key, ptAlice.key)), pairs(found))
         val s = found.first()
         assertEquals(linkPairKey(s.a.key, s.b.key), s.key)
@@ -175,16 +175,16 @@ class LinkSuggestionsTest {
     @Test fun twoMatchingVideosAreNotEnough() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(ytAlice, ptAlice))
-        lib.storeFeed(videoRun(ytAlice, "a").take(2) + videoRun(ptAlice, "b", 1000))
-        assertEquals(emptyList(), lib.linkSuggestions().first())
+        lib.feedWrites.store(videoRun(ytAlice, "a").take(2) + videoRun(ptAlice, "b", 1000))
+        assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun aChannelIsNeverPairedWithASeries() = runTest {
         val lib = testLibrary()
         val show = series("pt", "s1", "Alice")
         lib.db.subscriptions().insertIgnore(listOf(ytAlice, show))
-        lib.storeFeed(videoRun(ytAlice, "a") + (1..3).map { entryItem(show, "e$it", it.toDouble(), ContentType.VIDEO) })
-        assertEquals(emptyList(), lib.linkSuggestions().first())
+        lib.feedWrites.store(videoRun(ytAlice, "a") + (1..3).map { entryItem(show, "e$it", it.toDouble(), ContentType.VIDEO) })
+        assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun anAnimeAndAMangaWithTheSameTitleOnOneSourceAreSuggested() = runTest {
@@ -192,8 +192,8 @@ class LinkSuggestionsTest {
         val anime = series("hub", "anime-1")
         val manga = series("hub", "manga-1")
         lib.db.subscriptions().insertIgnore(listOf(anime, manga))
-        lib.storeFeed(listOf(entryItem(anime, "a1", 1.0, ContentType.VIDEO), entryItem(manga, "m1", 1.0, ContentType.COMIC)))
-        val found = lib.linkSuggestions().first()
+        lib.feedWrites.store(listOf(entryItem(anime, "a1", 1.0, ContentType.VIDEO), entryItem(manga, "m1", 1.0, ContentType.COMIC)))
+        val found = lib.mediaLinkRepository.linkSuggestions().first()
         assertEquals(setOf(setOf(anime.key, manga.key)), pairs(found))
         val evidence = found.single().evidence as SuggestionEvidence.SimilarTitles
         assertEquals(null, evidence.sharedNumbers)
@@ -205,11 +205,11 @@ class LinkSuggestionsTest {
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        lib.storeFeed(
+        lib.feedWrites.store(
             listOf(1.0, 2.0, 3.0).map { entryItem(a, "a${it.toInt()}", it, ContentType.COMIC) } +
                 listOf(2.0, 3.0, 9.0).map { entryItem(b, "b${it.toInt()}", it, ContentType.COMIC) },
         )
-        val found = lib.linkSuggestions().first()
+        val found = lib.mediaLinkRepository.linkSuggestions().first()
         assertEquals(setOf(setOf(a.key, b.key)), pairs(found))
         assertEquals(SuggestionEvidence.SimilarTitles(2, ContentType.COMIC, ContentType.COMIC), found.single().evidence)
     }
@@ -219,8 +219,8 @@ class LinkSuggestionsTest {
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b7", 7.0, ContentType.COMIC)))
-        assertEquals(SuggestionEvidence.SimilarTitles(0, ContentType.COMIC, ContentType.COMIC), lib.linkSuggestions().first().single().evidence)
+        lib.feedWrites.store(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b7", 7.0, ContentType.COMIC)))
+        assertEquals(SuggestionEvidence.SimilarTitles(0, ContentType.COMIC, ContentType.COMIC), lib.mediaLinkRepository.linkSuggestions().first().single().evidence)
     }
 
     @Test fun sameSourceAndSameTypeIsNotSuggested() = runTest {
@@ -228,8 +228,8 @@ class LinkSuggestionsTest {
         val a = series("hub", "m1")
         val b = series("hub", "m2")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
-        assertEquals(emptyList(), lib.linkSuggestions().first())
+        lib.feedWrites.store(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
+        assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun differentTitlesAreNotSuggested() = runTest {
@@ -237,8 +237,8 @@ class LinkSuggestionsTest {
         val a = series("src.a", "sa", "Frieren")
         val b = series("src.b", "sb", "One Piece")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
-        assertEquals(emptyList(), lib.linkSuggestions().first())
+        lib.feedWrites.store(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
+        assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun aSeriesWithoutItemsIsOnlyPairedAcrossSources() = runTest {
@@ -249,7 +249,7 @@ class LinkSuggestionsTest {
         lib.db.subscriptions().insertIgnore(listOf(sameSourceA, sameSourceB, other))
         assertEquals(
             setOf(setOf(sameSourceA.key, other.key), setOf(sameSourceB.key, other.key)),
-            pairs(lib.linkSuggestions().first()),
+            pairs(lib.mediaLinkRepository.linkSuggestions().first()),
         )
     }
 
@@ -258,9 +258,9 @@ class LinkSuggestionsTest {
         val a = series("src.a", "sa")
         val b = series("src.b", "sb")
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        lib.storeFeed(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
-        lib.dismissLinkSuggestion(lib.linkSuggestions().first().single())
-        assertEquals(emptyList(), lib.linkSuggestions().first())
+        lib.feedWrites.store(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
+        lib.mediaLinkRepository.dismissLinkSuggestion(lib.mediaLinkRepository.linkSuggestions().first().single())
+        assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
         assertEquals(setOf(linkPairKey(a.key, b.key)), lib.prefValue(DismissedLinksPref))
     }
 
@@ -270,14 +270,14 @@ class LinkSuggestionsTest {
         val b = series("src.b", "sb")
         val c = series("src.c", "sc")
         lib.db.subscriptions().insertIgnore(listOf(a, b, c))
-        lib.newMediaLink(a.asMember(), b.asMember())
-        assertEquals(setOf(setOf(a.key, c.key), setOf(b.key, c.key)), pairs(lib.linkSuggestions().first()))
+        lib.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
+        assertEquals(setOf(setOf(a.key, c.key), setOf(b.key, c.key)), pairs(lib.mediaLinkRepository.linkSuggestions().first()))
         val x = series("src.d", "sd")
         val y = series("src.e", "se")
         lib.db.subscriptions().insertIgnore(listOf(x, y))
-        lib.newMediaLink(x.asMember(), c.asMember())
-        lib.newMediaLink(y.asMember(), c.asMember())
-        assertTrue(setOf(x.key, y.key) in pairs(lib.linkSuggestions().first()))
+        lib.mediaLinkRepository.newMediaLink(x.asMember(), c.asMember())
+        lib.mediaLinkRepository.newMediaLink(y.asMember(), c.asMember())
+        assertTrue(setOf(x.key, y.key) in pairs(lib.mediaLinkRepository.linkSuggestions().first()))
     }
 
     @Test fun moreEvidenceComesFirstThenTheNameOfA() = runTest {
@@ -287,11 +287,11 @@ class LinkSuggestionsTest {
         val z1 = series("src.a", "z1", "Zeta")
         val z2 = series("src.b", "z2", "Zeta")
         lib.db.subscriptions().insertIgnore(listOf(z1, z2, a1, a2))
-        lib.storeFeed(
+        lib.feedWrites.store(
             listOf(1.0, 2.0).flatMap { n -> listOf(entryItem(z1, "z1-${n.toInt()}", n, ContentType.COMIC), entryItem(z2, "z2-${n.toInt()}", n, ContentType.COMIC)) } +
                 listOf(entryItem(a1, "a1-1", 1.0, ContentType.COMIC), entryItem(a2, "a2-1", 1.0, ContentType.COMIC)),
         )
-        assertEquals(listOf("Zeta", "Alpha"), lib.linkSuggestions().first().map { it.a.name })
+        assertEquals(listOf("Zeta", "Alpha"), lib.mediaLinkRepository.linkSuggestions().first().map { it.a.name })
     }
 
     @Test fun aSeriesTypeIsItsFeedItemsMostCommonTypeElseNone() = runTest {
@@ -299,9 +299,9 @@ class LinkSuggestionsTest {
         val manga = series("hub", "manga-1")
         val bare = series("hub", "empty-1")
         lib.db.subscriptions().insertIgnore(listOf(manga, bare, ytAlice))
-        lib.storeFeed(listOf(entryItem(manga, "m1", 1.0, ContentType.COMIC), entryItem(manga, "m2", 2.0, ContentType.COMIC), entryItem(manga, "v1", 3.0, ContentType.VIDEO)))
-        assertEquals(ContentType.COMIC, lib.seriesTypeOf(manga.memberKey))
-        assertNull(lib.seriesTypeOf(bare.memberKey))
-        assertNull(lib.seriesTypeOf(ytAlice.memberKey))
+        lib.feedWrites.store(listOf(entryItem(manga, "m1", 1.0, ContentType.COMIC), entryItem(manga, "m2", 2.0, ContentType.COMIC), entryItem(manga, "v1", 3.0, ContentType.VIDEO)))
+        assertEquals(ContentType.COMIC, lib.mediaLinkRepository.seriesTypeOf(manga.memberKey))
+        assertNull(lib.mediaLinkRepository.seriesTypeOf(bare.memberKey))
+        assertNull(lib.mediaLinkRepository.seriesTypeOf(ytAlice.memberKey))
     }
 }

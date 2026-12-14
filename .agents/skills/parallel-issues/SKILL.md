@@ -32,10 +32,10 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
 4. **Plan.**
 
    ```sh
-   python3 scripts/plan.py units.json [--max-parallel N] [--module-depth D] [--no-group] [--shared-ok FILE]
+   python3 scripts/plan.py units.json [--max-parallel N] [--module-depth D] [--max-group N] [--no-group] [--shared-ok FILE] [--json]
    ```
 
-   It groups small units that touch the same module into one pull request (one CI run instead of several), then splits the rest into waves where no two units share a file, at most `--max-parallel` per wave (default: the CI job slots, at most 3). Read the reasons it prints. When one hot file makes the waves serial, pick with the user: serial waves; one agent doing those units in sequence on one branch; or parallel with `--shared-ok FILE` when the edits are in separate parts of it, and the later branches merge the integration branch on a conflict. Done when you have the waves and the groups, and have dropped a group the user would want reviewed apart.
+   It groups small units that touch the same module into one pull request (one CI run instead of several), then splits the rest into waves where no two units share a file, at most `--max-parallel` per wave (default 3, fixed: set it to the CI job slots or the machine's memory when they allow fewer or more). `--max-group` caps the small units in one grouped pull request (default 3), and `--json` prints the groups and waves as JSON instead of text. Read the reasons it prints. When one hot file makes the waves serial, pick with the user: serial waves; one agent doing those units in sequence on one branch; or parallel with `--shared-ok FILE` when the edits are in separate parts of it, and the later branches merge the integration branch on a conflict. Done when you have the waves and the groups, and have dropped a group the user would want reviewed apart.
 
 5. **Ask every design question now.** Go through each unit for choices the issue leaves open (UI layout, naming, behaviour on edge cases, "needs a design call"). Ask them all in one batch, with a recommendation for each, before any agent starts. Agents never stop to ask. Done when every open choice has an answer, or the unit is dropped from the run.
 

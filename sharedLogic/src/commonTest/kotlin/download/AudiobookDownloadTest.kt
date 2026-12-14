@@ -16,12 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -210,12 +206,12 @@ class AudiobookDownloadTest {
     @Test fun aBackupRestoresTheBookDoneWhileItsFolderExistsElseMissing() = runBlocking<Unit> {
         val t = BookEnv()
         val r = t.downloaded()
-        val bytes = t.lib.exportBackup()
-        val here = testLibrary().apply { restoreBackup(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val bytes = t.lib.backup.export()
+        val here = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(3 to 3, here.pagesDone to here.pageCount)
         File(r.path!!).deleteRecursively()
-        val gone = testLibrary().apply { restoreBackup(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val gone = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.MISSING, gone.status)
     }
 
@@ -223,24 +219,24 @@ class AudiobookDownloadTest {
         val t = BookEnv()
         val folder = File(t.downloaded().path!!)
         t.offline = true
-        val first = t.lib.resolveMedia(t.book)
+        val first = t.lib.streams.resolveMedia(t.book)
         assertNotNull(first.local)
         assertEquals(0, first.partIndex)
         assertEquals(File(folder, "001.mp3").path, first.streams.streams.single().url)
         assertEquals(listOf("c1", "c2", "c3"), first.detail!!.parts.map { it.id })
         assertEquals(listOf("Reader"), first.detail.narrators)
-        val third = t.lib.resolveMedia(t.book, part = 2, reuse = first.detail)
+        val third = t.lib.streams.resolveMedia(t.book, part = 2, reuse = first.detail)
         assertEquals(File(folder, "003.mp3").path, third.streams.streams.single().url)
-        t.lib.recordPartProgress(t.book, PartRef("c2", 2, 3, "parts"), 30_000, 120_000)
-        assertEquals(1, t.lib.resolveMedia(t.book).partIndex)
-        assertNull(t.lib.localMedia(t.book.source, t.book.itemId), "a folder is not one media file")
+        t.lib.history.recordPartProgress(t.book, PartRef("c2", 2, 3, "parts"), 30_000, 120_000)
+        assertEquals(1, t.lib.streams.resolveMedia(t.book).partIndex)
+        assertNull(t.lib.streams.localMedia(t.book.source, t.book.itemId), "a folder is not one media file")
     }
 
     @Test fun aDownloadedBookStillTakesTheSourcesPlaceWhenItIsReachable() = runBlocking<Unit> {
         val t = BookEnv()
         t.downloaded()
         t.progress = """{"partId":"c3","positionSeconds":12,"updatedAtMillis":9000000000000,"finishedPartIds":["c1","c2"]}"""
-        val r = t.lib.resolveMedia(t.book)
+        val r = t.lib.streams.resolveMedia(t.book)
         assertEquals(2, r.partIndex)
         assertNotNull(r.local)
     }
@@ -248,7 +244,7 @@ class AudiobookDownloadTest {
     @Test fun aBookWithAMissingChapterFilePlaysFromTheSource() = runBlocking<Unit> {
         val t = BookEnv()
         File(t.downloaded().path!!, "002.mp3").delete()
-        val r = t.lib.resolveMedia(t.book)
+        val r = t.lib.streams.resolveMedia(t.book)
         assertNull(r.local)
         assertEquals(t.audio("c1"), r.streams.streams.single().url)
     }
@@ -263,7 +259,7 @@ class AudiobookDownloadTest {
         t.lib.db.feed().upsertAll(listOf(FeedItem(t.book.source, "b2", "c", "C", ContentType.AUDIOBOOK, "Book 2", "u", publishedAtMillis = 2000)))
         t.m.queueAlwaysArchive(t.lib.db.feed().observe().first())
         assertEquals(emptyList(), t.dao.list())
-        assertNull(t.lib.archivePlan(t.book, null, false))
+        assertNull(t.lib.streams.archivePlan(t.book, null, false))
     }
 
     private fun PlayItem.toRow(path: String) = DownloadEntry(

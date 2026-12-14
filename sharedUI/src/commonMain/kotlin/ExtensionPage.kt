@@ -42,24 +42,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addGrant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.clearWebViewSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.observeWebViewSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openInteractiveWebView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeGrant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -161,12 +154,12 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                 SettingNote(stringResource(Res.string.ext_instances_hint))
                 grants.forEach { g ->
                     SettingRow(g.domain) {
-                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove_instance), { r.run { library.extensions.removeGrant(ext.id, g.domain) } }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
                     r.run {
-                        library.addGrant(ext.id, host)
+                        library.extensions.addGrant(ext.id, host)
                         host = ""
                     }
                 }
@@ -194,7 +187,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             title = stringResource(Res.string.ext_uninstall_title),
             confirmLabel = stringResource(Res.string.ext_uninstall),
             destructive = true,
-            onConfirm = { r.run { library.uninstall(ext.id) } },
+            onConfirm = { r.run { library.extensions.uninstall(ext.id) } },
             onDismiss = { confirmUninstall = false },
         )
     }
@@ -229,7 +222,7 @@ private val RATE_PRESETS = listOf(10, 30, 60, 120)
 
 @Composable
 private fun CommentsRow(library: Library, extensionId: String) {
-    val s by remember(library, extensionId) { library.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
+    val s by remember(library, extensionId) { library.streams.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
     if (s.below.off == SurfaceOff.UNSUPPORTED) return
     val scope = rememberCoroutineScope()
     val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
@@ -293,7 +286,7 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
 @Composable
 private fun WebViewRows(library: Library, extensionId: String, runner: ActionRunner) {
     val notices = LocalNotices.current
-    val session by remember(library, extensionId) { library.observeWebViewSession(extensionId) }.collectAsState(WebViewSessionSummary())
+    val session by remember(library, extensionId) { library.extensions.observeWebViewSession(extensionId) }.collectAsState(WebViewSessionSummary())
     val webViewAvailable = library.webView?.available == true
     val hint = when {
         !webViewAvailable -> stringResource(Res.string.ext_webview_unavailable)
@@ -304,7 +297,7 @@ private fun WebViewRows(library: Library, extensionId: String, runner: ActionRun
         FilledTonalButton(
             onClick = {
                 runner.run {
-                    val outcome = library.openInteractiveWebView(extensionId)
+                    val outcome = library.extensions.openInteractiveWebView(extensionId)
                     if (!outcome.cancelled) notices.show(getString(Res.string.ext_webview_synced))
                 }
             },
@@ -321,7 +314,7 @@ private fun WebViewRows(library: Library, extensionId: String, runner: ActionRun
                 stringResource(Res.string.ext_webview_clear),
                 {
                     runner.run {
-                        library.clearWebViewSession(extensionId)
+                        library.extensions.clearWebViewSession(extensionId)
                         notices.show(getString(Res.string.ext_webview_cleared))
                     }
                 },

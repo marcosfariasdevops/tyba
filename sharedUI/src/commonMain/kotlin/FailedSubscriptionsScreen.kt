@@ -24,9 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
@@ -90,7 +88,7 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
                                     retrying += id
                                     scope.launch {
                                         try {
-                                            val err = library.refreshSubscription(sub.source, sub.creatorId)
+                                            val err = library.feed.refreshSubscription(sub.source, sub.creatorId)
                                             notices.show(if (err == null) getString(Res.string.failed_retry_ok) else getString(Res.string.failed_retry_failed, err))
                                         } finally {
                                             retrying -= id

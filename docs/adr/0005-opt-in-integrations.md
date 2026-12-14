@@ -10,7 +10,6 @@ Several public services help with media without being content sources: SponsorBl
 - The settings text states what each one sends.
 - Where an API offers a hash-prefix endpoint, only the prefix leaves the device; the one that cannot says so.
 - Trackers are write-only: nothing a tracker holds is read back, and tokens stay on the device.
-- Routing YouTube through a Piped instance is an extension feature the user opts into by adding a host.
 
 The specification, with default servers and keys, is in [docs/extensions.md](../extensions.md).
 

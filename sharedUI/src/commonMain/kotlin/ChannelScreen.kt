@@ -85,21 +85,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.canHideChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hideChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unhideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.visibleLocalChannelItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_playlist_open
@@ -189,8 +179,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
     val info by produceState<ChannelInfo?>(null, route, titles) {
-        value = library.cachedChannelInfo(route.source, route.creatorId)
-        value = library.channelInfo(route.source, route.creatorId, route.name)
+        value = library.channels.cachedInfo(route.source, route.creatorId)
+        value = library.channels.info(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
     val density = rememberDensity(library, LayoutScreen.CHANNEL)
@@ -200,7 +190,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
-    val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
+    val linkedIn by remember(route) { library.mediaLinkRepository.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
@@ -220,7 +210,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             scope.launch {
                 refreshingLocal = true
                 try {
-                    library.refreshSubscription(route.source, route.creatorId)
+                    library.feed.refreshSubscription(route.source, route.creatorId)
                 } finally {
                     refreshingLocal = false
                 }
@@ -261,13 +251,13 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                         OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                     }
                 }
-                val canHide by remember(route) { library.canHideChannel(route.source, route.creatorId) }.collectAsState(false)
+                val canHide by remember(route) { library.channels.canHide(route.source, route.creatorId) }.collectAsState(false)
                 val hiddenNow by remember(route) { library.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
                 val hideButton: @Composable () -> Unit = {
                     if (canHide) {
-                        TextButton({ scope.launch { library.hideChannel(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                        TextButton({ scope.launch { library.channels.hide(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
                     } else if (hiddenNow) {
-                        TextButton({ scope.launch { library.unhideChannel(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                        TextButton({ scope.launch { library.channels.unhide(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
                     }
                 }
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
@@ -370,7 +360,7 @@ internal class ChannelBody(
 internal fun rememberChannelBody(library: Library, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
     val scope = rememberCoroutineScope()
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
-    val holder = remember(source, creatorId) { library.channelTabs(scope, source, creatorId) }
+    val holder = remember(source, creatorId) { library.channels.tabs(scope, source, creatorId) }
     val end by holder.end.collectAsState()
     val more by holder.more.collectAsState()
     val tabs by holder.tabs.collectAsState()
@@ -385,7 +375,7 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
         if (uploads != ChannelUploads.LOCAL) {
             flowOf(null)
         } else {
-            library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
+            library.channels.visibleLocalItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
         }
     }.collectAsState(null)
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
@@ -531,8 +521,8 @@ internal fun LazyGridScope.channelBody(
 
 @Composable
 private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
-    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
-        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    val thumbs by produceState(library.playlistRepository.thumbnailCache.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistRepository.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
     }
     val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
     val open = stringResource(Res.string.a11y_sr_playlist_open)

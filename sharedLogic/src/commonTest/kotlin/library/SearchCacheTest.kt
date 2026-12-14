@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -42,23 +41,23 @@ class SearchCacheTest {
         val l = library("a.ext" to A, "b.ext" to B)
         var t = 0L
         val cache = SearchCache({ t })
-        val first = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(listOf("a0", "b0", "a1"), first.items.map { it.item.id })
-        l.uninstall("b.ext")
-        val second = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        l.extensions.uninstall("b.ext")
+        val second = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(first.items, second.items)
         assertEquals(emptyMap(), second.failed)
         t = SEARCH_CACHE_TTL_MILLIS
-        assertTrue("b.ext" in l.searchScoped(cache, "q", listOf("a.ext", "b.ext")).failed)
+        assertTrue("b.ext" in l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext")).failed)
     }
 
     @Test fun fetchesOnlyNewSources() = runBlocking<Unit> {
         val l = library("a.ext" to A, "b.ext" to B, "c.ext" to C)
         val cache = SearchCache({ 0L })
-        l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
-        l.uninstall("a.ext")
-        l.uninstall("b.ext")
-        val page = l.searchScoped(cache, "q", listOf("a.ext", "b.ext", "c.ext"))
+        l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        l.extensions.uninstall("a.ext")
+        l.extensions.uninstall("b.ext")
+        val page = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext", "c.ext"))
         assertEquals(emptyMap(), page.failed)
         assertEquals(listOf("a0", "b0", "c0", "a1"), page.items.map { it.item.id })
     }
@@ -66,9 +65,9 @@ class SearchCacheTest {
     @Test fun moreAppendsAndKeepsOthers() = runBlocking<Unit> {
         val l = library("a.ext" to A, "b.ext" to B)
         val cache = SearchCache({ 0L })
-        val first = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(mapOf("a.ext" to "p2"), first.cursors)
-        val next = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
+        val next = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
         assertEquals(listOf("a0", "b0", "a1", "a3"), next.items.map { it.item.id })
         assertEquals(emptyMap(), next.cursors)
     }
@@ -76,15 +75,15 @@ class SearchCacheTest {
     @Test fun moreKeepsTheShownOrderWhenSourcesPageUnevenly() = runBlocking<Unit> {
         val l = library("a.ext" to SHORT_FIRST, "b.ext" to LONG_FIRST)
         val cache = SearchCache({ 0L })
-        val first = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
+        val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(listOf("a0", "b0", "b1"), first.items.map { it.item.id })
-        val next = l.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
+        val next = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
         assertEquals(listOf("a0", "b0", "b1", "a1", "b2"), next.items.map { it.item.id })
     }
 
     @Test fun sharedIdSpaceDedupesPreferringMusic() = runBlocking<Unit> {
         val l = library("yt.ext" to VIDEO, "ytm.ext" to MUSIC, idSpace = "youtube")
-        val page = l.searchScoped(SearchCache({ 0L }), "q", listOf("yt.ext", "ytm.ext"))
+        val page = l.browse.searchScoped(SearchCache({ 0L }), "q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("ytm.ext"), page.items.map { it.source })
     }
 

@@ -34,7 +34,7 @@ public fun Library.hiddenBy(list: StoredList): Flow<HiddenBy?> {
         StoredList.Downloads -> db.downloads().observe()
         is StoredList.Playlist -> db.playlists().observeEntries(list.id)
         is StoredList.ChannelItems -> db.feed().observeByCreator(list.source, list.creatorId)
-        is StoredList.Feed -> feedBeforeGate(list.filter, list.limit, list.text)
+        is StoredList.Feed -> feedReads.beforeGate(list.filter, list.limit, list.text)
     }
     return combine(rows, contentGate()) { r, gate -> gate.emptiedBy(r) }.distinctUntilChanged()
 }

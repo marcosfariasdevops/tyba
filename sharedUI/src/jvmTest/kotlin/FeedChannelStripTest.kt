@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
@@ -81,7 +80,7 @@ class FeedChannelStripTest {
                     FeedItem("rss", "v2", "c2", "Beta", ContentType.VIDEO, "Beta Video", "https://e/2", publishedAtMillis = now - 1_000, fetchedAtMillis = now),
                 ),
             )
-            lib.createGroup("OnlyAlpha", members = listOf(subAlpha.key))
+            lib.groups.create("OnlyAlpha", members = listOf(subAlpha.key))
         }
         setContent {
             TestHost(lib, shell = testShell()) {
