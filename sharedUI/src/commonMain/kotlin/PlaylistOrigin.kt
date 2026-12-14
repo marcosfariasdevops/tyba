@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 

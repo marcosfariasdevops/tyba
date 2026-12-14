@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -50,7 +51,7 @@ class ScreensSemanticsTest {
                     db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
                     library.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
                 }
-                setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+                setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
                 assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)

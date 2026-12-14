@@ -152,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

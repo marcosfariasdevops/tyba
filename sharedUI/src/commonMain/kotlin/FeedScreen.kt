@@ -131,6 +131,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged

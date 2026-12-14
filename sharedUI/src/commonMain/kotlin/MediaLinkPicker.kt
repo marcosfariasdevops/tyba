@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_picker_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

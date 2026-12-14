@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString

@@ -59,7 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortDayName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaLinkRoute
@@ -92,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_month
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_year
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource

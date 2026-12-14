@@ -31,9 +31,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chapters
@@ -41,6 +38,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_category
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_published
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_views
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
 
 private class Stat(val icon: ImageVector, val value: String, val label: String)

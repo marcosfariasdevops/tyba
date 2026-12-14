@@ -24,6 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -117,7 +120,7 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         link(alpha, clips)
         link(alpha, gamma)
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         assertIdle { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         assertTrue(onAllNodesWithTag("channel-cell").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty())
     }
@@ -127,7 +130,7 @@ class MediaLinkUiTest {
         subs(alpha, clips)
         val id = link(alpha, clips)
         val draft = GroupDraft(null)
-        setContent { TestHost(library) { GroupEditor(library, draft, onDone = {}) } }
+        setContent { TestHost(library) { TestGroupEditor(library, draft, onDone = {}) } }
         assertExists(hasTestTag("media-link-row"))
         // why: the row can sit below the fold of the editor's list; the click action needs no pointer over it
         onNodeWithTag("media-link-row").performSemanticsAction(SemanticsActions.OnClick)

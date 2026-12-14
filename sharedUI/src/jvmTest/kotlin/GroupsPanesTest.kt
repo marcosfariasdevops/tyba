@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -62,7 +63,7 @@ class GroupsPanesTest {
             library.groups.create("Retro")
             library.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}, viewModel = testGroupsViewModel(library)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -79,7 +80,7 @@ class GroupsPanesTest {
     @Test fun onACompactWindowBackAsksBeforeDroppingADraft() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         runBlocking { library.groups.create("Retro") }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}, viewModel = testGroupsViewModel(library)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -96,7 +97,7 @@ class GroupsPanesTest {
             library.groups.create("Retro")
             library.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}, viewModel = testGroupsViewModel(library)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -109,7 +110,7 @@ class GroupsPanesTest {
     @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
         runBlocking { library.groups.create("Retro") }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}, viewModel = testGroupsViewModel(library)) } }
         waitUntilAtLeastOneExists(rows)
         onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
         onNodeWithText(s(Res.string.groups_view_channels)).performClick()

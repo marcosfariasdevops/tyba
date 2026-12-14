@@ -51,6 +51,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_image
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
 
 /** A read-only community post; the card opens the post's page in the browser. */

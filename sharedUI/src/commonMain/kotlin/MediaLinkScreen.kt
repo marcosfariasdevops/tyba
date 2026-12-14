@@ -116,6 +116,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unlink_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
