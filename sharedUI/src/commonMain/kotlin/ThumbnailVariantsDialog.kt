@@ -59,7 +59,7 @@ private class ThumbnailChoice(
     val label: String?,
     val localBytes: ByteArray? = null,
 ) {
-    /** Key used in [storedThumbnails] and grid item keys; non-null even for the source's own image. */
+    /** Key used in [ArtworkRepository.storedThumbnails] and grid item keys; non-null even for the source's own image. */
     val storageKey: String get() = id ?: OWN_VARIANT_KEY
 
     /** The variant's largest image URL, fetched when no [localBytes] are on disk. */
