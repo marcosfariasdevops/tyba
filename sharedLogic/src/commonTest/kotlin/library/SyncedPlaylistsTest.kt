@@ -82,33 +82,33 @@ class SyncedPlaylistsTest {
 
     private suspend fun Library.setRemote(ids: String) = db.extensions().putStore(StoredValue("p.ext", "ids", ids))
 
-    private suspend fun Library.titles(id: Long) = playlistEntries(id).first().map { it.title }
+    private suspend fun Library.titles(id: Long) = playlistRepository.playlistEntries(id).first().map { it.title }
 
     @Test fun linkResolvesThroughTheExtensionThatKnowsIt() = runTest {
         val lib = library()
-        val (source, ref) = lib.resolvePlaylistLink("  https://e/playlist?list=PL1 ")!!
+        val (source, ref) = lib.playlistRepository.resolvePlaylistLink("  https://e/playlist?list=PL1 ")!!
         assertEquals("p.ext", source)
         assertEquals("PL1", ref.id)
-        assertNull(lib.resolvePlaylistLink("https://nothing.test/x"))
-        assertTrue("playlist is private" in assertFailsWith<Exception> { lib.resolvePlaylistLink("https://e/private") }.message.orEmpty())
+        assertNull(lib.playlistRepository.resolvePlaylistLink("https://nothing.test/x"))
+        assertTrue("playlist is private" in assertFailsWith<Exception> { lib.playlistRepository.resolvePlaylistLink("https://e/private") }.message.orEmpty())
     }
 
     @Test fun importFillsAllPagesAndIsReadOnly() = runTest {
         val lib = library()
-        val (source, ref) = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!
-        val id = lib.addSyncedPlaylist(source, ref)
+        val (source, ref) = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!
+        val id = lib.playlistRepository.addSyncedPlaylist(source, ref)
         val p = lib.db.playlists().get(id)!!
         assertEquals("Remote PL1", p.name)
         assertTrue(p.synced)
         assertEquals(now, p.syncedAtMillis)
         assertEquals(listOf("A", "B", "C"), lib.titles(id))
-        assertEquals(id, lib.addSyncedPlaylist(source, ref))
+        assertEquals(id, lib.playlistRepository.addSyncedPlaylist(source, ref))
         val a = PlayItem("p.ext", "a", ContentType.VIDEO, "A", "https://e/a")
-        assertFailsWith<IllegalArgumentException> { lib.addToPlaylist(id, a) }
-        assertFailsWith<IllegalArgumentException> { lib.removeFromPlaylist(id, "p.ext", "a") }
-        assertFailsWith<IllegalArgumentException> { lib.renamePlaylist(id, "Mine now") }
-        val local = lib.clonePlaylist(id, "Local")
-        lib.renamePlaylist(local, "Mine now")
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.addToPlaylist(id, a) }
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.removeFromPlaylist(id, "p.ext", "a") }
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.renamePlaylist(id, "Mine now") }
+        val local = lib.playlistRepository.clonePlaylist(id, "Local")
+        lib.playlistRepository.renamePlaylist(local, "Mine now")
         assertEquals("Mine now", lib.db.playlists().get(local)!!.name)
     }
 
@@ -116,23 +116,23 @@ class SyncedPlaylistsTest {
 
     @Test fun savingStoresTheCreatorAndAnExistingRowGetsIt() = runTest {
         val lib = library()
-        val ref = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
-        val id = lib.addSyncedPlaylist("p.ext", ref)
+        val ref = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
+        val id = lib.playlistRepository.addSyncedPlaylist("p.ext", ref)
         assertNull(lib.db.playlists().get(id)!!.remoteCreatorId)
-        lib.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
+        lib.playlistRepository.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
         assertEquals(listOf("UC1", "Chan", "https://a"), lib.db.playlists().get(id)!!.let { listOf(it.remoteCreatorId, it.remoteCreatorName, it.remoteCreatorAvatar) })
-        val other = lib.addSyncedPlaylist("p.ext", ref.copy(id = "PL2", creator = chan))
+        val other = lib.playlistRepository.addSyncedPlaylist("p.ext", ref.copy(id = "PL2", creator = chan))
         assertEquals("UC1", lib.db.playlists().get(other)!!.remoteCreatorId)
     }
 
     @Test fun syncGuessesTheCommonCreatorButKeepsAStoredOne() = runTest {
         val lib = library()
         lib.db.extensions().putStore(StoredValue("p.ext", "cr", """{"a":{"id":"U1","name":"One"},"b":{"id":"U2","name":"Two"},"c":{"id":"U2","name":"Two"}}"""))
-        val ref = lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
-        val id = lib.addSyncedPlaylist("p.ext", ref)
+        val ref = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second
+        val id = lib.playlistRepository.addSyncedPlaylist("p.ext", ref)
         lib.db.playlists().get(id)!!.let { assertEquals(listOf("U2", "Two", null), listOf(it.remoteCreatorId, it.remoteCreatorName, it.remoteCreatorAvatar)) }
-        val saved = lib.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
-        lib.syncPlaylist(saved)
+        val saved = lib.playlistRepository.addSyncedPlaylist("p.ext", ref.copy(creator = chan))
+        lib.playlistRepository.syncPlaylist(saved)
         assertEquals("UC1", lib.db.playlists().get(saved)!!.remoteCreatorId)
     }
 
@@ -143,9 +143,9 @@ class SyncedPlaylistsTest {
 
     @Test fun syncJobChecksOnItsCadenceAndOnlyTouchesDuePlaylists() = runTest {
         val lib = library()
-        val id = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        val id = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
         lib.setRemote("d")
-        val job = launch { lib.runPlaylistSync(30.minutes) }
+        val job = launch { lib.playlistRepository.runPlaylistSync(30.minutes) }
         runCurrent()
         assertEquals(listOf("A", "B", "C"), lib.titles(id))
         now += SYNC_EVERY_MILLIS
@@ -164,25 +164,25 @@ class SyncedPlaylistsTest {
 
     @Test fun dueSyncFollowsTheSourceAndKeepsAddedTimes() = runTest {
         val lib = library()
-        val id = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
-        val addedB = lib.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis
+        val id = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        val addedB = lib.playlistRepository.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis
         lib.setRemote("d,b")
         now += SYNC_EVERY_MILLIS - 1
-        lib.syncDuePlaylists()
+        lib.playlistRepository.syncDuePlaylists()
         assertEquals(listOf("A", "B", "C"), lib.titles(id))
         now += 1
-        lib.syncDuePlaylists()
+        lib.playlistRepository.syncDuePlaylists()
         assertEquals(listOf("D", "B"), lib.titles(id))
-        assertEquals(addedB, lib.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis)
+        assertEquals(addedB, lib.playlistRepository.playlistEntries(id).first().first { it.itemId == "b" }.addedAtMillis)
         assertEquals(now, lib.db.playlists().get(id)!!.syncedAtMillis)
     }
 
     @Test fun cloneIsAnEditableCopy() = runTest {
         val lib = library()
-        val synced = lib.addSyncedPlaylist("p.ext", lib.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
-        val copy = lib.clonePlaylist(synced, "Copy")
+        val synced = lib.playlistRepository.addSyncedPlaylist("p.ext", lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!.second)
+        val copy = lib.playlistRepository.clonePlaylist(synced, "Copy")
         assertEquals(listOf("A", "B", "C"), lib.titles(copy))
-        lib.removeFromPlaylist(copy, "p.ext", "a")
+        lib.playlistRepository.removeFromPlaylist(copy, "p.ext", "a")
         assertEquals(listOf("B", "C"), lib.titles(copy))
         assertEquals(listOf("A", "B", "C"), lib.titles(synced))
         assertEquals(null, lib.db.playlists().get(copy)!!.remoteSource)

@@ -28,15 +28,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -190,14 +184,14 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     /** Likes, dislikes, Watch later, three playlists of the user's and one synced from fake-channel. */
     public val playlists: Scenario = Scenario { f ->
         val lib = f.library
-        lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
-        lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
-        lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
-        items.drop(23).take(5).forEach { lib.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
-        lib.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.addToPlaylist(wl, it.toPlayItem()) } }
-        lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
-        lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
-        lib.createPlaylist("Empty for later")
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
+        items.drop(23).take(5).forEach { lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
+        lib.playlistRepository.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.playlistRepository.addToPlaylist(wl, it.toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.playlistRepository.addToPlaylist(p, items[it].toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.playlistRepository.addToPlaylist(p, it.toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Empty for later")
         // why: addSyncedPlaylist fetches the remote playlist
         f.db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
             f.db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { PlaylistEntry(p, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, i, now) } })
@@ -238,7 +232,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
     }
 
-    public val queue: Scenario = Scenario { f -> items.drop(10).take(4).forEach { f.library.enqueue(it.toPlayItem()) } }
+    public val queue: Scenario = Scenario { f -> items.drop(10).take(4).forEach { f.library.queueRepository.enqueue(it.toPlayItem()) } }
 
     /** One download per state, manual and archive, one pinned, one audio-only and one running with no known size. */
     public val downloads: Scenario = Scenario { f ->
@@ -339,9 +333,9 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         /** Audio-only playback over a queue of six music tracks, for the music player. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
             f.library.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
-            f.library.clearQueue()
+            f.library.queueRepository.clearQueue()
             listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
-                .forEachIndexed { i, (t, a) -> f.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
+                .forEachIndexed { i, (t, a) -> f.library.queueRepository.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
         }
     }
 }

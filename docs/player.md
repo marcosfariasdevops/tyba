@@ -44,8 +44,8 @@ flowchart TB
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
 
-- Code: `PlaylistRepository.kt` (an empty slot until #724 moves this domain into it).
-- Code: `QueueRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `PlaylistRepository.kt` (playlists: the built-ins, the user's own, smart and synced playlists, their folders and the remote playlist thumbnails).
+- Code: `QueueRepository.kt` (the play queue: enqueue, play next and undo, reorder, remove and restore, and the pointer the player advances and retreats).
 - Code: `StreamRepository.kt` (an empty slot until #724 moves this domain into it).
 
 ## Controls

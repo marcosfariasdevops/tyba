@@ -10,8 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import kotlinx.coroutines.runBlocking
@@ -106,8 +104,8 @@ class SyncInstallTest {
 
     @Test fun aStaleLogIsReconciledWhenTheTriggersAreReinstalled() = runBlocking<Unit> {
         val a = Installed().also { it.store.start("a") }
-        val id = a.library.createPlaylist("Mix")
-        for (v in listOf("v1", "v2", "v3")) a.library.addToPlaylist(id, item(v))
+        val id = a.library.playlistRepository.createPlaylist("Mix")
+        for (v in listOf("v1", "v2", "v3")) a.library.playlistRepository.addToPlaylist(id, item(v))
         val v1 = checkNotNull(a.store.logged("playlist_items", itemPk(id, "v1")))
         val playlist = checkNotNull(a.store.logged("playlists", "[$id]"))
         val db = a.library.db
@@ -116,7 +114,7 @@ class SyncInstallTest {
         db.dropTriggers("playlist_items")
         db.exec("UPDATE playlists SET name = 'Renamed'")
         db.exec("DELETE FROM playlist_items WHERE itemId = 'v2'")
-        a.library.addToPlaylist(id, item("v4"))
+        a.library.playlistRepository.addToPlaylist(id, item("v4"))
 
         a.store.start("a")
 
