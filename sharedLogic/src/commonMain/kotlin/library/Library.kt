@@ -160,8 +160,8 @@ public class Library(
         RoomFeedRepository(db, Refresh(this, ownRefreshState), feedReads, gatekeeper, channels, extensions, prefs, pacers, networkPolicy, sourceCalls, scope, clock)
     }
 
-    // why: stateless, so the copy the graph builds for its repositories and this one, for the refresh and the series and the gate still built here, write and read alike
-    /** The one write path for fetched feed items and the upload gaps it keeps. */
+    // why: the one write path for fetched feed items, stateless, so the copy the graph builds for its repositories and this one, for the refresh,
+    // the series and the gate still built here, write and read alike
     internal val feedWrites: FeedWrites by lazy { FeedWrites(db, prefs, copies, clock) }
 
     /** The feed's rows before the content gate; [gatekeeper] reads them. */
