@@ -32,6 +32,12 @@ on:
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
       - '!**/AGENTS.md'
   push:
     branches: [dev]
@@ -54,6 +60,12 @@ on:
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
       - '!**/AGENTS.md'
 
 # why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
