@@ -47,7 +47,7 @@ private class Stat(val icon: ImageVector, val value: String, val label: String)
 
 /** [PlayerStatsRow] for [n], with the same like count as the actions bar. */
 @Composable
-internal fun PlayerStats(n: NowPlaying, modifier: Modifier = Modifier) = PlayerStatsRow(n.detail, playerLikes(n, rememberVotes(n)), modifier)
+internal fun PlayerStats(n: NowPlaying, modifier: Modifier = Modifier) = PlayerStatsRow(n.detail, playerLikes(n, playerVotes()), modifier)
 
 /** A bordered row under the player title: category, views, chapters, likes and publish date, one cell for each the item has. The cells share the width evenly, and scroll sideways only when they would be narrower than [MIN_CELL]. */
 @Composable

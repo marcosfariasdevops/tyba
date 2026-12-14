@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -62,7 +63,7 @@ class PlayerDetailsTest {
         val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
-                VideoDetails(now, ui(threads), {}, { _, _, _ -> }, {}, page, Modifier)
+                VideoDetails(now, ui(threads), PlayerChannel(emptyList()), {}, { _, _, _ -> }, {}, page, Modifier)
             }
         }
     }

@@ -38,8 +38,6 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendChat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -52,24 +50,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_waiting
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** Live chat state for one item; [messages] holds at most CHAT_BUFFER, oldest first. */
+/** Live chat state for one item; [messages] holds at most CHAT_BUFFER, oldest first. The player's ViewModel feeds it ([CommentFeeds]). */
 @Stable
 internal class ChatState {
     var messages by mutableStateOf<List<ChatMessage>>(emptyList())
+        private set
     var status by mutableStateOf<ChatEvent>(ChatEvent.Connecting)
-}
+        private set
 
-/** Collects [Library.chat] for [item] while [enabled] and in composition; restarts on a new item. */
-@Composable
-internal fun rememberChatState(library: Library, item: PlayItem, enabled: Boolean): ChatState {
-    val state = remember(item.source, item.itemId) { ChatState() }
-    LaunchedEffect(item.source, item.itemId, enabled) {
-        if (!enabled) return@LaunchedEffect
-        library.extensions.chat(item.source, item.itemId).collect { ev ->
-            if (ev is ChatEvent.Messages) state.messages = appendChat(state.messages, ev.messages) else state.status = ev
-        }
+    /** Takes one event of the chat's flow: new messages join the list, anything else is the status. */
+    fun take(ev: ChatEvent) {
+        if (ev is ChatEvent.Messages) messages = appendChat(messages, ev.messages) else status = ev
     }
-    return state
 }
 
 @Composable

@@ -49,7 +49,7 @@ class ReaderBrightnessTest {
     @Test fun theDisplayTabHasABrightnessSliderThatStartsAtTheScreensLevelAndSetsItAppOnly() = runComposeUiTest {
         val levels = ScreenLevels()
         val library = testLibrary()
-        setContent { TestHost(library, levels = levels) { ReaderSettings(library, chapter, ReadingMode.PAGED_LTR, onShowZones = {}) {} } }
+        setContent { TestHost(library, levels = levels) { ReaderSettings(library.prefs, levels, chapter, ReadingMode.PAGED_LTR, overridden = false, onUseDefaults = {}, onShowZones = {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("Brightness").performScrollTo().assertExists()
         setLevel("reader-brightness", 0.3f)
@@ -60,7 +60,7 @@ class ReaderBrightnessTest {
         val levels = ScreenLevels()
         val library = testLibrary()
         runBlocking { library.prefs.set(SystemBrightnessPref, true) }
-        setContent { TestHost(library, levels = levels) { ReaderSettings(library, chapter, ReadingMode.PAGED_LTR, onShowZones = {}) {} } }
+        setContent { TestHost(library, levels = levels) { ReaderSettings(library.prefs, levels, chapter, ReadingMode.PAGED_LTR, overridden = false, onUseDefaults = {}, onShowZones = {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         setLevel("reader-brightness", 0.9f)
         assertEquals(listOf("set 0.9 system=true"), levels.calls)

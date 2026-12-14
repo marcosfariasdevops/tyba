@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
@@ -27,7 +28,7 @@ class FloatingPlayerScrimTest {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}
                 }
-                FloatingPlayer(player, Modifier)
+                FloatingPlayer(player, MiniPlayerAnchor.BOTTOM_RIGHT, {}, Modifier)
             }
         }
         waitForIdle()

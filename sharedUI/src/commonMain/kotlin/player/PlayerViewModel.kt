@@ -1,0 +1,262 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** The settings the player reads (docs/player.md), each its stored value from the first frame on, but [gestures], which starts at the defaults. */
+internal data class PlayerSettings(
+    val gestures: GestureSettings = GestureSettings(),
+    val systemVolume: Boolean = false,
+    val systemBrightness: Boolean = false,
+    val commentsMode: CommentsMode = CommentsModePref.default,
+    val commentOrder: CommentOrder = CommentOrder.LIKED,
+    /** The index in SidePaneAnchors the side panel was last dragged to. */
+    val panelWidth: Int = 0,
+    val subtitles: SubtitleAppearance = SubtitleAppearance(),
+    /** Whether Return YouTube Dislike is on, which [PlayerUiState.votes] waits for. */
+    val ryd: Boolean = false,
+)
+
+/**
+ * What the player draws beyond the controller's own state (docs/player.md): the queue, the playing item's bookmarks, its Return YouTube Dislike [votes]
+ * (null while loading or off), the part and entry progress of its Parts tab, the subscriptions ([subscriptions] null until they load), the channel the
+ * Subscribe dialog is open for with the [groups] it offers, the sponsor segments' colours and the comments.
+ */
+internal data class PlayerUiState(
+    val settings: PlayerSettings = PlayerSettings(),
+    val queue: List<QueueEntry> = emptyList(),
+    val bookmarks: List<Bookmark> = emptyList(),
+    val votes: Votes? = null,
+    val segmentColors: Map<SegmentCategory, Long> = emptyMap(),
+    val entryProgress: Map<String, HistoryEntry> = emptyMap(),
+    val partProgress: Map<String, PartProgress> = emptyMap(),
+    val subscriptions: List<Subscription>? = null,
+    val subscribing: ChannelTarget? = null,
+    val groups: GroupedSubscriptions? = null,
+    val comments: PlayerComments = PlayerComments(),
+)
+
+/**
+ * The player's state over its repositories (docs/ui.md): App's, as the player is drawn outside the NavHost, so it follows the item the screen shows
+ * ([show]) rather than a route. The reads of each item restart when the item changes; the Subscribe dialog closes with it.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class PlayerViewModel(
+    private val queue: QueueRepository,
+    private val bookmarks: BookmarkRepository,
+    private val streams: StreamRepository,
+    extensions: ExtensionRepository,
+    private val subscriptions: SubscriptionRepository,
+    private val groups: GroupRepository,
+    private val series: SeriesRepository,
+    private val history: HistoryRepository,
+    private val watch: WatchTogether,
+    private val prefs: PrefStore,
+) : ViewModel() {
+    private val playing = MutableStateFlow<NowPlaying?>(null)
+    private val subscribing = MutableStateFlow<ChannelTarget?>(null)
+
+    private val systemVolume = prefs.prefState(SystemVolumePref)
+    private val systemBrightness = prefs.prefState(SystemBrightnessPref)
+    private val commentsMode = prefs.prefState(CommentsModePref)
+    private val commentOrder = prefs.prefState(CommentOrderPref)
+    private val panelWidth = prefs.prefState(PlayerPanelWidthPref)
+    private val subScale = prefs.prefState(SubtitleScalePref)
+    private val subBackground = prefs.prefState(SubtitleBackgroundAlphaPref)
+    private val ryd = prefs.prefState(IntegrationSwitch.RYD.pref)
+
+    private val levels = combine(systemVolume, systemBrightness, panelWidth) { v, b, w -> Triple(v, b, w) }
+    private val subtitles = combine(subScale, subBackground) { s, a -> SubtitleAppearance(s, a) }
+
+    private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd) { s, r -> s to r }) { g, l, m, o, s ->
+        PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second)
+    }
+
+    private val item: Flow<PlayItem?> = playing.map { it?.item }.distinctUntilChanged()
+
+    private val itemBookmarks: Flow<List<Bookmark>> = item.flatMapLatest { i -> i?.let(bookmarks::of) ?: flowOf(emptyList()) }
+
+    // why: the last count stays until the next item's arrive, as the bar does not blink between items
+    private val votes: Flow<Votes?> = combine(item, ryd) { i, on -> i?.takeIf { on } }.mapLatest { i -> i?.let { streams.dislikeVotes(it) } }
+
+    private val reads = combine(
+        queue.queue().onStart { emit(emptyList()) },
+        itemBookmarks.onStart { emit(emptyList()) },
+        votes.onStart { emit(null) },
+        streams.segmentColors().onStart { emit(emptyMap()) },
+        subscriptions.all().onStart<List<Subscription>?> { emit(null) },
+    ) { q, b, v, c, s -> Reads(q, b, v, c, s) }
+
+    private val entryProgress: Flow<Map<String, HistoryEntry>> = playing.map { n -> n?.takeIf(::showsEntries)?.let { it.item.source to it.entries.map { e -> e.id } } }
+        .distinctUntilChanged()
+        .flatMapLatest { k -> k?.let { series.progress(it.first, it.second) } ?: flowOf(emptyMap()) }
+
+    private val partProgress: Flow<Map<String, PartProgress>> = playing.map { n -> n?.takeIf { partPosition(it) != null }?.let { it.item.source to it.item.itemId } }
+        .distinctUntilChanged()
+        .flatMapLatest { k -> k?.let { history.observePartProgress(it.first, it.second) } ?: flowOf(emptyMap()) }
+
+    private val progress = combine(entryProgress.onStart { emit(emptyMap()) }, partProgress.onStart { emit(emptyMap()) }) { e, p -> e to p }
+
+    // why: the groups load only while the Subscribe dialog is up
+    private val dialog: Flow<Pair<ChannelTarget?, GroupedSubscriptions?>> = subscribing.flatMapLatest { t ->
+        if (t == null) flowOf(null to null) else groups.grouped().map<GroupedSubscriptions, Pair<ChannelTarget?, GroupedSubscriptions?>> { t to it }.onStart { emit(t to null) }
+    }
+
+    private val comments = CommentFeeds(streams, extensions, playing, commentsMode, commentOrder, viewModelScope).state
+
+    val uiState: StateFlow<PlayerUiState> = combine(settings, reads, progress, dialog, comments) { s, r, p, d, c ->
+        PlayerUiState(s, r.queue, r.bookmarks, r.votes, r.segmentColors, p.first, p.second, r.subscriptions, d.first, d.second, c)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PlayerUiState(stored()))
+
+    /** The watch-together session now, which a held speed belongs to. */
+    val watchSession: SessionControl? get() = watch.session.value
+
+    /** The item the screen shows; a new item closes the Subscribe dialog. */
+    fun show(n: NowPlaying?) {
+        if (n?.item?.let { it.source to it.itemId } != playing.value?.item?.let { it.source to it.itemId }) subscribing.value = null
+        playing.value = n
+    }
+
+    fun setCommentsMode(mode: CommentsMode) = write(CommentsModePref, mode)
+
+    fun setCommentOrder(order: CommentOrder) = write(CommentOrderPref, order)
+
+    fun setPanelWidth(index: Int) = write(PlayerPanelWidthPref, index)
+
+    /** Marks [id] as the entry playing and hands back what to play. */
+    suspend fun playFromQueue(id: Long): PlayItem? = queue.playFromQueue(id)
+
+    fun clearPlayed() {
+        viewModelScope.launch { queue.clearPlayed() }
+    }
+
+    fun clearQueue() {
+        viewModelScope.launch { queue.clearQueue() }
+    }
+
+    fun moveInQueue(id: Long, to: Int) {
+        viewModelScope.launch { queue.moveInQueue(id, to) }
+    }
+
+    fun removeFromQueue(id: Long) {
+        viewModelScope.launch { queue.removeFromQueue(id) }
+    }
+
+    /** Puts [entry] back at [index], undoing its removal. */
+    fun restoreToQueue(entry: QueueEntry, index: Int) {
+        viewModelScope.launch { queue.restoreToQueue(entry, index) }
+    }
+
+    /** Saves a bookmark on [item] at [atMillis]; returns once it is stored, so the screen confirms it then. */
+    suspend fun addBookmark(item: PlayItem, atMillis: Long, note: String) {
+        bookmarks.add(item, atMillis, note)
+    }
+
+    fun setBookmarkNote(id: Long, note: String) {
+        viewModelScope.launch { bookmarks.setNote(id, note) }
+    }
+
+    fun deleteBookmark(id: Long) {
+        viewModelScope.launch { bookmarks.delete(id) }
+    }
+
+    /** Marks [part] of [item] heard or not heard (an audiobook's chapter, docs/library.md). */
+    fun markPartHeard(item: PlayItem, part: Part, heard: Boolean) {
+        viewModelScope.launch { history.markPartHeard(item, part, heard) }
+    }
+
+    /** Opens the Subscribe dialog for [target], or closes it with null. */
+    fun showSubscribe(target: ChannelTarget?) {
+        subscribing.value = target
+    }
+
+    /** Subscribes to [target] in the ticked groups [groupIds] and the new groups [newGroups]. */
+    suspend fun subscribe(target: ChannelTarget, groupIds: Set<Long>, newGroups: List<String>) {
+        subscriptions.subscribe(target.source, target.creator, groupIds, newGroups)
+    }
+
+    fun unsubscribe(target: ChannelTarget) {
+        viewModelScope.launch { subscriptions.remove(target.source, target.creator.id) }
+    }
+
+    private fun <T> write(pref: Pref<T>, value: T) {
+        viewModelScope.launch { prefs.set(pref, value) }
+    }
+
+    // why: the stored settings, so the first frame lays the panel out at its width and the switches at their state
+    private fun stored() = PlayerSettings(
+        GestureSettings(),
+        systemVolume.value,
+        systemBrightness.value,
+        commentsMode.value,
+        commentOrder.value,
+        panelWidth.value,
+        SubtitleAppearance(subScale.value, subBackground.value),
+        ryd.value,
+    )
+
+    private class Reads(
+        val queue: List<QueueEntry>,
+        val bookmarks: List<Bookmark>,
+        val votes: Votes?,
+        val segmentColors: Map<SegmentCategory, Long>,
+        val subscriptions: List<Subscription>?,
+    )
+
+    private companion object {
+        // why: the player's reads keep running through a configuration change, then stop once nothing reads them
+        const val STOP_AFTER_MILLIS = 5_000L
+    }
+}

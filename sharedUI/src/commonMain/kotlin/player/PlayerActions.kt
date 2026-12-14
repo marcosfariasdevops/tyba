@@ -44,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -55,9 +54,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -73,7 +70,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download
@@ -105,6 +101,8 @@ internal class PlayerActionsHost(
     val player: PlayerUi,
     val scope: CoroutineScope,
     val notices: Notices,
+    /** The playing item's Return YouTube Dislike counts, from the player's ViewModel; null while loading or when the integration is off. */
+    val votes: () -> Votes? = { null },
 )
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -120,14 +118,9 @@ private class Action(
     val onClick: () -> Unit,
 )
 
-/** The Return YouTube Dislike counts for [n], or null while loading or when the integration is off. */
+/** The Return YouTube Dislike counts for the playing item, or null while loading or when the integration is off. */
 @Composable
-internal fun rememberVotes(n: NowPlaying): Votes? {
-    val library = LocalPlayerActions.current.player.library
-    val ryd = rememberPref(library.prefs, IntegrationSwitch.RYD.pref).value
-    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.streams.dislikeVotes(n.item) else null }
-    return votes
-}
+internal fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 
 /** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
 internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
@@ -135,7 +128,6 @@ internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes 
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
-    val library = host.player.library
     val itemActions = rememberItemActions()
     val context = remember(itemActions, n.item, n.live, n.offline, n.streams, n.audioOnly) { itemActions.player(n) }
     val offered by remember(itemActions, n.item, context) { itemActions.offered(n.item, context) }
@@ -143,7 +135,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
     val perform = rememberPerform(itemActions, n.item, notices, host.scope, { saving = true })
-    val votes = rememberVotes(n)
+    val votes = playerVotes()
     val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)
     val likeLabel = likes?.let { stringResource(Res.string.player_likes, compactCount(it)) }
