@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
@@ -11,6 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -71,8 +75,8 @@ class WorkLanguagesTest {
 
     private val keys = Keys()
 
-    private fun library(): Library {
-        val l = Library(
+    private fun graph(): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -88,7 +92,7 @@ class WorkLanguagesTest {
     }
 
     @Test fun aPickFiltersTheSectionAndDropsItsCachedPage() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.seriesRepository.sectionEntries(SOURCE, "cm", "v1")
         assertNotNull(l.seriesRepository.cachedSectionEntries(SOURCE, "cm", "v1"))
         l.seriesRepository.pickWorkLanguages(SOURCE, "cm", listOf("ja"))

@@ -1,6 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesSeenLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesStaleBeforePref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -15,7 +21,7 @@ import kotlin.test.assertTrue
 
 class TitlesReloadTest {
     @Test fun theFirstLookOnlyRecordsTheLanguage() = runBlocking<Unit> {
-        val l = testLibrary(now = 2_000)
+        val l = testGraph(now = 2_000)
         l.titles.noteLanguage("x.ext", "en")
         assertEquals("en", l.prefs.prefValue(titlesSeenLanguagePref("x.ext")))
         assertEquals(0L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
@@ -23,7 +29,7 @@ class TitlesReloadTest {
 
     @Test fun aChangeMarksThatSourcesCacheStaleAndTellsTheScreens() = runBlocking<Unit> {
         var now = 1_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         l.sourceCalls.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
         l.sourceCalls.write(CacheEntry.exploreSections("y.ext"), listOf(FeedSection("b", "B")))
         l.titles.noteLanguage("x.ext", "en")
@@ -40,7 +46,7 @@ class TitlesReloadTest {
 
     @Test fun aChangeReloadsTheSourcesWorksFetchedBeforeIt() = runBlocking<Unit> {
         var now = 1_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         val dao = l.db.subscriptions()
         dao.insertIgnore(
             listOf(
@@ -60,7 +66,7 @@ class TitlesReloadTest {
     }
 
     @Test fun aWorkRefreshedSinceTheChangeIsNotAskedAgain() = runBlocking<Unit> {
-        val l = testLibrary(now = 3_000)
+        val l = testGraph(now = 3_000)
         l.db.subscriptions().insertIgnore(listOf(Subscription("x.ext", "a", "A", lastRefreshMillis = 2_500)))
         l.prefs.set(titlesStaleBeforePref("x.ext"), 2_000)
         l.titles.reload(SubKey("x.ext", "a"))

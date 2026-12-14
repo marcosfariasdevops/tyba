@@ -1,8 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.byEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

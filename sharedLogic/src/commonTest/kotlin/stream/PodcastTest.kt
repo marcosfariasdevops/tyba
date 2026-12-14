@@ -1,6 +1,20 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeTranscripts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseChaptersJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseVttCues
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rankTranscripts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.transcriptToVtt
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -70,7 +84,7 @@ class PodcastTest {
     @Test fun extrasOverTheCapCountAsNotFetched() = runBlocking<Unit> {
         val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
         val big = "x".repeat(2 * 1024 * 1024 + 1)
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine { req ->
                     when (req.url.encodedPath) {
@@ -106,7 +120,7 @@ class PodcastTest {
 
     @Test fun cancellingPodcastExtrasWhileTheFetchHangsCancelsTheCaller() = runBlocking<Unit> {
         val asked = CompletableDeferred<Unit>()
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine {
                     asked.complete(Unit)

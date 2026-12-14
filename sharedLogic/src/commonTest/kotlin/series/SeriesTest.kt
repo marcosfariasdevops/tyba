@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -10,7 +10,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nameCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionReads
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -70,8 +91,8 @@ class SeriesTest {
     private val keys = Keys()
     private val seriesCalls = AtomicInteger()
 
-    private fun library(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): Library {
-        val l = Library(
+    private fun graph(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
                 seriesCalls.incrementAndGet()
@@ -93,10 +114,10 @@ class SeriesTest {
     private val show = Series("sr", "Show", "https://example.org/sr", poster = "https://example.org/p.png", genres = listOf("Drama"), sections = listOf(Section("s1", "Section 1", 1), Section("s3", "Section 3", 3), Section("s2", "Section 2", 2)))
     private fun ref(section: String) = EntryRef("sr", "Show", section, section.drop(1).toInt())
 
-    private suspend fun Library.stored(): List<FeedItem> = db.feed().observeByCreator(SOURCE, "sr").first().sortedBy { it.title }
+    private suspend fun TestGraph.stored(): List<FeedItem> = db.feed().observeByCreator(SOURCE, "sr").first().sortedBy { it.title }
 
     @Test fun refreshOfAFollowedSeriesStoresItsLastSectionsEntries() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         val r = l.feed.refresh()
         assertTrue(r.failed.isEmpty(), "failed: ${r.failed}")
@@ -109,7 +130,7 @@ class SeriesTest {
     }
 
     @Test fun refreshKeepsTheSeriesTitlePosterAndGenresAndCachesTheSeries() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Old title", avatar = "https://example.org/old.png", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         l.feed.refresh()
         val sub = l.db.subscriptions().get(SOURCE, "sr")!!
@@ -124,7 +145,7 @@ class SeriesTest {
     }
 
     @Test fun aSeriesWithoutSectionsYieldsNoItemsAndNoError() = runBlocking<Unit> {
-        val l = library(NO_SECTIONS_BUNDLE)
+        val l = graph(NO_SECTIONS_BUNDLE)
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Empty", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         l.feed.refresh()
         assertTrue(l.stored().isEmpty())
@@ -133,7 +154,7 @@ class SeriesTest {
     }
 
     @Test fun aFailingSeriesSetsLastErrorLikeAChannel() = runBlocking<Unit> {
-        val l = library(FAILING_BUNDLE)
+        val l = graph(FAILING_BUNDLE)
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         val r = l.feed.refresh()
         assertEquals(1, r.failed.size)
@@ -142,7 +163,7 @@ class SeriesTest {
     }
 
     @Test fun followSeriesCreatesASeriesSubscriptionAndStoresEntries() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val group = l.db.groups().insert(Group(name = "Anime", position = 0))
         l.seriesRepository.followSeries(SOURCE, show, setOf(group))
         val sub = l.db.subscriptions().get(SOURCE, "sr")!!
@@ -160,7 +181,7 @@ class SeriesTest {
     }
 
     @Test fun seriesInfoIsCachedAndFallsBackOnAnError() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val first = l.seriesRepository.info(SOURCE, "sr")
         assertEquals(listOf("s1", "s3", "s2"), first.series.sections.map { it.id })
         assertEquals(false, first.followed)
@@ -169,7 +190,7 @@ class SeriesTest {
         assertEquals(1, seriesCalls.get(), "the second read comes from the cache")
         l.scope.cancel()
 
-        val broken = library(FAILING_BUNDLE)
+        val broken = graph(FAILING_BUNDLE)
         val info = broken.seriesRepository.info(SOURCE, "sr")
         assertNotNull(info.error)
         assertEquals("sr", info.series.id)
@@ -178,7 +199,7 @@ class SeriesTest {
     }
 
     @Test fun sectionEntriesPageAndCacheTheFirstPage() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertNull(l.seriesRepository.cachedSectionEntries(SOURCE, "sr", "s2"))
         val p1 = l.seriesRepository.sectionEntries(SOURCE, "sr", "s2")
         assertEquals(listOf("e21", "e22"), p1.items.map { it.id })
@@ -190,7 +211,7 @@ class SeriesTest {
     }
 
     @Test fun nextEntryGoesThroughTheSectionThenToTheNextOne() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("e12", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e11")!!.id)
         assertEquals("e22", l.seriesRepository.nextEntry(SOURCE, ref("s2"), "e21")!!.id)
         assertEquals("e23", l.seriesRepository.nextEntry(SOURCE, ref("s2"), "e22")!!.id, "across the page boundary")
@@ -203,7 +224,7 @@ class SeriesTest {
     }
 
     @Test fun previousEntryGoesBackThroughTheSectionThenToTheSectionBefore() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("e11", l.seriesRepository.previousEntry(SOURCE, ref("s1"), "e12")!!.id)
         assertEquals("e22", l.seriesRepository.previousEntry(SOURCE, ref("s2"), "e23")!!.id, "across the page boundary")
         // why: s2 comes after the empty s3, which comes after s1, so the entry before e21 is the last of s1
@@ -214,13 +235,13 @@ class SeriesTest {
     }
 
     @Test fun nextEntryAtTheEndOfTheLastPageReadStaysInTheSection() = runBlocking<Unit> {
-        val l = library(LONG_SECTION_BUNDLE)
+        val l = graph(LONG_SECTION_BUNDLE)
         assertEquals("e16", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e15")!!.id)
         l.scope.cancel()
     }
 
     @Test fun walkLoadsAPageAtATimeAndStopsWhereTheEntryIs() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val first = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertEquals(listOf("e21", "e22"), first.items.map { it.id })
         assertEquals("p2", first.cursor)
@@ -233,7 +254,7 @@ class SeriesTest {
     }
 
     @Test fun walkCrossesAPageBoundaryBothWays() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val first = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertEquals("e23", first.next("e22")!!.id)
         assertEquals("e22", first.more().previous("e23")!!.id)
@@ -241,7 +262,7 @@ class SeriesTest {
     }
 
     @Test fun walkHopsToTheNextAndPreviousSectionSkippingEmptyOnes() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         // why: sections order is s1, s3 (empty), s2
         val s1 = SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load()
         val hopped = s1.next("e12")!!
@@ -253,7 +274,7 @@ class SeriesTest {
     }
 
     @Test fun walkKnowsTheLastEntryOfTheSeries() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val s2 = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertFalse(s2.isLast("e22"), "not the last loaded")
         assertFalse(s2.isLast("e21"))
@@ -266,7 +287,7 @@ class SeriesTest {
     }
 
     @Test fun walkFillsTheEntryRefOnEveryItemOnce() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val bare = Item("e21", ContentType.VIDEO, "S2E1", "https://example.org/e21")
         val own = bare.copy(id = "e22", entry = ref("s9"))
         val walk = SectionWalk(l.seriesRepository, SOURCE, ref("s2"), listOf(bare, own, bare))
@@ -277,7 +298,7 @@ class SeriesTest {
     }
 
     @Test fun walkReadsOnlyAFewPagesOfALongSection() = runBlocking<Unit> {
-        val l = library(LONG_SECTION_BUNDLE)
+        val l = graph(LONG_SECTION_BUNDLE)
         assertEquals(5, SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e19").items.size, "the page cap")
         assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e19"), "an entry past the cap is not found")
         assertEquals("e16", SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e15").next("e15")!!.id, "the entry after the last page read comes from the page after it")
@@ -285,7 +306,7 @@ class SeriesTest {
     }
 
     @Test fun seriesProgressReadsHistoryOfTheEntries() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val item = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "https://example.org/e21", entry = ref("s2"))
         l.history.recordProgress(item, 30_000, 60_000, live = false)
         val progress = l.seriesRepository.progress(SOURCE, listOf("e21", "e22")).first()
@@ -297,7 +318,7 @@ class SeriesTest {
 
     @Test fun continueFollowsTheLastWatchedEntryOfTheSeries() = runBlocking<Unit> {
         val now = AtomicInteger(1_000)
-        val l = library(clock = { now.incrementAndGet().toLong() })
+        val l = graph(clock = { now.incrementAndGet().toLong() })
         assertNull(l.seriesRepository.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first entry")
         val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", entry = ref("s1").copy(number = 1.0))
         l.history.recordProgress(e11, 30_000, 60_000, live = false)
@@ -315,13 +336,13 @@ class SeriesTest {
     }
 
     @Test fun backupKeepsTheKindAndTheEntry() = runBlocking<Unit> {
-        val from = library()
+        val from = graph()
         from.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
         from.db.subscriptions().upsert(Subscription(SOURCE, "ch", "Chan"))
         from.history.recordProgress(PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", entry = ref("s2")), 1_000, 60_000, live = false)
         val bytes = from.backup.export()
 
-        val to = library()
+        val to = graph()
         to.backup.restore(bytes)
         assertEquals(SubscriptionKind.SERIES, to.db.subscriptions().get(SOURCE, "sr")!!.kind)
         assertEquals(SubscriptionKind.CHANNEL, to.db.subscriptions().get(SOURCE, "ch")!!.kind)
@@ -331,7 +352,7 @@ class SeriesTest {
     }
 
     @Test fun queuePlaylistsUpdatesAndDownloadsKeepTheEntry() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val ep = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", creatorName = "Channel", entry = ref("s2"))
         l.queueRepository.enqueue(ep)
         assertEquals(ref("s2"), l.queueRepository.queue().first().single().toPlayItem().entry)
@@ -344,7 +365,7 @@ class SeriesTest {
         l.db.downloads().upsert(ep.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE, path = "/x.mp4"))
         assertEquals(ref("s2"), l.db.downloads().get(SOURCE, "e21")!!.toPlayItem().entry)
 
-        val to = library()
+        val to = graph()
         to.backup.restore(l.backup.export())
         assertEquals(ref("s2"), to.db.playlists().list().first { it.name == "Mix" }.let { to.db.playlists().entries(it.id) }.single().entry)
         assertEquals(ref("s2"), to.db.downloads().get(SOURCE, "e21")?.entry)
@@ -356,7 +377,7 @@ class SeriesTest {
         val old = """{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"$SOURCE","creatorId":"c","name":"Old"}],
             "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}}"""
         val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(old.encodeToByteArray()) } }.toByteArray()
-        val l = library()
+        val l = graph()
         l.backup.restore(bytes)
         assertEquals(SubscriptionKind.CHANNEL, l.db.subscriptions().get(SOURCE, "c")!!.kind)
         assertNull(l.db.history().get(SOURCE, "h")!!.entry)
@@ -371,7 +392,7 @@ class SeriesTest {
         assertEquals(emptyList(), nameCandidates(listOf(channel, series), MediaLinks.EMPTY, emptySet()))
         assertEquals(1, nameCandidates(listOf(channel, other), MediaLinks.EMPTY, emptySet()).size)
 
-        val l = library()
+        val l = graph()
         l.db.subscriptions().insertIgnore(listOf(channel, series))
         val id = l.mediaLinkRepository.newMediaLink(channel.asMember(), series.asMember())
         assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinkRepository.mediaLinks().first().byId(id)!!.keys)
@@ -380,7 +401,7 @@ class SeriesTest {
 
     @Test
     fun sectionReadsCountFinishedAndStartedEntriesPerSectionFromHistory() = runBlocking {
-        val l = library()
+        val l = graph()
         fun row(id: String, section: String?, finished: Boolean, series: String = "sr", number: Double = id[0] - 'a' + 1.0) = HistoryEntry(
             SOURCE,
             id,

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -10,6 +10,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -47,8 +73,8 @@ class ComicTest {
     private val calls = AtomicInteger()
     private val now = AtomicLong(1_000_000L)
 
-    private fun library(bundle: String = COMIC_BUNDLE): Library {
-        val l = Library(
+    private fun graph(bundle: String = COMIC_BUNDLE): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
                 calls.incrementAndGet()
@@ -73,7 +99,7 @@ class ComicTest {
     private val expected = Pages(listOf(PageImage("https://example.org/c1/1.png", 800, 1200), PageImage("https://example.org/c1/2.png")), mapOf("Referer" to "https://example.org/"))
 
     @Test fun chapterPagesAreCachedAndReusedWhileFresh() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(expected, l.seriesRepository.chapterPages(SOURCE, "c1"))
         assertEquals(1, calls.get())
         assertEquals(expected, l.seriesRepository.chapterPages(SOURCE, "c1"), "a hit")
@@ -84,7 +110,7 @@ class ComicTest {
     }
 
     @Test fun chapterPagesAreFetchedAgainOnceStale() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.seriesRepository.chapterPages(SOURCE, "c1")
         now.addAndGet(ReusePages.MIN_30.minutes * 60_000 + 1)
         l.seriesRepository.chapterPages(SOURCE, "c1")
@@ -96,14 +122,14 @@ class ComicTest {
     }
 
     @Test fun aSourceWithoutPagesIsRefusedAndNothingIsCached() = runBlocking<Unit> {
-        val l = library(NO_PAGES_BUNDLE)
+        val l = graph(NO_PAGES_BUNDLE)
         assertFailsWith<PagesUnsupported> { l.seriesRepository.chapterPages(SOURCE, "c1") }
         assertNull(l.db.channelCache().get(SOURCE, "c1", "pages"))
         l.scope.cancel()
     }
 
     @Test fun pageProgressRoundTripsThroughHistory() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val c1 = chapter("c1", 1, 1.0)
         assertEquals(0, l.history.resumePage(c1))
         l.history.recordPageProgress(c1, 3, 20)
@@ -120,7 +146,7 @@ class ComicTest {
     }
 
     @Test fun theLastPageSeenFinishesTheChapter() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val c1 = chapter("c1", 1, 1.0)
         l.history.recordPageProgress(c1, 18, 20)
         assertFalse(l.db.history().get(SOURCE, "c1")!!.finished, "a page near the end is not the end")
@@ -133,7 +159,7 @@ class ComicTest {
     }
 
     @Test fun finishingAChapterFeedsTrackingLikeAnEpisode() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val c1 = chapter("c1", 1, 1.0)
         l.history.recordPageProgress(c1, 5, 20)
         assertNull(l.db.tracked().get(SOURCE, "cm"), "a chapter left half read adds nothing")
@@ -149,7 +175,7 @@ class ComicTest {
     }
 
     @Test fun pageProgressIsNotRecordedWhileHistoryIsPaused() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.prefs.set(HistoryPausedPref, true)
         l.history.recordPageProgress(chapter("c1", 1, 1.0), 2, 10)
         assertNull(l.db.history().get(SOURCE, "c1"))
@@ -157,7 +183,7 @@ class ComicTest {
     }
 
     @Test fun continueResumesAnUnfinishedChapterAtItsPage() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.history.recordPageProgress(chapter("c1", 1, 1.0), 4, 20)
         val next = l.seriesRepository.seriesContinue(SOURCE, "cm").first()!!
         assertEquals("c1" to true, next.item.itemId to next.resume)
@@ -167,7 +193,7 @@ class ComicTest {
     }
 
     @Test fun continueMovesToTheNextChapterOnceTheLastPageWasSeen() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.history.recordPageProgress(chapter("c1", 1, 1.0), 19, 20)
         assertEquals("c2", l.seriesRepository.seriesContinue(SOURCE, "cm").first()!!.item.itemId)
         l.history.recordPageProgress(chapter("c2", 1, 2.0), 5, 5)
@@ -182,7 +208,7 @@ class ComicTest {
     }
 
     @Test fun nextEntryWalksTheChaptersInOrder() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c2", l.seriesRepository.nextEntry(SOURCE, ref(1, 1.0), "c1")!!.id)
         assertEquals("c10", l.seriesRepository.nextEntry(SOURCE, ref(1, 2.0), "c2")!!.id)
         assertEquals("c10.5", l.seriesRepository.nextEntry(SOURCE, ref(2, 10.0), "c10")!!.id)
@@ -200,7 +226,7 @@ class ComicTest {
     }
 
     @Test fun readingModeFlowReactsToThePrefs() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(ReadingModePref.default, l.workReader.readingMode(SOURCE, "cm", null).first())
         assertEquals(ReadingMode.PAGED_RTL, l.workReader.readingMode(SOURCE, "cm", ReadingMode.PAGED_RTL).first())
         l.prefs.set(ReadingModePref, ReadingMode.VERTICAL)
@@ -213,7 +239,7 @@ class ComicTest {
     }
 
     @Test fun aWorkFollowsTheReaderDefaultsUntilItPicksItsOwn() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(PageFit.SCREEN, l.workReader.setting(PageFitPref, SOURCE, "cm").first())
         l.prefs.set(PageFitPref, PageFit.WIDTH)
         assertEquals(PageFit.WIDTH, l.workReader.setting(PageFitPref, SOURCE, "cm").first(), "a work with no pick follows the default")
@@ -226,7 +252,7 @@ class ComicTest {
     }
 
     @Test fun resettingAWorkDropsEveryPickItHolds() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertFalse(l.workReader.overridden(SOURCE, "cm").first())
         l.prefs.set(workReaderPref(SkipReadPref, SOURCE, "cm"), true)
         l.prefs.set(workReadingModePref(SOURCE, "cm"), ReadingMode.VERTICAL)
@@ -250,7 +276,7 @@ class ComicTest {
     }
 
     @Test fun nextUnreadEntrySkipsFinishedChaptersAcrossVolumes() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.history.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
         assertEquals("c10", l.seriesRepository.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "c2 was read to its last page")
         l.history.recordPageProgress(chapter("c10", 2, 10.0), 0, 8)

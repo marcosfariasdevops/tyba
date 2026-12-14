@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -8,6 +8,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -36,8 +44,8 @@ globalThis.extension = {
 class ChapterVisitTest {
     private val keys = Keys()
 
-    private fun library(): Library {
-        val l = Library(
+    private fun graph(): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -60,11 +68,11 @@ class ChapterVisitTest {
 
     private fun refOf(id: String) = ref(if (id in volumeTwo) 2 else 1)
 
-    private suspend fun Library.next(from: String) = seriesRepository.readerNext(SOURCE, refOf(from), from)?.id
-    private suspend fun Library.previous(from: String) = seriesRepository.readerPrevious(SOURCE, refOf(from), from)?.id
+    private suspend fun TestGraph.next(from: String) = seriesRepository.readerNext(SOURCE, refOf(from), from)?.id
+    private suspend fun TestGraph.previous(from: String) = seriesRepository.readerPrevious(SOURCE, refOf(from), from)?.id
 
     @Test fun nextLeavesTheOtherTranslationsOfTheOpenChapterBehind() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c2a", l.next("c1a"))
         assertEquals("c3a", l.next("c2a"), "not c2b or c2pt")
         assertEquals("c3a", l.next("c2pt"), "the Portuguese chapter 2 moves on to chapter 3, not to its own translations")
@@ -72,7 +80,7 @@ class ChapterVisitTest {
     }
 
     @Test fun nextAndPreviousStayWithTheGroupAndLanguageBeingRead() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c2b", l.previous("c3b"), "group B, as the chapter being read")
         assertEquals("c2a", l.previous("c3a"))
         assertEquals("c3b", l.next("c2b"))
@@ -80,7 +88,7 @@ class ChapterVisitTest {
     }
 
     @Test fun aChapterWithNoReleaseInTheLanguageBeingReadFollowsTheReadingLanguageOrder() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c12pt", l.next("c11"), "Portuguese is covered by the user's pt, French is not listed")
         assertEquals("c10en", l.previous("c11"), "the English release of chapter 10, not the Portuguese one that comes first")
         l.prefs.set(ReadingLanguagesPref, "fr,en")
@@ -89,14 +97,14 @@ class ChapterVisitTest {
     }
 
     @Test fun nextCrossesIntoTheNextVolumeAtOneReleaseOfItsFirstChapter() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c10en", l.next("c5"), "English like the chapter being read, not the Portuguese release listed first")
         assertEquals("c5", l.previous("c10en"))
         l.scope.cancel()
     }
 
     @Test fun chaptersTheDistractionRulesHideAreSkippedAndStillOpenWhenChosen() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c4", l.next("c3a"))
         assertEquals("c5", l.next("c4"))
         l.prefs.set(HiddenWordsPref, listOf(HiddenWord("spoiler")))
@@ -110,14 +118,14 @@ class ChapterVisitTest {
     }
 
     @Test fun aHiddenWordForChannelNamesNeverHidesAChapterByItsCreator() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.prefs.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
         assertEquals("c3a", l.next("c2a"), "only the title is matched")
         l.scope.cancel()
     }
 
     @Test fun skipReadPassesOverAnEntryWhoseOpenedTranslationIsFinished() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.history.recordPageProgress(PlayItem(SOURCE, "c2a", ContentType.COMIC, "Chapter 2", "u", entry = EntryRef("cm", "Comic", "v1", 1, 2.0)), 4, 5)
         assertEquals("c3a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
         assertEquals("c2a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
@@ -125,7 +133,7 @@ class ChapterVisitTest {
     }
 
     @Test fun theEndsHaveNoNeighbour() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertNull(l.previous("c1a"))
         assertNull(l.next("c12pt"))
         l.scope.cancel()

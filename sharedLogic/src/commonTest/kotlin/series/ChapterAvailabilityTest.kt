@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -8,6 +8,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -36,8 +43,8 @@ globalThis.extension = {
 class ChapterAvailabilityTest {
     private val keys = Keys()
 
-    private fun library(): Library {
-        val l = Library(
+    private fun graph(): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -56,7 +63,7 @@ class ChapterAvailabilityTest {
     private fun ref(section: Int) = EntryRef("cm", "Comic", "v$section", section)
 
     @Test fun aListedUnavailableChapterKeepsItsPlaceAndItsCounts() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val items = l.seriesRepository.sectionEntries(SOURCE, "cm", "v1").items
         assertEquals(listOf("c1", "c2", "c3", "c4"), items.map { it.id }, "unavailable chapters are listed, not dropped")
         assertEquals(ItemStats(views = 1200, likes = 34), items.first().stats)
@@ -67,7 +74,7 @@ class ChapterAvailabilityTest {
     }
 
     @Test fun nextAndPreviousPassOverUnavailableChaptersAlsoAcrossSections() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals("c1", l.seriesRepository.previousEntry(SOURCE, ref(1), "c4")!!.id)
         assertEquals("c4", l.seriesRepository.nextEntry(SOURCE, ref(1), "c1")!!.id, "two unavailable chapters in the middle")
         assertEquals("c11", l.seriesRepository.nextEntry(SOURCE, ref(1), "c4")!!.id, "the first entry of the next section is unavailable too")
@@ -77,7 +84,7 @@ class ChapterAvailabilityTest {
     }
 
     @Test fun aFollowedSeriesFeedLeavesUnavailableChaptersOut() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val series = l.seriesRepository.info(SOURCE, "cm").series
         l.seriesRepository.followSeries(SOURCE, series, emptySet())
         val stored = l.db.feed().observeByCreator(SOURCE, "cm").first()

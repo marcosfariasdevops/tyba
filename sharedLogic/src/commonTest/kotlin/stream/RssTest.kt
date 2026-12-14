@@ -1,6 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -74,7 +78,7 @@ class RssTest {
     @Test fun futureDateKeepsTheFirstSeenTime() = runTest {
         val xml = PODCAST.replace("Mon, 02 Jan 2023 10:00:00 GMT", "Fri, 02 Jan 2099 10:00:00 GMT")
         var t = 5_000L
-        val lib = testLibrary(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
+        val lib = testGraph(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
         lib.subscriptions.addRssFeed("https://pod.example/feed")
         t = 9_000L
         val again = lib.updates.fetchFeed("https://pod.example/feed").items.first()
@@ -101,15 +105,15 @@ class RssTest {
     }
 
     @Test fun failedStatusAndHugeBodyAreRejected() = runTest {
-        val down = testLibrary(HttpClient(MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }))
+        val down = testGraph(HttpClient(MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }))
         assertTrue(assertFailsWith<IllegalArgumentException> { down.updates.fetchFeed("https://h/f") }.message!!.contains("404"))
         val huge = "x".repeat(8 * 1024 * 1024 + 1)
-        val big = testLibrary(HttpClient(MockEngine { respond(huge) }))
+        val big = testGraph(HttpClient(MockEngine { respond(huge) }))
         assertTrue(assertFailsWith<IllegalArgumentException> { big.updates.fetchFeed("https://h/f") }.message!!.contains("8 MB"))
     }
 
     @Test fun addsFeed() = runTest {
-        val lib = testLibrary(HttpClient(MockEngine { respond(PODCAST) }) { expectSuccess = true })
+        val lib = testGraph(HttpClient(MockEngine { respond(PODCAST) }) { expectSuccess = true })
         val sub = lib.subscriptions.addRssFeed("pod.example/feed")
         assertEquals("https://pod.example/feed", sub.creatorId)
         assertNotNull(lib.db.subscriptions().get(RSS_SOURCE, sub.creatorId))

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -6,7 +6,18 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -75,8 +86,8 @@ globalThis.extension = {
     return { items: [ch("c1-ja", 1, 1, "ja"), ch("c1-en", 1, 1, "en"), ch("c2-ja", 1, 2, "ja")], nextCursor: "2" };
   } };"""
 
-    private fun library(code: String): Library {
-        val lib = testLibrary(db = db)
+    private fun graph(code: String): TestGraph {
+        val lib = testGraph(db = db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
@@ -88,14 +99,14 @@ globalThis.extension = {
         )
     }
 
-    private fun shelf(lib: Library, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): SeriesShelf = runBlocking {
+    private fun shelf(lib: TestGraph, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): SeriesShelf = runBlocking {
         val series: Series = lib.seriesRepository.info(SRC, "m").series
         lib.seriesRepository.shelf(scope, SRC, series, chosen, selectable)
     }
 
-    private fun run(code: String, body: suspend (Library, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
+    private fun run(code: String, body: suspend (TestGraph, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
         db = testDatabase()
-        val lib = library(code)
+        val lib = graph(code)
         val scope = CoroutineScope(threads.dispatcher.limitedParallelism(1) + SupervisorJob())
         try {
             body(lib, scope) { chosen, selectable -> shelf(lib, chosen, selectable, scope) }

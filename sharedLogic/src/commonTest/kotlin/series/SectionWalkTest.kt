@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
@@ -8,6 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -57,8 +62,8 @@ class SectionWalkTest {
     private val keys = Keys()
     private val ref = EntryRef("sr", "Show", "s1", 1)
 
-    private fun library(bundle: String): Library {
-        val l = Library(
+    private fun graph(bundle: String): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -75,7 +80,7 @@ class SectionWalkTest {
     }
 
     @Test fun toEndStopsAtACursorItAlreadyFollowed() = runBlocking<Unit> {
-        val l = library(CYCLE_BUNDLE)
+        val l = graph(CYCLE_BUNDLE)
         val walk = SectionWalk(l.seriesRepository, SRC, ref).toEnd()
         assertEquals(listOf("c1", "c2", "c3", "c4"), walk.items.map { it.id })
         assertNull(walk.cursor)
@@ -83,7 +88,7 @@ class SectionWalkTest {
     }
 
     @Test fun toEndStopsAtItsPageCap() = runBlocking<Unit> {
-        val l = library(ENDLESS_BUNDLE)
+        val l = graph(ENDLESS_BUNDLE)
         val walk = SectionWalk(l.seriesRepository, SRC, ref).toEnd(maxPages = 3)
         assertEquals(listOf("c1", "c2", "c3"), walk.items.map { it.id })
         assertNotNull(walk.cursor)
@@ -91,7 +96,7 @@ class SectionWalkTest {
     }
 
     @Test fun moreStopsAtACursorItAlreadyFollowed() = runBlocking<Unit> {
-        val l = library(CYCLE_BUNDLE)
+        val l = graph(CYCLE_BUNDLE)
         var walk = SectionWalk(l.seriesRepository, SRC, ref).load()
         var steps = 0
         while (walk.cursor != null) {
@@ -103,21 +108,21 @@ class SectionWalkTest {
     }
 
     @Test fun allChaptersStopsAtACycle() = runBlocking<Unit> {
-        val l = library(CYCLE_BUNDLE)
+        val l = graph(CYCLE_BUNDLE)
         val one = Series("sr", "Show", "u", sections = listOf(Section("s1", "S1", 1)))
         assertEquals(listOf("c1", "c2", "c3", "c4"), l.seriesRepository.allChapters(SRC, one).map { it.id })
         l.scope.cancel()
     }
 
     @Test fun nextWalksPastAPageAndStopsAtTheCycle() = runBlocking<Unit> {
-        val l = library(CYCLE_BUNDLE)
+        val l = graph(CYCLE_BUNDLE)
         assertNull(l.seriesRepository.nextEntry(SRC, ref, "c4"))
         assertEquals("c3", l.seriesRepository.nextEntry(SRC, ref, "c2")?.id)
         l.scope.cancel()
     }
 
     @Test fun anEntryWithoutSectionIdGetsTheWalksSection() = runBlocking<Unit> {
-        val l = library(NO_SECTION_ID_BUNDLE)
+        val l = graph(NO_SECTION_ID_BUNDLE)
         val items = SectionWalk(l.seriesRepository, SRC, ref).load().items.associateBy { it.id }
         val a = items.getValue("a").entry!!
         assertEquals("s1", a.sectionId)

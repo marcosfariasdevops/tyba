@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -10,7 +10,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceVolumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumesOf
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -57,8 +75,8 @@ class VolumesTest {
 
     private val keys = Keys()
 
-    private fun library(bundle: String = VOLUMES_BUNDLE): Library {
-        val l = Library(
+    private fun graph(bundle: String = VOLUMES_BUNDLE): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -303,7 +321,7 @@ class VolumesTest {
     }
 
     @Test fun aStoredBlockSizeRoundTripsAndAnOutOfRangeOneReadsAsTheDefault() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(VolumeBlockPref, 25)
         assertEquals(25, lib.prefs.pref(VolumeBlockPref).first())
         lib.db.settings().put(Setting(VolumeBlockPref.key, "3"))
@@ -313,7 +331,7 @@ class VolumesTest {
     // Library storage
 
     @Test fun addedVolumesGoAtTheEndWithUniqueIds() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
         val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", fromNumber = 5.0, toNumber = 9.0)
         assertEquals(0, a.position)
@@ -325,7 +343,7 @@ class VolumesTest {
     }
 
     @Test fun concurrentAddsGetDistinctPositions() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         repeat(5) { round ->
             val sid = "sr$round"
             withContext(threads.dispatcher) { List(40) { i -> async { l.seriesRepository.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
@@ -334,7 +352,7 @@ class VolumesTest {
     }
 
     @Test fun concurrentMovesAllLand() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         repeat(5) { round ->
             val sid = "sr$round"
             val ids = (1..40).map { "c$it" }
@@ -348,7 +366,7 @@ class VolumesTest {
     }
 
     @Test fun anAddedVolumeAfterADeleteTakesPositionAfterTheLast() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         l.seriesRepository.addCustomVolume(SRC, "sr", "One")
         val two = l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
         l.seriesRepository.deleteCustomVolume(SRC, "sr", l.seriesRepository.customVolumes(SRC, "sr").first().first().id)
@@ -356,7 +374,7 @@ class VolumesTest {
     }
 
     @Test fun addingWithItemIdsMovesThemOutOfTheOtherVolumes() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
         val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("y", "z"))
         assertEquals(listOf("y", "z"), b.itemIds)
@@ -366,7 +384,7 @@ class VolumesTest {
     }
 
     @Test fun updatingSavesATitleAndRangeAndKeepsPosition() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
         l.seriesRepository.updateCustomVolume(a.copy(title = "Renamed", fromNumber = 2.0, toNumber = 4.0))
         val got = l.seriesRepository.customVolumes(SRC, "sr").first().single()
@@ -378,7 +396,7 @@ class VolumesTest {
     }
 
     @Test fun movingAppendsWithoutRepeatsAndTakesTheIdsOutOfTheOtherVolumes() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
         val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("z"))
         l.seriesRepository.moveToCustomVolume(SRC, "sr", b.id, listOf("y", "z", "w"))
@@ -388,7 +406,7 @@ class VolumesTest {
     }
 
     @Test fun deletingOneVolumeLeavesTheOthers() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
         val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
         l.seriesRepository.deleteCustomVolume(SRC, "sr", a.id)
@@ -396,7 +414,7 @@ class VolumesTest {
     }
 
     @Test fun clearingRemovesEveryVolumeOfTheSeriesOnly() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         l.seriesRepository.addCustomVolume(SRC, "sr", "One")
         l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
         l.seriesRepository.addCustomVolume(SRC, "other", "Keep")
@@ -406,7 +424,7 @@ class VolumesTest {
     }
 
     @Test fun seriesAndSourcesDoNotShareVolumesOrMoves() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x"))
         val o = l.seriesRepository.addCustomVolume(SRC, "other", "Two", itemIds = listOf("x"))
         l.seriesRepository.addCustomVolume("another.ext", "sr", "Three")
@@ -417,7 +435,7 @@ class VolumesTest {
     }
 
     @Test fun volumesComeOutOrderedByPosition() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         l.seriesRepository.addCustomVolume(SRC, "sr", "A")
         l.seriesRepository.addCustomVolume(SRC, "sr", "B")
         l.seriesRepository.addCustomVolume(SRC, "sr", "C")
@@ -427,10 +445,10 @@ class VolumesTest {
     // backup
 
     @Test fun ownVolumesTravelInTheTitlesSectionAndMergeByKeyOnRestore() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         val a = src.seriesRepository.addCustomVolume(SRC, "sr", "From backup", fromNumber = 1.0, toNumber = 3.0, itemIds = listOf("x"))
         val bytes = src.backup.export(setOf(BackupSection.TITLES))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(dst.backup.previewRestore(bytes))
         val got = dst.seriesRepository.customVolumes(SRC, "sr").first().single()
         assertEquals(a.id, got.id)
@@ -444,18 +462,18 @@ class VolumesTest {
     }
 
     @Test fun aRestoreKeepsTheLocalVolumesItHasNoMatchFor() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.seriesRepository.addCustomVolume(SRC, "sr", "Remote")
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.seriesRepository.addCustomVolume(SRC, "sr", "Local")
         dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.TITLES))))
         assertEquals(setOf("Remote", "Local"), dst.seriesRepository.customVolumes(SRC, "sr").first().map { it.title }.toSet())
     }
 
     @Test fun aBackupWithoutTheTitlesSectionCarriesNoVolumes() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.seriesRepository.addCustomVolume(SRC, "sr", "One")
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.HISTORY))))
         assertEquals(emptyList(), dst.seriesRepository.customVolumes(SRC, "sr").first())
     }
@@ -465,13 +483,13 @@ class VolumesTest {
     private val show = Series("sr", "Show", "https://example.org/sr", sections = listOf(section(1), section(2), section(3)))
 
     @Test fun allChaptersWalksEverySectionInOrderAndEveryPage() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(listOf("e11", "e12", "e21", "e22", "e23"), l.seriesRepository.allChapters(SRC, show).map { it.id })
         l.scope.cancel()
     }
 
     @Test fun allChaptersFillsTheEntryRefFromTheSectionWhenTheSourceLeftItOut() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val e = l.seriesRepository.allChapters(SRC, show).first { it.id == "e23" }.entry!!
         assertEquals("s2", e.sectionId)
         assertEquals(2, e.section)
@@ -480,13 +498,13 @@ class VolumesTest {
     }
 
     @Test fun allChaptersOfASeriesWithoutSectionsIsEmpty() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(emptyList(), l.seriesRepository.allChapters(SRC, Series("sr", "Show", "https://example.org/sr", sections = emptyList())))
         l.scope.cancel()
     }
 
     @Test fun allChaptersLetsASourceErrorPropagate() = runBlocking<Unit> {
-        val l = library(BROKEN_BUNDLE)
+        val l = graph(BROKEN_BUNDLE)
         val one = Series("sr", "Show", "https://example.org/sr", sections = listOf(section(1)))
         assertFailsWith<Exception> { l.seriesRepository.allChapters(SRC, one) }
         l.scope.cancel()

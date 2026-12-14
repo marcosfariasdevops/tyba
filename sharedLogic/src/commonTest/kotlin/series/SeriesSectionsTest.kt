@@ -1,10 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSections
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSectionsState
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,7 +45,7 @@ private class Rig(
     private val threads = TestThreads()
     val dispatcher = threads.dispatcher.limitedParallelism(1)
     val scope = CoroutineScope(dispatcher + SupervisorJob())
-    val library = testLibrary()
+    val library = testGraph()
     val loads = MutableStateFlow(emptyList<String>())
     val progressAsks = mutableListOf<List<String>>()
     val shelfScopes = mutableListOf<CoroutineScope>()
