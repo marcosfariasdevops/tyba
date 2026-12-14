@@ -47,7 +47,7 @@ class PrefRoutingTest {
 
     @Test fun restoreRefusesKeysOutsideTheirSection() = runTest {
         val lib = testLibrary()
-        lib.restoreBackup(
+        lib.backup.restore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["SETTINGS","PERSONALIZATION","NETWORK"],"tables":{
                 "settings":{"device.theme.mode":"\"DARK\"","a.synced":"1"},

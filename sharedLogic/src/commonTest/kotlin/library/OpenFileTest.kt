@@ -27,7 +27,7 @@ class OpenFileTest {
         val src = testLibrary()
         src.subscriptions.importAll(listOf(sub), emptyList(), 0)
         val dest = testLibrary()
-        val o = dest.openFile("anything.bin", src.exportBackup())
+        val o = dest.backup.openFile("anything.bin", src.backup.export())
         assertIs<ImportOutcome.Restore>(o)
         assertTrue(BackupSection.TITLES in o.preview.sections)
         assertEquals(emptyList(), dest.subscriptions.all().first())
@@ -37,7 +37,7 @@ class OpenFileTest {
     fun anEncryptedBackupIsLockedAndAWrongPasswordIsAnOutcome() = runTest {
         val lib = testLibrary()
         val bytes = lib.exportBackup(DEFAULT_BACKUP_SECTIONS, "correct horse", fast)
-        val o = lib.openFile("b.json.gz", bytes)
+        val o = lib.backup.openFile("b.json.gz", bytes)
         assertIs<ImportOutcome.Locked>(o)
         assertEquals(UnlockOutcome.WrongPassword, o.unlock("wrong pass"))
         assertIs<UnlockOutcome.Opened>(o.unlock("correct horse"))
@@ -45,17 +45,17 @@ class OpenFileTest {
 
     @Test
     fun aMihonBackupOpensItsPreview() = runTest {
-        assertIs<ImportOutcome.Mihon>(testLibrary().openFile("Library.tachibk", sampleMihonBackup()))
+        assertIs<ImportOutcome.Mihon>(testLibrary().backup.openFile("Library.tachibk", sampleMihonBackup()))
     }
 
     @Test
     fun aMihonNameWithBytesThatAreNotOneIsRejected() = runTest {
-        assertIs<ImportOutcome.Rejected>(testLibrary().openFile("x.tachibk", "nope".encodeToByteArray()))
+        assertIs<ImportOutcome.Rejected>(testLibrary().backup.openFile("x.tachibk", "nope".encodeToByteArray()))
     }
 
     @Test
     fun aBrokenTybaBackupIsRejected() = runTest {
-        val o = testLibrary().openFile("x.json.gz", gzip("{not json"))
+        val o = testLibrary().backup.openFile("x.json.gz", gzip("{not json"))
         assertIs<ImportOutcome.Rejected>(o)
         assertTrue(o.reason.isNotBlank())
     }
@@ -63,11 +63,11 @@ class OpenFileTest {
     @Test
     fun subscriptionFilesAreImported() = runTest {
         val lib = testLibrary()
-        val t = lib.openFile("Subs.CSV", takeout.encodeToByteArray())
+        val t = lib.backup.openFile("Subs.CSV", takeout.encodeToByteArray())
         assertIs<ImportOutcome.Imported>(t)
         assertEquals(3, t.result.added)
         val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
-        val o = testLibrary().openFile("a.opml", opml.encodeToByteArray())
+        val o = testLibrary().backup.openFile("a.opml", opml.encodeToByteArray())
         assertIs<ImportOutcome.Imported>(o)
         assertEquals(1, o.result.added)
     }
@@ -80,11 +80,11 @@ class OpenFileTest {
                 z.closeEntry()
             }
         }.toByteArray()
-        assertIs<ImportOutcome.Rejected>(testLibrary().openFile("np.zip", emptyZip))
+        assertIs<ImportOutcome.Rejected>(testLibrary().backup.openFile("np.zip", emptyZip))
     }
 
     @Test
     fun anUnknownFileIsUnknown() = runTest {
-        assertEquals(ImportOutcome.Unknown, testLibrary().openFile("notes.txt", "garbage".encodeToByteArray()))
+        assertEquals(ImportOutcome.Unknown, testLibrary().backup.openFile("notes.txt", "garbage".encodeToByteArray()))
     }
 }

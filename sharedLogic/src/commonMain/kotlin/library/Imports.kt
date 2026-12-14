@@ -202,19 +202,10 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
     }
 }
 
-public suspend fun Library.importTakeout(csv: String): ImportResult = parseTakeout(csv).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
-
-public suspend fun Library.importFreeTube(text: String): ImportResult = parseFreeTube(text).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
-
-public suspend fun Library.importNewPipe(bytes: ByteArray): ImportResult {
-    val zip = bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
-    return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
-}
-
-/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). [openFile] sends such a file to [previewMihon] and its mapping step. */
+/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). [BackupRepository.openFile] sends such a file to [BackupRepository.previewMihon] and its mapping step. */
 public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.endsWith(".tachibk") || it.endsWith(".proto.gz") }
 
-/** What a file the user picked turned out to be, from [Library.openFile]; the UI shows each one and decides nothing. */
+/** What a file the user picked turned out to be, from [BackupRepository.openFile]; the UI shows each one and decides nothing. */
 public sealed interface ImportOutcome {
     /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
@@ -229,7 +220,7 @@ public sealed interface ImportOutcome {
     public class Locked internal constructor(private val library: Library, private val bytes: ByteArray) : ImportOutcome {
         /** Reads the backup with [password]; a wrong password is [UnlockOutcome.WrongPassword], never an exception. */
         public suspend fun unlock(password: String): UnlockOutcome = try {
-            UnlockOutcome.Opened(library.previewRestore(bytes, password))
+            UnlockOutcome.Opened(library.backup.previewRestore(bytes, password))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: WrongBackupPassword) {
@@ -251,44 +242,4 @@ public sealed interface UnlockOutcome {
     public data class Opened(val preview: RestorePreview) : UnlockOutcome
     public data object WrongPassword : UnlockOutcome
     public data class Rejected(val reason: String) : UnlockOutcome
-}
-
-/**
- * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz), an encrypted Tyba backup by its header,
- * a Tyba backup by its gzip header, else a subscription export by its name ([importFile]). A file of a known kind that does not read is
- * [ImportOutcome.Rejected]. Writes nothing except for an imported subscription file.
- */
-public suspend fun Library.openFile(name: String, bytes: ByteArray): ImportOutcome = try {
-    when {
-        isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
-
-        isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
-
-        // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
-        bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
-
-        else -> importFile(name, bytes)
-    }
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // why: the failure is reported, never fatal here; CancellationException is rethrown above
-    ImportOutcome.Rejected(e.errorText())
-}
-
-/**
- * Imports a subscription file, choosing the parser from [name]'s extension; [ImportOutcome.Imported] or [ImportOutcome.Unknown].
- * why: a .json is NewPipe when it carries "app_version", otherwise FreeTube.
- */
-public suspend fun Library.importFile(name: String, bytes: ByteArray): ImportOutcome {
-    val n = name.lowercase()
-    val result = when {
-        n.endsWith(".opml") || n.endsWith(".xml") -> importOpml(bytes.decodeToString())
-        n.endsWith(".csv") -> importTakeout(bytes.decodeToString())
-        n.endsWith(".zip") -> importNewPipe(bytes)
-        n.endsWith(".json") -> if (bytes.decodeToString().contains("\"app_version\"")) importNewPipe(bytes) else importFreeTube(bytes.decodeToString())
-        n.endsWith(".db") -> importFreeTube(bytes.decodeToString())
-        else -> return ImportOutcome.Unknown
-    }
-    return ImportOutcome.Imported(result)
 }

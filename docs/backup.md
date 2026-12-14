@@ -24,7 +24,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
-- Code: `BackupRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/library/` writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes stay in `Backup.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
 
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched.
@@ -38,7 +38,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
 
-How a picked file reaches `restoreBackup`: which step asks the user, and which input is trusted.
+How a picked file reaches `BackupRepository.restore`: which step asks the user, and which input is trusted.
 
 ```mermaid
 flowchart TD
@@ -56,7 +56,7 @@ flowchart TD
     F -->|"yes"| H["Secrets kept"]
     G --> R["RestorePreview: user ticks sections, trusts repos, picks RestoreMode"]
     H --> R
-    R --> T["restoreBackup: tables in order, MergeRule per table, then installs from trusted repos"]
+    R --> T["BackupRepository.restore: tables in order, MergeRule per table, then installs from trusted repos"]
 ```
 
 ## Encryption and Secrets

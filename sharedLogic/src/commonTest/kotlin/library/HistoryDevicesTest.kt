@@ -88,7 +88,7 @@ class HistoryDevicesTest {
             )
         }
         val lib = testLibrary()
-        lib.restoreBackup(out.toByteArray())
+        lib.backup.restore(out.toByteArray())
         assertEquals(listOf<String?>(null), lib.db.history().list().map { it.deviceId })
         assertEquals(listOf<String?>(null), lib.db.watchSessions().list().map { it.deviceId })
         assertTrue(lib.history.entries(device = DeviceFilter.Unknown).first().isNotEmpty())

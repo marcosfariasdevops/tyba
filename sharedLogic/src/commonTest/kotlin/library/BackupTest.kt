@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 /** Restores [bytes] with every repo it holds ticked, as a user would who accepts them all (a new repo is unticked by default). */
-internal suspend fun Library.restoreTrustingRepos(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = previewRestore(bytes).let { restoreBackup(it, trusted = it.repos.map { r -> r.url }.toSet(), mode = mode) }
+internal suspend fun Library.restoreTrustingRepos(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = backup.previewRestore(bytes).let { backup.restore(it, trusted = it.repos.map { r -> r.url }.toSet(), mode = mode) }
 
 class BackupTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
@@ -80,7 +80,7 @@ class BackupTest {
         val src = testLibrary()
         fill(src)
         val dst = testLibrary()
-        dst.restoreTrustingRepos(src.exportBackup())
+        dst.restoreTrustingRepos(src.backup.export())
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
         assertEquals("dark", dst.db.settings().get("theme"))
@@ -95,9 +95,9 @@ class BackupTest {
         src.mediaLinkRepository.renameMediaLink(id, "Both")
         src.mediaLinkRepository.setMediaLinkAvatar(id, gone.key)
         src.mediaLinkRepository.setPreferredSource(id, RSS_SOURCE)
-        val bytes = src.exportBackup()
+        val bytes = src.backup.export()
         val dst = testLibrary()
-        dst.restoreBackup(bytes)
+        dst.backup.restore(bytes)
         val v = dst.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals("Both", v.name)
         assertEquals(listOf(b.memberKey, a.memberKey, gone.key), v.keys)
@@ -115,7 +115,7 @@ class BackupTest {
 
     @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
         val dst = testLibrary()
-        dst.restoreBackup(
+        dst.backup.restore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],
             "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}""",
@@ -129,7 +129,7 @@ class BackupTest {
     @Test fun restoreOverALibraryKeepsUploadGapDescriptionAndTags() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
-        lib.restoreBackup(lib.exportBackup())
+        lib.backup.restore(lib.backup.export())
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals(86_400_000, sub.uploadGapMillis)
         assertEquals("about", sub.description)
@@ -141,7 +141,7 @@ class BackupTest {
         val src = testLibrary()
         src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive")))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val sub = dst.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals(86_400_000, sub.uploadGapMillis)
         assertEquals("about", sub.description)
@@ -151,7 +151,7 @@ class BackupTest {
     @Test fun aBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
-        lib.restoreBackup(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}]}}"""), RestoreMode.REPLACE)
+        lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}]}}"""), RestoreMode.REPLACE)
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals("A2", sub.name)
         assertEquals(86_400_000, sub.uploadGapMillis)
@@ -164,7 +164,7 @@ class BackupTest {
         src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
         val dst = testLibrary()
         fill(dst)
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
     }
 
@@ -173,7 +173,7 @@ class BackupTest {
         val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
         src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         assertEquals(ref, dst.db.bookmarks().list().single().entry)
     }
 
@@ -181,7 +181,7 @@ class BackupTest {
         val src = testLibrary()
         src.db.downloads().upsert(download("gone", "/nonexistent/x.mp4"))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val d = dst.db.downloads().get("rss", "gone")!!
         assertEquals(DownloadStatus.MISSING, d.status)
         assertTrue(d.pinned)
@@ -193,7 +193,7 @@ class BackupTest {
         fill(src)
         val dst = testLibrary()
         dst.db.downloads().upsert(download("X", null, DownloadStatus.QUEUED))
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         assertEquals(setOf("X", "d1"), dst.db.downloads().list().map { it.itemId }.toSet())
     }
 
@@ -204,7 +204,7 @@ class BackupTest {
         dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "old", "Old")))
         dst.db.groups().insert(Group(name = "Old", position = 0))
         dst.db.settings().put(Setting("stale", "1"))
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
         assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
         assertNull(dst.db.settings().get("stale"))
@@ -221,7 +221,7 @@ class BackupTest {
                 FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
             ),
         )
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }
@@ -229,7 +229,7 @@ class BackupTest {
     @Test fun encodeRefusesWhatRestoreWouldRefuse() = runTest {
         val lib = testLibrary()
         fill(lib)
-        val backup = lib.previewRestore(lib.exportBackup()).backup.backup
+        val backup = lib.backup.previewRestore(lib.backup.export()).backup.backup
         assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
     }
 
@@ -276,18 +276,18 @@ class BackupTest {
         val before = snapshot(lib)
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":99,"createdAtMillis":0,"sections":[],"tables":{}}""".encodeToByteArray()) }
-        assertFailsWith<BackupRejected> { lib.restoreBackup(out.toByteArray()) }
-        assertFailsWith<BackupRejected> { lib.restoreBackup("not gzip".encodeToByteArray()) }
+        assertFailsWith<BackupRejected> { lib.backup.restore(out.toByteArray()) }
+        assertFailsWith<BackupRejected> { lib.backup.restore("not gzip".encodeToByteArray()) }
         assertEquals(before, snapshot(lib))
     }
 
     @Test fun aRejectedBackupKeepsItsCause() = runTest {
         val lib = testLibrary()
-        val notGzip = assertFailsWith<BackupRejected> { lib.restoreBackup("not gzip".encodeToByteArray()) }
+        val notGzip = assertFailsWith<BackupRejected> { lib.backup.restore("not gzip".encodeToByteArray()) }
         assertTrue(notGzip.cause != null)
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("{".encodeToByteArray()) }
-        val notJson = assertFailsWith<BackupRejected> { lib.restoreBackup(out.toByteArray()) }
+        val notJson = assertFailsWith<BackupRejected> { lib.backup.restore(out.toByteArray()) }
         assertTrue(notJson.cause != null)
     }
 
@@ -297,8 +297,8 @@ class BackupTest {
         src.db.settings().put(Setting("a", "1"))
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":5,"createdAtMillis":0,"sections":["SETTINGS"],"tables":{"settings":{"device.b":"1","b":"1"}}}""".encodeToByteArray()) }
-        assertTrue(src.exportBackup().let { b -> testLibrary().also { it.restoreBackup(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
-        src.restoreBackup(out.toByteArray())
+        assertTrue(src.backup.export().let { b -> testLibrary().also { it.backup.restore(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
+        src.backup.restore(out.toByteArray())
         assertNull(src.db.settings().get("device.b"))
         assertEquals("1", src.db.settings().get("b"))
     }
@@ -315,21 +315,21 @@ class BackupTest {
         var now = 1_000_000L
         val lib = autoLib { now }
         val folder = MemoryBackupFolder()
-        assertFalse(lib.autoBackupIfDue(folder))
+        assertFalse(lib.backup.autoBackupIfDue(folder))
         lib.set(AutoBackupFolderPref, "f")
-        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(lib.backup.autoBackupIfDue(folder))
         now += AutoBackupInterval.HOURS_24.millis - 1
-        assertFalse(lib.autoBackupIfDue(folder))
+        assertFalse(lib.backup.autoBackupIfDue(folder))
         now += 1
-        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(lib.backup.autoBackupIfDue(folder))
         assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}Z\\.json\\.gz")) })
         lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
         now += AutoBackupInterval.HOURS_6.millis
-        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(lib.backup.autoBackupIfDue(folder))
         now += AutoBackupInterval.WEEK.millis
         val last = lib.prefValue(AutoBackupLastPref)
         folder.failWrite = true
-        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
         assertEquals(last, lib.prefValue(AutoBackupLastPref))
     }
 
@@ -338,7 +338,7 @@ class BackupTest {
         lib.set(AutoBackupFolderPref, "f")
         val others = listOf("notes.txt", "tyba-backup-old.json.gz", "my-tyba-backup-2026-01-01-0000.json.gz")
         val folder = MemoryBackupFolder((oldCopies() + others.associateWith { byteArrayOf(2) }).toMutableMap())
-        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(lib.backup.autoBackupIfDue(folder))
         val kept = folder.files.keys.filter { it.matches(Regex("tyba-backup-\\d{4}-.*")) && it != "tyba-backup-old.json.gz" }
         assertEquals(10, kept.size)
         assertTrue(kept.contains(backupFileName(1_800_000_000_000L)))
@@ -352,21 +352,21 @@ class BackupTest {
         val lib = autoLib { now }
         lib.set(AutoBackupFolderPref, "f")
         val folder = MemoryBackupFolder(failWrite = true)
-        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
         assertNull(lib.prefValue(AutoBackupLastPref))
         folder.failWrite = false
         now += AutoBackupInterval.HOURS_24.millis - 1
-        assertFalse(lib.autoBackupIfDue(folder))
+        assertFalse(lib.backup.autoBackupIfDue(folder))
         assertTrue(folder.files.isEmpty())
         now += 1
-        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(lib.backup.autoBackupIfDue(folder))
     }
 
     @Test fun aFailedWritePrunesNothing() = runTest {
         val lib = autoLib { 1_000_000L }
         lib.set(AutoBackupFolderPref, "f")
         val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failWrite = true)
-        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
         assertEquals(12, folder.files.size)
     }
 
@@ -375,7 +375,7 @@ class BackupTest {
             val lib = autoLib { 1_000_000L }
             lib.set(AutoBackupFolderPref, "f")
             val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failDelete = mode == "delete", failList = mode == "list")
-            assertTrue(lib.autoBackupIfDue(folder))
+            assertTrue(lib.backup.autoBackupIfDue(folder))
             assertTrue(backupFileName(1_000_000L) in folder.files)
             assertEquals("1000000", lib.prefValue(AutoBackupLastPref))
         }
@@ -386,8 +386,8 @@ class BackupTest {
         lib.set(AutoBackupFolderPref, "f")
         lib.set(AutoBackupSectionsPref, setOf(BackupSection.PLAYLISTS))
         val folder = MemoryBackupFolder()
-        assertTrue(lib.autoBackupIfDue(folder))
-        assertEquals(setOf(BackupSection.PLAYLISTS), lib.previewRestore(folder.files.values.single()).sections)
+        assertTrue(lib.backup.autoBackupIfDue(folder))
+        assertEquals(setOf(BackupSection.PLAYLISTS), lib.backup.previewRestore(folder.files.values.single()).sections)
     }
 
     @Test fun theSectionsPrefNeverHoldsSecrets() {
@@ -431,7 +431,7 @@ class BackupTest {
         src.db.downloads().upsert(chapter("empty", ""))
         src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val here = dst.db.downloads().get("rss", "here")!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(4 to 4, here.pagesDone to here.pageCount)
@@ -445,7 +445,7 @@ class BackupTest {
         val src = testLibrary()
         src.db.downloads().upsert(download("bad", "/tmp/tyba\u0000bad.mp4"))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "bad")!!.status)
     }
 
@@ -456,7 +456,7 @@ class BackupTest {
             val src = testLibrary()
             src.db.downloads().upsert(download("dangling", link.toString()))
             val dst = testLibrary()
-            dst.restoreBackup(src.exportBackup())
+            dst.backup.restore(src.backup.export())
             assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "dangling")!!.status)
         } finally {
             java.nio.file.Files.deleteIfExists(link)

@@ -66,7 +66,7 @@ class MihonImportTest {
 
     private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) = MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
 
-    private suspend fun Library.preview() = previewMihon(sampleMihonBackup())
+    private suspend fun Library.preview() = backup.previewMihon(sampleMihonBackup())
 
     private val laterPaused = mapOf<Long, CategoryTarget>(1L to CategoryTarget.Tag("Reading"), 2L to CategoryTarget.Tag("Favourites"), 3L to CategoryTarget.Status(TrackStatus.PAUSED))
 
@@ -101,16 +101,16 @@ class MihonImportTest {
         val p = l.preview()
         assertEquals(
             mapOf(1001L to SourcePick("ms.ext", SourceMatch.DOMAIN), 2002L to SourcePick("os.ext", SourceMatch.NAME), 3003L to null),
-            l.matchMihonSources(p, l.hosts()),
+            l.backup.matchMihonSources(p, l.hosts()),
         )
-        assertEquals(SourcePick("ms.ext", SourceMatch.NAME), l.matchMihonSources(p, null)[1001L])
+        assertEquals(SourcePick("ms.ext", SourceMatch.NAME), l.backup.matchMihonSources(p, null)[1001L])
         assertEquals(listOf("Manga Site", "No Resolve", "Other Site"), l.extensions.importExtensions().map { it.name })
     }
 
     @Test fun importMergesWorksAndWaitsForChapters() = runTest {
         val l = library()
         val p = l.preview()
-        val r = l.importMihon(p, l.mapping(p, categories = laterPaused))
+        val r = l.backup.importMihon(p, l.mapping(p, categories = laterPaused))
         assertEquals(2, r.added)
         assertEquals(0, r.merged)
         assertEquals(listOf(NotImported("Gamma", "Gone Site", NotImportedReason.NO_SOURCE)), r.notImported)
@@ -156,7 +156,7 @@ class MihonImportTest {
 
     @Test fun aNanScoreCountsAsNoScore() = runTest {
         val l = library()
-        val p = l.previewMihon(
+        val p = l.backup.previewMihon(
             tachibk {
                 message(1) {
                     varint(1, 1001)
@@ -177,7 +177,7 @@ class MihonImportTest {
                 }
             },
         )
-        val r = l.importMihon(p, l.mapping(p))
+        val r = l.backup.importMihon(p, l.mapping(p))
         assertEquals(1, r.added)
         assertNull(l.db.tracked().get("ms.ext", "nan")!!.score)
         assertEquals(0.0, l.db.trackerRecords().forWork("ms.ext", "nan").single().score)
@@ -190,7 +190,7 @@ class MihonImportTest {
         l.db.externalIds().put(ExternalId("tracked|ms.ext|alpha", "mal", "999", ExternalIdOrigin.USER, true, 1))
         val old = PendingProgress("ms.ext", "alpha", "/chapter/a1", 1.0, "old", finished = false, page = 7, addedAtMillis = 5)
         l.db.pendingProgress().insertIgnore(listOf(old))
-        val r = l.importMihon(p, l.mapping(p))
+        val r = l.backup.importMihon(p, l.mapping(p))
         assertEquals(1, r.added)
         assertEquals(1, r.merged)
         val alpha = l.db.tracked().get("ms.ext", "alpha")!!
@@ -204,14 +204,14 @@ class MihonImportTest {
     @Test fun aSkippedCategoryAddsNothing() = runTest {
         val l = library()
         val p = l.preview()
-        l.importMihon(p, l.mapping(p, categories = p.categories.associate { it.order to CategoryTarget.Skip }))
+        l.backup.importMihon(p, l.mapping(p, categories = p.categories.associate { it.order to CategoryTarget.Skip }))
         assertEquals("", l.db.tracked().get("ms.ext", "alpha")!!.tags)
     }
 
     @Test fun followOffAddsNoSubscription() = runTest {
         val l = library()
         val p = l.preview()
-        val r = l.importMihon(p, l.mapping(p, follow = false))
+        val r = l.backup.importMihon(p, l.mapping(p, follow = false))
         assertEquals(0, r.followed)
         assertTrue(l.db.subscriptions().list().isEmpty())
     }
@@ -219,7 +219,7 @@ class MihonImportTest {
     @Test fun anExtensionThatDoesNotClaimTheLinkIsNotImported() = runTest {
         val l = library()
         val p = l.preview()
-        val r = l.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "nr.ext")))
+        val r = l.backup.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "nr.ext")))
         assertEquals(NotImported("Alpha", "Manga Site", NotImportedReason.NOT_RECOGNISED), r.notImported.first { it.title == "Alpha" })
         assertNull(l.db.tracked().get("nr.ext", "alpha"))
     }
@@ -227,7 +227,7 @@ class MihonImportTest {
     @Test fun withoutAnIndexTheExtensionsFirstDomainIsTheBase() = runTest {
         val l = library()
         val p = l.preview()
-        val r = l.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "ms.ext")))
+        val r = l.backup.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "ms.ext")))
         assertEquals(1, r.added)
         assertEquals("https://mangasite.test/manga/alpha", l.db.tracked().get("ms.ext", "alpha")!!.url)
     }
@@ -236,10 +236,10 @@ class MihonImportTest {
         val l = library()
         val p = l.preview()
         val m = l.mapping(p, categories = laterPaused)
-        l.importMihon(p, m)
+        l.backup.importMihon(p, m)
         val tracked = l.db.tracked().list().sortedBy { it.seriesId }
         val pending = l.db.pendingProgress().list().sortedBy { it.chapterUrl }
-        val r = l.importMihon(p, m)
+        val r = l.backup.importMihon(p, m)
         assertEquals(0, r.added)
         assertEquals(2, r.merged)
         assertEquals(0, r.pendingChapters)

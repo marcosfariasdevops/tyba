@@ -125,7 +125,7 @@ class BackupTablesTest {
             val (src, dst) = srcAndDst()
             val bLibrary = testLibrary().also { it.seedEveryTable("b") }
             val table = byName(name)
-            dst.restoreTrustingRepos(src.exportBackup(), mode)
+            dst.restoreTrustingRepos(src.backup.export(), mode)
             val project = rows.getValue(name)
             val expected = if (mode == RestoreMode.MERGE || table.replaceKeepsLocal) src.project(project) + bLibrary.project(project) else src.project(project)
             assertEquals(expected, dst.project(project))
@@ -137,9 +137,9 @@ class BackupTablesTest {
         val failures = both { name, mode ->
             val (src, dst) = srcAndDst()
             val bLibrary = testLibrary().also { it.seedEveryTable("b") }
-            val decoded = decode(src.exportBackup()).backup
+            val decoded = decode(src.backup.export()).backup
             val without = decoded.copy(tables = decoded.tables - name)
-            dst.restoreBackup(encodeBackup(without, Int.MAX_VALUE), mode)
+            dst.backup.restore(encodeBackup(without, Int.MAX_VALUE), mode)
             val project = rows.getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))
         }
@@ -151,9 +151,9 @@ class BackupTablesTest {
             val (src, dst) = srcAndDst()
             val bLibrary = testLibrary().also { it.seedEveryTable("b") }
             val section = byName(name).section
-            val bytes = src.exportBackup(DEFAULT_BACKUP_SECTIONS - section)
+            val bytes = src.backup.export(DEFAULT_BACKUP_SECTIONS - section)
             assertTrue(decode(bytes).backup.tables.keys.none { it == name }, "$name is in the file")
-            dst.restoreBackup(bytes, mode)
+            dst.backup.restore(bytes, mode)
             val project = rows.getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))
         }
@@ -163,20 +163,20 @@ class BackupTablesTest {
     private suspend fun Library.project(f: suspend Library.() -> Set<Any>): Set<Any> = f()
 
     @Test fun aFileBeforeFormat5IsRejected() = runTest {
-        val e = assertFailsWith<BackupRejected> { testLibrary().previewRestore(gzip("""{"version":4,"createdAtMillis":1,"sections":["TITLES"]}""")) }
+        val e = assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(gzip("""{"version":4,"createdAtMillis":1,"sections":["TITLES"]}""")) }
         assertTrue("Unsupported backup version 4" in e.message.orEmpty())
     }
 
     @Test fun anUnknownTableIsIgnored() = runTest {
         val lib = testLibrary()
-        lib.restoreBackup(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"fromTheFuture":[1,2],"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}]}}"""))
+        lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"fromTheFuture":[1,2],"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}]}}"""))
         assertEquals(listOf("A"), lib.db.subscriptions().list().map { it.name })
     }
 
     @Test fun aKnownTableThatDoesNotDecodeRejectsTheFileBeforeAnyWrite() = runTest {
         val lib = testLibrary()
         assertFailsWith<BackupRejected> {
-            lib.restoreBackup(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}],"history":"nope"}}"""))
+            lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"rss","creatorId":"a","name":"A"}],"history":"nope"}}"""))
         }
         assertTrue(lib.db.subscriptions().list().isEmpty())
     }
@@ -187,10 +187,10 @@ class BackupTablesTest {
         src.db.customVolumes().upsertAll(listOf(volume("v", "Old", 5), volume("w", "New", 20)))
         val dst = testLibrary()
         dst.db.customVolumes().upsertAll(listOf(volume("v", "Local", 10)))
-        val bytes = src.exportBackup()
-        dst.restoreBackup(bytes, RestoreMode.MERGE)
+        val bytes = src.backup.export()
+        dst.backup.restore(bytes, RestoreMode.MERGE)
         assertEquals(mapOf("v" to "Local", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
-        dst.restoreBackup(bytes, RestoreMode.REPLACE)
+        dst.backup.restore(bytes, RestoreMode.REPLACE)
         assertEquals(mapOf("v" to "Old", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
     }
 
@@ -200,10 +200,10 @@ class BackupTablesTest {
         src.db.seriesGrouping().upsertAll(listOf(grouping("a", 10, 5), grouping("b", 20, 20)))
         val dst = testLibrary()
         dst.db.seriesGrouping().upsertAll(listOf(grouping("a", 15, 10)))
-        val bytes = src.exportBackup()
-        dst.restoreBackup(bytes, RestoreMode.MERGE)
+        val bytes = src.backup.export()
+        dst.backup.restore(bytes, RestoreMode.MERGE)
         assertEquals(mapOf("a" to 15, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
-        dst.restoreBackup(bytes, RestoreMode.REPLACE)
+        dst.backup.restore(bytes, RestoreMode.REPLACE)
         assertEquals(mapOf("a" to 10, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
     }
 
@@ -224,7 +224,7 @@ class BackupTablesTest {
         src.link("Foo", "x", "z", at = 2)
         val dst = testLibrary()
         dst.link("Foo", "x", "y")
-        dst.restoreBackup(src.exportBackup(), RestoreMode.MERGE)
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
         val shape = dst.linkShape()
         assertEquals(2, shape.size)
         assertTrue(shape.all { it.first.equals("Foo", ignoreCase = true) })
@@ -238,7 +238,7 @@ class BackupTablesTest {
         val g = src.db.groups().insert(Group(name = "G", position = 0))
         src.db.groups().addMediaLinks(listOf(GroupMediaLink(g, second)))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(setOf(setOf("a", "b"), setOf("c", "d")), dst.linkShape().map { it.second }.toSet())
         val grouped = dst.db.groups().listMediaLinks().single().linkId
         val members = dst.db.mediaLinks().members(grouped).map { it.refId }.toSet()
@@ -265,7 +265,7 @@ class BackupTablesTest {
         val list = repos.mapIndexed { i, r -> """{"id":"e$i","repoUrl":"$r","name":"E$i","version":"1.0.0"}""" }.joinToString(",")
         val bytes = gzip("""{"version":5,"createdAtMillis":1,"sections":["EXTENSIONS"],"tables":{"extensions":[$list]}}""")
         var result: RestoreResult? = null
-        val restore = launch(start = CoroutineStart.UNDISPATCHED) { result = lib.restoreBackup(bytes) }
+        val restore = launch(start = CoroutineStart.UNDISPATCHED) { result = lib.backup.restore(bytes) }
         withTimeout(10_000) { second.await() }
         restore.cancel()
         withTimeout(10_000) { restore.join() }

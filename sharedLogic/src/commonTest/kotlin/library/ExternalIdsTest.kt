@@ -160,7 +160,7 @@ class ExternalIdsTest {
         src.db.subscriptions().upsert(Subscription("c.ext", "ch1", "Chan"))
         src.channels.info("c.ext", "ch1")
         val dst = library()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         for (k in listOf(chanKey, LocalKeys.tracked("s", "1"), LocalKeys.member(MemberKey("c.ext", SubscriptionKind.CHANNEL, "ch1")))) {
             assertTrue(src.ids(k).isNotEmpty())
             assertEquals(src.ids(k).brief(), dst.ids(k).brief(), k)
@@ -172,7 +172,7 @@ class ExternalIdsTest {
         src.setExternalId("tracked|s|1", "mal", "1")
         val dst = library()
         dst.setExternalId("tracked|s|2", "mal", "2")
-        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(emptyList(), dst.ids("tracked|s|2"))
         assertEquals(listOf("1"), dst.ids("tracked|s|1").map { it.id })
     }

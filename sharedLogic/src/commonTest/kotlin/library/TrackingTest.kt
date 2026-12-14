@@ -230,7 +230,7 @@ class TrackingTest {
         val l = lib()
         l.track("s1", "Cozy", "Best")
         val dst = testLibrary()
-        dst.restoreBackup(l.exportBackup())
+        dst.backup.restore(l.backup.export())
         assertEquals(listOf("Cozy", "Best"), dst.db.tracked().get("x", "s1")!!.tagList)
         val old = kotlinx.serialization.json.Json.decodeFromString<BTracked>("""{"source":"x","seriesId":"s1","type":"VIDEO","title":"T","status":"PLANNED","addedAtMillis":1,"updatedAtMillis":1}""")
         assertEquals(emptyList(), old.toEntity().tagList)

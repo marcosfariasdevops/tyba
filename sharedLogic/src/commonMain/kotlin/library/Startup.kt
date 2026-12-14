@@ -84,7 +84,7 @@ public fun Library.start(
         launch { runTrackerPush() }
         launch {
             while (true) {
-                attempt { autoBackupIfDue(backupFolder) }
+                attempt { backup.autoBackupIfDue(backupFolder) }
                 delay(backupEvery)
             }
         }
