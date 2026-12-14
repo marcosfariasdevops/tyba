@@ -179,7 +179,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
             ItemFeedback.ChannelHidden(name)
         }
 
-        is ItemAction.Builtin -> if (library.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
+        is ItemAction.Builtin -> if (library.playlistRepository.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
 
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
 
@@ -188,13 +188,13 @@ public class ItemActions(private val library: Library, private val downloads: Do
             null
         }
 
-        ItemAction.PlayNext -> queued(item, library.playNext(item), playNext = true)
+        ItemAction.PlayNext -> queued(item, library.queueRepository.playNext(item), playNext = true)
 
         is ItemAction.Queue -> if (action.on) {
-            library.removeFromQueue(item)
+            library.queueRepository.removeFromQueue(item)
             null
         } else {
-            queued(item, library.enqueue(item), playNext = false)
+            queued(item, library.queueRepository.enqueue(item), playNext = false)
         }
 
         is ItemAction.Download -> if (action.enabled) {
@@ -215,7 +215,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
             QueueOutcome.AlreadyNext -> QueueChange.ALREADY_NEXT
         }
         val changed = change != QueueChange.ALREADY_QUEUED && change != QueueChange.ALREADY_NEXT
-        return ItemFeedback.Queued(change, if (changed) ({ library.undoQueue(item, r) }) else null)
+        return ItemFeedback.Queued(change, if (changed) ({ library.queueRepository.undoQueue(item, r) }) else null)
     }
 }
 
@@ -224,9 +224,9 @@ internal fun Library.itemState(item: PlayItem, context: ItemContext = ItemContex
     val creatorId = item.creatorId
     val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
     return combine(
-        builtinsContaining(item),
+        playlistRepository.builtinsContaining(item),
         db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-        queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+        queueRepository.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
         itemStatus(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
         canHide,
     ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()

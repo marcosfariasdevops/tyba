@@ -85,8 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
@@ -522,8 +521,8 @@ internal fun LazyGridScope.channelBody(
 
 @Composable
 private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
-    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
-        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    val thumbs by produceState(library.playlistRepository.thumbnailCache.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistRepository.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
     }
     val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
     val open = stringResource(Res.string.a11y_sr_playlist_open)

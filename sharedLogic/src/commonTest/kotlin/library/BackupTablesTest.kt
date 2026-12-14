@@ -46,7 +46,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
     val folder = db.playlists().insertFolder(PlaylistFolder(name = "F$tag", createdAtMillis = 71))
     val playlist = db.playlists().insert(Playlist(name = "P$tag", createdAtMillis = 5))
     db.playlists().insertEntries(listOf(PlaylistEntry(playlist, "rss", "pi$tag", ContentType.VIDEO, "PI", "http://pi", position = 0, addedAtMillis = 1)))
-    setInFolder(folder, playlist, true)
+    playlistRepository.setInFolder(folder, playlist, true)
     db.bookmarks().insertAll(listOf(Bookmark(source = "rss", itemId = "b$tag", type = ContentType.VIDEO, title = "B", url = "http://b", positionMillis = 5, createdAtMillis = 1)))
     db.bookHighlights().insert(BookHighlight("highlight-$tag", "rss", "book$tag", 1, 6, "quote", BookHighlightColor.YELLOW))
     db.queue().insert(QueueEntry(position = 0, source = "rss", itemId = "q$tag", type = ContentType.VIDEO, title = "Q", url = "http://q"))

@@ -41,9 +41,9 @@ class SmartPlaylistsTest {
 
     @Test fun invalidRulesAreRefused() = runTest {
         val lib = testLibrary()
-        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))) }
-        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, " ")))) }
-        assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))) }
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, " ")))) }
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
     }
 
     @Test fun aNegatedRegexKeepsWhatDoesNotMatch() {
@@ -56,7 +56,7 @@ class SmartPlaylistsTest {
         val lib = testLibrary()
         lib.subscribed("a")
         val bad = lib.db.playlists().insert(Playlist(name = "Bad", createdAtMillis = 0, rules = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))))
-        val good = lib.createSmartPlaylist("Good", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "a"))))
+        val good = lib.playlistRepository.createSmartPlaylist("Good", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "a"))))
         lib.storeFeed(listOf(feed("1", "a")))
         assertEquals(listOf("a"), lib.titles(good))
         assertEquals(emptyList(), lib.titles(bad))
@@ -67,7 +67,7 @@ class SmartPlaylistsTest {
         val lib = testLibrary()
         lib.subscribed("a", "b")
         lib.db.feed().upsertAll(listOf(feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1), feed("x", "Vlog", published = 3), feed("b1", "Hardcore b", creator = "b", published = 4)))
-        val id = lib.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
+        val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
         assertEquals(listOf("Hardcore 1", "Hardcore 2"), lib.titles(id))
         lib.storeFeed(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
         assertEquals(listOf("Hardcore 1", "Hardcore 2", "Hardcore 3"), lib.titles(id))
@@ -78,8 +78,8 @@ class SmartPlaylistsTest {
         val lib = testLibrary()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1")))
-        val id = lib.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
-        lib.removeFromPlaylist(id, "rss", "1")
+        val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.playlistRepository.removeFromPlaylist(id, "rss", "1")
         lib.storeFeed(listOf(feed("1", "Hardcore 1")))
         assertEquals(emptyList(), lib.titles(id))
     }
@@ -88,29 +88,29 @@ class SmartPlaylistsTest {
         val lib = testLibrary()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Creative 1", published = 2)))
-        val id = lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         val rules = SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative")))
-        lib.setSmartRules(id, rules)
+        lib.playlistRepository.setSmartRules(id, rules)
         assertEquals(listOf("Hardcore 1", "Creative 1"), lib.titles(id))
-        assertEquals(listOf("Hardcore 1" to true, "Creative 1" to false), lib.playlistItems(id).first().map { it.entry.title to it.unmatched })
-        lib.removeUnmatched(id)
+        assertEquals(listOf("Hardcore 1" to true, "Creative 1" to false), lib.playlistRepository.playlistItems(id).first().map { it.entry.title to it.unmatched })
+        lib.playlistRepository.removeUnmatched(id)
         assertEquals(listOf("Creative 1"), lib.titles(id))
-        assertEquals(listOf(false), lib.playlistItems(id).first().map { it.unmatched })
+        assertEquals(listOf(false), lib.playlistRepository.playlistItems(id).first().map { it.unmatched })
     }
 
     @Test fun removeUnmatchedRemovesExactlyTheFlaggedAndRemembersManualRemovals() = runTest {
         val lib = testLibrary()
         lib.subscribed("a")
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2), feed("3", "Creative 1", published = 3)))
-        val id = lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
-        lib.removeFromPlaylist(id, "rss", "2")
-        lib.setSmartRules(id, SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative"))))
-        val flagged = lib.playlistItems(id).first().filter { it.unmatched }.map { it.entry.itemId }
+        val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.playlistRepository.removeFromPlaylist(id, "rss", "2")
+        lib.playlistRepository.setSmartRules(id, SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "creative"))))
+        val flagged = lib.playlistRepository.playlistItems(id).first().filter { it.unmatched }.map { it.entry.itemId }
         assertEquals(listOf("1"), flagged)
-        lib.removeUnmatched(id)
-        assertEquals(listOf("3"), lib.playlistItems(id).first().map { it.entry.itemId })
-        lib.setSmartRules(id, SmartRules())
-        assertEquals(listOf("3", "1"), lib.playlistItems(id).first().map { it.entry.itemId })
+        lib.playlistRepository.removeUnmatched(id)
+        assertEquals(listOf("3"), lib.playlistRepository.playlistItems(id).first().map { it.entry.itemId })
+        lib.playlistRepository.setSmartRules(id, SmartRules())
+        assertEquals(listOf("3", "1"), lib.playlistRepository.playlistItems(id).first().map { it.entry.itemId })
     }
 
     @Test fun collectingSkipsPresentAndExcludedItemsPerPlaylistAndSource() = runTest {
@@ -118,9 +118,9 @@ class SmartPlaylistsTest {
         lib.subscribed("a")
         lib.db.subscriptions().upsert(Subscription("yt", "a", "Ca"))
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1", published = 1), feed("2", "Hardcore 2", published = 2)))
-        val a = lib.createSmartPlaylist("A", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
-        lib.removeFromPlaylist(a, "rss", "2")
-        val b = lib.createSmartPlaylist("B", SmartRules(title = listOf(TitleCondition(TitleOp.ENDS_WITH, "2"))))
+        val a = lib.playlistRepository.createSmartPlaylist("A", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.playlistRepository.removeFromPlaylist(a, "rss", "2")
+        val b = lib.playlistRepository.createSmartPlaylist("B", SmartRules(title = listOf(TitleCondition(TitleOp.ENDS_WITH, "2"))))
         lib.storeFeed(
             listOf(
                 feed("4", "Hardcore 4", published = 4),
@@ -141,8 +141,8 @@ class SmartPlaylistsTest {
         lib.subscribed("a")
         val n = 2_500
         lib.db.feed().upsertAll((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) })
-        val id = lib.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
-        lib.removeFromPlaylist(id, "rss", "7")
+        val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
+        lib.playlistRepository.removeFromPlaylist(id, "rss", "7")
         lib.storeFeed((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) } + feed("new", "Hardcore new", published = n.toLong()))
         val ids = lib.db.playlists().entries(id).map { it.itemId }
         assertEquals((0 until n).map { "$it" }.filter { it != "7" } + "new", ids)
@@ -150,31 +150,31 @@ class SmartPlaylistsTest {
 
     @Test fun plainPlaylistsNeverFlagEntries() = runTest {
         val lib = testLibrary()
-        val id = lib.createPlaylist("Mix")
-        lib.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u"))
-        assertEquals(listOf(false), lib.playlistItems(id).first().map { it.unmatched })
+        val id = lib.playlistRepository.createPlaylist("Mix")
+        lib.playlistRepository.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u"))
+        assertEquals(listOf(false), lib.playlistRepository.playlistItems(id).first().map { it.unmatched })
     }
 
     @Test fun smartPlaylistsTakeNoManualAdds() = runTest {
         val lib = testLibrary()
-        val id = lib.createSmartPlaylist("S", SmartRules())
-        assertFailsWith<IllegalArgumentException> { lib.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u")) }
+        val id = lib.playlistRepository.createSmartPlaylist("S", SmartRules())
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.addToPlaylist(id, PlayItem("rss", "i", ContentType.VIDEO, "t", "u")) }
     }
 
     @Test fun foldersTagPlaylistsAndKeepThemOnDelete() = runTest {
         var now = 1L
         val lib = testLibrary(clock = { now++ })
-        val p = lib.createPlaylist("Mix")
-        val f = lib.createFolder(" Music ")
-        val g = lib.createFolder("Fav")
-        lib.setInFolder(f, p, true)
-        lib.setInFolder(g, p, true)
-        assertEquals(listOf("Music" to setOf(p), "Fav" to setOf(p)), lib.playlistFolders().first().map { it.folder.name to it.playlistIds })
-        lib.deleteFolder(f)
-        assertEquals(listOf("Fav"), lib.playlistFolders().first().map { it.folder.name })
+        val p = lib.playlistRepository.createPlaylist("Mix")
+        val f = lib.playlistRepository.createFolder(" Music ")
+        val g = lib.playlistRepository.createFolder("Fav")
+        lib.playlistRepository.setInFolder(f, p, true)
+        lib.playlistRepository.setInFolder(g, p, true)
+        assertEquals(listOf("Music" to setOf(p), "Fav" to setOf(p)), lib.playlistRepository.playlistFolders().first().map { it.folder.name to it.playlistIds })
+        lib.playlistRepository.deleteFolder(f)
+        assertEquals(listOf("Fav"), lib.playlistRepository.playlistFolders().first().map { it.folder.name })
         assertTrue(lib.db.playlists().get(p) != null)
-        lib.deletePlaylist(p)
-        assertEquals(emptySet(), lib.playlistFolders().first().single().playlistIds)
-        assertFailsWith<IllegalArgumentException> { lib.createFolder("  ") }
+        lib.playlistRepository.deletePlaylist(p)
+        assertEquals(emptySet(), lib.playlistRepository.playlistFolders().first().single().playlistIds)
+        assertFailsWith<IllegalArgumentException> { lib.playlistRepository.createFolder("  ") }
     }
 }

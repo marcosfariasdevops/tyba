@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
@@ -61,7 +60,7 @@ class DataSaverSettingsTest {
         show(library, SettingsSection.IMAGES)
         ImageKind.entries.forEach { onNodeWithTag("image-quality-${it.name}").assertExists() }
         pick("image-quality-THUMBNAIL", str(Res.string.appearance_images_thumbnails), str(Res.string.appearance_quality_original))
-        waitUntil { runBlocking { library.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
+        waitUntil { runBlocking { library.extensions.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
     }
 
     @Test

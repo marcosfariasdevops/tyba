@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear

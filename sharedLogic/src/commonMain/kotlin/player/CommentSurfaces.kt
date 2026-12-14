@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -50,7 +49,7 @@ public fun isLive(n: NowPlaying): Boolean = n.live || n.item.type == ContentType
 /** The surfaces of an item of [source] (under [sourceId]); [live] items get chat, on-demand ones the rest. Re-emits when a switch flips. */
 public fun Library.commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {
     val comments = hasComments(source, sourceId)
-    val chat = hasChat(source, sourceId)
+    val chat = extensions.hasChat(source, sourceId)
     val timed = hasTimedComments(source, sourceId)
     emitAll(
         combine(pref(CommentsBelowPref), pref(commentsPref(source))) { all, one ->

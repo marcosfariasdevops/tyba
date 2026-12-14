@@ -36,7 +36,7 @@ class ApiV36Test {
         val lib = testLibrary()
         val code = """globalThis.extension = { async resolveHandle(h) { return h === "@alice" ? { kind: "creator", id: "UC1" } : null; } };"""
         val mb = """{"id":"a.ext","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.test"],"capabilities":["creator"]}"""
-        lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
+        lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
         val resolver = LinkResolver(lib)
         assertEquals(LinkResolution.Claimed(LinkClaim("a.ext", null, UrlTarget(UrlKind.CREATOR, "UC1"))), resolver.resolveHandle("@alice", LinkContext("a.ext")))
         assertEquals(LinkResolution.Unclaimed, resolver.resolveHandle("@nobody", LinkContext("a.ext")))

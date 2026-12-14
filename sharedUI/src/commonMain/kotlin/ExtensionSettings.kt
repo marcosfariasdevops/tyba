@@ -46,25 +46,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.extensionRepos
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.grants
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -136,11 +128,11 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 /** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
 internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
-    val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
+    val allRepos by remember { library.extensions.repos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
     val installedList = rememberInstalled(library)
     val installed = installedList.orEmpty()
-    val grants by remember { library.grants() }.collectAsState(emptyList())
+    val grants by remember { library.extensions.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -162,7 +154,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
         loadError = null
         val previews = repos.mapNotNull { repo ->
             try {
-                library.previewRepo(repo.url)
+                library.extensions.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -193,7 +185,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     }
 
     fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
-        when (val res = library.install(repoUrl, entry, approved)) {
+        when (val res = library.extensions.install(repoUrl, entry, approved)) {
             InstallResult.Installed -> approval = null
             is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
         }
@@ -266,17 +258,17 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                     InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
                         message = null
                         r.run {
-                            val p = library.previewRepo(input)
+                            val p = library.extensions.previewRepo(input)
                             when (p.key) {
                                 is KeyCheck.FirstUse -> firstUse = p
-                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) library.trustRepo(p) else message = Res.string.ext_already_added
+                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) library.extensions.trustRepo(p) else message = Res.string.ext_already_added
                                 KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
                             }
                         }
                     }
                     message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
-                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { library.addOfficialRepo() } }
+                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { library.extensions.addOfficialRepo() } }
                     if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
                     repos.forEach { repo ->
                         SettingRow(repoTitle(repo.url), stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
@@ -347,7 +339,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
                     firstUse = null
                     input = ""
-                    r.run { library.trustRepo(p) }
+                    r.run { library.extensions.trustRepo(p) }
                 })
             },
             dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
@@ -359,7 +351,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             text = stringResource(Res.string.ext_remove_repo_warning),
             confirmLabel = stringResource(Res.string.ext_remove),
             destructive = true,
-            onConfirm = { r.run { library.removeRepo(url) } },
+            onConfirm = { r.run { library.extensions.removeRepo(url) } },
             onDismiss = { removeRepoUrl = null },
         )
     }

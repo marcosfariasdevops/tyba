@@ -45,9 +45,9 @@ class BackupTest {
         lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
         lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
-        val mix = lib.createPlaylist("Mix")
-        lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
-        lib.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
+        val mix = lib.playlistRepository.createPlaylist("Mix")
+        lib.playlistRepository.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
         lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
 

@@ -21,4 +21,5 @@ public class RestorePreview internal constructor(internal val backup: DecodedBac
 /** How the restore of one backed-up extension went: installed again, or why not. */
 public data class ExtensionRestore(val id: String, val name: String, val installed: Boolean, val reason: String? = null)
 
-public data class RestoreResult(val droppedGrants: Int, val extensions: List<ExtensionRestore> = emptyList())
+/** [skippedSecrets]: Secrets keys left as they were, since this device has a sealed value and no store to seal the new one (ADR 0023). */
+public data class RestoreResult(val droppedGrants: Int, val extensions: List<ExtensionRestore> = emptyList(), val skippedSecrets: List<String> = emptyList())

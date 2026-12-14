@@ -162,8 +162,3 @@ internal suspend fun Library.groupModel(): GroupedSubscriptions {
         db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()), db.groups().listExclusions(), db.groups().listMediaLinks(),
     )
 }
-
-public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
-
-public fun Library.extensionRepos(): Flow<List<Repo>> = db.extensions().observeRepos()
-public fun Library.grants(): Flow<List<Grant>> = db.extensions().observeGrants()

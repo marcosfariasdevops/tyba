@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
@@ -62,7 +61,7 @@ internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVIC
 internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
     val tag = rememberPref(library, LanguagePref).value
     val manifests by remember(library) {
-        library.installedExtensions().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
+        library.extensions.installed().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
     }.collectAsState(emptyMap())
     CompositionLocalProvider(appLocale(tag)) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree

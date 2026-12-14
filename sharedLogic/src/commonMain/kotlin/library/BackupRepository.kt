@@ -140,7 +140,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         }
         library.ensureBuiltins()
         for (p in todo) p.afterCommit(library, replace, run)
-        return RestoreResult(run.droppedGrants, run.extensions)
+        return RestoreResult(run.droppedGrants, run.extensions, run.skippedSecrets)
     }
 
     override suspend fun importTakeout(csv: String): ImportResult = parseTakeout(csv).let { library.subscriptions.importAll(it.subs, it.groups, it.skipped) }

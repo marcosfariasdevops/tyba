@@ -42,9 +42,9 @@ class BackupMappingTest {
             ),
         )
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
-        src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
+        src.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
         src.bookmarkRepository.add(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
-        src.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
+        src.queueRepository.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
         src.db.updates().insertIgnore(listOf(UpdateEntry("rss", "up", "uc", "un", ContentType.MUSIC, "U", "http://u", "ut", 7, 8, 9, thumbnails = SIZES)))
         src.ensureBuiltins()
         val rules = SmartRules(setOf(SmartChannel("rss", "ca")), setOf(ContentType.VIDEO), listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+", negate = true)), 60, 3600)
@@ -52,8 +52,8 @@ class BackupMappingTest {
         src.db.playlists().insertExclusions(listOf(SmartExclusion(smart, "rss", "gone")))
         src.db.playlists().insertFolder(PlaylistFolder(name = "Empty", createdAtMillis = 70))
         val folder = src.db.playlists().insertFolder(PlaylistFolder(name = "F", createdAtMillis = 71))
-        src.setInFolder(folder, smart, true)
-        src.setInFolder(folder, src.builtinPlaylist(BuiltinPlaylist.LIKED).id, true)
+        src.playlistRepository.setInFolder(folder, smart, true)
+        src.playlistRepository.setInFolder(folder, src.playlistRepository.builtinPlaylist(BuiltinPlaylist.LIKED).id, true)
 
         src.db.pendingProgress().insertAll(listOf(PendingProgress("rss", "sr", "/c/1?x=1", 1.5, "C1", true, 3, 81)))
         src.db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "sr", "anilist", "r1", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
@@ -98,7 +98,7 @@ class BackupMappingTest {
         assertTrue(entries(dst).isNotEmpty())
         assertEquals(listOf(SIZES), dst.db.playlists().listEntries().map { it.thumbnails })
         assertEquals(src.db.playlists().listFolders().map { it.copy(id = 0) }, dst.db.playlists().listFolders().map { it.copy(id = 0) })
-        suspend fun tagged(l: Library) = l.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
+        suspend fun tagged(l: Library) = l.playlistRepository.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
         assertEquals(setOf("F" to "Liked", "F" to "Smart"), tagged(dst))
         suspend fun excluded(l: Library) = l.db.playlists().listExclusions().map { l.db.playlists().get(it.playlistId)!!.name to it.itemId }
         assertEquals(excluded(src), excluded(dst))
