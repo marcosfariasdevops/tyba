@@ -108,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_subscription
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -193,10 +194,8 @@ internal fun AddToMediaLinkPicker(
     onLinked: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val search = remember(library) { library.browse.searchSession(scope) }
     val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
-    AddToMediaLinkPicker(rememberPickerState(library), search, events, member, other, wide, onLinked, onDismiss)
+    AddToMediaLinkPicker(rememberPickerState(library), library.browse::searchSession, events, member, other, wide, onLinked, onDismiss)
 }
 
 /**
@@ -207,16 +206,22 @@ internal fun AddToMediaLinkPicker(
  */
 @Composable
 internal fun AddToMediaLinkScreen(member: NewMember, other: NewMember? = null, wide: Boolean = dialogFits(), onLinked: () -> Unit = {}, onDismiss: () -> Unit) {
-    val viewModel = pickerViewModel()
+    // why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening takes a key of its own and starts with no search;
+    // the key is saved, so a restored picker finds its state again
+    val session = rememberSaveable { Random.nextLong() }
+    val viewModel: MediaLinkPickerViewModel = koinViewModel(key = "media-link-picker-$session")
     val state by viewModel.uiState.collectAsState()
-    AddToMediaLinkPicker(state, viewModel.search, viewModel.events, member, other, wide, onLinked, onDismiss)
+    AddToMediaLinkPicker(state, { viewModel.search }, viewModel.events, member, other, wide, onLinked, onDismiss)
 }
 
-/** The Add to media link dialog over [state], searching with [search] and storing through [events]. */
+/**
+ * The Add to media link dialog over [state], storing through [events]; [newSearch] gives the search of the sources the New step uses, in that
+ * step's scope (a ViewModel's own search ignores it).
+ */
 @Composable
 internal fun AddToMediaLinkPicker(
     state: LinkPickerState,
-    search: SearchSession,
+    newSearch: (CoroutineScope) -> SearchSession,
     events: LinkPickerEvents,
     member: NewMember,
     other: NewMember?,
@@ -224,16 +229,14 @@ internal fun AddToMediaLinkPicker(
     onLinked: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(state, search, events, member, other, onLinked, onDismiss, it) }
+    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(state, newSearch, events, member, other, onLinked, onDismiss, it) }
 }
 
 /** [AddMemberPicker] over [library]; a screen opens [AddMemberScreen] instead. */
 @Composable
 internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val search = remember(library) { library.browse.searchSession(scope) }
     val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
-    AddMemberPicker(rememberPickerState(library), search, events, link, wide, onDismiss)
+    AddMemberPicker(rememberPickerState(library), library.browse::searchSession, events, link, wide, onDismiss)
 }
 
 /**
@@ -242,19 +245,21 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
  */
 @Composable
 internal fun AddMemberScreen(link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
-    val viewModel = pickerViewModel()
+    // why: as AddToMediaLinkScreen's, a key per opening
+    val session = rememberSaveable { Random.nextLong() }
+    val viewModel: MediaLinkPickerViewModel = koinViewModel(key = "media-link-picker-$session")
     val state by viewModel.uiState.collectAsState()
-    AddMemberPicker(state, viewModel.search, viewModel.events, link, wide, onDismiss)
+    AddMemberPicker(state, { viewModel.search }, viewModel.events, link, wide, onDismiss)
 }
 
-/** The Add member dialog over [state], searching with [search] and storing through [events]. */
+/** The Add member dialog over [state], storing through [events]; [newSearch] as [AddToMediaLinkPicker]'s. */
 @Composable
-internal fun AddMemberPicker(state: LinkPickerState, search: SearchSession, events: LinkPickerEvents, link: MediaLinkView, wide: Boolean, onDismiss: () -> Unit) {
+internal fun AddMemberPicker(state: LinkPickerState, newSearch: (CoroutineScope) -> SearchSession, events: LinkPickerEvents, link: MediaLinkView, wide: Boolean, onDismiss: () -> Unit) {
     AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { modifier ->
         val scope = rememberCoroutineScope()
         var error by remember { mutableStateOf<String?>(null) }
         Column(modifier) {
-            NewLinkStep(state, search, events, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
+            NewLinkStep(state, newSearch, events, stringResource(Res.string.media_link_add_member_title, link.name), link.name, link.keys.toSet(), error, null) { m ->
                 scope.launch {
                     try {
                         events.addTo(link.id, m)
@@ -271,16 +276,8 @@ internal fun AddMemberPicker(state: LinkPickerState, search: SearchSession, even
     }
 }
 
-// why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of a picker takes a key of its own and starts with no
-// search; the key is saved, so a restored picker finds its state again
 @Composable
-private fun pickerViewModel(): MediaLinkPickerViewModel {
-    val session = rememberSaveable { Random.nextLong() }
-    return koinViewModel(key = "media-link-picker-$session")
-}
-
-@Composable
-private fun PickerSteps(state: LinkPickerState, search: SearchSession, events: LinkPickerEvents, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
+private fun PickerSteps(state: LinkPickerState, newSearch: (CoroutineScope) -> SearchSession, events: LinkPickerEvents, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var creating by remember { mutableStateOf(false) }
@@ -310,7 +307,7 @@ private fun PickerSteps(state: LinkPickerState, search: SearchSession, events: L
     }
     Column(modifier) {
         if (creating) {
-            NewLinkStep(state, search, events, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
+            NewLinkStep(state, newSearch, events, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
         } else {
             LinkStep(state, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
         }
@@ -371,7 +368,7 @@ private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, othe
 @Composable
 private fun ColumnScope.NewLinkStep(
     state: LinkPickerState,
-    search: SearchSession,
+    newSearch: (CoroutineScope) -> SearchSession,
     events: LinkPickerEvents,
     title: String,
     prefill: String,
@@ -384,6 +381,8 @@ private fun ColumnScope.NewLinkStep(
     var query by remember { mutableStateOf(prefill) }
     val ss = rememberSearchSources(state.sources, state.keys)
     val keys = ss.sources.map { it.key }
+    val scope = rememberCoroutineScope()
+    val search = remember { newSearch(scope) }
     val st by search.state.collectAsState()
     DisposableEffect(keys) {
         search.setScope(keys)

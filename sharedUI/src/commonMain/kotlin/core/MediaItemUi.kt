@@ -14,7 +14,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 internal class MediaItemUi(
     val item: PlayItem,
     val status: ItemStatus = ItemStatus.NONE,
-    /** Waits up next in the queue. */
+    /**
+     * Waits up next in the queue. No card draws it yet: the item status carries it so a list's ViewModel needs no second queue query once its
+     * batch (#1026 to #1029) shows it.
+     */
     val queued: Boolean = false,
     /** The image the user pinned for the item (docs/library.md), drawn instead of the source's; null for the source's own. */
     val pinnedThumbnail: ByteArray? = null,

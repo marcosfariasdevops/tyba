@@ -1552,7 +1552,7 @@ internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDen
     ViewAction(screen, current, width) { d -> scope.launch { library.prefs.set(screen.pref, d) } }
 }
 
-/** [ViewAction] whose pick goes to [onSet]: the form a screen on a ViewModel takes, which stores it with `LayoutDensityUseCase.setDensity`. */
+/** [ViewAction] whose pick goes to [onSet]: the form a screen on a ViewModel takes, which stores it with `prefs.set(screen.pref, density)`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {

@@ -7,7 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -46,17 +49,15 @@ class CoreUseCasesTest {
 
     @Test fun aScreensLayoutIsStoredForThatScreen() = runTest {
         val library = testLibrary()
-        val layouts = LayoutDensityUseCase(library.prefs)
-        layouts.setDensity(LayoutScreen.FEED, FeedDensity(list = true))
-        assertTrue(layouts.density(LayoutScreen.FEED).first { it.list }.list)
+        library.prefs.set(LayoutScreen.FEED.pref, FeedDensity(list = true))
+        assertTrue(LayoutDensityUseCase(library.prefs).density(LayoutScreen.FEED).first { it.list }.list)
     }
 
     @Test fun searchKeysFollowTheTriggerAndTheKeysTheUserSet() = runTest {
         val library = testLibrary()
-        val keys = SearchKeysUseCase(library.prefs, library.browse)
-        keys.setKey("ext", "yt")
-        keys.setTrigger("!")
-        assertEquals(SearchKeys("!", mapOf("ext" to "yt")), keys.keys().first { it.trigger == "!" && it.overrides.isNotEmpty() })
+        library.prefs.set(searchKeyPref("ext"), "yt")
+        library.prefs.set(SearchTriggerPref, "!")
+        assertEquals(SearchKeys("!", mapOf("ext" to "yt")), SearchKeysUseCase(library.prefs, library.browse).keys().first { it.trigger == "!" && it.overrides.isNotEmpty() })
     }
 
     @Test fun upNextIsEmptyWithoutRelatedItems() = runTest {

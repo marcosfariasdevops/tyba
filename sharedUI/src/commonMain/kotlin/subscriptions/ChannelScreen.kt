@@ -518,7 +518,7 @@ private class StateSlots(private val ui: ChannelItemsUi) : ChannelSlots {
     override fun Playlist(source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) = RemotePlaylistCard(ui.playlistArt, source, ref, layout, onClick)
 
     @Composable
-    override fun Post(post: Post, source: String, modifier: Modifier) = PostCard(post, source, ui.statuses, ui.menu, ui.links, ui.onPlay, modifier)
+    override fun Post(post: Post, source: String, modifier: Modifier) = PostCard(post, source, ui.menu, ui.links, ui.onPlay, modifier)
 }
 
 /** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide, each item reading its own state from [library]. */
