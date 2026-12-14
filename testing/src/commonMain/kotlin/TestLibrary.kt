@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
@@ -65,6 +67,7 @@ public fun Library(
     secretVault: SecretVault? = null,
 ): Library {
     val prefs = PrefStore(db, scope, secretVault)
+    val device = DeviceState().apply { this.webView = webView }
     lateinit var library: Library
     // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts
     val graph = koinApplication {
@@ -82,6 +85,7 @@ public fun Library(
                 single { prefs }
                 single(CacheDir) { cacheDir }
                 single(BooksDir) { booksDir }
+                single { device }
                 single { library }
             },
         )
@@ -100,11 +104,12 @@ public fun Library(
         ioDispatcher,
         defaultDispatcher,
         prefs,
+        device,
+        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
         graph,
         relayPeers,
         syncHost,
         tunnel,
-        webView,
     )
     return library
 }
