@@ -11,10 +11,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import okio.Path.Companion.toOkioPath
@@ -32,6 +34,8 @@ class RepositoryModuleTest {
             modules(
                 coreModule,
                 repositoryModule,
+                syncModule,
+                titlesModule,
                 module {
                     single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
                     single(CacheDir) { dir.resolve("cache").toOkioPath() }
