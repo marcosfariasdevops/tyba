@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeProgressServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.runBlocking
@@ -39,7 +38,7 @@ class AudiobookSyncTest {
 
     private val roomStreams get() = lib.streams as RoomStreamRepository
 
-    private suspend fun pull() = lib.callSource(book.source) { roomStreams.pullProgress(it, book, parts) }
+    private suspend fun pull() = lib.sourceCalls.callSource(book.source) { roomStreams.pullProgress(it, book, parts) }
 
     private suspend fun resumesAt(): Pair<String?, Long> {
         val id = lib.history.resumePart(book, parts.map { it.id })

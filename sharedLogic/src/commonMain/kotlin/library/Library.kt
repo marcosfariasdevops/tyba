@@ -10,13 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,6 +70,12 @@ public class Library(
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
+
+    /** Calls to the sources, their page cache and refresh stats; Koin hands the same instance to whoever asks for [SourceCalls]. */
+    public val sourceCalls: SourceCalls by lazy { SourceCalls(extensions, sourceRelay, db.channelCache(), prefs, titles, clock) }
+
+    /** The content gate, the lists it empties and the trusted link domains; Koin hands the same instance to whoever asks for [ContentGatekeeper]. */
+    public val gatekeeper: ContentGatekeeper by lazy { ContentGatekeeper(db, prefs, lazy { feedReads }) }
 
     /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
     public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
@@ -126,7 +135,7 @@ public class Library(
     /** The one write path for fetched feed items and the upload gaps it keeps; the refresh and the channel, series, subscription and playlist repositories share it. */
     internal val feedWrites: FeedWrites by lazy { FeedWrites(this) }
 
-    /** The feed's rows before the content gate; [feed] and [hiddenBy] share it. */
+    /** The feed's rows before the content gate; [feed] and [gatekeeper] share it. */
     internal val feedReads: FeedReads by lazy { FeedReads(this) }
 
     /** The media links' match groups: their rebuilds, sharing history with an item's copies and keeping only the first copy as news. */
@@ -159,6 +168,9 @@ public class Library(
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { copies.rematchAfterSync(it) })
     }
+
+    /** This device's sync id and name; Koin hands the same instance to whoever asks for [ThisDevice]. */
+    public val thisDevice: ThisDevice by lazy { ThisDevice(deviceSync) }
 
     /** Watch together sessions and their temporary links. */
     public val watchTogether: io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether by lazy {

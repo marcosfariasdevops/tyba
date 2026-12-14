@@ -8,9 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
@@ -100,7 +98,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
     private suspend fun announce(all: List<FeedItem>) {
         if (all.isEmpty()) return
         // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
-        val gate = lib.contentGateNow()
+        val gate = lib.gatekeeper.contentGateNow()
         val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
         if (items.isEmpty()) return
         try {
@@ -228,7 +226,7 @@ internal class Refresh(private val lib: Library) {
         val sub = lib.db.subscriptions().get(source, creatorId) ?: return "not subscribed"
         var items = emptyList<FeedItem>()
         val error = try {
-            items = if (source == RSS_SOURCE) uploads.rss(sub) else lib.callSource(source) { rt -> uploads.of(rt, sub) }
+            items = if (source == RSS_SOURCE) uploads.rss(sub) else lib.sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         } catch (e: CancellationException) {
             throw e
@@ -365,7 +363,7 @@ private class Round(
         var fetched = emptyList<FeedItem>()
         var left = group.size
         try {
-            lib.forEachOfSource(source, group, onOutcome = { sub, outcome ->
+            lib.sourceCalls.forEachOfSource(source, group, onOutcome = { sub, outcome ->
                 left--
                 when (outcome) {
                     CallOutcome.Ok -> ok(sub, fetched)
