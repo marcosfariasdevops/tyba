@@ -77,7 +77,7 @@ class RssTest {
         val lib = testLibrary(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
         lib.subscriptions.addRssFeed("https://pod.example/feed")
         t = 9_000L
-        val again = lib.fetchFeed("https://pod.example/feed").items.first()
+        val again = lib.updates.fetchFeed("https://pod.example/feed").items.first()
         assertEquals(5_000L, again.publishedAtMillis)
     }
 
@@ -102,10 +102,10 @@ class RssTest {
 
     @Test fun failedStatusAndHugeBodyAreRejected() = runTest {
         val down = testLibrary(HttpClient(MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }))
-        assertTrue(assertFailsWith<IllegalArgumentException> { down.fetchFeed("https://h/f") }.message!!.contains("404"))
+        assertTrue(assertFailsWith<IllegalArgumentException> { down.updates.fetchFeed("https://h/f") }.message!!.contains("404"))
         val huge = "x".repeat(8 * 1024 * 1024 + 1)
         val big = testLibrary(HttpClient(MockEngine { respond(huge) }))
-        assertTrue(assertFailsWith<IllegalArgumentException> { big.fetchFeed("https://h/f") }.message!!.contains("8 MB"))
+        assertTrue(assertFailsWith<IllegalArgumentException> { big.updates.fetchFeed("https://h/f") }.message!!.contains("8 MB"))
     }
 
     @Test fun addsFeed() = runTest {
