@@ -1,9 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingSeededPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -52,7 +62,7 @@ class StartupTest {
     }
 
     @Test fun migrationRunsBeforeTheFirstRefreshAndItsNotices() = startupTest { scope ->
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(
             listOf(
                 Subscription("youtube", "a", "A", category = "Gaming"),
@@ -67,14 +77,14 @@ class StartupTest {
     }
 
     @Test fun theOfficialRepoIsPreAddedAtStart() = startupTest { scope ->
-        val l = testLibrary()
+        val l = testGraph()
         l.startup.start(scope, backupFolder = MemoryBackupFolder())
         val repos = withTimeout(10_000) { l.db.extensions().observeRepos().first { it.isNotEmpty() } }
         assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
     }
 
     @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(OfficialRepoRemovedPref, true)
         l.startup.start(scope, backupFolder = MemoryBackupFolder())
         // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
@@ -84,7 +94,7 @@ class StartupTest {
 
     @Test fun aRefreshReportedFromAScreenOutlivesTheScreen() = startupTest { screen ->
         val gate = CompletableDeferred<Unit>()
-        val l = testLibrary(
+        val l = testGraph(
             http = HttpClient(
                 MockEngine {
                     gate.await()
@@ -105,7 +115,7 @@ class StartupTest {
 
     @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
-        val l = testLibrary(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
+        val l = testGraph(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
         l.prefs.set(AutoBackupFolderPref, "f")
         val written = mutableListOf<String>()
         val folder = RecordingFolder(written)
@@ -118,7 +128,7 @@ class StartupTest {
     }
 
     @Test fun autoBackupWaitsForAFolder() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val written = mutableListOf<String>()
         l.startup.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
         runCurrent()

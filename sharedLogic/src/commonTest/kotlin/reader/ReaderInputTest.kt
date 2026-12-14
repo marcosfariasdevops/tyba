@@ -1,5 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.reader
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WorkReaderPrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
@@ -18,13 +17,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isLast
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -42,10 +42,10 @@ class TrackingTest {
 
     private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) = PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
 
-    private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.sourceCalls.write(CacheEntry.series("x", "s1"), it) } }
+    private suspend fun lib(cached: Series? = series) = testGraph().also { l -> cached?.let { l.sourceCalls.write(CacheEntry.series("x", "s1"), it) } }
 
-    private suspend fun Library.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
-    private suspend fun Library.row() = db.tracked().get("x", "s1")
+    private suspend fun TestGraph.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
+    private suspend fun TestGraph.row() = db.tracked().get("x", "s1")
 
     @Test fun finishingAnEpisodeTracksTheSeriesAsInProgress() = runBlocking {
         val l = lib()
@@ -117,7 +117,7 @@ class TrackingTest {
     }
 
     @Test fun finishedEntriesBySeriesMatchesThePerSeriesCount() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         fun h(src: String, id: String, series: String, finished: Boolean) = HistoryEntry(src, id, ContentType.COMIC, id, "u", lastWatchedAtMillis = 1, finished = finished, entry = EntryRef(series, series, null, null, 1.0))
         l.db.history().insertAll(
             listOf(
@@ -207,7 +207,7 @@ class TrackingTest {
         assertEquals(l.db.tracked().list(), wire.map { it.toEntity() })
     }
 
-    private suspend fun Library.track(id: String, vararg tags: String) = tracking.save(tracking.newWork("x", series).copy(seriesId = id).withTags(tags.toList()))
+    private suspend fun TestGraph.track(id: String, vararg tags: String) = tracking.save(tracking.newWork("x", series).copy(seriesId = id).withTags(tags.toList()))
 
     @Test fun aWorkKeepsManyTagsAndTheirNamesAreListedOnce() = runBlocking {
         val l = lib()
@@ -230,7 +230,7 @@ class TrackingTest {
 
     @Test fun deletingATagTakesItOffEveryWorkAndMarksThemUpdated() = runBlocking {
         var now = 1_000L
-        val l = testLibrary(clock = { now }).also { it.sourceCalls.write(CacheEntry.series("x", "s1"), series) }
+        val l = testGraph(clock = { now }).also { it.sourceCalls.write(CacheEntry.series("x", "s1"), series) }
         l.track("s1", "Cozy", "Best")
         l.track("s2", "Other")
         now = 2_000
@@ -250,7 +250,7 @@ class TrackingTest {
     @Test fun backupCarriesTagsAndAnOlderBackupReadsNone() = runBlocking {
         val l = lib()
         l.track("s1", "Cozy", "Best")
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(l.backup.export())
         assertEquals(listOf("Cozy", "Best"), dst.db.tracked().get("x", "s1")!!.tagList)
         val old = kotlinx.serialization.json.Json.decodeFromString<BTracked>("""{"source":"x","seriesId":"s1","type":"VIDEO","title":"T","status":"PLANNED","addedAtMillis":1,"updatedAtMillis":1}""")

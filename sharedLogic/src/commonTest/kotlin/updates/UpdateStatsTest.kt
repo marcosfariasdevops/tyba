@@ -1,8 +1,21 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -14,8 +27,8 @@ import kotlin.test.assertNull
 class UpdateStatsTest {
     private val now = 400 * DAY_MILLIS
 
-    private suspend fun library(): Library {
-        val l = testLibrary(now = now)
+    private suspend fun graph(): TestGraph {
+        val l = testGraph(now = now)
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "watched", "W"), Subscription("a", "idle", "I"), Subscription("b", "x", "X")))
         l.db.history().upsert(HistoryEntry("a", "v1", ContentType.VIDEO, "v1", "https://x/v1", creatorId = "watched", lastWatchedAtMillis = now - DAY_MILLIS))
         l.db.feed().upsertAll((0..3).map { FeedItem("a", "u$it", "watched", "W", ContentType.VIDEO, "u$it", "https://x/u$it", publishedAtMillis = now - it * 7 * DAY_MILLIS, fetchedAtMillis = now) })
@@ -23,7 +36,7 @@ class UpdateStatsTest {
     }
 
     @Test fun overviewCountsTiersPerSource() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.prefs.set(sourceStatsPref("a"), SourceStats().withCalls(CallCount(12, 2), now))
         val all = l.feed.updateOverview().first().associateBy { it.source }
         val a = all.getValue("a")
@@ -39,7 +52,7 @@ class UpdateStatsTest {
     }
 
     @Test fun channelLinesCarryCadenceAndNextCheck() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().setRefreshed("a", "watched", now, null)
         val lines = l.feed.channelUpdates("a")
         assertEquals(listOf("watched", "idle"), lines.map { it.sub.creatorId })
