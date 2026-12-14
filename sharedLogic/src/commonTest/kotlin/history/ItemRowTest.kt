@@ -1,7 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -8,6 +8,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchPending
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -33,8 +50,8 @@ globalThis.extension = {
 class PendingProgressTest {
     private val keys = Keys()
 
-    private fun library(): Library {
-        val l = Library(
+    private fun graph(): TestGraph {
+        val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -67,7 +84,7 @@ class PendingProgressTest {
     }
 
     @Test fun openingASectionAppliesWhatItNames() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.tracked().upsert(work(progress = 2))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a1"), pending("/chapter/a3", finished = false, page = 4), pending("/chapter/zz")))
         l.seriesRepository.sectionEntries(SRC, "sr", "s1")
@@ -85,7 +102,7 @@ class PendingProgressTest {
     }
 
     @Test fun aRefreshAppliesToo() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription(SRC, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a2")))
         l.feed.refresh()
@@ -95,7 +112,7 @@ class PendingProgressTest {
     }
 
     @Test fun localProgressWins() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val ref = EntryRef("sr", "Show", "s1", 1, 1.0)
         l.db.history().upsert(HistoryEntry(SRC, "a1", ContentType.COMIC, "x", "u", positionMillis = 9, durationMillis = 20, lastWatchedAtMillis = 3, finished = true, entry = ref))
         l.db.history().upsert(HistoryEntry(SRC, "a3", ContentType.COMIC, "x", "u", positionMillis = 7, durationMillis = 20, lastWatchedAtMillis = 3, entry = ref))
@@ -109,14 +126,14 @@ class PendingProgressTest {
     }
 
     @Test fun progressCountsPendingReads() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.history().upsert(HistoryEntry(SRC, "a1", ContentType.COMIC, "x", "u", lastWatchedAtMillis = 3, finished = true, entry = EntryRef("sr", "Show", "s1", 1, 1.0)))
         l.db.pendingProgress().insertAll(listOf(pending("/a"), pending("/b"), pending("/c", finished = false, page = 3), pending("/d", seriesId = "other")))
         assertEquals(3, l.db.tracked().finishedEntries(SRC, "sr"))
     }
 
     @Test fun untrackDropsPendingAndRecords() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.tracked().insertAll(listOf(work(), work(seriesId = "other")))
         l.db.pendingProgress().insertAll(listOf(pending("/a"), pending("/a", seriesId = "other")))
         l.db.trackerRecords().upsertAll(listOf(record("sr"), record("other")))
@@ -127,22 +144,22 @@ class PendingProgressTest {
     }
 
     @Test fun noPendingNoWork() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         assertTrue(l.db.history().list().isEmpty())
         l.scope.cancel()
     }
 
     @Test fun backupCarriesThemInTitles() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.pendingProgress().insertAll(listOf(pending("/a", number = 1.5), pending("/b", finished = false, page = 3)))
         src.db.trackerRecords().upsertAll(listOf(record("sr")))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.backup.restore(src.backup.export())
         assertEquals(src.db.pendingProgress().list().toSet(), dst.db.pendingProgress().list().toSet())
         assertEquals(src.db.trackerRecords().list(), dst.db.trackerRecords().list())
 
-        val merge = testLibrary()
+        val merge = testGraph()
         merge.db.pendingProgress().insertAll(listOf(pending("/a", number = 9.0)))
         merge.db.trackerRecords().upsertAll(listOf(record("sr", updated = 5, status = 3)))
         merge.backup.restore(src.backup.export())
@@ -150,7 +167,7 @@ class PendingProgressTest {
         assertEquals(2, merge.db.pendingProgress().list().size)
         assertEquals(1, merge.db.trackerRecords().list().single().status)
 
-        val replace = testLibrary()
+        val replace = testGraph()
         replace.db.pendingProgress().insertAll(listOf(pending("/old")))
         replace.db.trackerRecords().upsertAll(listOf(record("old")))
         replace.backup.restore(replace.backup.previewRestore(src.backup.export()), mode = RestoreMode.REPLACE)
@@ -159,11 +176,11 @@ class PendingProgressTest {
     }
 
     @Test fun anExportWithoutTitlesLeavesBothTablesAlone() = runTest {
-        val src = testLibrary()
+        val src = testGraph()
         src.db.pendingProgress().insertAll(listOf(pending("/a")))
         src.db.trackerRecords().upsertAll(listOf(record("sr")))
         val bytes = src.backup.export(setOf(BackupSection.PLAYLISTS))
-        val dst = testLibrary()
+        val dst = testGraph()
         dst.db.pendingProgress().insertAll(listOf(pending("/keep")))
         dst.backup.restore(dst.backup.previewRestore(bytes), mode = RestoreMode.REPLACE)
         assertEquals(listOf("/keep"), dst.db.pendingProgress().list().map { it.chapterUrl })

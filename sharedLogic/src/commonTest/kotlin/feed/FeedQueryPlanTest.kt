@@ -1,8 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import androidx.room.useReaderConnection
 import androidx.sqlite.SQLiteStatement
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_WHERE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEWEST_FIRST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,20 +44,20 @@ class FeedQueryPlanTest {
     private fun row(id: String, source: String, at: Long?, fetched: Long, creator: String = "c1") = FeedItem(source, id, creator, "n", ContentType.VIDEO, id, "https://x/$id", publishedAtMillis = at, fetchedAtMillis = fetched)
 
     @Test fun theNoFilterPageNeedsNoSortStep() = runTest {
-        val db = testLibrary().db
+        val db = testGraph().db
         val plan = db.plan(bind(FEED_WHERE + NEWEST_FIRST, noFilter))
         assertFalse(plan.any { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
     }
 
     @Test fun theGroupMembersPageNeedsNoSortStepAndSearchesFeedItemsByIndex() = runTest {
-        val db = testLibrary().db
+        val db = testGraph().db
         val plan = db.plan(bind(FEED_WHERE + NEWEST_FIRST, members))
         assertFalse(plan.any { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
         assertTrue(plan.any { "feed_items" in it && "USING" in it && "INDEX" in it }, plan.toString())
     }
 
     @Test fun theOrderIsTheOldOrderOnAMixOfNullsTiesAndSources() = runTest {
-        val db = testLibrary().db
+        val db = testGraph().db
         db.subscriptions().insertIgnore(listOf("a", "b", "c").map { Subscription(it, "c1", "n") })
         db.feed().upsertAll(
             listOf(

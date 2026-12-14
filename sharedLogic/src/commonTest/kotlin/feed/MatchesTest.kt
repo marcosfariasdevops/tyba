@@ -1,6 +1,25 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideWatchedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.oneCopyEach
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -23,15 +42,15 @@ class MatchesTest {
     private val ytB = item(yt, "yb", "Boats", at = t0 + 2 * day)
     private val bobA = item(bob, "ba", "Rockets explained")
 
-    private suspend fun linked(vararg extra: Subscription): Pair<Library, Long> {
-        val lib = testLibrary()
+    private suspend fun linked(vararg extra: Subscription): Pair<TestGraph, Long> {
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, bob) + extra)
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.mediaLinkRepository.setSourceOrder(listOf(YOUTUBE_SOURCE, "peertube"))
         return lib to id
     }
 
-    private suspend fun Library.feedKeys(filter: FeedFilter = FeedFilter()) = feed.items(filter).first().map { it.itemId }.toSet()
+    private suspend fun TestGraph.feedKeys(filter: FeedFilter = FeedFilter()) = feed.items(filter).first().map { it.itemId }.toSet()
 
     @Test fun feedShowsOneCopyFromThePreferredSource() = runTest {
         val (lib, id) = linked()
@@ -64,7 +83,7 @@ class MatchesTest {
     }
 
     @Test fun groupsFollowLinkingAndLeavingTheLink() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
         lib.feedWrites.store(listOf(ytA, ptA))
         assertTrue(lib.db.matches().list().isEmpty())
@@ -112,7 +131,7 @@ class MatchesTest {
     }
 
     @Test fun suggestionsNeedSimilarNamesAndThreeMatchesAndStayDismissed() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, bob))
         lib.feedWrites.store((1..3).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day + 60_000)) })
         val found = lib.mediaLinkRepository.linkSuggestions().first()
@@ -128,14 +147,14 @@ class MatchesTest {
     }
 
     @Test fun twoMatchesAreNotEnough() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt))
         lib.feedWrites.store((1..2).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", at = t0 + i * day), item(pt, "p$i", "talk number $i", at = t0 + i * day)) })
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
 
     @Test fun sourceOrderPutsTheStoredOrderFirst() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(listOf(RSS_SOURCE), lib.mediaLinkRepository.sourceOrder().first())
         lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "peertube", RSS_SOURCE))
         assertEquals(listOf("peertube", RSS_SOURCE), lib.mediaLinkRepository.sourceOrder().first())
@@ -145,14 +164,14 @@ class MatchesTest {
         val (lib, id) = linked()
         lib.mediaLinkRepository.setPreferredSource(id, "peertube")
         val bytes = lib.backup.export()
-        val other = testLibrary()
+        val other = testGraph()
         other.backup.restore(bytes)
         assertEquals("peertube", other.mediaLinkRepository.mediaLinks().first().links.single().link.preferredSource)
         assertEquals(listOf(YOUTUBE_SOURCE, "peertube"), other.prefs.prefValue(SourceOrderPref))
     }
 
     @Test fun membersOnTheSameSourceNeverMatch() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val yt3 = Subscription(YOUTUBE_SOURCE, "UCc", "Alice clips")
         lib.db.subscriptions().insertIgnore(listOf(yt, yt3))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), yt3.asMember())

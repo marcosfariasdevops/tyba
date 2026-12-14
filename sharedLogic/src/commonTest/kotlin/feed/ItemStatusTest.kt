@@ -1,7 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -25,11 +31,11 @@ class ItemStatusTest {
     )
 
     @Test fun noneForUnknownItem() = runTest {
-        assertEquals(ItemStatus.NONE, testLibrary().history.status("s", "i").first())
+        assertEquals(ItemStatus.NONE, testGraph().history.status("s", "i").first())
     }
 
     @Test fun historyGivesWatchedAndProgress() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.history().upsert(history(30_000, 60_000))
         assertEquals(ItemStatus(false, 0.5f), lib.history.status("s", "i").first { it != ItemStatus.NONE })
         lib.db.history().upsert(history(30_000, 60_000, finished = true))
@@ -39,7 +45,7 @@ class ItemStatusTest {
     }
 
     @Test fun doneDownloadIsDownloaded() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         for (s in DownloadStatus.entries) {
             lib.db.downloads().upsert(download(s, "i-$s"))
             if (s == DownloadStatus.DONE) {
@@ -54,7 +60,7 @@ class ItemStatusTest {
     }
 
     @Test fun updatesOnChange() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
             lib.db.history().upsert(history(30_000, 60_000))
@@ -66,7 +72,7 @@ class ItemStatusTest {
     }
 
     @Test fun aProgressTickInsideTheSameWholePercentEmitsNothing() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.history().upsert(history(30_000, 100_000))
         lib.history.status("s", "i").test {
             assertEquals(ItemStatus(false, 0.3f), awaitItem())
@@ -78,7 +84,7 @@ class ItemStatusTest {
     }
 
     @Test fun aDownloadProgressWriteEmitsNothing() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
         lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
@@ -91,7 +97,7 @@ class ItemStatusTest {
     }
 
     @Test fun aDownloadTurningDoneEmitsOnce() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
         lib.history.status("s", "i").test {
             assertEquals(ItemStatus.NONE, awaitItem())
@@ -102,7 +108,7 @@ class ItemStatusTest {
     }
 
     @Test fun anItemFinishingEmitsOnce() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.history().upsert(history(30_000, 60_000))
         lib.history.status("s", "i").test {
             assertEquals(ItemStatus(false, 0.5f), awaitItem())

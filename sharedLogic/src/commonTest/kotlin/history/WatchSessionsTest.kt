@@ -1,6 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WATCH_MIN_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchMeter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -49,7 +57,7 @@ class WatchSessionsTest {
 
     @Test fun recordSkipsShortAndPausedAndFollowsHistory() = runTest {
         var now = 10 * day
-        val lib = testLibrary(clock = { now })
+        val lib = testGraph(clock = { now })
         lib.history.recordWatch(item("short"), now, WATCH_MIN_MILLIS - 1)
         lib.history.recordWatch(item("a"), now, 20_000)
         lib.history.recordWatch(item("a"), now, 40_000)

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -9,6 +9,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -21,15 +33,15 @@ class ContentRatingRowsTest {
 
     private fun historyEntry(id: String, rating: ContentRating?) = HistoryEntry(RSS_SOURCE, id, ContentType.COMIC, id, "u", lastWatchedAtMillis = 1, contentRating = rating)
 
-    private suspend fun library(vararg ratings: Pair<String, ContentRating?>): Library = testLibrary().also { l ->
+    private suspend fun graph(vararg ratings: Pair<String, ContentRating?>): TestGraph = testGraph().also { l ->
         l.db.subscriptions().insertIgnore(listOf(sub))
         l.db.feed().upsertAll(ratings.map { feedItem(it.first, it.second) })
         l.db.history().insertAll(ratings.map { historyEntry(it.first, it.second) })
     }
 
-    private suspend fun Library.feedIds() = feed.items(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
+    private suspend fun TestGraph.feedIds() = feed.items(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
 
-    private suspend fun Library.historyIds() = history.entries().first().map { it.itemId }.sorted()
+    private suspend fun TestGraph.historyIds() = history.entries().first().map { it.itemId }.sorted()
 
     private val mixed = arrayOf("safe" to ContentRating.SAFE, "ero" to ContentRating.EROTICA)
 
@@ -53,7 +65,7 @@ class ContentRatingRowsTest {
     }
 
     @Test fun ratingsSurviveTheDatabase() = runBlocking {
-        val l = library("a" to ContentRating.PORNOGRAPHIC)
+        val l = graph("a" to ContentRating.PORNOGRAPHIC)
         l.db.updates().insertAll(listOf(UpdateEntry(RSS_SOURCE, "a", "c", "Chan", ContentType.COMIC, "a", "u", roundAtMillis = 1, contentRating = ContentRating.SUGGESTIVE)))
         assertEquals(ContentRating.PORNOGRAPHIC, l.db.feed().observe().first().single().contentRating)
         assertEquals(ContentRating.PORNOGRAPHIC, l.db.history().get(RSS_SOURCE, "a")!!.contentRating)
@@ -61,21 +73,21 @@ class ContentRatingRowsTest {
     }
 
     @Test fun theFeedAndHistoryShowEverythingUnderTheTopLimit() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(listOf("ero", "safe"), l.feedIds())
         assertEquals(listOf("ero", "safe"), l.historyIds())
     }
 
     @Test fun theLimitLeavesOutStoredRowsAboveItFromFeedAndHistory() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(listOf("safe"), l.feedIds())
         assertEquals(listOf("safe"), l.historyIds())
     }
 
     @Test fun sfwModeInTheHideStyleLeavesOutStoredRows() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         l.prefs.set(SfwModePref, true)
         l.prefs.set(SfwStylePref, SfwStyle.HIDE)
@@ -84,7 +96,7 @@ class ContentRatingRowsTest {
     }
 
     @Test fun sfwModeInTheBlurStyleKeepsStoredRows() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         l.prefs.set(SfwModePref, true)
         l.prefs.set(SfwStylePref, SfwStyle.BLUR)
@@ -93,7 +105,7 @@ class ContentRatingRowsTest {
     }
 
     @Test fun turningSfwModeOffBringsHiddenRowsBack() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         l.prefs.set(SfwStylePref, SfwStyle.HIDE)
         l.prefs.set(SfwModePref, true)
@@ -103,7 +115,7 @@ class ContentRatingRowsTest {
     }
 
     @Test fun theLibraryGateFollowsThePrefs() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(ContentVisibility.SHOW, l.gatekeeper.contentGate().first().visibility("s", ContentRating.PORNOGRAPHIC))
         l.prefs.set(SfwModePref, true)
@@ -117,38 +129,38 @@ class ContentRatingRowsTest {
 
     private fun playItem(id: String, rating: ContentRating?) = PlayItem(RSS_SOURCE, id, ContentType.COMIC, id, "u", contentRating = rating)
 
-    private suspend fun Library.hideEroticaForSfw() {
+    private suspend fun TestGraph.hideEroticaForSfw() {
         prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         prefs.set(SfwStylePref, SfwStyle.HIDE)
         prefs.set(SfwModePref, true)
     }
 
     @Test fun historyReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
-        val l = library("ero" to ContentRating.EROTICA)
+        val l = graph("ero" to ContentRating.EROTICA)
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
     @Test fun historyReportsNothingWhenARowShows() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.hideEroticaForSfw()
         assertEquals(null, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
     @Test fun historyReportsNothingWhenNothingIsStored() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.hideEroticaForSfw()
         assertEquals(null, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
     @Test fun historyReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
-        val l = library("ero" to ContentRating.EROTICA)
+        val l = graph("ero" to ContentRating.EROTICA)
         l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(HiddenBy.AGE_LIMIT, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
     @Test fun turningSfwModeOffClearsTheHiddenByReason() = runBlocking {
-        val l = library("ero" to ContentRating.EROTICA)
+        val l = graph("ero" to ContentRating.EROTICA)
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.gatekeeper.hiddenBy(StoredList.History).first())
         l.prefs.set(SfwModePref, false)
@@ -156,14 +168,14 @@ class ContentRatingRowsTest {
     }
 
     @Test fun theQueueReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.queueRepository.enqueue(playItem("ero", ContentRating.EROTICA))
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.gatekeeper.hiddenBy(StoredList.Queue).first())
     }
 
     @Test fun aPlaylistReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         val id = l.playlistRepository.createPlaylist("Mix")
         l.playlistRepository.addToPlaylist(id, playItem("ero", ContentRating.EROTICA))
         l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
@@ -171,13 +183,13 @@ class ContentRatingRowsTest {
     }
 
     @Test fun theFeedReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
-        val l = library("ero" to ContentRating.EROTICA)
+        val l = graph("ero" to ContentRating.EROTICA)
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.gatekeeper.hiddenBy(StoredList.Feed(FeedFilter())).first())
     }
 
     @Test fun theFeedReportsNothingWhenARowShows() = runBlocking {
-        val l = library(*mixed)
+        val l = graph(*mixed)
         l.hideEroticaForSfw()
         assertEquals(null, l.gatekeeper.hiddenBy(StoredList.Feed(FeedFilter())).first())
     }

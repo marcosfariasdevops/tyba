@@ -1,6 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toWire
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -18,7 +29,7 @@ private const val FEED = "https://h/feed"
 private class UploadsFx {
     val entries = mutableListOf<Pair<String, Long>>()
     val announced = mutableListOf<List<String>>()
-    val lib = testLibrary(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { NOW })
+    val lib = testGraph(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { NOW })
 
     private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { (id, at) ->
         val date = DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC))

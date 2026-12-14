@@ -1,6 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,7 +73,7 @@ class ProgressTest {
     }
 
     @Test fun markWatchedOnAComicWithoutARowIsFinished() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         val comic = PlayItem("a", "c1", ContentType.COMIC, "Ch. 1", "u", "c", "n")
         l.history.markWatched(comic)
         val row = l.db.history().get("a", "c1")!!
@@ -78,7 +83,7 @@ class ProgressTest {
     }
 
     @Test fun markWatchedKeepsAComicsKnownPageCount() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         val comic = PlayItem("a", "c1", ContentType.COMIC, "Ch. 1", "u", "c", "n")
         l.history.recordPageProgress(comic, 3, 20)
         l.history.markWatched(comic)

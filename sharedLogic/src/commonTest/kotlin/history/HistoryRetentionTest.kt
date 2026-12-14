@@ -1,6 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveRetention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,14 +38,14 @@ class HistoryRetentionTest {
     }
 
     @Test fun foreverDeletesNothing() = runTest {
-        val lib = testLibrary(now = now)
+        val lib = testGraph(now = now)
         lib.db.history().insertAll(listOf(row("a", "old", 4000)))
         assertEquals(0, lib.history.prune(lib.clock()))
         assertNotNull(lib.db.history().get("a", "old"))
     }
 
     @Test fun pruneDeletesOnlyRowsOlderThanTheEffectiveRetention() = runTest {
-        val lib = testLibrary(now = now)
+        val lib = testGraph(now = now)
         lib.db.history().insertAll(listOf(row("a", "fresh", 5), row("a", "stale", 31), row("b", "stale", 31), row("b", "old", 100), row("c", "old", 400)))
         lib.db.partProgress().upsert(PartProgress("a", "stale", "p1", 5, 10, false, 1))
         lib.db.partProgress().upsert(PartProgress("a", "fresh", "p1", 5, 10, false, 1))
@@ -52,7 +63,7 @@ class HistoryRetentionTest {
     }
 
     @Test fun recordOffStopsNewRowsForThatSourceOnly() = runTest {
-        val lib = testLibrary(now = now)
+        val lib = testGraph(now = now)
         lib.prefs.set(historyRecordPref("a"), false)
         lib.history.recordProgress(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
         lib.history.recordProgress(PlayItem("b", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
@@ -65,7 +76,7 @@ class HistoryRetentionTest {
     }
 
     @Test fun clearingASourceLeavesTheOthers() = runTest {
-        val lib = testLibrary(now = now)
+        val lib = testGraph(now = now)
         lib.db.history().insertAll(listOf(row("a", "x", 1), row("b", "y", 1)))
         lib.db.partProgress().upsert(PartProgress("a", "x", "p", 1, 2, false, 1))
         lib.history.clear("a")

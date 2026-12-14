@@ -1,10 +1,32 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WRITE_BATCH
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newestFirst
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -35,14 +57,14 @@ class FeedTest {
     )
     private val none = FeedFilter()
 
-    private suspend fun filtered(): Library {
-        val l = testLibrary()
+    private suspend fun filtered(): TestGraph {
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(items.map { Subscription(it.source, it.creatorId, it.creatorId) }.distinct())
         l.db.feed().upsertAll(items)
         return l
     }
 
-    private suspend fun Library.ids(g: Group?, m: Set<SubKey> = emptySet(), f: FeedFilter = none): List<String> {
+    private suspend fun TestGraph.ids(g: Group?, m: Set<SubKey> = emptySet(), f: FeedFilter = none): List<String> {
         val id = g?.let { groups.create(it.name, it.types, it.sources, it.allChannels, m) }
         val got = feed.items(f.copy(groupId = id)).first().map { it.itemId }.sorted()
         id?.let { groups.delete(it) }
@@ -75,7 +97,7 @@ class FeedTest {
     }
 
     @Test fun textMatchesTitleOrChannelWithinTheFilter() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "Cooking Club"), Subscription("a", "c2", "Tech"), Subscription("b", "c3", "Tech")))
         l.db.feed().upsertAll(
             listOf(
@@ -95,7 +117,7 @@ class FeedTest {
     }
 
     @Test fun tiedItemsKeepTheirOrderAsTheLimitGrows() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1"), Subscription("b", "c1", "c1")))
         l.db.feed().upsertAll((0 until 30).map { item("i$it", source = if (it % 2 == 0) "a" else "b", at = 5) })
         val all = l.feed.items(none, limit = 30).first()
@@ -129,7 +151,7 @@ class FeedTest {
     }
 
     @Test fun feedFlowOrdersAndUpdates() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         for (k in listOf("c1", "c2")) l.db.subscriptions().upsert(Subscription("a", k, k))
         l.db.feed().upsertAll(listOf(item("old", at = 1), item("none", at = null), item("new", "a", "c2", at = 9)))
         assertEquals(listOf("new", "old", "none"), l.feed.items(none).first().map { it.itemId })
@@ -141,11 +163,11 @@ class FeedTest {
 
     private var badOk = false
 
-    private suspend fun mixedLibrary(): Library {
+    private suspend fun mixedGraph(): TestGraph {
         val keys = Keys()
         val man = manifest()
         val mb = lenientJson.encodeToString(man)
-        val l = testLibrary(
+        val l = testGraph(
             HttpClient(
                 MockEngine { req ->
                     if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
@@ -169,7 +191,7 @@ class FeedTest {
 
     @Test fun refreshPrunesOldItems() = runBlocking<Unit> {
         val day = 86_400_000L
-        val l = testLibrary(HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, now = 200 * day)
+        val l = testGraph(HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, now = 200 * day)
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/good", "Good"))
         l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 1 * day)))
         l.feed.refresh()
@@ -179,7 +201,7 @@ class FeedTest {
 
     @Test fun refreshWhereEveryFetchFailsKeepsOldItems() = runBlocking<Unit> {
         val day = 86_400_000L
-        val l = testLibrary(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }) { expectSuccess = true }, now = 200 * day)
+        val l = testGraph(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }) { expectSuccess = true }, now = 200 * day)
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))
         l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/bad").copy(fetchedAtMillis = 200 * day - 91 * day)))
         l.feed.refresh()
@@ -188,7 +210,7 @@ class FeedTest {
 
     @Test fun refreshWritesInBatchesNotPerSubscription() = runBlocking<Unit> {
         val n = 120
-        val l = testLibrary(
+        val l = testGraph(
             HttpClient(
                 MockEngine { req ->
                     val p = req.url.encodedPath
@@ -209,7 +231,7 @@ class FeedTest {
 
     @Test fun refreshReportsProgress() = runBlocking<Unit> {
         val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
-        mixedLibrary().feed.refresh { seen += it }
+        mixedGraph().feed.refresh { seen += it }
         val all = seen.toList()
         assertEquals(RefreshProgress(0, 4), all.first())
         assertEquals(RefreshProgress(4, 4), all.last())
@@ -218,7 +240,7 @@ class FeedTest {
     }
 
     @Test fun refreshMixed() = runBlocking<Unit> {
-        val l = mixedLibrary()
+        val l = mixedGraph()
         val r = l.feed.refresh()
         assertEquals(2, r.refreshed)
         assertEquals(1, r.noExtension)
@@ -236,7 +258,7 @@ class FeedTest {
     }
 
     @Test fun refreshTalliesTheSameWithSmartPlaylistsCollecting() = runBlocking<Unit> {
-        val l = mixedLibrary()
+        val l = mixedGraph()
         val all = l.playlistRepository.createSmartPlaylist("All", SmartRules())
         val none = l.playlistRepository.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
         val r = l.feed.refresh()
@@ -254,7 +276,7 @@ class FeedTest {
 
     @Test fun failedListAndRetry() = runBlocking<Unit> {
         badOk = false
-        val l = mixedLibrary()
+        val l = mixedGraph()
         l.feed.refresh()
         assertEquals(listOf("https://h/bad"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
         badOk = true
@@ -266,12 +288,12 @@ class FeedTest {
     }
 
     @Test fun refreshSubscriptionMissingExtension() = runBlocking<Unit> {
-        val l = mixedLibrary()
+        val l = mixedGraph()
         assertEquals("extension not installed: youtube", l.feed.refreshSubscription("youtube", "yt1"))
         assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
     }
 
-    private fun rssLibrary(now: () -> Long): Library = testLibrary(
+    private fun rssLibrary(now: () -> Long): TestGraph = testGraph(
         HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true },
         clock = now,
     )

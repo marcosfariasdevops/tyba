@@ -1,8 +1,20 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.filterHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
@@ -17,7 +29,7 @@ class HistoryDevicesTest {
     private fun session(id: String, device: String?, start: Long = 1, name: String? = device?.uppercase()) = WatchSession("rss", id, ContentType.VIDEO, "T$id", "c", "C", start, start + 20_000, 20_000, device, name)
 
     @Test fun everyRecordCarriesThisDevice() = runTest {
-        val lib = testLibrary(clock = { 1_000_000 }, syncHost = SyncHost(deviceName = "Desk"))
+        val lib = testGraph(clock = { 1_000_000 }, syncHost = SyncHost(deviceName = "Desk"))
         val me = lib.deviceSync.identity().id
         lib.history.recordProgress(item("a"), 20_000, 100_000, live = false)
         lib.history.recordPartProgress(item("b"), PartRef("p1", 1, 2, "parts"), 5_000, 10_000)
@@ -59,7 +71,7 @@ class HistoryDevicesTest {
     }
 
     @Test fun historyStatsAndChipsFilterByDevice() = runTest {
-        val lib = testLibrary(clock = { 10_000_000 })
+        val lib = testGraph(clock = { 10_000_000 })
         val me = lib.deviceSync.identity().id
         lib.db.sync().putDevice(SyncDevice("p", "Phone", "cert", 1))
         lib.db.history().insertAll(listOf(entry("mine", me, 3), entry("phone", "p", 2), entry("tablet", "t", 1, "Tablet"), entry("old", null, 0)))
@@ -87,7 +99,7 @@ class HistoryDevicesTest {
                     ).encodeToByteArray(),
             )
         }
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.backup.restore(out.toByteArray())
         assertEquals(listOf<String?>(null), lib.db.history().list().map { it.deviceId })
         assertEquals(listOf<String?>(null), lib.db.watchSessions().list().map { it.deviceId })

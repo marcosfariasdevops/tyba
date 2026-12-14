@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -9,10 +9,26 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Builtin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Download
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
@@ -36,7 +52,7 @@ class ItemActionsTest {
 
     private fun off() = BuiltinPlaylist.entries.map { Builtin(it, false) }
 
-    private fun actions(lib: Library) = ItemActions(lib, DownloadManager(lib, FakeDownloadHost(Files.createTempDirectory("ia").toFile())))
+    private fun actions(lib: TestGraph) = ItemActions(lib, DownloadManager(lib, FakeDownloadHost(Files.createTempDirectory("ia").toFile())))
 
     @Test fun downloadOfferTable() {
         val single = DownloadChoice.Single(Stream("u", StreamKind.PROGRESSIVE))
@@ -152,7 +168,7 @@ class ItemActionsTest {
     }
 
     @Test fun playerDownloadUsesTheChosenStreams() = runTest {
-        val a = actions(testLibrary())
+        val a = actions(testGraph())
         val manifestOnly = a.player(NowPlaying(item(), streams = Streams(listOf(Stream("m", StreamKind.HLS)))))
         assertEquals(DownloadChoice.Unavailable, manifestOnly.choice)
         assertEquals(off() + listOf(ItemAction.SaveToPlaylist, Download(DownloadOffer.UNAVAILABLE)), itemActions(item(), manifestOnly, ItemState()))
@@ -161,7 +177,7 @@ class ItemActionsTest {
     }
 
     @Test fun performDownloadsAndReports() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = actions(lib)
         assertEquals(ItemFeedback.DownloadAdded, a.perform(item(), Download(DownloadOffer.AVAILABLE, audioOnly = true)))
         assertEquals(true, lib.db.downloads().get("s", "i")?.audioOnly)
@@ -169,7 +185,7 @@ class ItemActionsTest {
     }
 
     @Test fun likeTogglesAndReports() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = actions(lib)
         assertEquals(ItemFeedback.Saved(BuiltinPlaylist.LIKED), a.perform(item(), Builtin(BuiltinPlaylist.LIKED, false)))
         assertTrue(Builtin(BuiltinPlaylist.LIKED, true) in a.offered(item(), menu).first())
@@ -178,7 +194,7 @@ class ItemActionsTest {
     }
 
     @Test fun queueTogglesToRemoveAndUndoes() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = actions(lib)
         val added = assertIs<ItemFeedback.Queued>(a.perform(item(), ItemAction.Queue(false)))
         assertEquals(QueueChange.ADDED, added.change)
@@ -194,14 +210,14 @@ class ItemActionsTest {
     }
 
     @Test fun hideReportsTheChannel() = runTest {
-        val a = actions(testLibrary())
+        val a = actions(testGraph())
         assertTrue(ItemAction.HideChannel in a.offered(item(), menu).first())
         assertEquals(ItemFeedback.ChannelHidden("Chan"), a.perform(item(), ItemAction.HideChannel))
         assertTrue(ItemAction.HideChannel !in a.offered(item(), menu).first())
     }
 
     @Test fun watchedToggles() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = actions(lib)
         assertNull(a.perform(item(), ItemAction.Watched(false)))
         assertTrue(ItemAction.Watched(true) in a.offered(item(), menu).first { ItemAction.Watched(true) in it })
@@ -210,13 +226,13 @@ class ItemActionsTest {
     }
 
     @Test fun nowOffersNoDownloadUntilTheRowIsRead() {
-        val a = actions(testLibrary())
+        val a = actions(testGraph())
         assertTrue(a.offeredNow(item(), menu).none { it is Download || it == ItemAction.HideChannel })
         assertEquals(off() + ItemAction.SaveToPlaylist, a.offeredNow(item(), player()))
     }
 
     @Test fun stateFollowsLibrary() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         actions(lib).state(item(), ItemContext.Menu(channel = false)).test {
             assertEquals(ItemState(), awaitItem())
             lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item())

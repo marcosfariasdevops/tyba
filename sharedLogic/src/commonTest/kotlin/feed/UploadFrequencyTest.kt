@@ -1,6 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadFrequency
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -21,7 +30,7 @@ class UploadFrequencyTest {
     }
 
     @Test fun feedKeepsTheChosenFrequenciesAndStoresGapsOnWrite() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val gaps = mapOf("daily" to DAY_MILLIS, "few" to 3 * DAY_MILLIS, "weekly" to 7 * DAY_MILLIS, "monthly" to 30 * DAY_MILLIS)
         l.db.subscriptions().insertIgnore((gaps.keys + "new").map { Subscription("a", it, it) })
         for ((c, gap) in gaps) l.feedWrites.store(uploads(c, gap))
@@ -37,7 +46,7 @@ class UploadFrequencyTest {
     }
 
     @Test fun allGapsFollowTheFeed() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "c")))
         l.db.feed().upsertAll(uploads("c", 7 * DAY_MILLIS))
         l.feedWrites.storeAllUploadGaps()
