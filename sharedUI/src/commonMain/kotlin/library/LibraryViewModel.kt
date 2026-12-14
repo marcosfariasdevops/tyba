@@ -3,21 +3,32 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
  * detail pane is showing on a one-pane window (false is the list), and [trackStatus] and [trackTag] pick which tracking list the Tracking section shows.
+ * [start] is the section Library opens on and [sfw] the quick SFW switch of its bar.
  */
 internal data class LibraryUiState(
     val picked: LibrarySection? = null,
     val onSection: Boolean = true,
     val trackStatus: TrackStatus = TrackStatus.CURRENT,
     val trackTag: String? = null,
+    val start: LibrarySection = StartSectionPref.default,
+    val sfw: SfwToggle = SfwToggle(),
 )
 
 /**
@@ -25,7 +36,7 @@ internal data class LibraryUiState(
  * the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the state persists while the entry is on the back stack (leaving
  * and returning to the tab) and resets when the entry is popped.
  */
-internal class LibraryViewModel(private val handle: SavedStateHandle) : ViewModel() {
+internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
     // why: Library opens on its start section, with the list one Back away
@@ -33,9 +44,27 @@ internal class LibraryViewModel(private val handle: SavedStateHandle) : ViewMode
     private val status = handle.getMutableStateFlow(STATUS, TrackStatus.CURRENT.name)
     private val tag = handle.getMutableStateFlow<String?>(TAG, null)
 
-    val uiState: StateFlow<LibraryUiState> = combine(picked, onSection, status, tag) { p, on, s, t ->
-        LibraryUiState(p?.let(LibrarySection::valueOf), on, TrackStatus.valueOf(s), t)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryUiState(picked.value?.let(LibrarySection::valueOf), onSection.value, TrackStatus.valueOf(status.value), tag.value))
+    // why: prefState holds the stored values from the first frame, so Library opens on its start section with its SFW switch in one layout, with no empty bar first (#433)
+    private val startState = prefs.prefState(StartSectionPref)
+    private val maxRating = prefs.prefState(MaxContentRatingPref)
+    private val sfwMode = prefs.prefState(SfwModePref)
+
+    private val nav = combine(picked, onSection, status, tag) { p, on, s, t -> Nav(p?.let(LibrarySection::valueOf), on, TrackStatus.valueOf(s), t) }
+
+    val uiState: StateFlow<LibraryUiState> = combine(nav, startState, gate.sfw()) { n, start, sfw ->
+        LibraryUiState(n.picked, n.onSection, n.trackStatus, n.trackTag, start, sfw)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        LibraryUiState(
+            picked.value?.let(LibrarySection::valueOf),
+            onSection.value,
+            TrackStatus.valueOf(status.value),
+            tag.value,
+            startState.value,
+            SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
+        ),
+    )
 
     /** Shows [section]'s page. */
     fun select(section: LibrarySection) {
@@ -65,6 +94,16 @@ internal class LibraryViewModel(private val handle: SavedStateHandle) : ViewMode
     fun setTag(tag: String?) {
         this.tag.value = tag
     }
+
+    /** Turns SFW mode [on] or off from the bar's switch. */
+    fun setSfw(on: Boolean) {
+        viewModelScope.launch { prefs.set(SfwModePref, on) }
+    }
+
+    /** Imports the book file [bytes] (named [fileName]) into the local books and says how it went. */
+    suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(books, bytes, fileName)
+
+    private class Nav(val picked: LibrarySection?, val onSection: Boolean, val trackStatus: TrackStatus, val trackTag: String?)
 
     private companion object {
         const val PICKED = "picked"

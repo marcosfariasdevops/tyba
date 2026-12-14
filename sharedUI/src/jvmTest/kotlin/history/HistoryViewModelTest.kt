@@ -1,16 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FakeHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,13 +38,23 @@ class HistoryViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    private val library = testLibrary()
 
     private fun row(id: String, title: String, at: Long, device: String? = null) = HistoryEntry("s", id, ContentType.VIDEO, title, "u", lastWatchedAtMillis = at, deviceId = device)
 
     private val paused = MutableStateFlow(false)
 
-    private fun TestScope.viewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(repo, { paused }, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun historyViewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()) = sectionHistoryViewModel(library, handle, repo, { paused }).also { made += it }
+
+    private fun TestScope.viewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = historyViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -51,7 +67,7 @@ class HistoryViewModelTest {
     }
 
     @Test fun entriesAreNullUntilTheFirstQueryAnswers() {
-        assertNull(HistoryViewModel(FakeHistoryRepository(listOf(row("a", "A", 1))), { paused }, SavedStateHandle()).uiState.value.entries)
+        assertNull(historyViewModel(FakeHistoryRepository(listOf(row("a", "A", 1)))).uiState.value.entries)
     }
 
     @Test fun listsNewestFirst() = runTest {
@@ -134,5 +150,16 @@ class HistoryViewModelTest {
         assertEquals(false, vm.uiState.first { it.entries != null }.paused)
         paused.value = true
         assertTrue(vm.uiState.first { it.paused }.paused)
+    }
+
+    @Test fun eachEntryCarriesItsItemStateByItsKey() = runTest {
+        val state = viewModel(FakeHistoryRepository(listOf(row("a", "A", 1)))).uiState.first { it.entries != null }
+        assertEquals("A", state.items.getValue("s/a").item.title)
+    }
+
+    @Test fun theViewButtonsPickIsStoredForHistory() = runTest {
+        val vm = viewModel(FakeHistoryRepository(listOf(row("a", "A", 1))))
+        vm.setDensity(FeedDensity(list = true))
+        assertTrue(vm.uiState.first { it.density.list }.density.list)
     }
 }

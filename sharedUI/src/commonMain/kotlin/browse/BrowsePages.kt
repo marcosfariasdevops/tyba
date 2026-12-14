@@ -30,8 +30,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
@@ -50,16 +48,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
@@ -80,32 +75,29 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The Subscribe flow of a card's action: returns what opens it, and draws its dialog. */
+/** The Subscribe flow of a card's action: returns what opens it, and draws its dialog over [ui]'s groups; confirming runs [subscribe]. */
 @Composable
-internal fun rememberSubscribe(library: Library): (Pair<String, CreatorRef>) -> Unit {
+internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit): (Pair<String, CreatorRef>) -> Unit {
     var to by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     to?.let { (source, creator) ->
-        SubscribeDialog(library, source, creator, { to = null }) {
+        SubscribeDialog(ui.groups, source, creator, { to = null }) { ticked, pending ->
+            subscribe(source, creator, ticked, pending)
             scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
         }
     }
     return { to = it }
 }
 
-/** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout. */
+/** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap do. */
 @Composable
-internal fun rememberShelfEnv(library: Library, width: androidx.compose.ui.unit.Dp, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
-    val installed = rememberInstalled(library).orEmpty()
-    val browse = rememberBrowseSources(library).orEmpty()
-    val icons = rememberSourceIcons(library)
+internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
+    val browse = ui.sources.browseSources.orEmpty()
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
-    val names = installed.associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
-    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
-    return ShelfEnv(width, subs, names, icons, density, onSubscribe)
+    val names = ui.sources.names + browse.associate { it.key to texts.of(it.extensionId, it.name) }
+    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, LocalPlayerUi.current::open, ui.statuses, onSubscribe)
 }
 
 @Composable
@@ -124,12 +116,11 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 /** A source's page: a search field that asks only this source, its header, then the pinned sections as shelves and the rest as chips. */
 @Composable
 internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onBack: () -> Unit) {
-    // why: the shared helpers below still read Library until their own features move
-    val library = LocalPlayerUi.current.library
-    val browse = rememberBrowseSources(library).orEmpty()
+    val ui by session.uiState.collectAsState()
+    val browse = ui.sources.browseSources.orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
     val view = rememberCatalogView(session, browse.feedable())
-    val icons = rememberSourceIcons(library)
+    val icons = ui.sources.sourceIcons
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
     val name = source?.let { texts.of(it.extensionId, it.name) } ?: route.source
@@ -142,8 +133,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         if (parts.size == 2) stringResource(Res.string.browse_pair, parts[0], parts[1]) else parts.firstOrNull()
     }
     BrowseFrame(
-        library,
-        session.field,
+        session,
         BrowsePlace.Source(route.source),
         if (searchable) listOf(route.source) else emptyList(),
         hint = stringResource(Res.string.browse_hint_source, name),
@@ -163,16 +153,15 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
 /** A section's page: its feed as a paged grid, with a pin action in the bar. */
 @Composable
 internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onBack: () -> Unit) {
-    // why: the shared helpers below still read Library until their own features move
-    val library = LocalPlayerUi.current.library
-    val browse = rememberBrowseSources(library).orEmpty()
+    val ui by session.uiState.collectAsState()
+    val browse = ui.sources.browseSources.orEmpty()
     val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
     val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
     val st by feed.state.collectAsState()
     val end by feed.end.collectAsState()
     val more by feed.more.collectAsState()
-    val subscribe = rememberSubscribe(library)
+    val subscribe = rememberSubscribe(ui, session::subscribe)
     val shell = LocalShell.current
     val pin = ShelfPin(route.source, route.section)
     val section = view.state.sectionOf(pin)
@@ -182,7 +171,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
     val subtitle = section?.type?.let { stringResource(Res.string.browse_pair, sourceName, browseTypeName(it)) } ?: sourceName
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(library, width, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, subscribe)
         Column(Modifier.fillMaxSize()) {
             AppBar(title, onBack = onBack, subtitle = subtitle) {
                 if (!view.provisional && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
@@ -206,7 +195,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
-                gateHid != null -> GateOrEmpty(library, gateHid) {}
+                gateHid != null -> GateOrEmpty(gateHid, session::turnSfwOff) {}
 
                 else -> {
                     val shown = st.items.withoutHiddenSourced()
@@ -223,8 +212,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 /** "See all N": every result of a search in one source, paged. */
 @Composable
 internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onBack: () -> Unit) {
-    // why: the shared helpers below still read Library until their own features move
-    val library = LocalPlayerUi.current.library
+    val ui by session.uiState.collectAsState()
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {
@@ -241,14 +229,14 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
     val st by search.state.collectAsState()
     val end by search.end.collectAsState()
     val more by search.more.collectAsState()
-    val subscribe = rememberSubscribe(library)
+    val subscribe = rememberSubscribe(ui, session::subscribe)
     val shell = LocalShell.current
     val texts = LocalExtensionTexts.current
-    val browse = rememberBrowseSources(library).orEmpty()
+    val browse = ui.sources.browseSources.orEmpty()
     val name = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(library, width, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, subscribe)
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
             LoadingBar(st.loading)
@@ -269,7 +257,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
 
                 list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
 
-                gateHid != null -> GateOrEmpty(library, gateHid) {}
+                gateHid != null -> GateOrEmpty(gateHid, session::turnSfwOff) {}
 
                 else -> {
                     val shown = list.withoutHiddenSourced()

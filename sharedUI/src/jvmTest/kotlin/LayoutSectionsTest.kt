@@ -49,7 +49,7 @@ class LayoutSectionsTest {
         }
     }
 
-    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsScreen(it, {}, 800.dp, SectionBar("Library", null)) }
+    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) }
 
     @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(it)) }
 
@@ -58,7 +58,7 @@ class LayoutSectionsTest {
     @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
         val title = runBlocking { getString(Res.string.feed_view) }
-        setContent { TestHost(lib) { PlaylistsScreen(lib, {}, 800.dp, SectionBar("Library", null)) } }
+        setContent { TestHost(lib) { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) } }
         waitUntilAtLeastOneExists(hasContentDescription("Road trip", substring = true), 10_000)
         onNode(hasContentDescription("Road trip", substring = true)).performClick()
         waitForIdle()

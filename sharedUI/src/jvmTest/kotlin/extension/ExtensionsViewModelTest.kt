@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,10 +29,10 @@ class ExtensionsViewModelTest {
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(testLibrary().extensions, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testLibrary(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun installedIsNullUntilTheFirstQueryAnswers() {
-        assertNull(ExtensionsViewModel(testLibrary().extensions, SavedStateHandle()).uiState.value.installed)
+        assertNull(sectionExtensionsViewModel(testLibrary()).uiState.value.installed)
     }
 
     @Test fun theOpenPageAndExtensionAreRestoredFromTheSavedState() = runTest {
@@ -53,5 +54,17 @@ class ExtensionsViewModelTest {
         val state = vm.uiState.first { it.installed != null }
         assertNull(state.page)
         assertNull(state.openId)
+    }
+
+    @Test fun theSearchTriggerIsStoredAndShownBack() = runTest {
+        val vm = viewModel()
+        vm.setSearchTrigger(":")
+        assertEquals(":", vm.uiState.first { it.keys.trigger == ":" }.keys.trigger)
+    }
+
+    @Test fun theSourceOrderIsStoredAndShownBack() = runTest {
+        val vm = viewModel()
+        vm.setSourceOrder(listOf("b", "a"))
+        assertEquals(listOf("b", "a"), vm.uiState.first { it.sourceOrder == listOf("b", "a") }.sourceOrder)
     }
 }

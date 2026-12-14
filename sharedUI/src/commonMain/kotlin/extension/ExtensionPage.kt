@@ -19,11 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -41,19 +39,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
@@ -71,13 +63,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.TextSettingField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TitlesLanguageRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.cleartextServer
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.available
 import io.gitlab.marcosfariasdev.tyba.sharedui.regionNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCleartextServer
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_instance
@@ -129,10 +120,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** What an extension page's rows do for the extension it shows: each stores one setting, and the WebView pair runs the sign-in and clears it. */
+internal class ExtensionPageEvents(
+    val onSearchKey: (sourceKey: String, key: String) -> Unit,
+    val onRate: (RateLimit) -> Unit,
+    val onTitlesLanguage: (String) -> Unit,
+    val onRelay: (RelayRoute) -> Unit,
+    val onComments: (Boolean) -> Unit,
+    val onSetting: (key: String, value: String?) -> Unit,
+    val onSecret: (key: String, value: String?) -> Unit,
+    /** Opens the sign-in WebView; true when its session was kept. */
+    val openWebView: suspend () -> Boolean,
+    val clearWebView: suspend () -> Unit,
+)
 
 /** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -141,13 +145,16 @@ internal fun ExtensionPage(
     ext: InstalledExtension,
     grants: List<Grant>,
     onBack: () -> Unit,
+    page: ExtensionPageUi,
+    sources: InstalledSources,
+    keys: SearchKeys,
+    titlesGlobal: String,
+    events: ExtensionPageEvents,
     onAddGrant: suspend (String) -> Unit,
     onRemoveGrant: suspend (String) -> Unit,
     onUninstall: suspend () -> Unit,
 ) {
     BackHandler { onBack() }
-    // why: the setting rows below still read Library (prefs, comments, relay, WebView) until their own features move
-    val library = LocalPlayerUi.current.library
     val m = remember(ext.manifest) { runCatching { ext.parsedManifest() }.getOrNull() }
     val r = rememberActionRunner()
     var host by remember(ext.id) { mutableStateOf("") }
@@ -177,15 +184,15 @@ internal fun ExtensionPage(
         }
         SectionHeader(stringResource(Res.string.ext_settings_title), inset)
         SettingsGroup {
-            SearchKeyRows(library, ext.id)
-            RateLimitRow(library, ext.id)
-            TitlesLanguageRow(library, ext.id, m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() })
-            RelayRouteRow(library, ext.id)
-            CommentsRow(library, ext.id)
+            SearchKeyRows(ext.id, sources.browseSources, keys, events.onSearchKey)
+            RateLimitRow(page.rate, events.onRate)
+            TitlesLanguageRow(m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() }, page.titlesOwn, titlesGlobal, events.onTitlesLanguage)
+            RelayRouteRow(ext.id, page, events.onRelay)
+            CommentsRow(page.comments, events.onComments)
             val declared = m?.settings.orEmpty()
-            declared.forEach { DeclaredSettingRow(library, ext.id, it, declared) }
+            declared.forEach { DeclaredSettingRow(ext.id, it, declared, page, events) }
             if (m != null && Capability.WEBVIEW in m.capabilities) {
-                WebViewRows(library, ext.id, r)
+                WebViewRows(page, r, events)
             }
         }
         if (m?.userDomains != true) {
@@ -264,45 +271,37 @@ internal fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: Strin
 private val RATE_PRESETS = listOf(10, 30, 60, 120)
 
 @Composable
-private fun CommentsRow(library: Library, extensionId: String) {
-    val s by remember(library, extensionId) { library.streams.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
+private fun CommentsRow(s: CommentSurfaces, onChange: (Boolean) -> Unit) {
     if (s.below.off == SurfaceOff.UNSUPPORTED) return
-    val scope = rememberCoroutineScope()
     val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
-    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.prefs.set(commentsPref(extensionId), it) } }
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch, onChange = onChange)
 }
 
 @Composable
-private fun RateLimitRow(library: Library, extensionId: String) {
-    val limit = rememberPref(library.prefs, rateLimitPref(extensionId))
+private fun RateLimitRow(limit: RateLimit, onChange: (RateLimit) -> Unit) {
     val options = listOf<Pair<RateLimit, String>>(RateLimit.Auto to stringResource(Res.string.ext_rate_auto)) +
         RATE_PRESETS.map { RateLimit.Fixed(it) to stringResource(Res.string.ext_rate_per_minute, it) } +
         (RateLimit.Off to stringResource(Res.string.ext_rate_off))
-    ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, limit.value) { limit.set(it) }
+    ChoiceRow(stringResource(Res.string.ext_rate_limit), stringResource(Res.string.ext_rate_limit_hint), options, limit, onPick = onChange)
 }
 
 // why: a route needs a paired device, so the row shows only once this device has one
 @Composable
-private fun RelayRouteRow(library: Library, extensionId: String) {
-    val sync = library.deviceSync
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
-    val devices = overview?.peers.orEmpty().map { it.device }
+private fun RelayRouteRow(extensionId: String, page: ExtensionPageUi, onChange: (RelayRoute) -> Unit) {
+    val devices = page.devices
     if (devices.isEmpty()) return
-    val route = rememberPref(library.prefs, relayRoutePref(extensionId))
-    val moved by library.sourceRelay.moved.collectAsState()
     val options = listOf<Pair<RelayRoute, String>>(RelayRoute.Auto to stringResource(Res.string.ext_relay_auto), RelayRoute.Off to stringResource(Res.string.ext_relay_off)) +
         devices.map { RelayRoute.Through(it.id) to stringResource(Res.string.ext_relay_through, it.name) }
-    val now = moved[extensionId]?.let { id -> devices.firstOrNull { it.id == id }?.name }
+    val now = page.movedTo?.let { id -> devices.firstOrNull { it.id == id }?.name }
     val hint = now?.let { stringResource(Res.string.ext_relay_now, it) } ?: stringResource(Res.string.ext_relay_hint)
-    ChoiceRow(stringResource(Res.string.ext_relay), hint, options, route.value) { route.set(it) }
+    ChoiceRow(stringResource(Res.string.ext_relay), hint, options, page.relay, onPick = onChange)
 }
 
 @Composable
-private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec, specs: List<SettingSpec>) {
-    val setting = rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key))
-    val stored = setting.value
+private fun DeclaredSettingRow(extensionId: String, spec: SettingSpec, specs: List<SettingSpec>, page: ExtensionPageUi, events: ExtensionPageEvents) {
+    val stored = page.settings[spec.key]
     val texts = LocalExtensionTexts.current
-    fun save(value: String?) = setting.set(value)
+    fun save(value: String?) = events.onSetting(spec.key, value)
     val title = spec.title?.let { texts.of(extensionId, it) }
     val hint = spec.hint?.let { texts.of(extensionId, it) }
     when (spec.type) {
@@ -322,15 +321,21 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
 
         SETTING_SERVER -> ServerSettingField(title.orEmpty(), hint, stored, "ext-setting-${spec.key}", ::save)
 
-        SETTING_SECRET -> SecretSettingField(library, extensionId, spec, title.orEmpty(), hint, rememberCleartextServer(library, extensionId, specs))
+        SETTING_SECRET -> SecretSettingField(
+            spec,
+            title.orEmpty(),
+            hint,
+            cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { page.settings[it.key] }),
+            spec.key in page.secrets,
+        ) { events.onSecret(spec.key, it) }
     }
 }
 
 @Composable
-private fun WebViewRows(library: Library, extensionId: String, runner: ActionRunner) {
+private fun WebViewRows(page: ExtensionPageUi, runner: ActionRunner, events: ExtensionPageEvents) {
     val notices = LocalNotices.current
-    val session by remember(library, extensionId) { library.extensions.observeWebViewSession(extensionId) }.collectAsState(WebViewSessionSummary())
-    val webViewAvailable = library.device.webView?.available == true
+    val session = page.webView
+    val webViewAvailable = page.webViewAvailable
     val hint = when {
         !webViewAvailable -> stringResource(Res.string.ext_webview_unavailable)
         session.cookieCount > 0 -> pluralStringResource(Res.plurals.ext_webview_saved, session.cookieCount, session.cookieCount)
@@ -340,8 +345,7 @@ private fun WebViewRows(library: Library, extensionId: String, runner: ActionRun
         FilledTonalButton(
             onClick = {
                 runner.run {
-                    val outcome = library.extensions.openInteractiveWebView(extensionId)
-                    if (!outcome.cancelled) notices.show(getString(Res.string.ext_webview_synced))
+                    if (events.openWebView()) notices.show(getString(Res.string.ext_webview_synced))
                 }
             },
             modifier = Modifier.testTag("ext-webview-open"),
@@ -357,7 +361,7 @@ private fun WebViewRows(library: Library, extensionId: String, runner: ActionRun
                 stringResource(Res.string.ext_webview_clear),
                 {
                     runner.run {
-                        library.extensions.clearWebViewSession(extensionId)
+                        events.clearWebView()
                         notices.show(getString(Res.string.ext_webview_cleared))
                     }
                 },

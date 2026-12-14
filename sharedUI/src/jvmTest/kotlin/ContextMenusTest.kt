@@ -104,7 +104,7 @@ class ContextMenusTest {
             lib.playlistRepository.createPlaylist("Road trip")
             lib.prefs.set(LayoutScreen.PLAYLISTS.pref, density)
         },
-        { lib, _ -> PlaylistsScreen(lib, {}, 800.dp, SectionBar("Library", null)) },
+        { _, _ -> PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) },
         // why: the playlist list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag(tag), 10_000) },
         { onNode(hasTestTag(tag) and hasContentDescription("Road trip", substring = true)) },
@@ -141,7 +141,7 @@ class ContextMenusTest {
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
         { lib, _ -> lib.tracking.save(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
-        { lib, _ -> TrackingScreen(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
+        { _, _ -> TrackingScreen(TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },

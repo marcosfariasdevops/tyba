@@ -80,7 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -107,6 +107,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
@@ -207,6 +209,12 @@ internal class ShelfEnv(
     val names: Map<String, String>,
     val icons: Map<String, ByteArray>,
     val density: FeedDensity,
+    /** What a card's item menu does. */
+    val menu: ItemMenuEvents,
+    /** Plays the card's item. */
+    val onOpen: (PlayItem) -> Unit,
+    /** The cards' watch status and pinned thumbnails. */
+    val statuses: ItemStatuses,
     val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
 )
 
@@ -372,12 +380,12 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
             } else if (rows == 2) {
                 items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
                     Column(Modifier.width(colW)) {
-                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
                     }
                 }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
                 }
             }
         }
@@ -397,7 +405,7 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
             feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
                     chunk.forEach { sourced ->
-                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
                     }
                     repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }

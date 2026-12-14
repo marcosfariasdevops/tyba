@@ -1,15 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -34,17 +40,25 @@ class TrackingViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     private fun work(id: String, status: TrackStatus = TrackStatus.CURRENT, vararg tags: String) = TrackedWork("s", id, ContentType.VIDEO, "Work $id", status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    private fun TestScope.viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): TrackingViewModel = TrackingViewModel(library.tracking, library.artwork, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun trackingViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(library.tracking, library.artwork, handle, library.prefs).also { made += it }
+
+    private fun TestScope.viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): TrackingViewModel = trackingViewModel(library, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun rowsAreNullUntilTheFirstQueryAnswers() {
-        assertNull(TrackingViewModel(testLibrary().tracking, testLibrary().artwork, SavedStateHandle()).uiState.value.rows)
+        assertNull(trackingViewModel(testLibrary()).uiState.value.rows)
     }
 
     @Test fun exposesEveryTrackedWork() = runTest {
@@ -105,5 +119,13 @@ class TrackingViewModelTest {
         assertNull(state.typeName)
         assertNull(state.tagStatusName)
         assertFalse(state.stats || state.renaming || state.deleting)
+    }
+
+    @Test fun eachTypeHasItsStoredScoreScale() = runTest {
+        val library = testLibrary()
+        library.prefs.set(scoreScalePref(ContentType.COMIC), ScoreScale.STARS_5)
+        val vm = trackingViewModel(library)
+        assertEquals(ScoreScale.STARS_5, vm.uiState.first { it.scales[ContentType.COMIC] == ScoreScale.STARS_5 }.scales.getValue(ContentType.COMIC))
+        assertEquals(ScoreScaleTypes.toSet(), vm.uiState.value.scales.keys)
     }
 }

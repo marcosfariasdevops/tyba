@@ -25,7 +25,7 @@ class BookRowsTest {
             db.history().upsert(entry)
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
         }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen(lib, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 

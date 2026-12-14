@@ -22,11 +22,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseInlineError
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseIssue
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.cleanErrorMessage
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.typeFailedSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -197,7 +197,7 @@ class BrowseErrorsTest {
             {},
             { _, _ -> },
         )
-        val env = ShelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken", "opds" to "OPDS catalog", "untyped" to "Untyped"), emptyMap(), FeedDensity.AUTO) {}
+        val env = shelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken", "opds" to "OPDS catalog", "untyped" to "Untyped"), emptyMap(), FeedDensity.AUTO) {}
         setContent {
             TestHost(testLibrary()) {
                 TypeHome(view, ContentType.VIDEO, rememberLazyGridState(), env, {}, {})
@@ -221,7 +221,7 @@ class BrowseErrorsTest {
             { _, _ -> },
             retrySource = { retried += it },
         )
-        val env = ShelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken"), emptyMap(), FeedDensity.AUTO) {}
+        val env = shelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken"), emptyMap(), FeedDensity.AUTO) {}
         var source by mutableStateOf(setupSource)
         setContent {
             TestHost(testLibrary()) {

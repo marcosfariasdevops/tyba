@@ -56,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
@@ -72,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.repoTitle
@@ -160,8 +158,6 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 @Composable
 internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    // why: the source order and search keys sections below still read Library until their own features move
-    val library = LocalPlayerUi.current.library
     val repos = state.repos.filter { !it.isLocal }
     val installedList = state.installed
     val installed = installedList.orEmpty()
@@ -239,7 +235,27 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     }
 
     if (open != null) {
-        ExtensionPage(open, grants.filter { it.extensionId == open.id }, onBack = { viewModel.openExtension(null) }, onAddGrant = { viewModel.addGrant(open.id, it) }, onRemoveGrant = { viewModel.removeGrant(open.id, it) }, onUninstall = { viewModel.uninstall(open.id) })
+        ExtensionPage(
+            open,
+            grants.filter { it.extensionId == open.id },
+            onBack = { viewModel.openExtension(null) },
+            page = state.extension ?: ExtensionPageUi(),
+            sources = state.sources,
+            keys = state.keys,
+            titlesGlobal = state.titlesGlobal,
+            events = ExtensionPageEvents(
+                onSearchKey = viewModel::setSearchKey,
+                onRate = { viewModel.setRateLimit(open.id, it) },
+                onTitlesLanguage = { viewModel.setTitlesLanguage(open.id, it) },
+                onRelay = { viewModel.setRelayRoute(open.id, it) },
+                onComments = { viewModel.setComments(open.id, it) },
+                onSetting = { key, value -> viewModel.setSetting(open.id, key, value) },
+                onSecret = { key, value -> viewModel.setSecret(open.id, key, value) },
+                openWebView = { viewModel.openWebView(open.id) },
+                clearWebView = { viewModel.clearWebView(open.id) },
+            ),
+            onAddGrant = { viewModel.addGrant(open.id, it) }, onRemoveGrant = { viewModel.removeGrant(open.id, it) }, onUninstall = { viewModel.uninstall(open.id) },
+        )
     } else {
         when (page) {
             null -> {
@@ -260,7 +276,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     )
                     NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
                 }
-                SearchKeysSection(library, null)
+                SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
             ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { viewModel.openPage(null) }) {
@@ -288,7 +304,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
 
             ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { viewModel.openPage(null) }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
