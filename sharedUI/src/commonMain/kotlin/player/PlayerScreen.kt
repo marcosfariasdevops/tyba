@@ -169,7 +169,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
@@ -187,6 +186,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount

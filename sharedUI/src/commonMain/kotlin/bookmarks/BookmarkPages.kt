@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,14 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,11 +52,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_items
@@ -110,32 +126,26 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
 
 /**
  * One channel's bookmarked items, each a card with a timeline of its bookmarks, as Material's list-detail layout (docs/ui.md): the items are the list pane and
- * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the selected item's [key].
+ * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the [selected] item's key, which the ViewModel holds.
  */
 @Composable
 internal fun BookmarkChannelPage(
-    library: Library,
     c: BookmarkChannel,
+    selected: String?,
+    onSelect: (String?) -> Unit,
     onBack: () -> Unit,
     onEdit: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val item = c.items.firstOrNull { it.key == selected }
-    // why: deleting the open item's last bookmark leaves nothing to show there, so its pane closes
-    DisposableEffect(selected, item) {
-        if (selected != null && item == null) selected = null
-        onDispose {}
-    }
     ListDetail(
         selected = selected,
-        onSelect = { selected = it },
+        onSelect = onSelect,
         tag = "bookmark",
         listWidth = ItemsPaneWidth,
         anchors = ItemsPaneAnchors,
         // why: on two panes Back means the list with nothing picked, not the item opened before
         backOnTwoPanes = true,
-        list = { pane -> BookmarkItemsList(library, c, pane.width, selected, onBack) { g -> selected = g.key } },
+        list = { pane -> BookmarkItemsList(c, pane.width, selected, onBack) { g -> onSelect(g.key) } },
         detail = { key, pane ->
             val shown = c.items.firstOrNull { it.key == key }
             if (shown == null) {
@@ -157,7 +167,7 @@ private val ItemsPaneAnchors = listOf(
 )
 
 @Composable
-private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, selected: String?, onBack: () -> Unit, onOpen: (BookmarkGroup) -> Unit) {
+private fun BookmarkItemsList(c: BookmarkChannel, width: Dp, selected: String?, onBack: () -> Unit, onOpen: (BookmarkGroup) -> Unit) {
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     val name = channelName(c)

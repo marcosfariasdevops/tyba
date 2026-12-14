@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_lan

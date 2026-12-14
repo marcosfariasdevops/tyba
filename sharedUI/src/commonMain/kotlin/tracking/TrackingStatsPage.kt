@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -55,6 +55,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.localized
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed

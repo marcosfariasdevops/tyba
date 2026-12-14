@@ -1,0 +1,271 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** The one dialog open over Library › Playlists. */
+internal sealed interface PlaylistDialog {
+    data object Create : PlaylistDialog
+
+    data object Import : PlaylistDialog
+
+    data object CreateFolder : PlaylistDialog
+
+    data class Rename(val playlist: Playlist) : PlaylistDialog
+
+    data class Delete(val playlist: Playlist) : PlaylistDialog
+
+    data class Clone(val playlist: Playlist) : PlaylistDialog
+
+    data class PickFolders(val playlist: Playlist) : PlaylistDialog
+
+    data class RenameFolder(val folder: PlaylistFolder) : PlaylistDialog
+
+    data class DeleteFolder(val folder: PlaylistFolder) : PlaylistDialog
+}
+
+/** The smart playlist editor, over the section: a new playlist or [Edit] of one. */
+internal sealed interface SmartTarget {
+    data object New : SmartTarget
+
+    data class Edit(val playlist: Playlist) : SmartTarget
+}
+
+/**
+ * What Playlists draws (docs/ui.md). [playlists] is null until the first query answers, so the first frame is a skeleton; [open] is the playlist page showing
+ * (null: the grid) and [items] its rows, null until they load; [folder] is the folder chip picked. [dialog] and [smart] are what is open over them.
+ */
+internal data class PlaylistsUiState(
+    val playlists: List<PlaylistSummary>? = null,
+    val folders: List<FolderSummary> = emptyList(),
+    val open: Long? = null,
+    val folder: Long? = null,
+    val items: List<PlaylistItem>? = null,
+    val syncing: Boolean = false,
+    val syncError: String? = null,
+    val dialog: PlaylistDialog? = null,
+    val smart: SmartTarget? = null,
+)
+
+/**
+ * The Playlists section's state over [playlists] (docs/ui.md): the grid and its folder chips, the open playlist with its sync, and the dialogs. What survives
+ * process death (the open playlist, the folder, the dialog, the smart editor) lives in [handle] as ids; the objects are looked up again in the lists.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class PlaylistsViewModel(private val playlists: PlaylistRepository, private val handle: SavedStateHandle) : ViewModel() {
+    private val openId = handle.getMutableStateFlow<Long?>(OPEN, null)
+    private val folderId = handle.getMutableStateFlow<Long?>(FOLDER, null)
+    private val dialogKey = handle.getMutableStateFlow(DIALOG, NONE)
+    private val smartKey = handle.getMutableStateFlow(SMART, NONE)
+    private val syncing = MutableStateFlow(false)
+    private val syncError = MutableStateFlow<String?>(null)
+
+    // why: no value until the first query answers, so uiState keeps its initial null playlists until then
+    private val summaries: Flow<List<PlaylistSummary>> = playlists.playlists()
+    private val folders: Flow<List<FolderSummary>> = playlists.playlistFolders()
+    private val lists = combine(summaries, folders) { s, f -> s to f }
+
+    // why: an open playlist that is gone (deleted, or synced away) falls back to the grid and a folder that is gone to All, once the lists have answered
+    private val route = combine(lists, openId, folderId) { (all, chips), open, folder ->
+        Route(open?.takeIf { id -> all.any { it.playlist.id == id } }, folder?.takeIf { id -> chips.any { it.folder.id == id } })
+    }.distinctUntilChanged()
+
+    private val items: Flow<List<PlaylistItem>?> = route.map { it.open }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null) else playlists.playlistItems(id).map<List<PlaylistItem>, List<PlaylistItem>?> { it }.onStart { emit(null) }
+    }
+
+    private val sync = combine(syncing, syncError) { busy, error -> busy to error }
+
+    private val dialogs = combine(lists, dialogKey, smartKey) { (all, chips), dialog, smart -> decodeDialog(dialog, all, chips) to decodeSmart(smart, all) }
+
+    val uiState: StateFlow<PlaylistsUiState> = combine(lists, route, items, sync, dialogs) { (all, chips), r, rows, (busy, error), (dialog, smart) ->
+        PlaylistsUiState(all, chips, r.open, r.folder, rows, busy, error, dialog, smart)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PlaylistsUiState())
+
+    /** Shows playlist [id]'s page; null is the grid. */
+    fun open(id: Long?) {
+        openId.value = id
+        syncError.value = null
+    }
+
+    /** Picks the folder chip [id]; null is All. */
+    fun pickFolder(id: Long?) {
+        folderId.value = id
+    }
+
+    fun showDialog(dialog: PlaylistDialog?) {
+        dialogKey.value = encode(dialog)
+    }
+
+    fun editSmart(target: SmartTarget?) {
+        smartKey.value = when (target) {
+            null -> NONE
+            SmartTarget.New -> NEW
+            is SmartTarget.Edit -> EDIT + target.playlist.id
+        }
+    }
+
+    /** The editor saved playlist [id]: back to the page, showing it. */
+    fun smartDone(id: Long) {
+        editSmart(null)
+        open(id)
+    }
+
+    fun create(name: String) {
+        viewModelScope.launch { playlists.createPlaylist(name) }
+    }
+
+    fun rename(playlist: Playlist, name: String) {
+        viewModelScope.launch { playlists.renamePlaylist(playlist.id, name) }
+    }
+
+    fun delete(playlist: Playlist) {
+        viewModelScope.launch { playlists.deletePlaylist(playlist.id) }
+    }
+
+    /** Copies [playlist] under [name] and shows the copy. */
+    fun clone(playlist: Playlist, name: String) {
+        viewModelScope.launch { openId.value = playlists.clonePlaylist(playlist.id, name) }
+    }
+
+    fun removeItem(playlistId: Long, source: String, itemId: String) {
+        viewModelScope.launch { playlists.removeFromPlaylist(playlistId, source, itemId) }
+    }
+
+    fun removeUnmatched(playlistId: Long) {
+        viewModelScope.launch { playlists.removeUnmatched(playlistId) }
+    }
+
+    /** Creates a folder and picks its chip. */
+    fun createFolder(name: String) {
+        viewModelScope.launch { folderId.value = playlists.createFolder(name) }
+    }
+
+    /** Creates a folder with [playlist] in it. */
+    fun createFolderFor(playlist: Playlist, name: String) {
+        viewModelScope.launch { playlists.setInFolder(playlists.createFolder(name), playlist.id, true) }
+    }
+
+    fun setInFolder(folderId: Long, playlist: Playlist, on: Boolean) {
+        viewModelScope.launch { playlists.setInFolder(folderId, playlist.id, on) }
+    }
+
+    fun renameFolder(folder: PlaylistFolder, name: String) {
+        viewModelScope.launch { playlists.renameFolder(folder.id, name) }
+    }
+
+    fun deleteFolder(folder: PlaylistFolder) {
+        viewModelScope.launch { playlists.deleteFolder(folder.id) }
+    }
+
+    /** Syncs the open playlist with its source, unless a sync is running; a failure shows as [PlaylistsUiState.syncError]. */
+    fun sync() {
+        val id = openId.value
+        if (id == null || syncing.value) return
+        syncing.value = true
+        syncError.value = null
+        viewModelScope.launch {
+            try {
+                playlists.syncPlaylist(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: a failed sync is shown on the page, never fatal; CancellationException is rethrown above
+                syncError.value = e.errorText()
+            } finally {
+                syncing.value = false
+            }
+        }
+    }
+
+    /** Adds the playlist [link] points at as a synced one; null when no source knows the link. */
+    suspend fun importLink(link: String): Long? {
+        val found = playlists.resolvePlaylistLink(link) ?: return null
+        return playlists.addSyncedPlaylist(found.first, found.second)
+    }
+
+    private data class Route(val open: Long?, val folder: Long?)
+
+    private companion object {
+        const val OPEN = "open"
+        const val FOLDER = "folder"
+        const val DIALOG = "dialog"
+        const val SMART = "smart"
+        const val NONE = ""
+        const val NEW = "new"
+        const val EDIT = "edit:"
+        const val CREATE = "create"
+        const val IMPORT = "import"
+        const val CREATE_FOLDER = "create-folder"
+        const val RENAME = "rename:"
+        const val DELETE = "delete:"
+        const val CLONE = "clone:"
+        const val PICK_FOLDERS = "pick-folders:"
+        const val RENAME_FOLDER = "rename-folder:"
+        const val DELETE_FOLDER = "delete-folder:"
+
+        // why: the playlists stay on the page while nothing reads them through a configuration change, then stop
+        const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a saved state holds strings, not the sealed dialog with its playlist
+        fun encode(d: PlaylistDialog?): String = when (d) {
+            null -> NONE
+            PlaylistDialog.Create -> CREATE
+            PlaylistDialog.Import -> IMPORT
+            PlaylistDialog.CreateFolder -> CREATE_FOLDER
+            is PlaylistDialog.Rename -> RENAME + d.playlist.id
+            is PlaylistDialog.Delete -> DELETE + d.playlist.id
+            is PlaylistDialog.Clone -> CLONE + d.playlist.id
+            is PlaylistDialog.PickFolders -> PICK_FOLDERS + d.playlist.id
+            is PlaylistDialog.RenameFolder -> RENAME_FOLDER + d.folder.id
+            is PlaylistDialog.DeleteFolder -> DELETE_FOLDER + d.folder.id
+        }
+
+        // why: a dialog whose playlist or folder is gone (deleted from elsewhere) is not shown
+        fun decodeDialog(key: String, all: List<PlaylistSummary>, chips: List<FolderSummary>): PlaylistDialog? {
+            fun playlist(prefix: String): Playlist? = key.removePrefix(prefix).toLongOrNull()?.let { id -> all.firstOrNull { it.playlist.id == id }?.playlist }
+
+            fun folder(prefix: String): PlaylistFolder? = key.removePrefix(prefix).toLongOrNull()?.let { id -> chips.firstOrNull { it.folder.id == id }?.folder }
+            return when {
+                key == CREATE -> PlaylistDialog.Create
+                key == IMPORT -> PlaylistDialog.Import
+                key == CREATE_FOLDER -> PlaylistDialog.CreateFolder
+                key.startsWith(RENAME_FOLDER) -> folder(RENAME_FOLDER)?.let(PlaylistDialog::RenameFolder)
+                key.startsWith(DELETE_FOLDER) -> folder(DELETE_FOLDER)?.let(PlaylistDialog::DeleteFolder)
+                key.startsWith(RENAME) -> playlist(RENAME)?.let(PlaylistDialog::Rename)
+                key.startsWith(DELETE) -> playlist(DELETE)?.let(PlaylistDialog::Delete)
+                key.startsWith(CLONE) -> playlist(CLONE)?.let(PlaylistDialog::Clone)
+                key.startsWith(PICK_FOLDERS) -> playlist(PICK_FOLDERS)?.let(PlaylistDialog::PickFolders)
+                else -> null
+            }
+        }
+
+        fun decodeSmart(key: String, all: List<PlaylistSummary>): SmartTarget? = when {
+            key == NEW -> SmartTarget.New
+            key.startsWith(EDIT) -> key.removePrefix(EDIT).toLongOrNull()?.let { id -> all.firstOrNull { it.playlist.id == id }?.let { SmartTarget.Edit(it.playlist) } }
+            else -> null
+        }
+    }
+}

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,14 +54,12 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +85,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ContextMenuBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
@@ -139,6 +156,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 internal val TrackStatus.icon: ImageVector get() = when (this) {
     TrackStatus.CURRENT -> Icons.Outlined.PlayCircle
@@ -217,8 +235,15 @@ internal fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel
 
 /** docs/library.md: the statuses head Library's list, with their counts, under a Tracking heading, then the user's tags (docs/backup.md); the sections follow under Library. */
 @Composable
-internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStatus?, selectedTag: String?, onPick: (TrackStatus) -> Unit, onTag: (String) -> Unit) {
-    val rows by remember { library.tracking.works() }.collectAsState(emptyList())
+internal fun ColumnScope.TrackingListItems(
+    library: Library,
+    selected: TrackStatus?,
+    selectedTag: String?,
+    onPick: (TrackStatus) -> Unit,
+    onTag: (String) -> Unit,
+    viewModel: TrackingViewModel = koinViewModel(),
+) {
+    val rows = viewModel.uiState.collectAsState().value.rows.orEmpty()
     val type = rows.oneType()
     ListHeading(stringResource(Res.string.tracking_title))
     TrackStatus.entries.forEach { s ->
@@ -252,11 +277,11 @@ internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStat
 @Composable
 private fun ListHeading(text: String) = Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
-private enum class TrackSort(val label: StringResource) {
-    UPDATED(Res.string.tracking_sort_updated),
-    TITLE(Res.string.tracking_sort_title),
-    SCORE(Res.string.tracking_sort_score),
-    ADDED(Res.string.tracking_sort_added),
+private val TrackSort.label: StringResource get() = when (this) {
+    TrackSort.UPDATED -> Res.string.tracking_sort_updated
+    TrackSort.TITLE -> Res.string.tracking_sort_title
+    TrackSort.SCORE -> Res.string.tracking_sort_score
+    TrackSort.ADDED -> Res.string.tracking_sort_added
 }
 
 /**
@@ -264,30 +289,26 @@ private enum class TrackSort(val label: StringResource) {
  * With a [tag] (docs/backup.md): the works with that tag instead, status chips next to the type chips, and Rename and Delete; [onTag] moves to the renamed tag, or back to [status] (null) once the tag is gone.
  */
 @Composable
-internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
-    val rows by remember { library.tracking.works() }.collectAsState(null)
+internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val rows = state.rows
     val onTagNow by rememberUpdatedState(onTag)
     DisposableEffect(rows, tag) {
         val current = rows
         if (tag != null && current != null && tag !in trackTags(current)) onTagNow(null)
         onDispose {}
     }
-    var typeName by rememberSaveable { mutableStateOf<String?>(null) }
-    var tagStatusName by rememberSaveable(tag) { mutableStateOf<String?>(null) }
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var sortName by rememberSaveable { mutableStateOf(TrackSort.UPDATED.name) }
-    var stats by rememberSaveable { mutableStateOf(false) }
     val scales = ScoreScaleTypes.associateWith { rememberPref(library.prefs, scoreScalePref(it)).value }
     fun scaleOf(t: ContentType) = scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
     val all = rows.orEmpty().let { r -> if (tag == null) r else r.filter { tag in it.tagList } }
-    val tagStatus = tagStatusName?.let { TrackStatus.valueOf(it) }
+    // why: the picked status belongs to the tag it was picked in, so another tag (or none) starts at All
+    val tagStatus = state.tagStatusName?.takeIf { state.tagStatusTag == tag }?.let { TrackStatus.valueOf(it) }
     val types = all.map { it.type.kindLabel() }.distinct()
-    val type = typeName?.let { n -> ContentType.entries.firstOrNull { it.name == n } }?.takeIf { it.kindLabel() in types }
+    val type = state.typeName?.let { n -> ContentType.entries.firstOrNull { it.name == n } }?.takeIf { it.kindLabel() in types }
     val margin = LocalGridMargin.current
-    if (stats) return TrackingStatsPage(all, type, ::scaleOf) { stats = false }
-    val sort = TrackSort.valueOf(sortName)
+    if (state.stats) return TrackingStatsPage(all, type, ::scaleOf) { viewModel.showStats(false) }
+    val sort = state.sort
     val shown = all.filter { (if (tag == null) it.status == status else tagStatus == null || it.status == tagStatus) && (type == null || it.type.kindLabel() == type.kindLabel()) }.let { list ->
         when (sort) {
             TrackSort.UPDATED -> list
@@ -303,16 +324,16 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
         {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (statuses.size >= 2) {
-                    FilterChip(tagStatus == null, { tagStatusName = null }, { Text(stringResource(Res.string.common_all)) })
+                    FilterChip(tagStatus == null, { viewModel.pickTagStatus(checkNotNull(tag), null) }, { Text(stringResource(Res.string.common_all)) })
                     statuses.forEach { s ->
-                        FilterChip(s == tagStatus, { tagStatusName = if (s == tagStatus) null else s.name }, { Text(trackStatusLabel(s, all.oneType())) }, leadingIcon = { Icon(s.icon, null, Modifier.size(18.dp)) })
+                        FilterChip(s == tagStatus, { viewModel.pickTagStatus(checkNotNull(tag), if (s == tagStatus) null else s) }, { Text(trackStatusLabel(s, all.oneType())) }, leadingIcon = { Icon(s.icon, null, Modifier.size(18.dp)) })
                     }
                 }
-                if (types.size >= 2) FilterChip(type == null, { typeName = null }, { Text(stringResource(Res.string.common_all)) })
+                if (types.size >= 2) FilterChip(type == null, { viewModel.pickType(null) }, { Text(stringResource(Res.string.common_all)) })
                 if (types.size >= 2) {
                     types.forEach { t ->
                         val sample = all.first { it.type.kindLabel() == t }.type
-                        FilterChip(type?.kindLabel() == t, { typeName = sample.name }, { Text(stringResource(t)) })
+                        FilterChip(type?.kindLabel() == t, { viewModel.pickType(sample.name) }, { Text(stringResource(t)) })
                     }
                 }
             }
@@ -326,13 +347,13 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
                 DropdownMenu(sorting, { sorting = false }) {
                     TrackSort.entries.forEach { s ->
                         DropdownMenuItem({ Text(stringResource(s.label)) }, {
-                            sortName = s.name
+                            viewModel.sortBy(s)
                             sorting = false
                         }, trailingIcon = { if (s == sort) Icon(Icons.Default.Check, null) })
                     }
                 }
             }
-            IconAction(Icons.Outlined.Insights, stringResource(Res.string.tracking_stats), { stats = true })
+            IconAction(Icons.Outlined.Insights, stringResource(Res.string.tracking_stats), { viewModel.showStats(true) })
             if (tag != null) {
                 var more by remember { mutableStateOf(false) }
                 Box {
@@ -340,11 +361,11 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem({ Text(stringResource(Res.string.tracking_tag_rename)) }, {
                             more = false
-                            renaming = true
+                            viewModel.renaming(true)
                         }, leadingIcon = { Icon(Icons.Outlined.Edit, null) })
                         DropdownMenuItem({ Text(stringResource(Res.string.tracking_tag_delete)) }, {
                             more = false
-                            deleting = true
+                            viewModel.deleting(true)
                         }, leadingIcon = { Icon(Icons.Outlined.Delete, null) })
                     }
                 }
@@ -366,13 +387,13 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
-                    items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(library, it, scaleOf(it.type)) }
+                    items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(it, scaleOf(it.type), state.covers[it.source to it.seriesId]) { s -> viewModel.setStatus(it, s) } }
                 }
                 ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
         }
     }
-    if (tag != null && renaming) {
+    if (tag != null && state.renaming) {
         PlaylistNameDialog(
             stringResource(Res.string.tracking_tag_rename),
             tag,
@@ -380,15 +401,15 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
             Icons.Default.Check,
             { name ->
                 scope.launch {
-                    library.tracking.renameTag(tag, name)
+                    viewModel.renameTag(tag, name)
                     onTag(name)
                 }
             },
-            { renaming = false },
+            { viewModel.renaming(false) },
             label = stringResource(Res.string.tracking_tag_name),
         )
     }
-    if (tag != null && deleting) {
+    if (tag != null && state.deleting) {
         ConfirmDialog(
             title = stringResource(Res.string.tracking_tag_delete_title, tag),
             text = pluralStringResource(Res.plurals.tracking_tag_delete_body, all.size, all.size),
@@ -396,20 +417,18 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.tracking.deleteTag(tag)
+                    viewModel.deleteTag(tag)
                     onTag(null)
                 }
             },
-            onDismiss = { deleting = false },
+            onDismiss = { viewModel.deleting(false) },
         )
     }
 }
 
 @Composable
-private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
+private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
-    val custom by remember(w.source, w.seriesId) { library.artwork.customCover(w.source, w.seriesId) }.collectAsState(null)
-    val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(Res.string.common_more_options)
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
@@ -418,7 +437,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
                 { Text(trackStatusLabel(s, w.type)) },
                 {
                     close()
-                    scope.launch { library.tracking.setStatus(w.source, w.seriesId, s) }
+                    onStatus(s)
                 },
                 leadingIcon = { Icon(s.icon, null) },
                 trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },

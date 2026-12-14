@@ -17,6 +17,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

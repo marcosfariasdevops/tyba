@@ -115,7 +115,7 @@ A destination keeps its state in a `ViewModel` (`org.jetbrains.androidx.lifecycl
 - **The composables below take state and event lambdas.** The destination collects `uiState` and hands the content its fields and the ViewModel's functions; no composable below it sees the ViewModel.
 - **Tests** build the ViewModel over fakes from `testing` (`FakeHistoryRepository`) and a `SavedStateHandle`, check its state directly with `Dispatchers.setMain`, and draw the screen with it passed in.
 
-Migrated destinations (#716): Library › History (`sharedUI/src/commonMain/kotlin/history/`, `HistoryViewModel`). Its layout, installed sources, copies, content gate and Settings › History page still read `Library` until their own features move. Every other screen still reads `Library` and keeps its state in `remember` and `rememberSaveable`.
+Migrated destinations (#716): Library › History (`sharedUI/src/commonMain/kotlin/history/`, `HistoryViewModel`) and the Library screen with its sections: the section, pane and tracking list in `library/` (`LibraryViewModel`), Queue (`queue/`, `QueueViewModel`), Bookmarks (`bookmarks/`, `BookmarksViewModel`), Playlists with the smart playlist editor and the save-to-playlist picker (`playlists/`), Tracking (`tracking/`, `TrackingViewModel`; the series page editor `LibraryDialog` takes state and callbacks and keeps a form draft) and Downloads (`downloads/`, `DownloadsViewModel` over the narrow `DownloadsRepository`). Its layout, installed sources, copies, content gate and Settings › History page still read `Library` until their own features move. Every other screen still reads `Library` and keeps its state in `remember` and `rememberSaveable`.
 
 ## Rules for new screens
 
