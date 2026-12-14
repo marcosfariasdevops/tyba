@@ -1,6 +1,7 @@
 #!/bin/sh
 # Pushes the current branch and opens its pull request, so an agent runs one command (#695). A branch that has an open pull request
-# is only pushed. Otherwise it opens a draft into dev, titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
+# is only pushed. Otherwise it opens a draft into dev, or into the integration branch of the issue's milestone when it has one
+# (milestone/<m>-<slug> on origin, ADR 0024), titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
 # names one, with the body from --body-file and "Closes #n" first when the body does not already close or fix #n. The body ends with the line
 # that says which tool generated it (AGENTS.md); the script does not add it. Prints the pull request's url.
 # Usage: sh scripts/dev/pr.sh [--title <title>] [--body-file <file>]   (--body-file is needed for a new pull request)
@@ -26,7 +27,15 @@ if [ -n "$existing" ]; then
     exit 0
 fi
 
-[ -n "$title" ] || title=$(gh issue view "$n" --json title | jq -r .title)
+issue=$(gh issue view "$n" --json title,milestone)
+[ -n "$title" ] || title=$(printf '%s' "$issue" | jq -r .title)
+base=dev
+milestone=$(printf '%s' "$issue" | jq -r '.milestone.number // empty')
+if [ -n "$milestone" ]; then
+    # why: the trailing dash keeps milestone 1 from matching milestone/10-...
+    integration=$(git ls-remote --heads origin "refs/heads/milestone/$milestone-*" | sed -n '1s|.*refs/heads/||p')
+    [ -z "$integration" ] || base=$integration
+fi
 text=$(mktemp)
 trap 'rm -f "$text"' EXIT
 if grep -Eqi "(close[sd]?|fix(e[sd])?|resolve[sd]?) #$n([^0-9]|$)" "$body"; then
@@ -34,4 +43,4 @@ if grep -Eqi "(close[sd]?|fix(e[sd])?|resolve[sd]?) #$n([^0-9]|$)" "$body"; then
 else
     { printf 'Closes #%s\n\n' "$n"; cat "$body"; } > "$text"
 fi
-gh pr create --base dev --draft --title "$title" --body-file "$text"
+gh pr create --base "$base" --draft --title "$title" --body-file "$text"

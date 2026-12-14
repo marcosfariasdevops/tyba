@@ -13,8 +13,8 @@ pr_json() {
     [ -z "$5" ] || reviews="[{\"author\":{\"login\":\"${7:-me}\"},\"body\":\"$5\\\\nsummary\",\"commit\":{\"oid\":\"$6\"}}]"
     rollup='[]'
     [ -z "${8:-}" ] || rollup="[{\"name\":\"check\",\"status\":\"COMPLETED\",\"conclusion\":\"$8\"}]"
-    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"mergeStateStatus":"%s","closingIssuesReferences":[{"number":9}]}' \
-        "$1" "$2" "$3" "$4" "$reviews" "$rollup" "${9:-CLEAN}"
+    printf '{"number":9,"state":"%s","isDraft":%s,"author":{"login":"me"},"baseRefName":"%s","headRefName":"%s","headRefOid":"%s","reviews":%s,"statusCheckRollup":%s,"mergeStateStatus":"%s","closingIssuesReferences":[{"number":9}]}' \
+        "$1" "$2" "${BASE:-dev}" "$3" "$4" "$reviews" "$rollup" "${9:-CLEAN}"
 }
 
 # answer <text>: shell code that prints the text as it is (dash's echo would turn a \n in the JSON into a newline)
@@ -38,6 +38,22 @@ expect "merged removes the worktree" [ ! -d "$tmp/wt" ]
 expect "merged deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
 expect "merged fast-forwards dev" [ "$(git rev-parse dev)" = "$(git rev-parse origin/dev)" ]
 expect "merged closes the open issue" gh_called 'issue close 9 *'
+
+# Merged into a milestone's integration branch (ADR 0024): the branch is in that base, not in dev, and the issue in the branch name is
+# closed, since GitHub closes issues only on a merge into the default branch
+new_repo
+git push -q origin dev:milestone/3-kmp
+git worktree add -q -b feat/9-x "$tmp/wt" dev
+git -C "$tmp/wt" commit -q --allow-empty -m "feat: x"
+git -C "$tmp/wt" push -q origin feat/9-x:milestone/3-kmp
+gh_rule 0 'pr view 9 *' "$(answer "$(BASE=milestone/3-kmp pr_json MERGED false feat/9-x abc '' '' | sed 's/"closingIssuesReferences":\[[^]]*\]/"closingIssuesReferences":[]/')")"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"OPEN\"}'"
+gh_rule 0 'issue close 9 *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "merged into a milestone exits 0" [ "$code" = 0 ]
+expect "merged into a milestone removes the worktree" [ ! -d "$tmp/wt" ]
+expect "merged into a milestone deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
+expect "merged into a milestone closes the branch's issue" gh_called 'issue close 9 *'
 
 # Merged, but the worktree has uncommitted work: it stays, and so does the branch
 new_repo
@@ -115,6 +131,7 @@ gh_rule 0 'pr merge *' "true"
 err=$(sh "$finish" 9 2>&1 > /dev/null) && code=0 || code=$?
 expect "a conflict exits 1" [ "$code" = 1 ]
 expect "a conflict names the conflict" has "$err" "conflict"
+expect "a conflict names the base" has "$err" "merge dev into"
 expect "a conflict is not queued for auto-merge" ! gh_called 'pr merge*'
 new_repo
 echo CLEAN > "$FAKE_GH/merge-state"
@@ -155,5 +172,14 @@ expect "--sweep keeps a branch never pushed" git show-ref --verify --quiet refs/
 expect "--sweep keeps a branch still on origin" git show-ref --verify --quiet refs/heads/feat/5-still-on-origin
 expect "--sweep keeps dev" git show-ref --verify --quiet refs/heads/dev
 expect "--sweep needs no gh" [ ! -s "$FAKE_GH/calls" ]
+
+# --sweep: a gone branch merged into a milestone's integration branch goes too (ADR 0024)
+new_repo
+git branch feat/6-in-milestone dev && git push -q -u origin feat/6-in-milestone
+git commit -q --allow-empty -m "feat: in a milestone" && git branch -f feat/6-in-milestone HEAD && git reset -q --hard HEAD~1
+git push -q origin feat/6-in-milestone:milestone/3-kmp && git push -q origin --delete feat/6-in-milestone
+sh "$finish" --sweep > /dev/null 2>&1 && code=0 || code=$?
+expect "--sweep with a milestone exits 0" [ "$code" = 0 ]
+expect "--sweep deletes a gone branch merged into a milestone" ! git show-ref --verify --quiet refs/heads/feat/6-in-milestone
 
 finish_tests

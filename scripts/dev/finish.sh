@@ -1,12 +1,13 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
-# - open: a pull request in conflict with dev stops it with an error (auto-merge never merges one); otherwise, when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
+# - open: a pull request in conflict with its base (dev, or a milestone's integration branch, ADR 0024) stops it with an error (auto-merge never merges one); otherwise, when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
 #   on its head says "Verdict: approve ... risk low", queues GitHub
 #   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
-# - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in origin/dev, fast-forwards local dev
-#   (never switching a checkout) and closes any issue the pull request closes that is still open
+# - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
+#   local dev (never switching a checkout) and closes any issue the pull request closes that is still open; into a milestone branch
+#   that includes the issue in the branch name, since GitHub closes issues only on a merge into the default branch
 # --sweep does the merged clean-up, offline of GitHub, for every local branch whose remote branch is gone (GitHub deletes it on merge)
-# and which is in origin/dev. A dirty worktree, a commit after the merge and the main checkout's branch are kept and reported; that
+# and which is in origin/dev or an origin/milestone/* branch. A dirty worktree, a commit after the merge and the main checkout's branch are kept and reported; that
 # makes a run for one pull request exit 1, while --sweep still exits 0.
 # Usage: sh scripts/dev/finish.sh [<pr>] [--wait]   (default: the current branch's pull request; --wait: after queuing auto-merge,
 #                                                     wait until it merged and clean up; FINISH_INTERVAL seconds between polls, 30)
@@ -37,12 +38,17 @@ keep() {
     kept=1
 }
 
-# clean_up <branch>: its worktree and the branch itself, when both are safe to delete
+# clean_up <branch> <base>...: its worktree and the branch itself, when both are safe to delete (the branch is in one of the bases)
 clean_up() {
     branch=$1
+    shift
     git show-ref --verify --quiet "refs/heads/$branch" || return 0
-    if ! git merge-base --is-ancestor "$branch" origin/dev; then
-        keep "$branch: it has commits that are not in origin/dev"
+    in=
+    for base; do
+        if git merge-base --is-ancestor "$branch" "$base"; then in=1; break; fi
+    done
+    if [ -z "$in" ]; then
+        keep "$branch: it has commits that are not in $*"
         return 0
     fi
     path=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree / { p = substr($0, 10) } $0 == ref { print p }')
@@ -78,8 +84,9 @@ if [ -n "$sweep" ]; then
     git fetch -q --prune origin
     # why: a for loop, not a pipe into while, so keep() sets kept in this shell; branch names hold no spaces
     for branch in $(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | sed -n 's/ \[gone\]$//p'); do
-        case $branch in dev | master) continue ;; esac
-        clean_up "$branch"
+        case $branch in dev | master | milestone/*) continue ;; esac
+        # shellcheck disable=SC2046 # branch names hold no spaces
+        clean_up "$branch" origin/dev $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/milestone/*')
     done
     update_dev
     # why: a branch kept on a sweep is reported, not a failure: an unmerged gone branch is someone's choice to keep
@@ -87,17 +94,18 @@ if [ -n "$sweep" ]; then
 fi
 
 view() {
-    gh pr view "$pr" --json number,state,isDraft,author,headRefName,headRefOid,reviews,statusCheckRollup,mergeStateStatus,closingIssuesReferences
+    gh pr view "$pr" --json number,state,isDraft,author,baseRefName,headRefName,headRefOid,reviews,statusCheckRollup,mergeStateStatus,closingIssuesReferences
 }
 
 # conflict: exit 1 when the pull request is in conflict with its base, since auto-merge never merges it then
 conflict() {
     [ "$(printf '%s' "$json" | jq -r .mergeStateStatus)" = DIRTY ] || return 0
-    echo "finish.sh: #$pr is in conflict with dev; merge dev into its branch, resolve, push, and run this again" >&2
+    echo "finish.sh: #$pr is in conflict with $base; merge $base into its branch, resolve, push, and run this again" >&2
     exit 1
 }
 json=$(view)
 state=$(printf '%s' "$json" | jq -r .state)
+base=$(printf '%s' "$json" | jq -r '.baseRefName // "dev"')
 
 if [ "$state" = OPEN ]; then
     if [ "$(printf '%s' "$json" | jq -r .isDraft)" = true ]; then
@@ -138,9 +146,13 @@ if [ "$state" != MERGED ]; then
     exit 1
 fi
 git fetch -q --prune origin
-clean_up "$(printf '%s' "$json" | jq -r .headRefName)"
+head=$(printf '%s' "$json" | jq -r .headRefName)
+clean_up "$head" "origin/$base"
 update_dev
-for issue in $(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number'); do
+issues=$(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number')
+# why: GitHub links and closes issues only for a pull request into the default branch; one into a milestone branch closes its own
+[ "$base" = dev ] || issues="$issues $(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')"
+for issue in $(printf '%s\n' $issues | sort -u); do
     if [ "$(gh issue view "$issue" --json state | jq -r .state)" = OPEN ]; then
         gh issue close "$issue" --comment "Done in #$pr."
         echo "finish.sh: closed #$issue"
