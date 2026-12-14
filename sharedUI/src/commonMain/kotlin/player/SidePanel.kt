@@ -51,9 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markPartHeard
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying

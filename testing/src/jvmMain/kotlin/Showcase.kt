@@ -29,12 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
