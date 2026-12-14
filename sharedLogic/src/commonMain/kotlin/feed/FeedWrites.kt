@@ -1,25 +1,31 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractionsNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadCadence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
-
-internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating,
-)
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
 
-// why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
-internal const val WRITE_BATCH: Int = 50
-
-// why: one write path for the feed and the upload gaps it keeps, held by Library.feedWrites; it takes Library for what is not a feed row:
-// the smart playlists, the media links' match groups and the subscriptions' gaps
-internal class FeedWrites(private val library: Library) {
-    private val db get() = library.db
-
+// why: one write path for the feed and the upload gaps it keeps, shared by the refresh and the channel, series, subscription and playlist repositories
+internal class FeedWrites(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val copies: Copies,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) {
     /**
      * The one write path for fetched feed items. In a single transaction it has four effects, in order:
      * 1. upserts [items] into the feed;
@@ -35,7 +41,7 @@ internal class FeedWrites(private val library: Library) {
                 upsert(items)
                 collectSmart(items)
                 storeUploadGapsOf(items)
-                library.copies.rematchFor(items)
+                copies.rematchFor(items)
                 alongside?.invoke()
             }
         }
@@ -49,13 +55,13 @@ internal class FeedWrites(private val library: Library) {
      */
     suspend fun collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
         if (allItems.isEmpty()) return
-        val d = library.prefs.distractionsNow()
+        val d = prefs.distractionsNow()
         val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
         if (items.isEmpty()) return
         val smart = only?.let(::listOf) ?: db.playlists().listSmart()
         if (smart.isEmpty()) return
         val oldestFirst = items.sortedWith(compareBy(nullsLast()) { it.publishedAtMillis })
-        val now = library.clock()
+        val now = clock()
         for (p in smart) {
             val m = checkNotNull(p.rules).matcher()
             val matching = oldestFirst.filter(m::matches)

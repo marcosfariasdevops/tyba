@@ -40,10 +40,15 @@ public data class RefreshProgress(val done: Int, val total: Int)
 /** The refresh as the whole app sees it: whether a round runs, how far it got and, per source under heavy load, its channels done of due. */
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
+/** The refresh rounds' [UpdatesState], one per graph: the round writes it, and auto-grouping waits out a round on a source under heavy load. */
+internal class RefreshState {
+    val updates: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
+}
+
 internal class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
     private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>)
 
-    private val batch = WriteBatch<RefreshRow>(lib, subscriptionOf = { it.sub }) { rows -> write(rows) }
+    private val batch = WriteBatch<RefreshRow>(lib.db, subscriptionOf = { it.sub }) { rows -> write(rows) }
     private var news: Set<SubKey>? = null
     private var posting: Set<SubKey>? = null
 
@@ -114,12 +119,12 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
 
 private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 
-/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [RoomFeedRepository] holds the one instance. */
-internal class Refresh(private val lib: Library) {
+/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; Koin builds one per graph, for the feed repository. */
+internal class Refresh(private val lib: Library, refreshState: RefreshState) {
     private val lock = Mutex()
     private val uploads = Uploads(lib)
     private val retries = concurrentMap<String, Job>()
-    val state: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
+    val state: MutableStateFlow<UpdatesState> = refreshState.updates
 
     // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)
     @Volatile private var running: Job? = null
