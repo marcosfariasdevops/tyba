@@ -1,15 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasChat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 
 /** Why a comment surface is not shown. The first that applies wins, in this order. */
 public enum class SurfaceOff {
@@ -46,41 +37,3 @@ public data class CommentSurfaces(
 
 /** Whether [n] is live: the engine said so, or the source typed the item LIVE. Live items get chat; on-demand ones get comments. */
 public fun isLive(n: NowPlaying): Boolean = n.live || n.item.type == ContentType.LIVE
-
-/** The surfaces of an item of [source] (under [sourceId]); [live] items get chat, on-demand ones the rest. Re-emits when a switch flips. */
-public fun Library.commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {
-    val comments = hasComments(source, sourceId)
-    val chat = hasChat(source, sourceId)
-    val timed = hasTimedComments(source, sourceId)
-    emitAll(
-        combine(pref(CommentsBelowPref), pref(commentsPref(source))) { all, one ->
-            CommentSurfaces(
-                below = Surface(
-                    when {
-                        !comments -> SurfaceOff.UNSUPPORTED
-                        live -> SurfaceOff.LIVE
-                        !all -> SurfaceOff.GLOBAL_SWITCH
-                        !one -> SurfaceOff.SOURCE_SWITCH
-                        else -> null
-                    },
-                ),
-                chat = Surface(
-                    when {
-                        !chat -> SurfaceOff.UNSUPPORTED
-                        !live -> SurfaceOff.LIVE
-                        else -> null
-                    },
-                ),
-                timed = Surface(
-                    when {
-                        !timed -> SurfaceOff.UNSUPPORTED
-                        live -> SurfaceOff.LIVE
-                        else -> null
-                    },
-                ),
-                belowSwitch = all,
-                sourceSwitch = one,
-            )
-        },
-    )
-}

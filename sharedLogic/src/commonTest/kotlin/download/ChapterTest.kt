@@ -317,7 +317,7 @@ class ChapterTest {
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(1, t.sourceCalls.get())
-        val local = t.lib.localPages(SOURCE, "c1")!!
+        val local = t.lib.streams.localPages(SOURCE, "c1")!!
         assertEquals(2, local.images.size)
         assertTrue(local.images.all { it.url.startsWith("file:") })
         local.images.forEachIndexed { i, img ->
@@ -328,7 +328,7 @@ class ChapterTest {
         assertEquals(emptyMap(), local.headers)
         assertEquals(local, t.lib.chapterPages(SOURCE, "c1"))
         assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
-        assertNull(t.lib.localMedia(SOURCE, "c1"))
+        assertNull(t.lib.streams.localMedia(SOURCE, "c1"))
         t.lib.set(ReusePagesPref, ReusePages.OFF)
         val remote = t.lib.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
@@ -342,11 +342,11 @@ class ChapterTest {
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(DownloadStatus.QUEUED, t.row("c2").status)
-        assertNull(t.lib.localPages(SOURCE, "c2"))
-        assertNull(t.lib.localPages(SOURCE, "unknown"))
-        val first = File(URI(t.lib.localPages(SOURCE, "c1")!!.images.first().url))
+        assertNull(t.lib.streams.localPages(SOURCE, "c2"))
+        assertNull(t.lib.streams.localPages(SOURCE, "unknown"))
+        val first = File(URI(t.lib.streams.localPages(SOURCE, "c1")!!.images.first().url))
         assertTrue(first.delete())
-        assertNull(t.lib.localPages(SOURCE, "c1"))
+        assertNull(t.lib.streams.localPages(SOURCE, "c1"))
     }
 
     private val outside = Files.createTempDirectory("chouter").toFile().also { it.deleteOnExit() }

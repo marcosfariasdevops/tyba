@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.lastModifiedMillis
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
@@ -221,7 +220,7 @@ internal class RoomLocalBookRepository(private val library: Library) : LocalBook
     override fun file(hash: String): Path = BookFormat.entries.map { booksDir / "$hash.${it.extension}" }.firstOrNull { it.isFile() } ?: (booksDir / "$hash.epub")
 
     override suspend fun open(source: String, itemId: String, title: String?): OpenedBook {
-        library.localBook(source, itemId)?.let { return it }
+        library.streams.localBook(source, itemId)?.let { return it }
         return withContext(library.ioDispatcher) {
             if (source == LOCAL_SOURCE) {
                 val file = file(itemId)
