@@ -72,5 +72,5 @@ internal suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription
 /** Saves the description and tags of [c] on the subscription, if there is one (docs/library.md), and the external ids it gives (ADR 0006). */
 internal suspend fun Library.storeDetails(source: String, creatorId: String, c: Creator) {
     db.subscriptions().setDetails(source, creatorId, c.description.orEmpty(), tagsText(c.tags))
-    rememberCreatorIds(source, c, creatorId)
+    db.rememberCreatorIds(clock, source, c, creatorId)
 }

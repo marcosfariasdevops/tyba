@@ -141,18 +141,8 @@ public fun scoreScalePref(type: ContentType): Pref<ScoreScale> = when (type) {
     ContentType.BOOK, ContentType.AUDIOBOOK -> enumPref("tracking.scoreScale.book", PrefScope.SYNCED, ScoreScale.STARS_5)
 }
 
-// why: the user-wide scale before #250; read once by seedScoreScales, then deleted
+// why: the user-wide scale before #250; read once by TrackingRepository.seedOnce, then deleted
 internal val LegacyScoreScalePref: Pref<ScoreScale> = enumPref("tracking.scoreScale", PrefScope.SYNCED, ScoreScale.POINT_10)
-
-// why: copies a stored legacy scale onto every type without its own, then deletes it; runs at every start and does nothing without the old row
-internal suspend fun Library.seedScoreScales() {
-    val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
-    val legacy = LegacyScoreScalePref.decode(raw)
-    if (legacy != null) {
-        for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) set(scoreScalePref(t), legacy)
-    }
-    db.settings().delete(LegacyScoreScalePref.key)
-}
 
 internal val TrackingSeededPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}tracking.seeded", PrefScope.DEVICE, false)
 
@@ -182,7 +172,8 @@ internal fun Series.isLast(ref: EntryRef): Boolean {
     return (ref.sectionId == null || ref.sectionId == last.id) && ref.number == count.toDouble()
 }
 
-internal fun Library.today(zone: TimeZone): String = localDateOf(clock(), zone).toString()
+/** Today in [zone] by [clock], as an ISO date. */
+internal fun today(clock: () -> Long, zone: TimeZone): String = localDateOf(clock(), zone).toString()
 
 /**
  * What one change in history does to a tracked row (docs/library.md). [row]: the stored row, or [fresh] for an untracked series. [finishedNow]: an episode
@@ -200,27 +191,6 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
         if (r.status == TrackStatus.REPEATING && ended && finishedLast) r = r.withStatus(TrackStatus.COMPLETED, today)
     }
     return if (r == row) row else r.copy(updatedAtMillis = now)
-}
-
-/** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
-internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault()) {
-    val ref = item.entry ?: return
-    val row = db.tracked().get(item.source, ref.seriesId)
-    if (row == null && !finishedNow) return
-    val series = read(CacheEntry.series(item.source, ref.seriesId))?.value
-    val now = clock()
-    val fresh = series?.let { tracking.newWork(item.source, it) }
-        ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-    val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-    val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, prefValue(TrackSeriesPref), today(zone), now) ?: return
-    if (next != row) db.tracked().upsert(next)
-}
-
-/** Recounts a tracked work's progress after an episode left history; its status stays. */
-internal suspend fun Library.recountTracked(source: String, seriesId: String) {
-    val row = db.tracked().get(source, seriesId) ?: return
-    val progress = db.tracked().finishedEntries(source, seriesId)
-    if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = clock()))
 }
 
 /** What Statistics shows of the lists (docs/library.md). [scores]: how many works have each score, by tens (10..100). [completedByYear]: works finished per year. */

@@ -140,7 +140,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
             if (sub != null) {
                 library.storeDetails(source, creatorId, c)
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
-                library.rememberCreatorIds(source, c, creatorId)
+                db.rememberCreatorIds(library.clock, source, c, creatorId)
             }
             c.toInfo(source, local.avatar).copy(creatorId = creatorId)
         } catch (e: CancellationException) {

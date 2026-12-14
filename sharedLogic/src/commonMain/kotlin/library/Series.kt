@@ -61,7 +61,7 @@ internal suspend fun Library.applyPendingSafely(source: String, seriesId: String
 /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
 private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series) {
     write(CacheEntry.series(sub.source, sub.creatorId), series)
-    rememberSeriesIds(sub.source, series, sub.creatorId)
+    db.rememberSeriesIds(clock, sub.source, series, sub.creatorId)
     val next = sub.copy(
         name = series.title.ifBlank { sub.name },
         avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,

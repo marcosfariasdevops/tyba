@@ -467,7 +467,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
             val ids = newGroups.map { createGroupNamed(it) }
             if (db.subscriptions().get(row.source, row.creatorId) == null) {
                 db.subscriptions().upsert(row)
-                library.rememberUrlId(row.memberKey, row.url)
+                db.rememberUrlId(library.clock, row.memberKey, row.url)
             }
             applyTicks(db.groupModel(), listOf(row.key), groupIds + ids)
             ids

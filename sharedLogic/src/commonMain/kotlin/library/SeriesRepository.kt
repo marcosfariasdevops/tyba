@@ -164,7 +164,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
             val s = library.callSource(source) { it.series(seriesId, languages) }
             library.write(entry, s)
-            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) library.rememberSeriesIds(source, s, seriesId)
+            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(library.clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
         } catch (e: CancellationException) {
             throw e
@@ -202,7 +202,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         )
         val created = library.groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
-        library.rememberSeriesIds(source, series)
+        db.rememberSeriesIds(library.clock, source, series)
         val now = library.clock()
         val error = try {
             library.callSource(source) { rt -> library.storeFeed(library.seriesFeed(rt, sub, now, series)) }
