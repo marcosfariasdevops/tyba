@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
@@ -140,6 +141,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
@@ -242,7 +244,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 /** Groups (docs/ui.md): the groups and categories, with the group editor as a page of its own. Its state is [viewModel]'s. */
-// why: library still feeds the parts Groups shares with other screens (the View button and layout, installed sources, media link icons), until those features get their own ViewModels (#716)
+// why: the destination keeps its library parameter, unused, until the shell stops passing it
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun GroupsScreen(
@@ -279,8 +282,8 @@ internal fun GroupsScreen(
         when (selected) {
             null -> GroupsList(
                 state,
-                library,
                 onBack,
+                onDensity = viewModel::setDensity,
                 onEdit = viewModel::openEditor,
                 onDelete = viewModel::askDelete,
                 events = viewModel.listEvents,
@@ -288,7 +291,7 @@ internal fun GroupsScreen(
                 onFocusCategoryConsumed = onFocusConsumed,
             )
 
-            else -> if (draft != null) GroupEditor(library, state.grouped, state.channelCategories, draft, onSave = { viewModel.save(draft) }, onDone = viewModel::closeEditor, onLeave = ::leaveEditor)
+            else -> if (draft != null) GroupEditor(state.sources, state.grouped, state.channelCategories, draft, onSave = { viewModel.save(draft) }, onDone = viewModel::closeEditor, onLeave = ::leaveEditor)
         }
     }
 
@@ -316,8 +319,8 @@ internal fun GroupsScreen(
 @Composable
 private fun GroupsList(
     state: GroupsUiState,
-    library: Library,
     onBack: () -> Unit,
+    onDensity: (FeedDensity) -> Unit,
     onEdit: (Long?) -> Unit,
     onDelete: (Group) -> Unit,
     events: GroupsListEvents,
@@ -347,7 +350,7 @@ private fun GroupsList(
             }
         }
     }
-    val d = rememberDensity(library.prefs, LayoutScreen.GROUPS)
+    val d = state.density
     val margin = LocalShell.current.window.windowMargin
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -355,7 +358,7 @@ private fun GroupsList(
         val scroll = rememberBarScroll()
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(stringResource(Res.string.groups_title), onBack, scroll = scroll) {
-                ViewAction(library, LayoutScreen.GROUPS, d, width)
+                ViewAction(LayoutScreen.GROUPS, d, width, onDensity)
             }
             val all = grouped
             val groups = all?.userGroups
@@ -676,7 +679,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
  */
 @Composable
 internal fun GroupEditor(
-    library: Library,
+    sources: InstalledSources,
     model: GroupedSubscriptions?,
     categories: Map<SubKey, Set<String>>,
     draft: GroupDraft,
@@ -807,7 +810,7 @@ internal fun GroupEditor(
                             Hint(stringResource(Res.string.groups_media_links_hint))
                         }
                     }
-                    items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(library, l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
+                    items(linkRows, key = { "link/${it.id}" }) { l -> MediaLinkTickRow(sources, l, l.id in draft.mediaLinks) { draft.toggleMediaLink(l.id) } }
                     if (rows.isEmpty() && bannedRows.isEmpty()) item { Hint(stringResource(Res.string.groups_channels_none)) }
                     items(rows, key = { "${it.source}/${it.creatorId}" }) { sub ->
                         val key = sub.key
@@ -1002,11 +1005,11 @@ private fun ChannelRow(
 
 /** A media link the group can tick (ADR 0006): its avatar, name and each member's source and type icons. Ticking it ticks none of its members. */
 @Composable
-private fun MediaLinkTickRow(library: Library, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
+private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, checked: Boolean, onToggle: () -> Unit) {
     ListItem(
         headlineContent = { Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
-        supportingContent = { MemberIcons(library, link.members.map { it.key to it.member.type }, 14.dp) },
+        supportingContent = { MemberIcons(link.members.map { it.key to it.member.type }, sources, 14.dp) },
         leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar) } },
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

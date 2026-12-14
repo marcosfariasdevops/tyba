@@ -66,13 +66,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
@@ -103,15 +105,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyMenuItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.RoundRefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksEntry
@@ -120,7 +125,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -164,16 +168,17 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Subscriptions (docs/ui.md): the channels and media links, narrowed by the scope bar and the media link chip. Its state is [viewModel]'s. */
-// why: library still feeds the parts Subscriptions shares with other screens (the View button and layout, installed sources, notification menu, media link pickers, avatar loading);
-// they leave it as those features get their own ViewModels (#716)
+// why: the destination keeps its library parameter, unused, until the shell stops passing it
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SubscriptionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = SubscriptionsEvents(
         viewModel::setLinksOnly, viewModel::selectScope, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,
         viewModel::showSuggestions, viewModel::askUnsubscribe, viewModel::unsubscribe, viewModel::toggleAlwaysArchive,
+        viewModel::inspect, viewModel::setDensity, viewModel::refresh, viewModel::setNotify, viewModel::dismissSuggestion, viewModel::onScreen,
     )
-    SubscriptionsContent(state, events, library, onManageGroups, onBack, modifier)
+    SubscriptionsContent(state, events, onManageGroups, onBack, modifier)
 }
 
 /** What Subscriptions asks of its ViewModel; each is one of [SubscriptionsViewModel]'s functions. */
@@ -188,23 +193,29 @@ internal class SubscriptionsEvents(
     val onAskUnsubscribe: (Subscription?) -> Unit,
     val onUnsubscribe: (Subscription) -> Unit,
     val onAlwaysArchive: (Subscription) -> Unit,
+    val onInspect: (ChipInspect?) -> Unit,
+    val onSetDensity: (FeedDensity) -> Unit,
+    val onRefresh: () -> Unit,
+    val onNotify: (Subscription, NotifyMode) -> Unit,
+    val onDismissSuggestion: (LinkSuggestion) -> Unit,
+    val onScreen: (List<Subscription>) -> Unit,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SubscriptionsContent(state: SubscriptionsUiState, events: SubscriptionsEvents, library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier) {
+private fun SubscriptionsContent(state: SubscriptionsUiState, events: SubscriptionsEvents, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded = state.subscriptions
     val filter = state.scope
     val groups = filter.groups
     val memberships = state.memberships
-    val extensions = rememberInstalled(library).orEmpty()
+    val extensions = state.sources.installed.orEmpty()
     val grouped = state.grouped
     val categoriesOf = state.categoriesOf
     val shell = LocalShell.current
     val links = state.links
     val suggestions = state.suggestions
-    val d = rememberDensity(library.prefs, LayoutScreen.SUBSCRIPTIONS)
+    val d = state.density
     val gridState = rememberLazyGridState()
     val linksOnly = state.linksOnly
 
@@ -219,12 +230,9 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
             val on = subscriptionsOnScreen(latestRows, keys.toSet())
-            library.feed.fetchAvatarsOnScreen(on)
-            library.titles.onScreen(on.map { it.key })
+            events.onScreen(on)
         }
     }
-
-    var inspecting by remember { mutableStateOf<ChipInspect?>(null) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
@@ -250,17 +258,17 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                                         divider = true,
                                     )
                                 },
-                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title), onInspect = { inspecting = ChipInspect.UserGroup(it) }) { events.onScope(filter.selectGroup(it)) },
-                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories), onInspect = { inspecting = ChipInspect.AutoCategory(it) }) { events.onScope(filter.toggleCategory(it)) },
+                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title), onInspect = { events.onInspect(ChipInspect.UserGroup(it)) }) { events.onScope(filter.selectGroup(it)) },
+                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories), onInspect = { events.onInspect(ChipInspect.AutoCategory(it)) }) { events.onScope(filter.toggleCategory(it)) },
                             ),
                         )
                     }
                 },
             ) {
-                ViewAction(library, LayoutScreen.SUBSCRIPTIONS, d, width)
+                ViewAction(LayoutScreen.SUBSCRIPTIONS, d, width, events.onSetDensity)
                 BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
             }
-            RoundRefreshBox(library) {
+            RefreshBox(state.refreshing, events.onRefresh) {
                 when {
                     loaded == null || rows == null || visible == null -> {}
 
@@ -297,7 +305,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                                                     // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
                                                     ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
                                                 }
-                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, library)
+                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, state.newUploads) { mode -> events.onNotify(sub, mode) }
                                             }
                                         }
 
@@ -305,7 +313,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                                             val c = row.link
                                             val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
                                             Box {
-                                                MediaLinkEntry(library, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures({ menu = true }, open))
+                                                MediaLinkEntry(state.sources, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures({ menu = true }, open))
                                                 DropdownMenu(menu, { menu = false }) {
                                                     DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
                                                         menu = false
@@ -333,8 +341,8 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
         }
     }
 
-    state.linkFor?.let { key -> subs.firstOrNull { it.key == key }?.let { sub -> AddToMediaLinkPicker(library, sub.asMember()) { events.onPickLink(null) } } }
-    if (state.suggesting) SuggestedLinksDialog(library, suggestions) { events.onSuggestions(false) }
+    state.linkFor?.let { key -> subs.firstOrNull { it.key == key }?.let { sub -> AddToMediaLinkScreen(sub.asMember()) { events.onPickLink(null) } } }
+    if (state.suggesting) SuggestedLinksDialog(suggestions, state.sources, events.onDismissSuggestion) { events.onSuggestions(false) }
 
     state.groupsFor?.let { keys ->
         val model = grouped
@@ -373,11 +381,12 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
         )
     }
 
-    inspecting?.let { target ->
+    state.inspecting?.let { target ->
         ChipChannelsDialog(
-            library = library,
+            grouped = grouped,
+            categoriesOf = state.inspectCategories,
             target = target,
-            onDismiss = { inspecting = null },
+            onDismiss = { events.onInspect(null) },
             onManage = { shell.nav.openGroups(it) },
         )
     }
@@ -401,7 +410,7 @@ internal fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modi
     .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
-private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, library: Library) {
+private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, newUploads: Boolean, onNotify: (NotifyMode) -> Unit) {
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_groups_menu)) },
@@ -428,7 +437,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
-        if (rememberPref(library.prefs, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
+        if (newUploads) NotifyMenuItems(sub.notify, onNotify, dismiss)
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },
             {
@@ -486,9 +495,9 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
 
 /** A media link in the list: its avatar and name, and each member's source and type icons where a channel shows its source. */
 @Composable
-private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, modifier: Modifier) {
+private fun MediaLinkEntry(sources: InstalledSources, c: MediaLinkView, list: Boolean, modifier: Modifier) {
     val line = @Composable {
-        Box(Modifier.testTag("link-member-icons")) { MemberIcons(library, c.members.map { it.key to it.member.type }) }
+        Box(Modifier.testTag("link-member-icons")) { MemberIcons(c.members.map { it.key to it.member.type }, sources) }
     }
     if (list) {
         GridListItem(

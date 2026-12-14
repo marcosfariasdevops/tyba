@@ -59,13 +59,14 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Failed subscriptions (docs/ui.md): the channels whose last refresh failed, each retried or unsubscribed from. Its state is [viewModel]'s. */
-// why: library still feeds the installed sources, until their own feature has a ViewModel (#716)
+// why: the destination keeps its library parameter, unused, until the shell stops passing it
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit, viewModel: FailedSubscriptionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    FailedSubscriptionsContent(state, library, onBack, { sub ->
+    FailedSubscriptionsContent(state, onBack, { sub ->
         viewModel.retry(sub) { err -> scope.launch { notices.show(if (err == null) getString(Res.string.failed_retry_ok) else getString(Res.string.failed_retry_failed, err)) } }
     }, viewModel::askUnsubscribe, viewModel::unsubscribe)
 }
@@ -73,14 +74,13 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit, vie
 @Composable
 private fun FailedSubscriptionsContent(
     state: FailedSubscriptionsUiState,
-    library: Library,
     onBack: () -> Unit,
     onRetry: (Subscription) -> Unit,
     onAskUnsubscribe: (Subscription?) -> Unit,
     onUnsubscribe: (Subscription) -> Unit,
 ) {
     val failed = state.failed
-    val extensions = rememberInstalled(library).orEmpty()
+    val extensions = state.sources.installed.orEmpty()
     val shell = LocalShell.current
     val retrying = state.retrying
 

@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.moreSkeletons
@@ -236,30 +237,21 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 }
 
 /** A channel's page (docs/ui.md): its header, subscription and dialogs are [viewModel]'s; its uploads tabs are [rememberChannelBody]'s, shared with a media link's channel tab. */
-// why: library still feeds the parts the page shares with other screens (the View button and layout, installed sources, the notification bell, media link and subscribe dialogs, the content gate, the tabs);
-// they leave it as those features get their own ViewModels (#716)
+// why: the destination keeps its library parameter, unused, until the shell stops passing it
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
-    val titles = titlesChanges(library, route.source)
-    DisposableEffect(titles) {
-        if (titles > 0) viewModel.reload()
-        onDispose {}
-    }
     val info = state.info
     val sub = state.subscription
-    val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)
-    val extensions = rememberInstalled(library).orEmpty()
+    val density = state.density
+    val extensions = state.sources.installed.orEmpty()
     val player = LocalPlayerUi.current
     val linkedIn = state.linkedIn
     val shell = LocalShell.current
-    val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
+    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
-    DisposableEffect(titles) {
-        if (titles > 0 && remote) body.holder.refresh()
-        onDispose {}
-    }
+    val items = remember(state.statuses, state.hiddenBy, player) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, player::open) }
 
     val tabs = body.state
     val refreshing = if (remote) tabs?.loading == true && tabs.loadingMore.not() else state.refreshingLocal
@@ -279,8 +271,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
-                sub?.let { s -> NotifyBellAction(library, s) }
-                ViewAction(library, LayoutScreen.CHANNEL, density, width)
+                sub?.let { s -> NotifyBellAction(s.notify) { mode -> viewModel.setNotify(s, mode) } }
+                ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity)
                 OverflowAction { close ->
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
                         close()
@@ -346,7 +338,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             hideButton()
                         }
                     }
-                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
+                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, player::open, startExpanded = beside) }
                     c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                     if (!c.hasUploads) {
                         Text(
@@ -363,15 +355,18 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 RefreshBox(refreshing, refresh) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                        channelBody(body, layout, mainWidth, library, { player.open(it) }, onOpenPlaylist)
+                        channelBody(body, layout, mainWidth, items, { player.open(it) }, onOpenPlaylist)
                     }
                 }
             }
         }
     }
 
-    if (state.linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { viewModel.showLinking(false) }
-    if (state.subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { viewModel.showSubscribe(false) })
+    if (state.linking) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { viewModel.showLinking(false) }
+    if (state.subscribing) {
+        val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)
+        SubscribeDialog(state.grouped, route.source, creator, { viewModel.showSubscribe(false) }) { ticked, pending -> viewModel.subscribe(creator, ticked, pending) }
+    }
     if (state.confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(

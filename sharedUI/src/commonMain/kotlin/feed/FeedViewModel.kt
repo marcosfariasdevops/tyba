@@ -7,38 +7,67 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 
 /** The feed's one-time archive offer (docs/ui.md): shown until it is accepted or declined. */
-// why: accepting turns archiving on and retires the offer in one transaction, which only Library runs until the download settings leave it (#716)
 internal interface ArchiveOffer {
     fun shown(): Flow<Boolean>
 
@@ -48,13 +77,11 @@ internal interface ArchiveOffer {
 }
 
 /** Starts a refresh round and reports what it found as startup notices. */
-// why: the notices go to the startup channel Library holds until services and startup leave it (#946)
 internal fun interface FeedRefresher {
     fun refresh(mode: RefreshMode)
 }
 
 /** Tells the titles reload which channels' items came on screen (docs/library.md). */
-// why: the titles reload is still Library's
 internal fun interface TitlesOnScreen {
     fun onScreen(keys: List<SubKey>)
 }
@@ -78,6 +105,15 @@ internal data class FeedUiState(
     val imports: Int = 0,
     val channel: String? = null,
     val inspecting: ChipInspect? = null,
+    /** The groups and categories, for the open chip's channels. */
+    val grouped: GroupedSubscriptions? = null,
+    /** Each channel's auto-categories, read only while an auto-category chip is open. */
+    val categoriesOf: Map<SubKey, Set<String>> = emptyMap(),
+    val density: FeedDensity = LayoutScreen.FEED.default,
+    val sfw: SfwToggle = SfwToggle(),
+    val matches: MatchIndex = MatchIndex.EMPTY,
+    val statuses: ItemStatuses = ItemStatuses.EMPTY,
+    val sources: InstalledSources = InstalledSources(),
 ) {
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -87,14 +123,22 @@ internal data class FeedUiState(
  * The Feed's state over its repositories (docs/ui.md): the list as a pager the ViewModel owns, the scope bar's picks, the search query, the strip's channel
  * and the open chip's channels. The query, picks, channel, open chip and the pager's limit live in [handle], so they survive process death.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class FeedViewModel(
     private val feed: FeedRepository,
     groups: GroupRepository,
     subscriptions: SubscriptionRepository,
+    mediaLinks: MediaLinkRepository,
     private val prefs: PrefStore,
     private val archive: ArchiveOffer,
     private val refresher: FeedRefresher,
     private val titles: TitlesOnScreen,
+    status: ItemStatusUseCase,
+    itemActions: ItemActions,
+    private val gate: ContentGateUseCase,
+    layout: LayoutDensityUseCase,
+    installedSources: InstalledSourcesUseCase,
+    private val clock: () -> Long,
     private val handle: SavedStateHandle,
 ) : ViewModel() {
     /** The search query. */
@@ -129,21 +173,37 @@ internal class FeedViewModel(
     }
 
     private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
-        SourcePart(grouped.subscriptions, grouped.extensions, choices, picked)
+        SourcePart(grouped.subscriptions, grouped.extensions, choices, picked, grouped)
     }
 
     private val flagsPart = combine(hidden, archive.shown(), feed.updates.map { it.running }.distinctUntilChanged(), subscriptions.imports) { hide, offer, running, imports ->
         FlagsPart(hide, offer, running, imports)
     }
 
-    private val viewPart = combine(channel, inspecting) { c, i -> c to i }
+    // why: the channels' categories are read only while an auto-category chip is open
+    private val categories = inspecting.flatMapLatest { key -> if (key?.startsWith(CATEGORY_KEY) == true) groups.channelCategories() else flowOf(emptyMap()) }
 
-    val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart) { l, s, f, v ->
+    private val viewPart = combine(channel, inspecting, categories) { c, i, cats -> ViewPart(c, i, cats) }
+
+    private val density = layout.density(LayoutScreen.FEED)
+
+    private val shownPart = combine(density, gate.sfw(), mediaLinks.matchIndex(), status.statuses(), installedSources.sources()) { d, sfw, matches, statuses, sources ->
+        ShownPart(d, sfw, matches, statuses, sources)
+    }
+
+    val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         FeedUiState(
-            l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.first,
-            inspectOf(v.second, s.choices),
+            l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
+            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), FeedUiState(selection = selection.value, hideWatched = hidden.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        FeedUiState(selection = selection.value, hideWatched = hidden.value, density = density.value, statuses = status.statusesNow()),
+    )
+
+    /** What the item menu does on a feed item (docs/ui.md). */
+    val menu: ItemMenuEvents = itemActions.menuEvents()
 
     /** Reads the Feed again while it is on screen; [pause] stops its query when it is not. */
     fun resume() = pager.resume()
@@ -181,6 +241,31 @@ internal class FeedViewModel(
 
     fun hideWatched(on: Boolean) {
         viewModelScope.launch { prefs.set(HideWatchedPref, on) }
+    }
+
+    /** Stores the View button's pick as the Feed's layout. */
+    fun setDensity(density: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
+    }
+
+    /** Turns SFW mode on or off, from the top bar's switch or the gate's empty state. */
+    fun setSfw(on: Boolean) {
+        viewModelScope.launch { prefs.set(SfwModePref, on) }
+    }
+
+    /** Why the gate emptied the stored rows of [list], live; null when it did not (the empty state says which setting to change). */
+    fun hiddenBy(list: StoredList): Flow<HiddenBy?> = gate.hiddenBy(list)
+
+    /** The day it is in [zone] now. */
+    fun today(zone: TimeZone): LocalDate = localDateOf(clock(), zone)
+
+    /** The days [zone] reaches from now on, each at its midnight, so the day sections follow a Feed left open overnight. */
+    fun todayChanges(zone: TimeZone): Flow<LocalDate> = flow {
+        while (true) {
+            val next = today(zone).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
+            delay((next - clock()).coerceAtLeast(1))
+            emit(today(zone))
+        }
     }
 
     /** One refresh round, unless one runs. */
@@ -243,7 +328,11 @@ internal class FeedViewModel(
 
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int)
 
-    private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter)
+    private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
+
+    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>)
+
+    private class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources)
 
     private class FlagsPart(val hideWatched: Boolean, val archiveOffer: Boolean, val running: Boolean, val imports: Int)
 
