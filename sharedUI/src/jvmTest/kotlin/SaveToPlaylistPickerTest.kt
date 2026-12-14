@@ -66,7 +66,8 @@ class SaveToPlaylistPickerTest {
         assertTrue(cards() > 0)
         assertTrue(onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         runBlocking { lib.playlistRepository.createPlaylist("Needle") }
-        waitForIdle()
+        // why: the playlists reach the picker through its ViewModel's scope, on a real thread the test clock does not drive
+        waitUntil { onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("need")
         waitForIdle()
