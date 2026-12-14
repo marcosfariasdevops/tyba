@@ -1,8 +1,8 @@
 #!/bin/sh
 # PreToolUse hook on Bash for every Claude Code session: sh .claude/hooks/gradle-guard.sh
 # CI is the only gate (AGENTS.md, ADR 0015): a local Gradle run of a test suite, check or a static analysis task spends the
-# machine's memory on work CI repeats; one test task filtered with --tests passes.
-# command names one of those tasks. Compile, assemble, run, screenshot and other tasks pass.
+# machine's memory on work CI repeats; one test task filtered with --tests passes. Reads the tool call as JSON on stdin and denies it
+# (exit 2, reason on stderr) when a gradlew or tyba-gradle command names one of those tasks. Compile, assemble, run, screenshot and other tasks pass.
 set -eu
 command=$(jq -r '.tool_input.command // ""')
 printf '%s' "$command" | grep -Eq '(gradlew|tyba-gradle)' || exit 0
@@ -14,12 +14,12 @@ blocked='(^|[[:space:]]|:)(build|check|test|allTests|jvmTest|desktopTest|testDeb
 opt='(--[A-Za-z-]+(=[^[:space:];&|]+)?|-P[^[:space:];&|]+|-q)'
 filter="--tests([[:space:]]+|=)('[^']*'|\"[^\"]*\"|[^[:space:];&|'\"]+)"
 single="^[[:space:]]*(cd [^;&|]+ && )?(\./gradlew|tyba-gradle)([[:space:]]+$opt)*[[:space:]]+:[A-Za-z0-9-]+:(jvmTest|test|testDebugUnitTest|test[A-Za-z]*HostTest)([[:space:]]+$filter)+([[:space:]]+$opt)*[[:space:]]*$"
-# why: grep matches line by line and a quoted value may hold a command substitution, so a newline, $( or a backtick takes the
-# usual check below
+# why: grep matches line by line, a quoted value may hold a command or process substitution, and a backslash can end a quote the
+# pattern reads as closed, so a newline, $(, a backtick, <(, >( or a backslash takes the usual check below
 nl='
 '
 case $command in
-    *"$nl"* | *'$('* | *'`'*) ;;
+    *"$nl"* | *'$('* | *'`'* | *'\'* | *'<('* | *'>('*) ;;
     *) printf '%s' "$command" | grep -Eq -- "$single" && exit 0 ;;
 esac
 if printf '%s' "$command" | grep -Eq "$blocked"; then
