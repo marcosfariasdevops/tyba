@@ -3,6 +3,7 @@
 # ktlint would format (#681). CI still runs all of them; Gradle tests, detekt and Android lint stay in CI only (docs/testing.md).
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
+# - scripts/check/verification.sh: a dependency change carries gradle/verification-metadata.xml
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
@@ -46,6 +47,7 @@ run commits sh scripts/check/commits.sh "$base..HEAD"
 run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
+run verification sh scripts/check/verification.sh "$base"
 
 # why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), and in build-logic's convention
 # project (#756); spikes are no subprojects, so CI formats nothing there
@@ -84,6 +86,7 @@ fi
 
 if [ -n "$failed" ]; then
     echo "fast.sh failed:$failed" >&2
+    case $failed in *verification*) [ -n "$fix" ] || echo "run sh scripts/dev/verification.sh, then commit gradle/verification-metadata.xml and gradle/verification-keyring.keys" >&2 ;; esac
     case $failed in *ktlint*) [ -n "$fix" ] || echo "run sh scripts/check/fast.sh --fix to format the Kotlin files, then commit" >&2 ;; esac
     exit 1
 fi
