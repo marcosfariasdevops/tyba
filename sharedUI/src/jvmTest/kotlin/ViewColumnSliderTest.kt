@@ -15,7 +15,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns
@@ -33,7 +34,7 @@ class ViewColumnSliderTest {
         for (screen in LayoutScreen.entries) {
             runComposeUiTest {
                 val lib = testLibrary()
-                runBlocking { lib.setDensity(screen, FeedDensity(columns = 2)) }
+                runBlocking { lib.set(screen.pref, FeedDensity(columns = 2)) }
                 val view = runBlocking { getString(Res.string.feed_view) }
                 val title = runBlocking { getString(Res.string.layout_columns_title) }
                 val count = runBlocking { getString(Res.string.layout_columns, 2) }
@@ -58,7 +59,7 @@ class ViewColumnSliderTest {
     @Test
     fun movingTheSliderChangesTheStoredCount() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.setDensity(LayoutScreen.FEED, FeedDensity(columns = 2)) }
+        runBlocking { lib.set(LayoutScreen.FEED.pref, FeedDensity(columns = 2)) }
         val view = runBlocking { getString(Res.string.feed_view) }
         setContent {
             TestHost(lib) {

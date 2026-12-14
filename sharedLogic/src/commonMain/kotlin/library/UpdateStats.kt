@@ -20,23 +20,3 @@ public data class SourceOverview(
 
 /** One channel's line: its tier, its upload cadence (null under 3 known uploads), its weekly [slot] if any and when it is next checked. */
 public data class ChannelUpdate(val sub: Subscription, val watch: Watch, val cadence: UploadCadence?, val nextCheckAt: Long, val slot: WeeklySlot? = null)
-
-/** The lines of [FeedRepository.updateOverview] for [subs]. */
-internal suspend fun Library.overviewOf(subs: List<Subscription>): List<SourceOverview> {
-    val signals = channelSignals()
-    val now = clock()
-    return subs.groupBy { it.source }.map { (source, ofSource) ->
-        val stats = prefValue(sourceStatsPref(source))
-        val rss = source == RSS_SOURCE
-        SourceOverview(
-            source,
-            ofSource.size,
-            ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
-            stats.last24h(now),
-            if (rss) RateLimit.Off else extensions.rateLimitOf(source),
-            if (rss) 0 else pacers.autoGap(source),
-            heavyNow(source, { stats }, { ofSource.size }),
-            stats,
-        )
-    }.sortedByDescending { it.subscriptions }
-}

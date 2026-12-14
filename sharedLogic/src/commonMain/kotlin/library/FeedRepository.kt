@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +120,27 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
     }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun updateOverview(): Flow<List<SourceOverview>> = combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> library.overviewOf(subs) }
+    override fun updateOverview(): Flow<List<SourceOverview>> = combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> overviewOf(subs) }
+
+    /** The lines of [updateOverview] for [subs]. */
+    private suspend fun overviewOf(subs: List<Subscription>): List<SourceOverview> {
+        val signals = library.channelSignals()
+        val now = library.clock()
+        return subs.groupBy { it.source }.map { (source, ofSource) ->
+            val stats = library.prefValue(sourceStatsPref(source))
+            val rss = source == RSS_SOURCE
+            SourceOverview(
+                source,
+                ofSource.size,
+                ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
+                stats.last24h(now),
+                if (rss) RateLimit.Off else library.extensions.rateLimitOf(source),
+                if (rss) 0 else library.pacers.autoGap(source),
+                heavyNow(source, { stats }, { ofSource.size }),
+                stats,
+            )
+        }.sortedByDescending { it.subscriptions }
+    }
 
     override suspend fun channelUpdates(source: String): List<ChannelUpdate> {
         val signals = library.channelSignals()

@@ -19,8 +19,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
@@ -87,7 +88,7 @@ class MediaLinkMatchingTest {
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
-            lib.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
+            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)

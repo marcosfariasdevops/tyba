@@ -88,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unreadUpdates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
@@ -306,7 +305,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val nowPlaying by player.controller.nowPlaying.collectAsState()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
                 val deArrow by remember { library.streams.deArrowConfig() }.collectAsState(null)
-                val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
+                val unreadUpdates by remember(library) { library.updates.unread() }.collectAsState(0)
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                     onDispose { player.showSeries = {} }
