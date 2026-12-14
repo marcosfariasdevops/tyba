@@ -2,9 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -29,6 +35,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
@@ -60,7 +68,30 @@ public fun Library(
 ): Library {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
-    return Library(
+    lateinit var library: Library
+    // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts. It is never
+    // closed: it holds only singles over these parts, which the test that made the library owns and closes
+    val graph = koinApplication {
+        modules(
+            coreModule(ioDispatcher, defaultDispatcher),
+            repositoryModule,
+            module {
+                single<TybaDatabase> { db }
+                single<HttpClient> { http }
+                single<HttpFetcher> { extensionHttp }
+                single<CoroutineScope>(BackgroundScope) { scope }
+                single<() -> Long>(Clock) { clock }
+                single<ChatConnector> { chatConnector }
+                single { pacers }
+                single { prefs }
+                single(CacheDir) { cacheDir }
+                single(BooksDir) { booksDir }
+                single { device }
+                single { library }
+            },
+        )
+    }.koin
+    library = Library(
         db,
         http,
         extensionHttp,
@@ -76,10 +107,12 @@ public fun Library(
         prefs,
         device,
         lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
+        graph,
         relayPeers,
         syncHost,
         tunnel,
     )
+    return library
 }
 
 public fun testLibrary(

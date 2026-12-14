@@ -45,6 +45,11 @@ class HistoryViewModelTest {
 
     private suspend fun HistoryViewModel.titles() = uiState.first { it.entries != null }.entries.orEmpty().map { it.title }
 
+    @Test fun aSavedPeriodThatNoLongerExistsFallsBackToTheDefault() = runTest {
+        val vm = viewModel(FakeHistoryRepository(), SavedStateHandle(mapOf("stats" to true, "period" to "GONE")))
+        assertEquals(StatsPeriod.WEEK, vm.uiState.first { it.showStats }.period)
+    }
+
     @Test fun entriesAreNullUntilTheFirstQueryAnswers() {
         assertNull(HistoryViewModel(FakeHistoryRepository(listOf(row("a", "A", 1))), { paused }, SavedStateHandle()).uiState.value.entries)
     }

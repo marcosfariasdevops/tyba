@@ -232,12 +232,13 @@ internal class FeedViewModel(
         handle[FREQUENCIES] = ArrayList(f.frequencies.map { it.name })
     }
 
+    // why: a saved name an update of the app has since dropped reads as no pick, not a crash on restore
     private fun readSelection() = FeedFilter(
         handle.get<String>(GROUP)?.toLongOrNull(),
-        handle.get<List<String>>(TYPES).orEmpty().map(ContentType::valueOf).toSet(),
+        handle.get<List<String>>(TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
         handle.get<List<String>>(SOURCES).orEmpty().toSet(),
         handle.get<List<String>>(CATEGORIES).orEmpty().toSet(),
-        handle.get<List<String>>(FREQUENCIES).orEmpty().map(UploadFrequency::valueOf).toSet(),
+        handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
     )
 
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int)

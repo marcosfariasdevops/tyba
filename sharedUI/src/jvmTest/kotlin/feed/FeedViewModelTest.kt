@@ -103,6 +103,11 @@ class FeedViewModelTest {
         assertNull(vm.uiState.first { it.channel == null }.channel)
     }
 
+    @Test fun aSavedPickThatNoLongerExistsReadsAsNoPick() = runTest {
+        val handle = SavedStateHandle(mapOf("types" to arrayListOf("VIDEO", "GONE"), "frequencies" to arrayListOf("GONE")))
+        assertEquals(FeedFilter(types = setOf(ContentType.VIDEO)), viewModel(handle).uiState.value.selection)
+    }
+
     @Test fun aRoundStartsOnRequest() = runTest {
         val vm = viewModel()
         vm.refresh(RefreshMode.ALL)

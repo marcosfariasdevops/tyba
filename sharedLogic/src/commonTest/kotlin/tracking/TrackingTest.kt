@@ -1,9 +1,30 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isLast
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -21,7 +42,7 @@ class TrackingTest {
 
     private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) = PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
 
-    private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
+    private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.sourceCalls.write(CacheEntry.series("x", "s1"), it) } }
 
     private suspend fun Library.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
     private suspend fun Library.row() = db.tracked().get("x", "s1")
@@ -209,7 +230,7 @@ class TrackingTest {
 
     @Test fun deletingATagTakesItOffEveryWorkAndMarksThemUpdated() = runBlocking {
         var now = 1_000L
-        val l = testLibrary(clock = { now }).also { it.write(CacheEntry.series("x", "s1"), series) }
+        val l = testLibrary(clock = { now }).also { it.sourceCalls.write(CacheEntry.series("x", "s1"), series) }
         l.track("s1", "Cozy", "Best")
         l.track("s2", "Other")
         now = 2_000

@@ -78,10 +78,10 @@ internal class HistoryViewModel(private val history: HistoryRepository, paused: 
 
     private val stats: Flow<WatchStats?> = combine(showStats, period, filter) { open, p, f -> Triple(open, p, f) }.flatMapLatest { (open, p, f) ->
         // why: null until the first query answers, so the page is blank and not "nothing watched"
-        if (open) history.watchStats(StatsPeriod.valueOf(p), zone, f).onStart<WatchStats?> { emit(null) } else flowOf(null)
+        if (open) history.watchStats(periodOf(p), zone, f).onStart<WatchStats?> { emit(null) } else flowOf(null)
     }
 
-    private val page = combine(showStats, period, stats, expanded.map { it.toSet() }) { open, p, s, e -> Page(open, StatsPeriod.valueOf(p), s, e) }
+    private val page = combine(showStats, period, stats, expanded.map { it.toSet() }) { open, p, s, e -> Page(open, periodOf(p), s, e) }
 
     val uiState: StateFlow<HistoryUiState> = combine(entries, devices, filter, paused.observe(), page) { list, choices, f, isPaused, p ->
         HistoryUiState(list, choices, f, isPaused, p.showStats, p.period, p.stats, p.expanded)
@@ -129,6 +129,10 @@ internal class HistoryViewModel(private val history: HistoryRepository, paused: 
         const val PERIOD = "period"
         const val EXPANDED = "expanded"
         const val ALL = "all"
+
+        // why: a saved name an update of the app has since dropped falls back to the default period, not a crash on restore
+        fun periodOf(name: String): StatsPeriod = StatsPeriod.entries.firstOrNull { it.name == name } ?: StatsPeriod.WEEK
+
         const val UNKNOWN = "unknown"
         const val ON = "on:"
 

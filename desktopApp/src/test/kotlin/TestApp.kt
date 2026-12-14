@@ -11,10 +11,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -26,7 +28,7 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
         koinApplication {
             modules(
                 module {
-                    includes(historyModule, feedModule, updatesModule)
+                    includes(historyModule, devicesModule, watchModule, feedModule, updatesModule)
                     single { library }
                     single<HistoryRepository> { library.history }
                     single<FeedRepository> { library.feed }
