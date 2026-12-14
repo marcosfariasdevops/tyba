@@ -35,7 +35,7 @@ class UpdateStatsTest {
         assertEquals(1, all.getValue("b").subscriptions)
         assertEquals("a", l.feed.updateOverview().first().first().source)
         l.prefs.set(sourceStatsPref("b"), SourceStats(heavy = true))
-        assertEquals(l.isHeavyLoad("b"), l.feed.updateOverview().first().first { it.source == "b" }.heavy)
+        assertEquals(l.networkPolicy.isHeavyLoad("b"), l.feed.updateOverview().first().first { it.source == "b" }.heavy)
     }
 
     @Test fun channelLinesCarryCadenceAndNextCheck() = runBlocking<Unit> {

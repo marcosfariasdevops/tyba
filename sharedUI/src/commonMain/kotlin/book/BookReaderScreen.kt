@@ -231,8 +231,8 @@ internal fun BookReaderScreen(player: PlayerUi) {
     val library = player.library
     // why: the screen stays on while a book is open, as for a comic; one flag for the whole reader
     DisposableEffect(library) {
-        library.reading.value = true
-        onDispose { library.reading.value = false }
+        library.device.reading.value = true
+        onDispose { library.device.reading.value = false }
     }
     key(item.source, item.itemId) { BookReaderEntry(player, item) }
 }

@@ -130,7 +130,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -203,8 +202,8 @@ internal fun ReaderScreen(player: PlayerUi) {
     val library = player.library
     // why: the screen stays on while any chapter is open; one flag for the whole reader, so turning to the next chapter does not drop it
     DisposableEffect(library) {
-        library.reading.value = true
-        onDispose { library.reading.value = false }
+        library.device.reading.value = true
+        onDispose { library.device.reading.value = false }
     }
     val (surface, content) = readerColors(rememberReaderPref(library, ReaderBackgroundPref, chapter).value)
     // why: the window is only taken over while a chapter is open, and handed back when the reader leaves or the setting goes off
@@ -434,7 +433,7 @@ private fun Pages(
         Unit
     }
     // why: until the data saver's state is known nothing is preloaded, so a metered start does not fetch pages ahead
-    val imagesBlocked by remember(library) { library.networkImagesBlocked() }.collectAsState(true)
+    val imagesBlocked by remember(library) { library.networkPolicy.networkImagesBlocked() }.collectAsState(true)
     // why: the page in reading order the reader is on; it outlives a change of mode or window, which re-pairs the screens around it
     var page by remember { mutableIntStateOf((watch?.position?.page ?: ready.start).coerceIn(0, (count - 1).coerceAtLeast(0))) }
     var seen by remember { mutableIntStateOf(page) }

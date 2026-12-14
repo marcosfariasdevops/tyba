@@ -18,10 +18,10 @@ import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -61,7 +61,7 @@ class SyncKeepAliveService : Service() {
         verdictJob?.cancel()
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = MainScope().launch {
-            lib.syncNetworkVerdict().collect { v ->
+            get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
                 if (v == NetworkVerdict.NONE) {
                     runCatching { lib.deviceSync.stop() }
                     releaseLocks()
