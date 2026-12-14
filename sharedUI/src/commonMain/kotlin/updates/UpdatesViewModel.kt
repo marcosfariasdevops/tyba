@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateRound
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.flow.SharingStarted
