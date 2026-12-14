@@ -120,7 +120,7 @@ jobs:
   # check task covers those graphs under Isolated Projects without executing their task actions (docs/build-performance.md). It runs beside
   # checks even when affected.sh selects no tasks.
   configure:
-    # why: gradle-save deletes the job's superseded Gradle home cache entries on a push (#771)
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
       actions: write
@@ -142,7 +142,7 @@ jobs:
   static:
     needs: checks
     if: ${{ needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '' }}
-    # why: gradle-save deletes the job's superseded Gradle home cache entries on a push (#771)
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
       actions: write
@@ -184,7 +184,7 @@ jobs:
   tests:
     needs: checks
     if: ${{ needs.checks.outputs.check != '' }}
-    # why: gradle-save deletes the job's superseded Gradle home cache entries on a push (#771)
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
       actions: write
@@ -232,7 +232,7 @@ jobs:
   lint:
     needs: checks
     if: ${{ needs.checks.outputs.lint != '' }}
-    # why: gradle-save deletes the job's superseded Gradle home cache entries on a push (#771)
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
       actions: write
