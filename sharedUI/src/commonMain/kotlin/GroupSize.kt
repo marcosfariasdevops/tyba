@@ -65,7 +65,7 @@ internal fun CustomGroupSizeField(text: String, onText: (String) -> Unit, modifi
 /** The row of a group-size [setting] (a pref of Int): the current size as its status, the dialog of [presets] and Custom on click. */
 @Composable
 internal fun GroupSizeRow(setting: Setting, library: Library, presets: List<Int>) {
-    val pref = rememberPref(library, setting.prefOf<Int>())
+    val pref = rememberPref(library.prefs, setting.prefOf<Int>())
     var open by remember { mutableStateOf(false) }
     SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true })
     if (open) GroupSizeDialog(stringResource(setting.title), presets, pref.value, pref::set, { open = false }, setting.hint?.let { stringResource(it) })

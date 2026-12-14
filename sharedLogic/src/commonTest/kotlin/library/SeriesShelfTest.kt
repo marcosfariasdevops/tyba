@@ -117,7 +117,7 @@ globalThis.extension = {
     }
 
     @Test fun aWorksSizeBeatsTheGlobalPref() = run(pagedCode(25)) { lib, _, make ->
-        lib.set(VolumeBlockPref, 10)
+        lib.prefs.set(VolumeBlockPref, 10)
         lib.seriesRepository.setGrouping(SRC, "m", 20, false)
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.grouping != null }
         assertEquals(listOf(20, 5), s.volumes.map { it.chapters.size })
@@ -133,7 +133,7 @@ globalThis.extension = {
     }
 
     @Test fun clearingTheGroupingFallsBackToTheGlobalSize() = run(pagedCode(25)) { lib, _, make ->
-        lib.set(VolumeBlockPref, 10)
+        lib.prefs.set(VolumeBlockPref, 10)
         lib.seriesRepository.setGrouping(SRC, "m", 20, false)
         val shelf = make(null, false)
         shelf.until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
@@ -143,10 +143,10 @@ globalThis.extension = {
     }
 
     @Test fun aVideoSeriesBlocksByTheEpisodePref() = run(pagedCode(60, type = "video")) { lib, _, make ->
-        lib.set(VolumeBlockPref, 10)
+        lib.prefs.set(VolumeBlockPref, 10)
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 5 }
         assertEquals(List(5) { 12 }, s.volumes.map { it.chapters.size })
-        lib.set(EpisodeBlockPref, 50)
+        lib.prefs.set(EpisodeBlockPref, 50)
         val wider = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
         assertEquals(listOf(50, 10), wider.volumes.map { it.chapters.size })
     }
@@ -260,14 +260,14 @@ globalThis.extension = {
     }
 
     @Test fun translationsOfAChapterAreOneEntryInTheLanguageOrder() = run(translationsCode()) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val open = make(null, false).until { s -> s.open?.entries?.firstOrNull()?.shown?.id == "c1-en" }.open
         assertNotNull(open)
         assertEquals(2, open.entries.size)
     }
 
     @Test fun aLaterPageJoinsTheEntryAlreadyShown() = run(translationsCode()) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val s = make(null, false)
         s.until { it.open?.entries?.size == 2 }
         s.more("v1")
@@ -279,7 +279,7 @@ globalThis.extension = {
     }
 
     @Test fun togglingAnEntrySelectsEveryTranslation() = run(translationsCode()) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val s = make(null, true)
         s.until { it.open?.entries?.size == 2 }
         s.more("v1")
@@ -293,15 +293,15 @@ globalThis.extension = {
     }
 
     @Test fun changingTheOrderReordersTheRows() = run(translationsCode()) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val s = make(null, false)
         s.until { it.open?.entries?.firstOrNull()?.shown?.id == "c1-en" }
-        lib.set(ReadingLanguagesPref, "ja,en,pt")
+        lib.prefs.set(ReadingLanguagesPref, "ja,en,pt")
         s.until { it.open?.entries?.firstOrNull()?.shown?.id == "c1-ja" }
     }
 
     @Test fun countAndReadsArePerEntry() = run(translationsCode(single = true)) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         history("c1-en", true, "v1")
         val v = make(null, false).until { st -> st.walk == ShelfWalk.DONE && st.volumes.firstOrNull()?.let { it.finished == 1 && it.count == 2 } == true }.volumes.first()
         assertEquals(2, v.count)
@@ -309,7 +309,7 @@ globalThis.extension = {
     }
 
     @Test fun readStartsWithTheFirstLanguage() = run(translationsCode()) { lib, _, make ->
-        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val s = make(null, false).until { it.first?.id == "c1-en" }
         assertEquals("c1-en", s.first?.id)
     }

@@ -123,7 +123,7 @@ private class Action(
 @Composable
 internal fun rememberVotes(n: NowPlaying): Votes? {
     val library = LocalPlayerActions.current.player.library
-    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
+    val ryd = rememberPref(library.prefs, IntegrationSwitch.RYD.pref).value
     val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.streams.dislikeVotes(n.item) else null }
     return votes
 }

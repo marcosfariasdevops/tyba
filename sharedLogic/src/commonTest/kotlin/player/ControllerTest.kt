@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
@@ -260,7 +259,7 @@ class ControllerTest {
         val (l, e, c) = setup()
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(false, e.loaded.last().audioOnly)
-        l.set(MusicAudioOnlyPref, true)
+        l.prefs.set(MusicAudioOnlyPref, true)
         c.play(rss("m", ContentType.MUSIC))
         assertEquals(true, e.loaded.last().audioOnly)
         assertEquals(true, c.nowPlaying.value!!.audioOnly)
@@ -275,7 +274,7 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 31_000, durationMillis = 600_000))
         assertEquals(31_000, l.row("a")!!.positionMillis)
         l.db.history().deleteAll()
-        l.set(HistoryPausedPref, true)
+        l.prefs.set(HistoryPausedPref, true)
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
@@ -618,7 +617,7 @@ class ControllerTest {
         val c = PlayerController(l, e, realScope)
         try {
             l.install("youtube", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS))
-            l.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+            l.prefs.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
             threads.run { c.play(PlayItem("youtube", "aaaaaaaaaaa", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=aaaaaaaaaaa")) }
             assertEquals(1, e.loaded.size)
             assertFalse(c.nowPlaying.value!!.loading)
@@ -646,7 +645,7 @@ class ControllerTest {
         val c = PlayerController(l, e, realScope)
         try {
             l.install("youtube", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS))
-            l.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+            l.prefs.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
             threads.run { c.play(PlayItem("youtube", "aaaaaaaaaaa", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=aaaaaaaaaaa")) }
             threads.run { c.play(PlayItem("youtube", "bbbbbbbbbbb", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=bbbbbbbbbbb")) }
             gate.complete(Unit)
@@ -723,7 +722,7 @@ class ControllerTest {
 
     @Test fun reloadKeepsTheSessionSpeed() = runTest {
         val (l, e, c) = setup()
-        l.set(SpeedPref, 1.25f)
+        l.prefs.set(SpeedPref, 1.25f)
         c.play(rss("a"))
         assertEquals(1.25f, e.state.value.speed)
         c.setSpeed(1.5f)
@@ -918,7 +917,7 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
-        l.set(segmentActionPref(sponsor), SegmentAction.ASK)
+        l.prefs.set(segmentActionPref(sponsor), SegmentAction.ASK)
         l.streams.segmentActions().await { it[sponsor] == SegmentAction.ASK }
         threads.run { c.play(item) }
         c.nowPlaying.await { it!!.segments.isNotEmpty() }
@@ -1348,8 +1347,8 @@ class ControllerTest {
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
         l.tunnelControl.importServer("s1.conf", conf.format(Locale.ROOT, "s1"))
         l.tunnelControl.importServer("s2.conf", conf.format(Locale.ROOT, "s2"))
-        l.set(TunnelRotateVideoPref, true)
-        l.set(TunnelOnPref, true)
+        l.prefs.set(TunnelRotateVideoPref, true)
+        l.prefs.set(TunnelOnPref, true)
         l.tunnelControl.start()
         l.tunnelControl.state.await { it == TunnelState.Up("s1") }
         // why: the rotation's settle wait runs on runTest's virtual time while the tunnel comes up on real IO, so wait for the real state before the next play

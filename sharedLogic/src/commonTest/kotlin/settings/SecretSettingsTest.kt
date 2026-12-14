@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -6,6 +6,17 @@ import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_ID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
@@ -41,120 +52,120 @@ class SecretSettingsTest {
 
     @Test fun withoutAVaultSecretsStayPlainAndTheStateSaysSo() = runTest {
         val lib = testLibrary()
-        lib.set(ProxyPasswordPref, "hunter2")
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
         assertEquals("hunter2", lib.raw(ProxyPasswordPref.key))
-        assertEquals("hunter2", lib.prefValue(ProxyPasswordPref))
-        assertEquals(SecretState(SecretStore.PLAIN), lib.secretState.first())
+        assertEquals("hunter2", lib.prefs.prefValue(ProxyPasswordPref))
+        assertEquals(SecretState(SecretStore.PLAIN), lib.prefs.secretState.first())
     }
 
     @Test fun withAVaultEverySecretIsSealedAndReadsBack() = runTest {
         val lib = testLibrary(secretVault = FakeSecretVault())
-        lib.set(ProxyUserPref, "alice")
-        lib.set(ProxyPasswordPref, "hunter2")
-        lib.set(extensionSecret, "s3cret")
-        lib.set(IdentityPref, "identity-key")
-        lib.set(cookies, session)
+        lib.prefs.set(ProxyUserPref, "alice")
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
+        lib.prefs.set(extensionSecret, "s3cret")
+        lib.prefs.set(IdentityPref, "identity-key")
+        lib.prefs.set(cookies, session)
         lib.assertSealed(ProxyUserPref.key, "alice")
         lib.assertSealed(ProxyPasswordPref.key, "hunter2")
         lib.assertSealed(extensionSecret.key, "s3cret")
         lib.assertSealed(IdentityPref.key, "identity-key")
         lib.assertSealed(cookies.key, "c00kie")
-        assertEquals(session, lib.prefValue(cookies))
-        assertEquals("hunter2", lib.prefValue(ProxyPasswordPref))
-        assertEquals("hunter2", lib.pref(ProxyPasswordPref).first())
-        assertEquals("s3cret", lib.prefValue(extensionSecret))
-        assertEquals(SecretState(SecretStore.SEALED), lib.secretState.first())
+        assertEquals(session, lib.prefs.prefValue(cookies))
+        assertEquals("hunter2", lib.prefs.prefValue(ProxyPasswordPref))
+        assertEquals("hunter2", lib.prefs.pref(ProxyPasswordPref).first())
+        assertEquals("s3cret", lib.prefs.prefValue(extensionSecret))
+        assertEquals(SecretState(SecretStore.SEALED), lib.prefs.secretState.first())
     }
 
     @Test fun aSettingThatIsNotSecretStaysPlain() = runTest {
         val lib = testLibrary(secretVault = FakeSecretVault())
-        lib.set(CommentsBelowPref, !CommentsBelowPref.default)
+        lib.prefs.set(CommentsBelowPref, !CommentsBelowPref.default)
         assertEquals(CommentsBelowPref.encode(!CommentsBelowPref.default), lib.raw(CommentsBelowPref.key))
     }
 
     @Test fun theDefaultStillDeletesASealedRow() = runTest {
         val lib = testLibrary(secretVault = FakeSecretVault())
-        lib.set(ProxyPasswordPref, "hunter2")
-        lib.set(ProxyPasswordPref, "")
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
+        lib.prefs.set(ProxyPasswordPref, "")
         assertNull(lib.raw(ProxyPasswordPref.key))
     }
 
     @Test fun prefStateShowsTheOpenedValue() = runBlocking {
         val lib = testLibrary(secretVault = FakeSecretVault())
-        val state = lib.prefState(ProxyPasswordPref)
-        lib.set(ProxyPasswordPref, "hunter2")
+        val state = lib.prefs.prefState(ProxyPasswordPref)
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
         assertEquals("hunter2", withTimeout(5_000) { state.first { it.isNotEmpty() } })
     }
 
     @Test fun aSealedValueOpensOnlyUnderItsOwnKey() = runTest {
         val lib = testLibrary(secretVault = FakeSecretVault())
-        lib.set(ProxyPasswordPref, "hunter2")
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
         lib.db.settings().put(Setting(ProxyUserPref.key, assertNotNull(lib.raw(ProxyPasswordPref.key))))
-        assertEquals("", lib.prefValue(ProxyUserPref))
+        assertEquals("", lib.prefs.prefValue(ProxyUserPref))
     }
 
     @Test fun aLostKeyReadsAsUnsetAndNamesTheKeyThatDidNotOpen() = runTest {
         val vault = FakeSecretVault()
         val lib = testLibrary(secretVault = vault)
-        lib.set(ProxyPasswordPref, "hunter2")
-        lib.set(cookies, session)
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
+        lib.prefs.set(cookies, session)
         vault.loseKey()
-        assertEquals(emptyList(), lib.prefValue(cookies))
-        lib.set(cookies, emptyList())
-        assertEquals("", lib.prefValue(ProxyPasswordPref))
-        assertEquals("", lib.pref(ProxyPasswordPref).first())
-        assertEquals(SecretState(SecretStore.SEALED, setOf(ProxyPasswordPref.key)), lib.secretState.first())
-        lib.set(ProxyPasswordPref, "again")
-        assertEquals("again", lib.prefValue(ProxyPasswordPref))
-        assertEquals(SecretState(SecretStore.SEALED), lib.secretState.first())
+        assertEquals(emptyList(), lib.prefs.prefValue(cookies))
+        lib.prefs.set(cookies, emptyList())
+        assertEquals("", lib.prefs.prefValue(ProxyPasswordPref))
+        assertEquals("", lib.prefs.pref(ProxyPasswordPref).first())
+        assertEquals(SecretState(SecretStore.SEALED, setOf(ProxyPasswordPref.key)), lib.prefs.secretState.first())
+        lib.prefs.set(ProxyPasswordPref, "again")
+        assertEquals("again", lib.prefs.prefValue(ProxyPasswordPref))
+        assertEquals(SecretState(SecretStore.SEALED), lib.prefs.secretState.first())
     }
 
     @Test fun withoutTheVaultASealedValueReadsAsUnsetAndIsNeverRewrittenInPlainText() = runTest {
         val db = testDatabase()
         val sealing = testLibrary(db = db, secretVault = FakeSecretVault())
-        sealing.set(ProxyPasswordPref, "hunter2")
+        sealing.prefs.set(ProxyPasswordPref, "hunter2")
         val row = sealing.raw(ProxyPasswordPref.key)
         val plain = testLibrary(db = db)
-        assertEquals("", plain.prefValue(ProxyPasswordPref))
-        assertEquals(SecretState(SecretStore.UNAVAILABLE, setOf(ProxyPasswordPref.key)), plain.secretState.first())
-        assertFailsWith<SecretVaultException> { plain.set(ProxyPasswordPref, "other") }
+        assertEquals("", plain.prefs.prefValue(ProxyPasswordPref))
+        assertEquals(SecretState(SecretStore.UNAVAILABLE, setOf(ProxyPasswordPref.key)), plain.prefs.secretState.first())
+        assertFailsWith<SecretVaultException> { plain.prefs.set(ProxyPasswordPref, "other") }
         assertEquals(row, plain.raw(ProxyPasswordPref.key))
     }
 
     @Test fun aStoreThatFailsNeverLeadsToAPlainWrite() = runTest {
         val vault = FakeSecretVault().apply { available = false }
         val lib = testLibrary(secretVault = vault)
-        assertFailsWith<SecretVaultException> { lib.set(ProxyPasswordPref, "hunter2") }
+        assertFailsWith<SecretVaultException> { lib.prefs.set(ProxyPasswordPref, "hunter2") }
         assertNull(lib.raw(ProxyPasswordPref.key))
-        assertEquals(SecretStore.UNAVAILABLE, lib.secretState.first().store)
+        assertEquals(SecretStore.UNAVAILABLE, lib.prefs.secretState.first().store)
         vault.available = true
-        lib.set(ProxyPasswordPref, "hunter2")
-        assertEquals(SecretStore.SEALED, lib.secretState.first().store)
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
+        assertEquals(SecretStore.SEALED, lib.prefs.secretState.first().store)
     }
 
     @Test fun aVaultSealsThePlainRowsItFinds() = runTest {
         val db = testDatabase()
         val before = testLibrary(db = db)
-        before.set(ProxyPasswordPref, "hunter2")
-        before.set(extensionSecret, "s3cret")
-        before.set(cookies, session)
-        before.set(CommentsBelowPref, !CommentsBelowPref.default)
+        before.prefs.set(ProxyPasswordPref, "hunter2")
+        before.prefs.set(extensionSecret, "s3cret")
+        before.prefs.set(cookies, session)
+        before.prefs.set(CommentsBelowPref, !CommentsBelowPref.default)
         val lib = testLibrary(db = db, secretVault = FakeSecretVault())
-        assertEquals(3, lib.sealPlainSecrets())
+        assertEquals(3, lib.prefs.sealPlainSecrets())
         lib.assertSealed(ProxyPasswordPref.key, "hunter2")
         lib.assertSealed(cookies.key, "c00kie")
-        assertEquals(session, lib.prefValue(cookies))
+        assertEquals(session, lib.prefs.prefValue(cookies))
         lib.assertSealed(extensionSecret.key, "s3cret")
-        assertEquals("hunter2", lib.prefValue(ProxyPasswordPref))
-        assertEquals("s3cret", lib.prefValue(extensionSecret))
+        assertEquals("hunter2", lib.prefs.prefValue(ProxyPasswordPref))
+        assertEquals("s3cret", lib.prefs.prefValue(extensionSecret))
         assertEquals(CommentsBelowPref.encode(!CommentsBelowPref.default), lib.raw(CommentsBelowPref.key))
-        assertEquals(0, lib.sealPlainSecrets())
+        assertEquals(0, lib.prefs.sealPlainSecrets())
     }
 
     @Test fun withoutAVaultNothingIsSealed() = runTest {
         val lib = testLibrary()
-        lib.set(ProxyPasswordPref, "hunter2")
-        assertEquals(0, lib.sealPlainSecrets())
+        lib.prefs.set(ProxyPasswordPref, "hunter2")
+        assertEquals(0, lib.prefs.sealPlainSecrets())
         assertEquals("hunter2", lib.raw(ProxyPasswordPref.key))
     }
 
@@ -164,11 +175,11 @@ class SecretSettingsTest {
         val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
         try {
             val marker = "plain-secret-${Random.nextLong().toULong()}"
-            testLibrary(db = db).set(ProxyPasswordPref, marker)
+            testLibrary(db = db).prefs.set(ProxyPasswordPref, marker)
             val lib = testLibrary(db = db, secretVault = FakeSecretVault())
-            assertEquals(1, lib.sealPlainSecrets())
+            assertEquals(1, lib.prefs.sealPlainSecrets())
             for (f in files.filter { it.exists() }) assertFalse(marker in String(f.readBytes(), Charsets.ISO_8859_1), f.name)
-            assertEquals(marker, lib.prefValue(ProxyPasswordPref))
+            assertEquals(marker, lib.prefs.prefValue(ProxyPasswordPref))
         } finally {
             db.close()
             files.forEach { it.delete() }
@@ -177,26 +188,26 @@ class SecretSettingsTest {
 
     @Test fun aScrubThatFailsRunsAgainOnTheNextStart() = runTest {
         val db = testDatabase()
-        testLibrary(db = db).set(ProxyPasswordPref, "hunter2")
+        testLibrary(db = db).prefs.set(ProxyPasswordPref, "hunter2")
         val lib = testLibrary(db = db, secretVault = FakeSecretVault())
-        assertFailsWith<IllegalStateException> { lib.sealPlainSecrets(scrub = { error("killed before the scrub ended") }) }
+        assertFailsWith<IllegalStateException> { lib.prefs.sealPlainSecrets(scrub = { error("killed before the scrub ended") }) }
         lib.assertSealed(ProxyPasswordPref.key, "hunter2")
-        assertTrue(lib.prefValue(SecretScrubPendingPref))
+        assertTrue(lib.prefs.prefValue(SecretScrubPendingPref))
         val next = testLibrary(db = db, secretVault = FakeSecretVault())
         var scrubs = 0
-        assertEquals(0, next.sealPlainSecrets(scrub = { scrubs++ == 0 }))
+        assertEquals(0, next.prefs.sealPlainSecrets(scrub = { scrubs++ == 0 }))
         assertEquals(1, scrubs)
-        assertFalse(next.prefValue(SecretScrubPendingPref))
-        assertEquals(0, next.sealPlainSecrets(scrub = { scrubs++ == 0 }))
+        assertFalse(next.prefs.prefValue(SecretScrubPendingPref))
+        assertEquals(0, next.prefs.sealPlainSecrets(scrub = { scrubs++ == 0 }))
         assertEquals(1, scrubs)
     }
 
     @Test fun aScrubThatReportsABusyCheckpointStaysPending() = runTest {
         val db = testDatabase()
-        testLibrary(db = db).set(ProxyPasswordPref, "hunter2")
+        testLibrary(db = db).prefs.set(ProxyPasswordPref, "hunter2")
         val lib = testLibrary(db = db, secretVault = FakeSecretVault())
-        assertEquals(1, lib.sealPlainSecrets(scrub = { false }))
-        assertTrue(lib.prefValue(SecretScrubPendingPref))
+        assertEquals(1, lib.prefs.sealPlainSecrets(scrub = { false }))
+        assertTrue(lib.prefs.prefValue(SecretScrubPendingPref))
     }
 
     @Test fun aReaderHoldingTheWalKeepsTheScrubPendingUntilItEnds() = runBlocking {
@@ -205,20 +216,20 @@ class SecretSettingsTest {
         val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
         try {
             val marker = "plain-secret-${Random.nextLong().toULong()}"
-            testLibrary(db = db).set(ProxyPasswordPref, marker)
+            testLibrary(db = db).prefs.set(ProxyPasswordPref, marker)
             val lib = testLibrary(db = db, secretVault = FakeSecretVault())
             val reader = BundledSQLiteDriver().open(file.path)
             try {
                 reader.execSQL("BEGIN")
                 reader.prepare("SELECT count(*) FROM settings").use { it.step() }
-                runCatching { lib.sealPlainSecrets() }
-                assertTrue(lib.prefValue(SecretScrubPendingPref))
+                runCatching { lib.prefs.sealPlainSecrets() }
+                assertTrue(lib.prefs.prefValue(SecretScrubPendingPref))
                 reader.execSQL("COMMIT")
             } finally {
                 reader.close()
             }
-            assertEquals(0, lib.sealPlainSecrets())
-            assertFalse(lib.prefValue(SecretScrubPendingPref))
+            assertEquals(0, lib.prefs.sealPlainSecrets())
+            assertFalse(lib.prefs.prefValue(SecretScrubPendingPref))
             for (f in files.filter { it.exists() }) assertFalse(marker in String(f.readBytes(), Charsets.ISO_8859_1), f.name)
         } finally {
             db.close()
@@ -229,37 +240,37 @@ class SecretSettingsTest {
     @Test fun theStateRecoversOnceTheStoreOpensAgain() = runTest {
         val vault = FakeSecretVault()
         val lib = testLibrary(secretVault = vault)
-        lib.set(ProxyUserPref, "alice")
+        lib.prefs.set(ProxyUserPref, "alice")
         vault.available = false
-        assertFailsWith<SecretVaultException> { lib.set(ProxyPasswordPref, "hunter2") }
-        assertEquals(SecretStore.UNAVAILABLE, lib.secretState.first().store)
+        assertFailsWith<SecretVaultException> { lib.prefs.set(ProxyPasswordPref, "hunter2") }
+        assertEquals(SecretStore.UNAVAILABLE, lib.prefs.secretState.first().store)
         vault.available = true
-        assertEquals("alice", lib.prefValue(ProxyUserPref))
-        assertEquals(SecretStore.SEALED, lib.secretState.first().store)
+        assertEquals("alice", lib.prefs.prefValue(ProxyUserPref))
+        assertEquals(SecretStore.SEALED, lib.prefs.secretState.first().store)
     }
 
     @Test fun aRestoreSkipsOnlyTheSecretsItCannotSealAgain() = runTest {
         val token = extensionSecretPref(SAMPLE_ID, "token")
         val src = testLibrary()
-        src.set(extensionSecret, "s3cret")
-        src.set(token, "t0ken")
+        src.prefs.set(extensionSecret, "s3cret")
+        src.prefs.set(token, "t0ken")
         val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
         val db = testDatabase()
-        testLibrary(db = db, secretVault = FakeSecretVault()).set(extensionSecret, "old")
+        testLibrary(db = db, secretVault = FakeSecretVault()).prefs.set(extensionSecret, "old")
         val plain = testLibrary(db = db)
         val result = plain.backup.restore(plain.backup.previewRestore(bytes, "correct horse"))
         assertEquals(listOf(extensionSecret.key), result.skippedSecrets)
-        assertEquals("t0ken", plain.prefValue(token))
+        assertEquals("t0ken", plain.prefs.prefValue(token))
         assertTrue(assertNotNull(plain.raw(extensionSecret.key)).startsWith(SEALED_PREFIX))
     }
 
     @Test fun theSecretsSectionCarriesOpenedValuesAndARestoreSealsThemAgain() = runTest {
         val src = testLibrary(secretVault = FakeSecretVault())
-        src.set(extensionSecret, "s3cret")
+        src.prefs.set(extensionSecret, "s3cret")
         val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
         val sealing = testLibrary(secretVault = FakeSecretVault())
         sealing.backup.restore(sealing.backup.previewRestore(bytes, "correct horse"))
-        assertEquals("s3cret", sealing.prefValue(extensionSecret))
+        assertEquals("s3cret", sealing.prefs.prefValue(extensionSecret))
         sealing.assertSealed(extensionSecret.key, "s3cret")
         val plain = testLibrary()
         plain.backup.restore(plain.backup.previewRestore(bytes, "correct horse"))

@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,7 @@ internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<
 
 /**
  * The app's infrastructure, the same on every platform (ADR 0002): the database and its DAOs, the HTTP clients, the background scope,
- * the clock, the dispatchers, the extensions' pacers, chat connector and store write queue. The platform module binds [AppScope],
+ * the clock, the dispatchers, the settings ([PrefStore]), the extensions' pacers, chat connector and store write queue. The platform module binds [AppScope],
  * [DatabaseFile], [CacheDir] and [BooksDir].
  */
 public val coreModule: Module = coreModule()
@@ -106,4 +107,5 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single<ChatConnector> { KtorChatConnector() }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
     single { StoreWrites(get(BackgroundScope), get(IoDispatcher)) }
+    single { PrefStore(get(), get(BackgroundScope)) }
 }

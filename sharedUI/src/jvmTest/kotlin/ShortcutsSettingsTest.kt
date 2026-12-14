@@ -19,8 +19,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
@@ -36,7 +34,7 @@ import kotlin.test.assertTrue
 class ShortcutsSettingsTest {
     private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
 
-    private fun Library.keymap() = runBlocking { pref(ShortcutsPref).first() }
+    private fun Library.keymap() = runBlocking { prefs.pref(ShortcutsPref).first() }
 
     private fun androidx.compose.ui.test.ComposeUiTest.pressInRecorder(key: Key, ctrl: Boolean = false) {
         onNodeWithTag("key-recorder").performKeyInput {

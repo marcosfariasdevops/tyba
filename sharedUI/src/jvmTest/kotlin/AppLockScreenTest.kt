@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
@@ -138,13 +137,13 @@ class AppLockScreenTest {
         onNodeWithTag("lock-repeat").performTextInput("2468")
         onNodeWithText(str(Res.string.lock_next)).performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(false, runBlocking { library.pref(AppLockPref).first() })
+        assertEquals(false, runBlocking { library.prefs.pref(AppLockPref).first() })
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
         onNodeWithText(str(Res.string.common_done)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.pref(AppLockPref).first() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.pref(AppLockPref).first() } }
         onNodeWithText(str(Res.string.lock_now)).assertExists()
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { !library.pref(AppLockPref).first() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { !library.prefs.pref(AppLockPref).first() } }
         assertNull(runBlocking { LockSecrets(library).kind() })
     }
 

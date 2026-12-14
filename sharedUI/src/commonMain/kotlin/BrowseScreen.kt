@@ -279,7 +279,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(library, session, feedable)
-    val stored = rememberPref(library, BrowseTypePref)
+    val stored = rememberPref(library.prefs, BrowseTypePref)
     val type = pickedType(view.state.types, stored.value)
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
@@ -296,7 +296,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
-    val density = rememberDensity(library, LayoutScreen.BROWSE)
+    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     BrowseFrame(
         library, session, BrowsePlace.Home, if (whole) everything else own, hint,
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,

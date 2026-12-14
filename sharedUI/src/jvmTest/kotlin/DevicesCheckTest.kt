@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
@@ -29,7 +28,7 @@ class DevicesCheckTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
         onNodeWithTag("check-connection").assertDoesNotExist()
-        runBlocking { library.set(SyncOnPref, true) }
+        runBlocking { library.prefs.set(SyncOnPref, true) }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("check-connection").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -37,7 +36,7 @@ class DevicesCheckTest {
     fun pairingShowsAQrCodeAndTheCheckTestsAnAddress() = runComposeUiTest {
         val library = testLibrary()
         try {
-            runBlocking { library.set(SyncOnPref, true) }
+            runBlocking { library.prefs.set(SyncOnPref, true) }
             setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
             onNodeWithTag("pair-device").performClick()
             waitUntil(timeoutMillis = 10_000) { library.deviceSync.boundPort.value != null }

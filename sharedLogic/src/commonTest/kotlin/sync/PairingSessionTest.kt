@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -66,8 +65,8 @@ class PairingSessionTest {
         assertNotNull(lb.db.sync().device(b.id))
         assertEquals("10.0.0.2:4100", la.db.sync().peer(b.id)!!.lastAddress)
         assertNull(lb.db.sync().peer(a.id)!!.lastAddress)
-        assertEquals(true, la.prefValue(SyncOnPref))
-        assertEquals(true, lb.prefValue(SyncOnPref))
+        assertEquals(true, la.prefs.prefValue(SyncOnPref))
+        assertEquals(true, lb.prefs.prefValue(SyncOnPref))
     }
 
     @Test fun theDialedPeersRowAppearsWithTheAddressToDialItAt() = runBlocking<Unit> {

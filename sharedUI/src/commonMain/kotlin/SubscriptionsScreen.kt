@@ -154,7 +154,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val suggestions by remember { library.mediaLinkRepository.linkSuggestions() }.collectAsState(emptyList())
     var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
-    val d = rememberDensity(library, LayoutScreen.SUBSCRIPTIONS)
+    val d = rememberDensity(library.prefs, LayoutScreen.SUBSCRIPTIONS)
     val gridState = rememberLazyGridState()
     var linksOnly by rememberSaveable { mutableStateOf(false) }
 
@@ -393,7 +393,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
-        if (rememberPref(library, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
+        if (rememberPref(library.prefs, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },
             {

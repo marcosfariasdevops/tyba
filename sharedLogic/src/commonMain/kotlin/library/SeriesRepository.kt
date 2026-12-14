@@ -181,7 +181,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         if (source == LOCAL_SOURCE) return localEntries(seriesId)
         val page = library.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
         val work = series ?: library.read(CacheEntry.series(source, seriesId))?.value
-        val rated = page.withCachedSeriesRating(work?.contentRating, library.prefValue(MaxContentRatingPref))
+        val rated = page.withCachedSeriesRating(work?.contentRating, library.prefs.prefValue(MaxContentRatingPref))
         return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
     }
 
@@ -270,7 +270,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     /** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
     private suspend fun chapterVisit(source: String, seriesId: String): ChapterVisit {
-        val rules = library.distractionsNow()
+        val rules = library.prefs.distractionsNow()
         return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
     }
 
@@ -336,17 +336,17 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
     override suspend fun clearGrouping(source: String, seriesId: String): Unit = db.seriesGrouping().delete(source, seriesId)
 
     override suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>?): List<String>? {
-        val pick = library.prefValue(workLanguagesPref(source, seriesId))
+        val pick = library.prefs.prefValue(workLanguagesPref(source, seriesId))
         val listed = seriesLanguages ?: library.read(CacheEntry.series(source, seriesId))?.value?.languages.orEmpty()
         if (pick.isBlank() && listed.isEmpty()) return null
-        val global = readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
+        val global = readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
         return effectiveWorkLanguages(pick, global, listed)
     }
 
-    override suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>?): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
+    override suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>?): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
 
     override suspend fun pickWorkLanguages(source: String, seriesId: String, tags: List<String>) {
-        library.set(workLanguagesPref(source, seriesId), tags.joinToString(","))
+        library.prefs.set(workLanguagesPref(source, seriesId), tags.joinToString(","))
         db.channelCache().deleteSections(source, seriesId)
     }
 

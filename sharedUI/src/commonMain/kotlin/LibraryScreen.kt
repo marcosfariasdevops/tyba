@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
@@ -133,7 +132,7 @@ internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
     // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
-    val start = rememberPref(library, StartSectionPref).value
+    val start = rememberPref(library.prefs, StartSectionPref).value
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
     var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
     var trackTag by rememberSaveable { mutableStateOf<String?>(null) }

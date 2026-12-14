@@ -4,8 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -59,7 +57,7 @@ class OfficialRepoTest {
 
     @Test fun aRemovedOfficialRepoIsNotBroughtBackByTheMove() = runBlocking {
         val l = testLibrary()
-        l.set(OfficialRepoRemovedPref, true)
+        l.prefs.set(OfficialRepoRemovedPref, true)
         l.extensions.seedOfficialRepo()
         assertTrue(l.db.extensions().listRepos().isEmpty())
     }
@@ -78,14 +76,14 @@ class OfficialRepoTest {
         assertNull(l.db.extensions().repo(OFFICIAL_REPO_URL))
         l.extensions.addOfficialRepo()
         assertNotNull(l.db.extensions().repo(OFFICIAL_REPO_URL))
-        assertFalse(l.prefValue(OfficialRepoRemovedPref))
+        assertFalse(l.prefs.prefValue(OfficialRepoRemovedPref))
     }
 
     @Test fun removingAnotherRepoDoesNotSetTheFlag() = runBlocking {
         val l = testLibrary()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", OFFICIAL_REPO_KEY)))
         l.extensions.removeRepo("https://repo.test/index.json")
-        assertFalse(l.prefValue(OfficialRepoRemovedPref))
+        assertFalse(l.prefs.prefValue(OfficialRepoRemovedPref))
     }
 
     @Test fun previewTrustsOnlyTheBuiltInKey() = runBlocking {

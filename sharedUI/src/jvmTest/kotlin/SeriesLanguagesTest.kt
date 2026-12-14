@@ -20,8 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -45,7 +43,7 @@ globalThis.extension = {
         val lib = testLibrary(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking {
-            lib.set(ReadingLanguagesPref, "en")
+            lib.prefs.set(ReadingLanguagesPref, "en")
             lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code(languages).encodeToByteArray()), approved = setOf("c.test"))
         }
         return lib
@@ -60,7 +58,7 @@ globalThis.extension = {
         onNodeWithTag("work-language-pt-br").performClick()
         // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
+        assertEquals("en,pt-br", runBlocking { lib.prefs.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
     }
 
@@ -82,7 +80,7 @@ globalThis.extension = {
         val actions = onNodeWithTag("work-language-pt-br").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label.startsWith("Move") && it.label.endsWith("up") }.action() }
         waitForIdle()
-        assertEquals("pt-br,en", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
+        assertEquals("pt-br,en", runBlocking { lib.prefs.prefValue(workLanguagesPref("c.ext", "m")) })
     }
 
     @Test fun aLongListIsBoundedAndScrolls() = runDesktopComposeUiTest(420, 900) {

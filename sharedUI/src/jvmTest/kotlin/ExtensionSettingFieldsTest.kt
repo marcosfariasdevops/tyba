@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
@@ -40,7 +38,7 @@ class ExtensionSettingFieldsTest {
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest, "", "sig", 0))
-            if (server != null) library.set(extensionSettingPref("e", "server"), server)
+            if (server != null) library.prefs.set(extensionSettingPref("e", "server"), server)
         }
         requestedExtensionPage.value = null
         setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
@@ -58,27 +56,27 @@ class ExtensionSettingFieldsTest {
 
     @Test fun aServerAddressIsNormalisedOnSave() = page { library ->
         type("ext-setting-server", "HTTP://NAS:8096/")
-        assertEquals("http://nas:8096", runBlocking { library.prefValue(extensionSettingPref("e", "server")) })
+        assertEquals("http://nas:8096", runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) })
     }
 
     @Test fun aBadServerAddressShowsTheHintAndSavesNothing() = page { library ->
         type("ext-setting-server", "nas:8096")
         onNodeWithText(s(Res.string.ext_server_invalid)).assertIsDisplayed()
-        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "server")) })
+        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) })
     }
 
     @Test fun textSavesAndClears() = page { library ->
         type("ext-setting-user", "alice")
-        assertEquals("alice", runBlocking { library.prefValue(extensionSettingPref("e", "user")) })
+        assertEquals("alice", runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) })
         onNodeWithTag("ext-setting-user-clear").performScrollTo().performClick()
         waitForIdle()
-        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "user")) })
+        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) })
     }
 
     @Test fun aSecretIsStoredOnTheDeviceAndNeverShown() = page { library ->
         type("ext-setting-password", "hunter2")
-        assertEquals("hunter2", runBlocking { library.prefValue(extensionSecretPref("e", "password")) })
-        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "password")) })
+        assertEquals("hunter2", runBlocking { library.prefs.prefValue(extensionSecretPref("e", "password")) })
+        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "password")) })
         onNodeWithText("hunter2", substring = true).assertDoesNotExist()
         onNodeWithText(s(Res.string.ext_secret_saved)).assertExists()
     }

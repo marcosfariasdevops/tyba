@@ -23,7 +23,6 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
@@ -52,7 +51,7 @@ class BookmarkPanesTest {
     private fun androidx.compose.ui.test.ComposeUiTest.openChannel(wide: Boolean) {
         val library = testLibrary()
         runBlocking {
-            library.set(StartSectionPref, LibrarySection.BOOKMARKS)
+            library.prefs.set(StartSectionPref, LibrarySection.BOOKMARKS)
             listOf("Alpha video", "Beta video").forEachIndexed { i, t ->
                 val item = PlayItem("test", "id$i", ContentType.VIDEO, t, "https://x/$i", creatorId = "c1", creatorName = "Chan", durationSeconds = 600, thumbnails = listOf(SizedImage("https://x/$i.jpg", 320, 180)))
                 library.bookmarkRepository.add(item, 30_000L, "note $t")

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -61,9 +60,9 @@ class ApiV16Test {
     @Test fun prefsRoundTrip() = runTest {
         val lib = testLibrary()
         assertEquals(ImageQuality.MEDIUM, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
-        lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.ORIGINAL)
+        lib.prefs.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.ORIGINAL)
         assertEquals(ImageQuality.ORIGINAL, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
-        lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
+        lib.prefs.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
         assertEquals(ImageQuality.MEDIUM, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
     }
 }

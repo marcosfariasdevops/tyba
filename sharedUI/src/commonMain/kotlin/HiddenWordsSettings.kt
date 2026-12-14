@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title
@@ -47,8 +46,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun HiddenWordsSettings(library: Library) {
     val scope = rememberCoroutineScope()
-    val words by remember(library) { library.pref(HiddenWordsPref) }.collectAsState(emptyList())
-    val channels by remember(library) { library.pref(HiddenChannelsPref) }.collectAsState(emptyList())
+    val words by remember(library) { library.prefs.pref(HiddenWordsPref) }.collectAsState(emptyList())
+    val channels by remember(library) { library.prefs.pref(HiddenChannelsPref) }.collectAsState(emptyList())
     var text by remember { mutableStateOf("") }
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }

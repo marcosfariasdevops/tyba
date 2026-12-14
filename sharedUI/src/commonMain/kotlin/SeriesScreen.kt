@@ -202,7 +202,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     }
 
     val series = info?.series
-    val scale = rememberPref(library, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
+    val scale = rememberPref(library.prefs, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
     val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type, selectable = true) { refreshing = false }
     val shelfState = body.shelfState
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
@@ -242,7 +242,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val width = maxWidth
         // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
-        val seriesDensity = rememberDensity(library, LayoutScreen.SERIES)
+        val seriesDensity = rememberDensity(library.prefs, LayoutScreen.SERIES)
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
@@ -734,7 +734,7 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
     val links by remember(library, work.source, work.seriesId) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
     for (service in TrackerService.entries) {
-        if (rememberPref(library, trackerAccountPref(service)).value == null) continue
+        if (rememberPref(library.prefs, trackerAccountPref(service)).value == null) continue
         val anilist = service == TrackerService.ANILIST
         val label = when {
             service in links -> if (anilist) Res.string.tracker_linked_anilist else Res.string.tracker_linked_mal

@@ -57,7 +57,7 @@ internal fun testFixture(
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.pref(HistoryPausedPref) }, handle)
+internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
 
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
@@ -93,6 +93,7 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     includes(historyModule)
     single { library }
     single<HistoryRepository> { library.history }
+    single { library.prefs }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }
 }
