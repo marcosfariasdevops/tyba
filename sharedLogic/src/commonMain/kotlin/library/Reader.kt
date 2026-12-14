@@ -14,9 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -109,26 +106,10 @@ public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: 
     return Pref(workKey(default, source, seriesId), PrefScope.SYNCED, null, { it?.let(default.encode).orEmpty() }) { default.decode(it) }
 }
 
-/** The work's value of [default], else [default] itself, following both as they change. */
-public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> = combine(prefs.pref(workReaderPref(default, source, seriesId)), prefs.pref(default)) { work, global -> work ?: global }
-
-private fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
-
-private fun workKeys(source: String, seriesId: String) = listOf(workReadingModePref(source, seriesId).key) + WorkReaderPrefs.map { workKey(it, source, seriesId) }
-
-/** Whether the work holds a value of its own for any reader setting, the mode included. */
-public fun Library.workReaderOverridden(source: String, seriesId: String): Flow<Boolean> = combine(workKeys(source, seriesId).map { db.settings().observe(it) }) { values -> values.any { it != null } }
-
-/** Drops every value the work holds, the mode included, so it follows Settings > Reader again. */
-public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
-    workKeys(source, seriesId).forEach { db.settings().delete(it) }
-}
+internal fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
 
 /** The user's pick for the work, else the source's hint, else the global default (docs/reader.md). */
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
-
-/** The mode to read the work in, following the per-work pick and the global default as they change. */
-public fun PrefStore.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
 
 /** A rectangle of the page area, as fractions of its width and height (0 at the left and top), where a tap does [action]. */
 public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)

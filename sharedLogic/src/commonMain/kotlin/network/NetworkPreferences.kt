@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** The proxy and DNS-over-HTTPS settings (docs/network.md), stored in [library]'s device settings, and [AppNetwork] kept on them. */
 public class NetworkPreferences(private val library: Library) {
@@ -111,4 +112,13 @@ public class NetworkPreferences(private val library: Library) {
             tunnel,
         ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
     }
+}
+
+// why: the stored proxy and resolver are read before anything can make a request, so the first one cannot go around them
+internal fun Library.withNetwork(): Library = apply {
+    AppNetwork.tunnelHooks = tunnelControl
+    tunnelControl.start()
+    val network = NetworkPreferences(this)
+    runBlocking { network.applyStored() }
+    network.watch()
 }

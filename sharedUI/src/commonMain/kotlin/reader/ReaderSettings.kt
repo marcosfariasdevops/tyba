@@ -68,8 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
@@ -251,7 +249,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     val seriesId = chapter.entry?.seriesId
     val workMode = seriesId?.let { rememberPref(library.prefs, workReadingModePref(chapter.source, it)) }
     val defaultMode = rememberPref(library.prefs, ReadingModePref)
-    val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
+    val overridden by remember(seriesId) { seriesId?.let { library.workReader.overridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
     val levels = LocalPlayerUi.current.platform.levels
     val systemBrightness = rememberPref(library.prefs, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
@@ -316,7 +314,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (seriesId != null) {
-                TextButton({ scope.launch { library.resetWorkReader(chapter.source, seriesId) } }, Modifier.testTag("reader-use-defaults"), enabled = overridden) {
+                TextButton({ scope.launch { library.workReader.reset(chapter.source, seriesId) } }, Modifier.testTag("reader-use-defaults"), enabled = overridden) {
                     Text(stringResource(Res.string.reader_use_defaults))
                 }
             }

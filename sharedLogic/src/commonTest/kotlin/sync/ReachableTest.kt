@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.runDeviceSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,7 +32,7 @@ class ReachableTest {
     @Test fun aMeteredNetworkStopsSyncAndUnmeteredStartsItAgain() = runBlocking {
         val l = testLibrary()
         l.prefs.set(SyncOnPref, true)
-        val job = launch(threads.dispatcher) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(unmetered = false)
@@ -49,7 +48,7 @@ class ReachableTest {
     @Test fun batterySaverOffScreenStopsSync() = runBlocking {
         val l = testLibrary()
         l.prefs.set(SyncOnPref, true)
-        val job = launch(threads.dispatcher) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(powerSave = true)
@@ -65,7 +64,7 @@ class ReachableTest {
         val l = testLibrary()
         l.prefs.set(SyncOnPref, true)
         l.prefs.set(SyncReachablePref, true)
-        val job = launch(threads.dispatcher) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }
         try {
             withTimeout(10_000) { while (l.deviceSync.boundPort.value == null) delay(10) }
             l.syncHost.deviceSyncAllowed.value = false

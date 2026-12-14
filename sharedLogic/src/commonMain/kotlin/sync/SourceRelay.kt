@@ -116,7 +116,7 @@ public class RelayContext(public val proxy: RelayProxy?) : AbstractCoroutineCont
  * Which sources go through a peer now, on this device (ADR 0007): the route of each source ([relayRoutePref]), the peers the
  * automatic route moved a source to this run, and the block detection that moves it.
  */
-public class SourceRelay(private val library: Library, private val peers: RelayPeers) {
+public class SourceRelay internal constructor(private val library: Library, private val peers: RelayPeers) {
     private val active = concurrentMap<String, String>()
     private val lastWorked = concurrentMap<String, String>()
     private val blocks = concurrentMap<String, AtomicLong>()

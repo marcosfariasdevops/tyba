@@ -17,14 +17,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.withNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import okio.Path
 import org.koin.core.Koin
 
@@ -63,10 +66,10 @@ public class Library(
     /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
 ) {
-    /** The WireGuard tunnel's state and route (ADR 0009). */
+    /** The WireGuard tunnel's state and route (ADR 0009); Koin hands the same instance to whoever asks for a [TunnelControl][io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl]. */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
-    /** Which sources go through a paired device now (ADR 0007). */
+    /** Which sources go through a paired device now (ADR 0007); Koin hands the same instance to whoever asks for a [SourceRelay][io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay]. */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
@@ -144,7 +147,7 @@ public class Library(
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
 
-    /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md). */
+    /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md); Koin hands the same instance to whoever asks for a [TitlesReload]. */
     public val titles: TitlesReload by lazy { TitlesReload(this) }
 
     /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
@@ -155,16 +158,18 @@ public class Library(
 
     /** Custom covers, pinned thumbnails and stored thumbnail variants; Koin hands the same instance to whoever asks for an [ArtworkRepository]. */
     public val artwork: ArtworkRepository by lazy { RoomArtworkRepository(this) }
+
+    /** DeArrow's titles and thumbnails, looked up once per video; Koin hands the same instance to whoever asks for a [BrandingCache]. */
     public val branding: BrandingCache by lazy { BrandingCache(this) }
 
-    /** Signing in to AniList and MyAnimeList (ADR 0005). */
+    /** Signing in to AniList and MyAnimeList (ADR 0005); Koin hands the same instance to whoever asks for a [TrackerLogin][io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin]. */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
     // why: lazy, since Koin builds the policy over this library's sync host; the same [NetworkPolicy] Koin hands out, while the screens and the
     // repositories built here still reach it through the library (#724)
     public val networkPolicy: NetworkPolicy by networkPolicy
 
-    /** Device sync (ADR 0007). */
+    /** Device sync (ADR 0007); Koin hands the same instance to whoever asks for a [SyncService][io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService]. */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { copies.rematchAfterSync(it) })
     }
@@ -172,13 +177,18 @@ public class Library(
     /** This device's sync id and name; Koin hands the same instance to whoever asks for [ThisDevice]. */
     public val thisDevice: ThisDevice by lazy { ThisDevice(deviceSync) }
 
-    /** Watch together sessions and their temporary links. */
+    /** Watch together sessions and their temporary links; Koin hands the same instance to whoever asks for a [WatchTogether][io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether]. */
     public val watchTogether: io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether(syncHost.deviceName, clock, ioDispatcher)
     }
 
-    internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
-    internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
+    /** Start-up and its notices; Koin hands the same instance to whoever asks for an [AppStartup]. */
+    public val startup: AppStartup by lazy {
+        AppStartup(this, prefs, this.networkPolicy, history, extensions, groups, tracking, localBooks, feed, playlistRepository, backup, deviceSync, titles)
+    }
+
+    /** The per-work reader settings; Koin hands the same instance to whoever asks for a [WorkReaderSettings]. */
+    public val workReader: WorkReaderSettings by lazy { WorkReaderSettings(db.settings(), prefs) }
 }
 
 /** The process's [Library] over [coreModule]'s definitions, with the platform's [syncHost] and [tunnel]; the stored proxy and resolver apply before it returns. */

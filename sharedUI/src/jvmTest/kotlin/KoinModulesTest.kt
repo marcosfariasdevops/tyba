@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
@@ -22,10 +23,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
@@ -91,6 +100,15 @@ class KoinModulesTest {
             assertSame(f.library.backup, koin.get<BackupRepository>())
             assertSame(f.library.streams, koin.get<StreamRepository>())
             assertSame(f.library.artwork, koin.get<ArtworkRepository>())
+            assertSame(f.library.deviceSync, koin.get<SyncService>())
+            assertSame(f.library.sourceRelay, koin.get<SourceRelay>())
+            assertSame(f.library.watchTogether, koin.get<WatchTogether>())
+            assertSame(f.library.tunnelControl, koin.get<TunnelControl>())
+            assertSame(f.library.trackerLogin, koin.get<TrackerLogin>())
+            assertSame(f.library.branding, koin.get<BrandingCache>())
+            assertSame(f.library.titles, koin.get<TitlesReload>())
+            assertSame(f.library.workReader, koin.get<WorkReaderSettings>())
+            assertSame(f.library.startup, koin.get<AppStartup>())
         } finally {
             koin.close()
             f.close()
