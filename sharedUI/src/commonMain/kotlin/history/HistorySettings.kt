@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -20,6 +20,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body

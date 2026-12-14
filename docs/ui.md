@@ -104,8 +104,22 @@ Ten categories, one per intent, in four rounded groups with no titles (content: 
 - **No menu bar.** A Swing `MenuBar` ignores Material 3 theming and has no Android counterpart; the rail, overflow and right-click menus and the keyboard shortcuts cover its commands.
 - **Keyboard shortcuts**: the defaults are `Shortcut` in `sharedLogic/src/commonMain/kotlin/player/Keymap.kt`; `?` or Ctrl+/ lists them. Settings > Appearance & accessibility > Keyboard shortcuts changes every key except Ctrl+K, Ctrl+L, Esc and 0-9, stored as overrides over the defaults (`shortcuts.bindings`, backed up and synced). An app action needs Ctrl or Alt (or a function key or `?`); a player action may take a bare key.
 
+## Screen state
+
+A destination keeps its state in a `ViewModel` (`org.jetbrains.androidx.lifecycle`), one per destination, in its feature package of `sharedUI` with its screens ([ADR 0002](adr/0002-module-layout-and-di.md)):
+
+- **Koin builds it.** The feature's Koin module declares it with `viewModelOf(::…ViewModel)` and `uiModule` includes that module. The destination composable (named `…Screen`, the only kind `ArchitectureTest` lets reach Koin) takes it as a defaulted parameter, `viewModel: …ViewModel = koinViewModel()`, so it is scoped to the destination's `NavBackStackEntry` and a test passes its own.
+- **It depends on repositories**, never on `Library`. Prefs it needs come through a one-purpose seam (`HistoryPaused`) over `Library`'s prefs until `PrefStore` (#943) replaces them.
+- **State out, events in.** It exposes one `StateFlow<…UiState>` (an immutable data class, `stateIn(viewModelScope, WhileSubscribed(5_000), …)`, so the flows stop once nothing has read them for 5 s and a return shows the last value on its first frame) and takes events as plain functions. A search field's text is the exception: it is Compose state in the ViewModel (`var query by mutableStateOf`), because a text field must read its text synchronously.
+- **`SavedStateHandle` holds what must survive process death**: the query, filters, selection, the open page and expanded rows, as strings, booleans and string lists (`getMutableStateFlow`). Koin injects the handle of the destination's back stack entry.
+- **The composables below take state and event lambdas.** The destination collects `uiState` and hands the content its fields and the ViewModel's functions; no composable below it sees the ViewModel.
+- **Tests** build the ViewModel over fakes from `testing` (`FakeHistoryRepository`) and a `SavedStateHandle`, check its state directly with `Dispatchers.setMain`, and draw the screen with it passed in.
+
+Migrated destinations (#716): Library › History (`sharedUI/src/commonMain/kotlin/history/`, `HistoryViewModel`). Its layout, installed sources, copies, content gate and Settings › History page still read `Library` until their own features move. Every other screen still reads `Library` and keeps its state in `remember` and `rememberSaveable`.
+
 ## Rules for new screens
 
+- A new screen keeps its state in a ViewModel as in [Screen state](#screen-state).
 - A new screen picks a canonical layout and a Material component before drawing its own, one pattern per concern (filters are chips, View holds only layout, create actions are FABs, the overflow holds rarer actions), and is checked against the `m3-compliance` skill.
 
 ## Decisions
