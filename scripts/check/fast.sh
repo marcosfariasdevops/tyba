@@ -1,8 +1,10 @@
 #!/bin/sh
 # Runs the CI checks that take seconds, so a push does not wait a CI run to learn about a commit header, a doc link or a line
-# ktlint would format (#681). CI still runs all of them; Gradle tests, detekt and Android lint stay in CI only (docs/testing.md).
+# ktlint would format (#681). CI still runs all of them; the compile runs after it in the pre-push hook (scripts/check/compile.sh), and
+# Gradle tests, detekt and Android lint stay in CI (docs/testing.md).
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
+# - the shell tests of scripts/dev/tests and scripts/ci, when a path they read changed (the checks job's conditions)
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
@@ -46,6 +48,22 @@ run commits sh scripts/check/commits.sh "$base..HEAD"
 run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
+
+# why: the shell tests take seconds and the checks job runs them on the same paths (ci.yml), so a red one costs a CI run (#1022);
+# their output shows only when one fails
+changed() { ! git diff --quiet "$base" -- "$@"; }
+quiet() {
+    out=$("$@" 2>&1) || { printf '%s\n' "$out" >&2; return 1; }
+}
+if changed scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
+    for t in scripts/dev/tests/*-test.sh; do run "$(basename "$t" .sh)" quiet sh "$t"; done
+fi
+if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
+if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
+if changed scripts/ci .github; then
+    run pr-agent-trigger-test quiet sh scripts/ci/pr-agent-trigger-test.sh
+    run desktop-paths-test quiet sh scripts/ci/desktop-paths-test.sh
+fi
 
 # why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), and in build-logic's convention
 # project (#756); spikes are no subprojects, so CI formats nothing there
