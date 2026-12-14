@@ -85,10 +85,10 @@ import kotlin.random.Random
 
 /**
  * The sharedLogic Koin graph over an in-memory database and the test's parts, with each part looked up by type when first read. It holds the
- * modules `Library` was built over, so the download queue and the player controller, which need a platform host, are not in it (see
- * `DownloadManager(graph, host)` and `PlayerController(graph, engine, scope)`). A test passes
- * only the parts it pins (`testGraph(clock = ...)`) and reads the repositories and services it checks; the graph is never closed, since it
- * holds only singles over these parts, which the test that made it owns and closes.
+ * modules `Library(db, ...)` in `testing` is built over, so the download queue and the player controller, which need a platform host, are
+ * not in it (see `DownloadManager(graph, host)` and `PlayerController(graph, engine, scope)`). A test passes only the parts it pins
+ * (`testGraph(clock = ...)`) and reads the repositories and services it checks; the graph is never closed, since it holds only singles over
+ * these parts, which the test that made it owns and closes.
  */
 public class TestGraph(public val koin: Koin) {
     /** A part of the graph that this class does not name. */
