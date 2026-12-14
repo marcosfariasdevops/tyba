@@ -6,9 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
@@ -31,7 +28,7 @@ private fun Subscription.toSeries() = Series(creatorId, name, url.orEmpty(), pos
 
 /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
 public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesInfo {
-    if (source == LOCAL_SOURCE) return SeriesInfo(source, localBookSeries(seriesId), followed = false)
+    if (source == LOCAL_SOURCE) return SeriesInfo(source, localBooks.series(seriesId), followed = false)
     val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
     val entry = CacheEntry.series(source, seriesId)
     val cached = read(entry)
@@ -86,7 +83,7 @@ public suspend fun Library.sectionEntries(source: String, seriesId: String, sect
     return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages.orEmpty())))
 }
 
-private suspend fun Library.localEntries(hash: String): Page<Item> = Page(if (hasLocalCopy(hash)) listOf(localBookEntry(hash)) else emptyList())
+private suspend fun Library.localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
 /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once. Returns the created group ids. */
 public suspend fun Library.followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String> = emptyList()): List<Long> {

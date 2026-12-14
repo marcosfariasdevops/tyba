@@ -111,7 +111,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cyclePagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.length
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.notePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
@@ -131,9 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
@@ -323,7 +320,7 @@ private fun BookRejection.message() = when (this) {
 }
 
 private suspend fun openForReading(library: Library, item: PlayItem, start: Int?, watchStart: ReaderPosition?): BookReaderLoad = try {
-    val book = library.openBook(item.source, item.itemId, title = item.title)
+    val book = library.localBooks.open(item.source, item.itemId, title = item.title)
     val sessionOffset = watchStart?.let { position ->
         val doc = book.document
         val chapter = position.section.coerceIn(0, doc.chapters.lastIndex.coerceAtLeast(0))
@@ -723,7 +720,7 @@ private fun BookReaderReady(
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show, sessionPaged = watch != null) { settingsOpen = false }
     if (tocOpen) {
-        val highlights by remember(library, item) { library.bookHighlightsOf(item) }.collectAsState(emptyList())
+        val highlights by remember(library, item) { library.bookmarkRepository.highlightsOf(item) }.collectAsState(emptyList())
         val rows = bookBookmarkRows(doc, marks.marks.value, length)
         BookTocSheet(
             doc.toc,
@@ -747,7 +744,7 @@ private fun BookReaderReady(
             row,
             onSave = { note ->
                 editingNote = null
-                noteScope.launch { library.setBookHighlightNote(row.id, note) }
+                noteScope.launch { library.bookmarkRepository.setHighlightNote(row.id, note) }
             },
             onDismiss = { editingNote = null },
         )

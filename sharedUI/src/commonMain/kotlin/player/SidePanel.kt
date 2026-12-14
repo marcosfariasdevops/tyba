@@ -51,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markPartHeard
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
@@ -190,7 +189,7 @@ internal fun SidePanel(
                 val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
                     null
                 } else {
-                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.markPartHeard(n.item, p, heard) } } }
+                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.history.markPartHeard(n.item, p, heard) } } }
                 }
                 PartsList(n, progress, player.controller::playPart, content, positionMillis, onHeard)
             }
