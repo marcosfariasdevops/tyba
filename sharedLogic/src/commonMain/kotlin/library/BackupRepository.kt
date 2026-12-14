@@ -7,7 +7,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
@@ -253,7 +252,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
                 null
             } else {
                 try {
-                    library.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
+                    library.sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
                 } catch (e: CancellationException) {
                     throw e
                 } catch (ignored: Exception) {

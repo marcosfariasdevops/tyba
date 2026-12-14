@@ -243,7 +243,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     private suspend fun fetchChannel(member: MediaLinkMember): Fetched {
         val info = library.channels.info(member.source, member.refId, member.name)
         if (info.error == null) refreshMember(member, info.name, info.avatar)
-        val page = library.read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
+        val page = library.sourceCalls.read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
             ?: library.channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
         val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
         val now = library.clock()
@@ -255,7 +255,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         val series = info.series
         if (info.error == null) refreshMember(member, series.title, series.poster)
         val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
-        val page = library.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
+        val page = library.sourceCalls.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
             ?.withCachedSeriesRating(series.contentRating, library.prefValue(MaxContentRatingPref))
             ?: library.seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
         val title = series.title.ifBlank { member.name }

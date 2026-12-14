@@ -68,8 +68,6 @@ public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
     { lenientJson.encodeToString(SourceStats.serializer(), it) },
 ) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
 
-public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceStatsPref(source))
-
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
 public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
 

@@ -32,9 +32,9 @@ private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 internal class RoomUpdatesRepository(private val library: Library) : UpdatesRepository {
     private val db get() = library.db
 
-    override fun rounds(): Flow<List<UpdateRound>> = library.gated(db.updates().observe()).map(::groupRounds)
+    override fun rounds(): Flow<List<UpdateRound>> = library.gatekeeper.gated(db.updates().observe()).map(::groupRounds)
 
-    override fun unread(): Flow<Int> = library.gated(db.updates().observe()).map { rows -> rows.count { it.readAtMillis == null } }
+    override fun unread(): Flow<Int> = library.gatekeeper.gated(db.updates().observe()).map { rows -> rows.count { it.readAtMillis == null } }
 
     override suspend fun markRead(source: String, itemId: String): Unit = db.updates().markRead(source, itemId, library.clock())
 

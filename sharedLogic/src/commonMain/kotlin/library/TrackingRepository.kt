@@ -138,7 +138,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
             val last = rows.maxOf { it.lastWatchedAtMillis }
-            val series = library.read(CacheEntry.series(key.source, key.creatorId))?.value
+            val series = library.sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
             val progress = rows.count { it.finished }
@@ -158,7 +158,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         for (s in db.subscriptions().list()) {
             val key = SubKey(s.source, s.creatorId)
             if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-            val series = library.read(CacheEntry.series(s.source, s.creatorId))?.value
+            val series = library.sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
             db.tracked().upsert(
                 TrackedWork(
                     s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
@@ -213,7 +213,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
-        val series = library.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val series = library.sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
         val now = library.clock()
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
