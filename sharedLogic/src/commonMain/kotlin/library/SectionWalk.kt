@@ -28,10 +28,6 @@ public class SectionWalk internal constructor(
     public constructor(entries: SeriesRepository, source: String, ref: EntryRef, items: List<Item> = emptyList(), cursor: String? = null, series: Series? = null) :
         this(entries, source, ref, items, cursor, emptySet(), series)
 
-    /** A walk over [library]'s [SeriesRepository], for the callers that still hold the library (#716). */
-    public constructor(library: Library, source: String, ref: EntryRef, items: List<Item> = emptyList(), cursor: String? = null, series: Series? = null) :
-        this(library.seriesRepository, source, ref, items, cursor, emptySet(), series)
-
     /** The loaded entries in order, without repeats. */
     public val items: List<Item> = items.distinctBy { it.id }.map { it.withEntry(ref) }
 

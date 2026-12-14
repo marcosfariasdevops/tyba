@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
@@ -67,23 +66,23 @@ private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNu
 }
 
 /** Lets archiving save [key] again. */
-public suspend fun Library.restoreRemovedDownload(key: String): Unit = prefs.set(RemovedDownloadsPref, prefs.prefValue(RemovedDownloadsPref).filterNot { it.key == key })
+public suspend fun PrefStore.restoreRemovedDownload(key: String): Unit = set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun PrefStore.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }
 public fun PrefStore.downloadQualityFollowsPlayback(): Flow<Boolean> = pref(DownloadQualityPref).map { it == null }
 
 /** True until the feed's one-time archive offer is accepted or declined. */
-public fun Library.archiveOfferShown(): Flow<Boolean> = prefs.pref(ArchiveCardPref).map { !it }
+public fun PrefStore.archiveOfferShown(): Flow<Boolean> = pref(ArchiveCardPref).map { !it }
 
 /** Later on the feed's archive offer: retires it and leaves archiving off. */
-public suspend fun Library.declineArchiveOffer(): Unit = prefs.set(ArchiveCardPref, true)
+public suspend fun PrefStore.declineArchiveOffer(): Unit = set(ArchiveCardPref, true)
 
 /** Yes to the feed's one-time archive offer: turns archiving on and retires the offer, together. */
-public suspend fun Library.acceptArchiveOffer() {
+public suspend fun PrefStore.acceptArchiveOffer() {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            prefs.set(ArchivePref, true)
+            set(ArchivePref, true)
             declineArchiveOffer()
         }
     }
