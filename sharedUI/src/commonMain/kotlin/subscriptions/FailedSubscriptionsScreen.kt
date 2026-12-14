@@ -32,9 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
@@ -50,6 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title

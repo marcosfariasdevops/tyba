@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,9 +38,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -65,15 +69,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_then
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_type
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }
 
 /** The archive rules of ADR 0010, in order, with their editor. */
 @Composable
-internal fun ArchiveRulesSettings(library: Library, enabled: Boolean) {
-    val rules = rememberPref(library.prefs, ArchiveRulesPref)
-    val extensions = rememberInstalled(library).orEmpty()
+internal fun ArchiveRulesSettings(model: SettingsModel, enabled: Boolean) {
+    val rules = rememberPref(model.prefs, ArchiveRulesPref)
+    val extensions = rememberInstalledExtensions(model).orEmpty()
     var editing by remember { mutableStateOf<Pair<Int, ArchiveRule>?>(null) }
     val list = rules.value
     fun move(i: Int, by: Int) = rules.set(list.toMutableList().apply { add(i + by, removeAt(i)) })

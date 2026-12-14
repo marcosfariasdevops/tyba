@@ -15,6 +15,9 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -27,7 +30,7 @@ class SettingsListDetailTest {
     @Test fun onAOnePaneWindowAPickOpensThePageAndBackReturnsToTheList() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(section, { section = it }, null) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
@@ -45,7 +48,7 @@ class SettingsListDetailTest {
 
     @Test fun onAOnePaneWindowAnOpenedSectionLandsOnItsPage() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null) } }
         waitForIdle()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
@@ -54,7 +57,7 @@ class SettingsListDetailTest {
     @Test fun onATwoPaneWindowTheListAndTheFirstPageShowTogether() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SettingsScreen(library, section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
@@ -68,7 +71,7 @@ class SettingsListDetailTest {
 
     @Test fun theOverviewListsTheTenCategoriesWithoutHeaders() = runDesktopComposeUiTest(400, 1600) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, null, {}, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(null, {}, null) } }
         waitForIdle()
         SettingsCategory.entries.forEach { onNodeWithText(s(it.title)).assertExists() }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(0)

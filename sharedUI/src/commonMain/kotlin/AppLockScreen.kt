@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.PIN_LENGTH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -169,7 +170,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
             TextButton({ step = UnlockStep.SECRET }) { Text(stringResource(Res.string.lock_back)) }
         }
 
-        UnlockStep.NEW_SECRET -> SecretSetup(library, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
+        UnlockStep.NEW_SECRET -> SecretSetup(library.lockSecrets, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
     }
 }
 
@@ -239,7 +240,7 @@ private fun AttemptField(
 
 // why: the code is shown only here, so onDone waits until the user says it is saved
 @Composable
-internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: (() -> Unit)?, onDone: () -> Unit) {
+internal fun ColumnScope.SecretSetup(secrets: LockSecrets, title: String, onCancel: (() -> Unit)?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var kind by remember { mutableStateOf(SecretKind.PIN) }
     var first by remember { mutableStateOf("") }
@@ -284,7 +285,7 @@ internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: 
                 {
                     busy = true
                     scope.launch {
-                        code = library.lockSecrets.setSecret(kind, first)
+                        code = secrets.setSecret(kind, first)
                         busy = false
                     }
                 },

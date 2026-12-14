@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import org.jetbrains.compose.resources.stringResource
 
 /** ADR 0004: the official repo shows by name; any other repo by its URL. */

@@ -56,10 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderableItems
-import io.gitlab.marcosfariasdev.tyba.sharedui.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
@@ -93,6 +89,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.title

@@ -16,23 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.ListFilterField
-import io.gitlab.marcosfariasdev.tyba.sharedui.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SubPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -53,6 +45,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -72,16 +74,16 @@ private fun Retention.label(): StringResource = when (this) {
 private fun retentionOptions(): List<Pair<Retention, String>> = Retention.entries.map { it to stringResource(it.label()) }
 
 @Composable
-internal fun HistoryKeepRow(library: Library) = ChoiceRow(Setting.historyKeep, library, retentionOptions())
+internal fun HistoryKeepRow(model: SettingsModel) = ChoiceRow(Setting.historyKeep, model.prefs, retentionOptions())
 
 /**
  * Settings › Playback › History › Per source (docs/ui.md): one tile on the History section, since every installed source would add three rows;
  * it opens the sources, each opening what it records, how long it keeps it ("Default" follows [HistoryKeepRow]) and its Clear.
  */
 @Composable
-internal fun HistorySourcesRow(library: Library, onOpen: () -> Unit) {
-    val installed = rememberInstalled(library).orEmpty()
-    val changed by remember(library, installed) { library.historySourcesChanged(installed.map { it.id }) }.collectAsState(0)
+internal fun HistorySourcesRow(model: SettingsModel, onOpen: () -> Unit) {
+    val installed = rememberInstalledExtensions(model).orEmpty()
+    val changed by remember(model, installed) { model.prefs.historySourcesChanged(installed.map { it.id }) }.collectAsState(0)
     val hint = if (installed.isEmpty()) {
         stringResource(Res.string.history_no_sources)
     } else if (changed == 0) {
@@ -94,11 +96,11 @@ internal fun HistorySourcesRow(library: Library, onOpen: () -> Unit) {
 
 /** The page of [HistorySourcesRow]: the installed sources, filtered by name, and the page of the one tapped. [openId] is that source's id. */
 @Composable
-internal fun HistorySourcesPage(library: Library, openId: String?, onOpen: (String?) -> Unit, onBack: () -> Unit) {
-    val installed = rememberInstalled(library).orEmpty()
+internal fun HistorySourcesPage(model: SettingsModel, openId: String?, onOpen: (String?) -> Unit, onBack: () -> Unit) {
+    val installed = rememberInstalledExtensions(model).orEmpty()
     val open = installed.firstOrNull { it.id == openId }
     if (open != null) {
-        SubPage(open.name, { onOpen(null) }) { SettingsGroup(Modifier.padding(vertical = Spacing.sm)) { HistorySourceRows(library, open) } }
+        SubPage(open.name, { onOpen(null) }) { SettingsGroup(Modifier.padding(vertical = Spacing.sm)) { HistorySourceRows(model, open) } }
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -114,7 +116,7 @@ internal fun HistorySourcesPage(library: Library, openId: String?, onOpen: (Stri
             }
             shown.forEach { ext ->
                 Box(Modifier.testTag("history-source-${ext.id}")) {
-                    NavRow(ext.name, sourceSummary(library, ext.id), { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, { onOpen(ext.id) })
+                    NavRow(ext.name, sourceSummary(model, ext.id), { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, { onOpen(ext.id) })
                 }
             }
         }
@@ -124,17 +126,17 @@ internal fun HistorySourcesPage(library: Library, openId: String?, onOpen: (Stri
 private const val FILTER_FROM = 8
 
 @Composable
-private fun sourceSummary(library: Library, id: String): String {
-    val record = rememberPref(library.prefs, historyRecordPref(id)).value
-    val keep = rememberPref(library.prefs, historyKeepPref(id)).value
+private fun sourceSummary(model: SettingsModel, id: String): String {
+    val record = rememberPref(model.prefs, historyRecordPref(id)).value
+    val keep = rememberPref(model.prefs, historyKeepPref(id)).value
     val keepLabel = keep?.let { stringResource(it.label()) } ?: stringResource(Res.string.history_keep_default)
     return stringResource(if (record) Res.string.history_source_on else Res.string.history_source_off, keepLabel)
 }
 
 @Composable
-private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
-    val record = rememberPref(library.prefs, historyRecordPref(ext.id))
-    val keep = rememberPref(library.prefs, historyKeepPref(ext.id))
+private fun HistorySourceRows(model: SettingsModel, ext: InstalledExtension) {
+    val record = rememberPref(model.prefs, historyRecordPref(ext.id))
+    val keep = rememberPref(model.prefs, historyKeepPref(ext.id))
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     val options = listOf<Pair<Retention?, String>>(null to stringResource(Res.string.history_keep_default)) + retentionOptions()
@@ -151,15 +153,15 @@ private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
             text = stringResource(Res.string.history_clear_body),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.history.clear(ext.id) } },
+            onConfirm = { scope.launch { model.clearHistory(ext.id) } },
             onDismiss = { confirm = false },
         )
     }
 }
 
 // why: a source counts as changed once it stops recording or keeps its own retention
-private fun Library.historySourcesChanged(ids: List<String>): Flow<Int> = if (ids.isEmpty()) {
+private fun PrefStore.historySourcesChanged(ids: List<String>): Flow<Int> = if (ids.isEmpty()) {
     flowOf(0)
 } else {
-    combine(ids.map { id -> combine(prefs.pref(historyRecordPref(id)), prefs.pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
+    combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
 }

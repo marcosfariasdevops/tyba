@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -8,7 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_erotica
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_pornographic
@@ -20,26 +21,26 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Content & filters › Hide: what the feed, the player and search leave out. */
 @Composable
-internal fun DistractionsSettings(library: Library, shown: SettingsSection?) {
+internal fun DistractionsSettings(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.DISTRACTIONS, shown) {
-        PrefSwitch(library, "hide-shorts", Setting.distractionsShorts)
-        PrefSwitch(library, "hide-lives", Setting.distractionsLives)
-        PrefSwitch(library, "hide-up-next", Setting.distractionsUpNext)
-        PrefSwitch(library, "hide-explore", Setting.distractionsExplore)
-        PrefSwitch(library, "hide-members-only", Setting.distractionsMembersOnly)
-        HiddenWordsSettings(library)
+        PrefSwitch(model, "hide-shorts", Setting.distractionsShorts)
+        PrefSwitch(model, "hide-lives", Setting.distractionsLives)
+        PrefSwitch(model, "hide-up-next", Setting.distractionsUpNext)
+        PrefSwitch(model, "hide-explore", Setting.distractionsExplore)
+        PrefSwitch(model, "hide-members-only", Setting.distractionsMembersOnly)
+        HiddenWordsSettings(model)
     }
 }
 
 /** Content & filters › Content rating. */
 @Composable
-internal fun RatingSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.RATING, shown) {
-    Box(Modifier.testTag("age-rating")) { ChoiceRow(Setting.ageRating, library, ContentRating.entries.map { it to stringResource(it.label) }) }
+internal fun RatingSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.RATING, shown) {
+    Box(Modifier.testTag("age-rating")) { ChoiceRow(Setting.ageRating, model.prefs, ContentRating.entries.map { it to stringResource(it.label) }) }
     // why: SFW mode is only offered while the limit lets adult content through (docs/library.md)
-    if (sfwModeOffered(rememberPref(library.prefs, MaxContentRatingPref).value)) {
-        PrefSwitch(library, "sfw-mode", Setting.sfwMode)
+    if (sfwModeOffered(rememberPref(model.prefs, MaxContentRatingPref).value)) {
+        PrefSwitch(model, "sfw-mode", Setting.sfwMode)
         Box(Modifier.testTag("sfw-style")) {
-            ChoiceRow(Setting.sfwStyle, library, listOf(SfwStyle.BLUR to stringResource(Res.string.sfw_style_blur), SfwStyle.HIDE to stringResource(Res.string.sfw_style_hide)))
+            ChoiceRow(Setting.sfwStyle, model.prefs, listOf(SfwStyle.BLUR to stringResource(Res.string.sfw_style_blur), SfwStyle.HIDE to stringResource(Res.string.sfw_style_hide)))
         }
     }
 }
@@ -52,6 +53,6 @@ internal val ContentRating.label get() = when (this) {
 }
 
 @Composable
-private fun PrefSwitch(library: Library, tag: String, setting: Setting) {
-    Box(Modifier.testTag(tag)) { SwitchRow(setting, library) }
+private fun PrefSwitch(model: SettingsModel, tag: String, setting: Setting) {
+    Box(Modifier.testTag(tag)) { SwitchRow(setting, model.prefs) }
 }

@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_copy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import org.jetbrains.compose.resources.stringResource
 
 private const val SUMMARY_LINES = 2

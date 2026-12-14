@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_yes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_type_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -49,7 +51,7 @@ class DevicePageTest {
         }
     }
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val library = paired()

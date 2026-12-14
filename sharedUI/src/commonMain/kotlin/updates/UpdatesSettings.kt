@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
@@ -62,28 +61,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedInteger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
@@ -133,6 +119,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
@@ -160,16 +160,16 @@ internal fun clockTime(millis: Long): String = localizedTime(Instant.fromEpochMi
 private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpochMilliseconds(millis), TimeZone.currentSystemDefault(), TextLength.SHORT, TextLength.SHORT)
 
 @Composable
-private fun NotificationRows(library: Library) {
-    val on = rememberPref(library.prefs, NewUploadsPref)
-    val minimizes = rememberPref(library.prefs, CloseMinimizesPref)
-    val notifyFor = rememberPref(library.prefs, NotifyForPref)
-    val frequent by remember { library.feed.hasFrequentChannels() }.collectAsState(true)
-    SwitchRow(Setting.notifyUploads, library)
+private fun NotificationRows(model: SettingsModel) {
+    val on = rememberPref(model.prefs, NewUploadsPref)
+    val minimizes = rememberPref(model.prefs, CloseMinimizesPref)
+    val notifyFor = rememberPref(model.prefs, NotifyForPref)
+    val frequent by remember { model.hasFrequentChannels() }.collectAsState(true)
+    SwitchRow(Setting.notifyUploads, model.prefs)
     if (!on.value) return
-    ChoiceRow(Setting.notifyFor, library, NotifyFor.entries.map { it to notifyForLabel(it) })
+    ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
     if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
-    ChoiceRow(Setting.notifyEvery, library, BackgroundCheck.entries.map { it to checkLabel(it) })
+    ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) })
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
 
@@ -191,18 +191,18 @@ private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
 
 /** Library & feed › Notifications. */
 @Composable
-internal fun NotificationsSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
+internal fun NotificationsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(model) }
 
 /** Library & feed › Smart updates, then a card for each source. */
 @Composable
-internal fun SmartUpdatesSection(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
-    if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(library)
+internal fun SmartUpdatesSection(model: SettingsModel, shown: SettingsSection?) {
+    Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(model) }
+    if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(model)
 }
 
 /** Library & feed › Load more as you scroll. */
 @Composable
-internal fun AutoloadSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
+internal fun AutoloadSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(model) }
 
 private val AutoloadList.setting: Setting
     get() = when (this) {
@@ -214,29 +214,29 @@ private val AutoloadList.setting: Setting
     }
 
 @Composable
-private fun AutoloadRows(library: Library) {
+private fun AutoloadRows(model: SettingsModel) {
     SettingNote(stringResource(Res.string.autoload_hint))
     AutoloadList.entries.forEach { list ->
-        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, library) }
+        Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, model.prefs) }
     }
 }
 
 @Composable
-private fun SmartRows(library: Library) {
-    val updates by library.feed.updates.collectAsState()
+private fun SmartRows(model: SettingsModel) {
+    val updates by model.updates.collectAsState()
     Box(Modifier.testTag("updates-refresh")) {
         ActionRow(
             Setting.updatesRefreshNow,
             stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
             hint = updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
                 ?: stringResource(Res.string.updates_refresh_now_hint),
-        ) { if (updates.running) library.feed.stopRefresh() else library.feed.refreshLater() }
+        ) { if (updates.running) model.stopRefresh() else model.refreshLater() }
     }
     Box(Modifier.testTag("smart-updates")) {
-        SwitchRow(Setting.updatesSmart, library)
+        SwitchRow(Setting.updatesSmart, model.prefs)
     }
-    ChoiceRow(Setting.cacheReusePages, library, ReusePages.entries.map { it to reuseLabel(it.minutes) })
-    ChoiceRow(Setting.cacheReuseHeaders, library, ReuseHeaders.entries.map { it to reuseLabel(it.minutes) })
+    ChoiceRow(Setting.cacheReusePages, model.prefs, ReusePages.entries.map { it to reuseLabel(it.minutes) })
+    ChoiceRow(Setting.cacheReuseHeaders, model.prefs, ReuseHeaders.entries.map { it to reuseLabel(it.minutes) })
 }
 
 @Composable
@@ -252,15 +252,15 @@ private const val DAY_MINUTES = 24 * 60L
 private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
-private fun SourceCards(library: Library) {
-    val overview by remember { library.feed.updateOverview() }.collectAsState(emptyList())
-    val installed = rememberInstalled(library).orEmpty()
-    val icons = rememberExtensionIcons(library)
+private fun SourceCards(model: SettingsModel) {
+    val overview by remember { model.updateOverview() }.collectAsState(emptyList())
+    val installed = rememberInstalledExtensions(model).orEmpty()
+    val icons = rememberInstalledIcons(model)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
     SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
     if (overview.isEmpty()) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
     overview.forEach { o ->
-        SettingsGroup { SourceCard(library, o, sourceLabel(o.source, installed), icons[o.source]) }
+        SettingsGroup { SourceCard(model, o, sourceLabel(o.source, installed), icons[o.source]) }
     }
 }
 
@@ -273,7 +273,7 @@ private fun tierColor(tier: WatchTier): Color = when (tier) {
 }
 
 @Composable
-private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: ByteArray?) {
+private fun SourceCard(model: SettingsModel, o: SourceOverview, name: String, icon: ByteArray?) {
     val shell = LocalShell.current
     var channels by remember(o.source) { mutableStateOf(false) }
     Column(
@@ -300,7 +300,7 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: 
             },
         ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
     }
-    if (channels) ChannelsList(library, o.source, name) { channels = false }
+    if (channels) ChannelsList(model, o.source, name) { channels = false }
 }
 
 /** How many of the source's channels are watched frequently, occasionally and rarely: a stacked bar and its legend. */
@@ -394,9 +394,9 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
 }
 
 @Composable
-private fun ChannelsList(library: Library, source: String, name: String, onDismiss: () -> Unit) {
-    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = library.feed.channelUpdates(source) }
-    val now = remember { library.clock() }
+private fun ChannelsList(model: SettingsModel, source: String, name: String, onDismiss: () -> Unit) {
+    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = model.channelUpdates(source) }
+    val now = remember { model.now() }
     val body: @Composable () -> Unit = {
         LazyColumn(Modifier.testTag("channel-cadences")) {
             items(lines.orEmpty(), key = { it.sub.creatorId }) { c ->

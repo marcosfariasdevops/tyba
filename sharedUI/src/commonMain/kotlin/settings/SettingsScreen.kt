@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -100,7 +100,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.HelpButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesUiState
@@ -109,6 +120,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.listDetailTwoPane
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -188,6 +203,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_enable_hin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -368,19 +384,27 @@ internal val GroupInset = Spacing.lg
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) = when (category) {
-    SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
+private fun CategoryContent(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) = when (category) {
+    SettingsCategory.READING -> ReaderDefaultsSettings(model, null)
     SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
     SettingsCategory.DEVICES -> DevicesSettings(devices, devicesEvents, pairing, pairingEvents, null)
-    SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
+    SettingsCategory.PRIVACY -> PrivacySettings(model, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
-    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(library, category, section)
+    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(model, category, section)
 }
 
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?, devicesViewModel: DevicesViewModel = koinViewModel(), pairingViewModel: PairingViewModel = koinViewModel()) {
+internal fun SettingsScreen(
+    section: SettingsSection?,
+    onSection: (SettingsSection?) -> Unit,
+    onBack: (() -> Unit)?,
+    settingsViewModel: SettingsViewModel = koinViewModel(),
+    devicesViewModel: DevicesViewModel = koinViewModel(),
+    pairingViewModel: PairingViewModel = koinViewModel(),
+) {
+    val model = settingsViewModel.model
     val title = stringResource(Res.string.nav_settings)
     val devices by devicesViewModel.uiState.collectAsState()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
@@ -505,12 +529,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(library, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage { CategoryContent(model, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     }
                 },
@@ -694,15 +718,15 @@ internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = tr
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable
-internal fun SwitchRow(setting: Setting, library: Library, enabled: Boolean = true, hint: String? = settingHint(setting)) {
-    val pref = rememberPref(library.prefs, setting.prefOf<Boolean>())
+internal fun SwitchRow(setting: Setting, prefs: PrefStore, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+    val pref = rememberPref(prefs, setting.prefOf<Boolean>())
     SwitchRow(setting, pref.value, enabled, hint, pref::set)
 }
 
 /** The choice of a [setting] that carries a [Setting.pref] of type [T], among [options]. */
 @Composable
-internal fun <T> ChoiceRow(setting: Setting, library: Library, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
-    val pref = rememberPref(library.prefs, setting.prefOf<T>())
+internal fun <T> ChoiceRow(setting: Setting, prefs: PrefStore, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+    val pref = rememberPref(prefs, setting.prefOf<T>())
     ChoiceRow(setting, options, pref.value, enabled, hint, onPick = pref::set)
 }
 

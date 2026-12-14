@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title
@@ -44,10 +45,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun HiddenWordsSettings(library: Library) {
+internal fun HiddenWordsSettings(model: SettingsModel) {
     val scope = rememberCoroutineScope()
-    val words by remember(library) { library.prefs.pref(HiddenWordsPref) }.collectAsState(emptyList())
-    val channels by remember(library) { library.prefs.pref(HiddenChannelsPref) }.collectAsState(emptyList())
+    val words by remember(model) { model.prefs.pref(HiddenWordsPref) }.collectAsState(emptyList())
+    val channels by remember(model) { model.prefs.pref(HiddenChannelsPref) }.collectAsState(emptyList())
     var text by remember { mutableStateOf("") }
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }
@@ -81,7 +82,7 @@ internal fun HiddenWordsSettings(library: Library) {
             {
                 scope.launch {
                     try {
-                        library.channels.addHiddenWord(HiddenWord(text, regex, inChannel))
+                        model.addHiddenWord(HiddenWord(text, regex, inChannel))
                         text = ""
                     } catch (ignored: IllegalArgumentException) {
                         invalid = true
@@ -98,14 +99,14 @@ internal fun HiddenWordsSettings(library: Library) {
             if (w.inChannel) stringResource(Res.string.hidden_words_kind_channel) else null,
         ).joinToString(", ").ifEmpty { null }
         SettingRow(w.text, kind) {
-            IconAction(Icons.Default.Close, stringResource(Res.string.hidden_words_remove), { scope.launch { library.channels.removeHiddenWord(w) } }, TrailingIcon)
+            IconAction(Icons.Default.Close, stringResource(Res.string.hidden_words_remove), { scope.launch { model.removeHiddenWord(w) } }, TrailingIcon)
         }
     }
     if (channels.isNotEmpty()) {
         SettingNote(stringResource(Res.string.hidden_channels_title) + ": " + stringResource(Res.string.hidden_channels_hint))
         channels.forEach { c: HiddenChannel ->
             SettingRow(c.name.ifEmpty { c.creatorId }, c.source) {
-                TextButton({ scope.launch { library.channels.unhide(c.key) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
             }
         }
     }
