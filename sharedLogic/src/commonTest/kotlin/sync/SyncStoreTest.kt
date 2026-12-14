@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
@@ -30,7 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -45,7 +45,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class Device(val id: String) {
-    val library: Library = testLibrary()
+    val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
 }

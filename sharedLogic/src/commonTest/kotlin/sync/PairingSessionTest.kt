@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -19,8 +19,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PairingSessionTest {
-    private val la = testLibrary()
-    private val lb = testLibrary()
+    private val la = testGraph()
+    private val lb = testGraph()
     private val a = DeviceIdentity.generate()
     private val b = DeviceIdentity.generate()
     private val peerB = PairingPeer(b.id, "B", b.certificate)

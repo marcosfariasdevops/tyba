@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CUSTOM_COVER_MAX_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -18,7 +18,7 @@ class CustomCoverTest {
 
     @Test
     fun aChosenImageStandsForTheWorkUntilReset() = runBlocking {
-        val l = Library(testDatabase())
+        val l = TestGraph(testDatabase())
         assertNull(l.artwork.customCover("src", "w").first())
         l.artwork.setCustomCover("src", "w", png)
         assertContentEquals(png, l.artwork.customCover("src", "w").first())
@@ -30,7 +30,7 @@ class CustomCoverTest {
 
     @Test
     fun aFileThatIsNoImageOrTooLargeIsRefused() = runBlocking {
-        val l = Library(testDatabase())
+        val l = TestGraph(testDatabase())
         val notImage = assertFailsWith<CoverRejected> { l.artwork.setCustomCover("src", "w", "hello".encodeToByteArray()) }
         assertEquals(CoverRejected.Reason.NOT_AN_IMAGE, notImage.reason)
         val big = assertFailsWith<CoverRejected> { l.artwork.setCustomCover("src", "w", png + ByteArray(CUSTOM_COVER_MAX_BYTES)) }

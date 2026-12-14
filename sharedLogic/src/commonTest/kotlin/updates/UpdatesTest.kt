@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupRounds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -31,7 +31,7 @@ private class UpdatesFx {
     var now = START
     val entries = mutableListOf<Pair<String, Long>>()
     val posted = mutableListOf<String>()
-    val lib = testLibrary(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { now })
+    val lib = testGraph(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { now })
 
     private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { (id, at) ->
         val date = DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC))

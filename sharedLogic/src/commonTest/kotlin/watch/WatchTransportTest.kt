@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BYE_NOT_PAIRED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Change
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
@@ -15,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.writeMessage
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -108,7 +108,7 @@ class WatchTransportTest {
     }
 
     @Test fun syncFramesCloseBeforeAndAfterAdmissionWithoutChangingSyncRows() = watchTest {
-        val library = testLibrary()
+        val library = testGraph()
         val host = library.watchTogether.host()
         try {
             val before = syncRows(library)
@@ -132,7 +132,7 @@ class WatchTransportTest {
     }
 
     @Test fun endingAnOldSessionDoesNotCloseItsReplacement() = watchTest {
-        val watch = testLibrary().watchTogether
+        val watch = testGraph().watchTogether
         watch.host()
         val previous = assertNotNull(watch.active.value)
         val replacement = watch.host()
@@ -149,7 +149,7 @@ class WatchTransportTest {
 
     @Test fun deviceSyncAndWatchRejectEachOthersIdentities() = watchTest {
         val host = openHost()
-        val library = testLibrary()
+        val library = testGraph()
         val sync = library.deviceSync
         sync.start()
         try {
@@ -262,7 +262,7 @@ class WatchTransportTest {
     }
 
     @Test fun holderReleasesAClosedSessionAndCapRefusesAnExtraGuest() = watchTest {
-        val library = testLibrary()
+        val library = testGraph()
         val holder = library.watchTogether
         val first = holder.host()
         assertEquals(ActiveWatch.Hosting(first), holder.active.value)
@@ -341,7 +341,7 @@ class WatchTransportTest {
         return request
     }
 
-    private suspend fun syncRows(library: Library) = library.db.sync().let { dao ->
+    private suspend fun syncRows(library: TestGraph) = library.db.sync().let { dao ->
         listOf(dao.devices(), dao.observePeers().first(), dao.state(), dao.lastSeq())
     }
 

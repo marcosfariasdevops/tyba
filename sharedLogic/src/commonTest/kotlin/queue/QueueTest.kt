@@ -3,15 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.queue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_PLAYED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
@@ -21,9 +21,9 @@ import kotlin.test.assertNull
 
 class QueueTest {
     private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, "T$id", "https://t/$id")
-    private suspend fun Library.ids() = queueRepository.queue().first().map { it.itemId }
+    private suspend fun TestGraph.ids() = queueRepository.queue().first().map { it.itemId }
 
-    private suspend fun filled(): Library = testLibrary().also { l -> listOf("a", "b", "c").forEach { l.queueRepository.enqueue(item(it)) } }
+    private suspend fun filled(): TestGraph = testGraph().also { l -> listOf("a", "b", "c").forEach { l.queueRepository.enqueue(item(it)) } }
 
     @Test
     fun enqueueDedupes() = runTest {
@@ -157,7 +157,7 @@ class QueueTest {
 
     @Test
     fun playedIsTrimmedToTheCap() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         repeat(MAX_PLAYED + 10) { l.queueRepository.enqueue(item("i$it")) }
         repeat(MAX_PLAYED + 10) { l.queueRepository.advanceQueue() }
         val q = l.queueRepository.queue().first()
@@ -222,7 +222,7 @@ class QueueTest {
 
     @Test
     fun enqueueReportsWhatHappened() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         assertEquals(QueueOutcome.Added, l.queueRepository.enqueue(item("a")).outcome)
         assertEquals(QueueOutcome.Added, l.queueRepository.enqueue(item("b")).outcome)
         assertEquals(QueueOutcome.AlreadyQueued, l.queueRepository.enqueue(item("a")).outcome)
@@ -236,7 +236,7 @@ class QueueTest {
 
     @Test
     fun playNextReportsWhatHappened() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val first = l.queueRepository.playNext(item("a"))
         assertEquals(QueueOutcome.Added, first.outcome)
         assertEquals(true, first.upNextWasEmpty)

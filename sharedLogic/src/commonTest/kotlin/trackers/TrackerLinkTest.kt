@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -42,7 +42,7 @@ class TrackerLinkTest {
     private fun account(token: String) = TrackerAccount(token, null, Long.MAX_VALUE, "me", "cid")
 
     @Test fun searchUsesTheSignedInAccount() = runTest {
-        val lib = testLibrary(http = http("""{"data":{"Page":{"media":[{"id":7,"title":{"romaji":"Moon Saga","english":null},"format":"MANGA","chapters":12}]}}}"""))
+        val lib = testGraph(http = http("""{"data":{"Page":{"media":[{"id":7,"title":{"romaji":"Moon Saga","english":null},"format":"MANGA","chapters":12}]}}}"""))
         assertFailsWith<IllegalStateException> { lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true) }
         lib.prefs.set(trackerAccountPref(TrackerService.ANILIST), account("tok"))
         val found = lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true)
@@ -53,7 +53,7 @@ class TrackerLinkTest {
     }
 
     @Test fun malSearchSendsTheBearerToken() = runTest {
-        val lib = testLibrary(http = http("""{"data":[{"node":{"id":42,"title":"Moon Saga"}}]}"""))
+        val lib = testGraph(http = http("""{"data":[{"node":{"id":42,"title":"Moon Saga"}}]}"""))
         lib.prefs.set(trackerAccountPref(TrackerService.MAL), account("mtok"))
         assertEquals(listOf("42"), lib.tracking.searchTracker(TrackerService.MAL, "Moon Saga", comic = false).map { it.id })
         val req = requests.single().first
@@ -62,7 +62,7 @@ class TrackerLinkTest {
     }
 
     @Test fun linkingStoresAConfirmedUserId() = runTest {
-        val lib = testLibrary(now = 5)
+        val lib = testGraph(now = 5)
         lib.tracking.link(work, TrackerService.MAL, "42")
         val key = LocalKeys.tracked("s", "1")
         assertEquals(mapOf(TrackerService.MAL to "42"), lib.tracking.links("s", "1").first())

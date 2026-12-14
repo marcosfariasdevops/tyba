@@ -3,11 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,7 +35,7 @@ class TrackerPushTest {
     private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
     private var duringAniList: suspend () -> Unit = {}
 
-    private val library: Library = testLibrary(
+    private val library: TestGraph = testGraph(
         http = HttpClient(
             MockEngine { req ->
                 val call = Call(req.method, req.url.toString(), req.body.toByteArray().decodeToString(), req.headers[HttpHeaders.Authorization])
