@@ -535,7 +535,8 @@ private fun secrets() = backupTable(
     MergeRule.BACKUP_WINS,
     afterCommit = { value, replace, _ -> restoreStore(value.extensionStore, replace) },
     export = {
-        val settings = db.settings().list()
+        // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
+        val settings = secrets.list()
         val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }.toSet()
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
@@ -547,10 +548,10 @@ private fun secrets() = backupTable(
     },
 ) { s, _, _ ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
-        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) db.settings().put(Setting(k, v))
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) secrets.put(k, v)
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
-    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) db.settings().put(Setting(k, v))
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) secrets.put(k, v)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
