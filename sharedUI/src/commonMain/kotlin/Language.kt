@@ -3,20 +3,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
@@ -25,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
@@ -34,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
 // why: the language belongs to the device, and backups skip device.* keys
@@ -58,12 +52,9 @@ internal expect fun appLocale(tag: String?): ProvidedValue<*>
 
 internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVICE)
 
+/** The app in the language [tag] (null follows the system), with the installed extensions' texts translated through their [manifests]. */
 @Composable
-internal fun AppLanguage(prefs: PrefStore, extensions: ExtensionRepository, content: @Composable () -> Unit) {
-    val tag = rememberPref(prefs, LanguagePref).value
-    val manifests by remember(extensions) {
-        extensions.installed().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
-    }.collectAsState(emptyMap())
+internal fun AppLanguage(tag: String?, manifests: Map<String, Manifest>, content: @Composable () -> Unit) {
     CompositionLocalProvider(appLocale(tag)) {
         // why: Compose resources read the locale once per composition, so a new language needs a fresh tree
         key(tag) {
