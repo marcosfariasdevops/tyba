@@ -14,7 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref

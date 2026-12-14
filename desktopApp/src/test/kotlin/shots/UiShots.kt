@@ -61,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
@@ -152,7 +151,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
-        fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
         return Env(fixture, PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads), platform)
     }
 

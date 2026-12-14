@@ -18,12 +18,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -125,8 +125,12 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<ArtworkRepository> { library.artwork }
     single<GroupRepository> { library.groups }
     single { library.prefs }
+    // why: coreModule's, which this graph leaves out
+    single { library.syncHost }
+    single { library.networkPolicy }
     single { player }
     single { player.downloads }
+    single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }
 }
 

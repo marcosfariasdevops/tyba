@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -59,15 +60,15 @@ class StartupTest {
             ),
         )
         val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
-        l.start(scope, backupFolder = MemoryBackupFolder())
-        val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val notices = withTimeout(10_000) { l.startup.notices.take(3).toList() }
         assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
         assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
     }
 
     @Test fun theOfficialRepoIsPreAddedAtStart() = startupTest { scope ->
         val l = testLibrary()
-        l.start(scope, backupFolder = MemoryBackupFolder())
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
         val repos = withTimeout(10_000) { l.db.extensions().observeRepos().first { it.isNotEmpty() } }
         assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
     }
@@ -75,7 +76,7 @@ class StartupTest {
     @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
         val l = testLibrary()
         l.prefs.set(OfficialRepoRemovedPref, true)
-        l.start(scope, backupFolder = MemoryBackupFolder())
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
         // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
         withTimeout(10_000) { l.prefs.pref(TrackingSeededPref).first { it } }
         assertEquals(emptyList(), l.db.extensions().listRepos())
@@ -92,12 +93,12 @@ class StartupTest {
             ) { expectSuccess = true },
         )
         l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad")))
-        val round = l.refreshAndReport(RefreshMode.ALL)
+        val round = l.startup.refreshAndReport(RefreshMode.ALL)
         withTimeout(10_000) { l.feed.updates.first { it.running } }
         screen.cancel()
         gate.complete(Unit)
         withTimeout(10_000) { round.join() }
-        assertEquals(StartupNotice.RefreshFailed(1), withTimeout(10_000) { l.startupNotices.first() })
+        assertEquals(StartupNotice.RefreshFailed(1), withTimeout(10_000) { l.startup.notices.first() })
         assertTrue(!l.feed.updates.value.running)
         assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
     }
@@ -108,8 +109,8 @@ class StartupTest {
         l.prefs.set(AutoBackupFolderPref, "f")
         val written = mutableListOf<String>()
         val folder = RecordingFolder(written)
-        l.start(backgroundScope, backupFolder = folder)
-        l.start(backgroundScope, backupFolder = folder)
+        l.startup.start(backgroundScope, backupFolder = folder)
+        l.startup.start(backgroundScope, backupFolder = folder)
         runCurrent()
         assertEquals(1, written.size)
         advanceTimeBy(30.minutes)
@@ -119,7 +120,7 @@ class StartupTest {
     @Test fun autoBackupWaitsForAFolder() = runTest {
         val l = testLibrary()
         val written = mutableListOf<String>()
-        l.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
+        l.startup.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
         runCurrent()
         advanceTimeBy(300)
         assertTrue(written.isEmpty())

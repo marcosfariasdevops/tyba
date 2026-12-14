@@ -79,7 +79,7 @@ class BookSettingsTest {
         waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookThemePref, "s", "w")).first() } == BookTheme.SEPIA }
 
         onNodeWithTag("book-use-defaults").performScrollTo().assertIsEnabled().performClick()
-        // why: resetWorkReader deletes every per-work key on the IO dispatcher
+        // why: WorkReaderSettings.reset deletes every per-work key on the IO dispatcher
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
         assertNull(runBlocking { library.prefs.pref(workReaderPref(BookFontPref, "s", "w")).first() })
     }
