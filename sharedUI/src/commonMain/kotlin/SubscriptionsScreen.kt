@@ -89,12 +89,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
@@ -145,8 +143,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
     val memberships by remember { library.groups.bySubscription() }.collectAsState(emptyMap())
     val extensions = rememberInstalled(library).orEmpty()
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val categoriesOf by remember(categoryMode) { library.groups.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }

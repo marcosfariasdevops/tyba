@@ -236,7 +236,7 @@ class MediaLinksTest {
         assertEquals(listOf("v1"), ids())
         lib.groups.setMediaLinks(g, setOf(link))
         assertEquals(listOf("v1", "v2"), ids())
-        assertEquals(setOf(yt.key, pt.key), lib.groupedSubscriptions().first().membersOf(g).map { it.key }.toSet())
+        assertEquals(setOf(yt.key, pt.key), lib.groups.grouped().first().membersOf(g).map { it.key }.toSet())
         lib.groups.setGroupsOfAll(listOf(yt.key, pt.key), emptySet())
         assertEquals(listOf("v1", "v2"), ids())
         lib.groups.setMediaLinks(g, emptySet())

@@ -56,13 +56,9 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.PIN_LENGTH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkRecoveryCode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockRetryAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockSecretKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
@@ -143,7 +139,7 @@ private enum class UnlockStep { SECRET, RECOVERY, NEW_SECRET }
 @Composable
 private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
     var step by remember { mutableStateOf(UnlockStep.SECRET) }
-    val kind by produceState<SecretKind?>(null) { value = library.lockSecretKind() }
+    val kind by produceState<SecretKind?>(null) { value = LockSecrets(library).kind() }
     when (step) {
         UnlockStep.SECRET -> {
             val pin = kind != SecretKind.PASSWORD
@@ -153,7 +149,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
                 wrong = stringResource(if (pin) Res.string.lock_wrong_pin else Res.string.lock_wrong_password),
                 keyboard = if (pin) KeyboardType.NumberPassword else KeyboardType.Password,
                 hidden = true,
-                check = library::checkLockSecret,
+                check = LockSecrets(library)::check,
                 onOk = lock::unlock,
             )
             TextButton({ step = UnlockStep.RECOVERY }) { Text(stringResource(Res.string.lock_forgot)) }
@@ -168,7 +164,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
                 keyboard = KeyboardType.Ascii,
                 hidden = false,
                 action = stringResource(Res.string.lock_recovery_use),
-                check = library::checkRecoveryCode,
+                check = LockSecrets(library)::checkRecoveryCode,
                 onOk = { step = UnlockStep.NEW_SECRET },
             )
             TextButton({ step = UnlockStep.SECRET }) { Text(stringResource(Res.string.lock_back)) }
@@ -194,7 +190,7 @@ private fun AttemptField(
     var wrongShown by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { retryAt = library.lockRetryAt() }
+    LaunchedEffect(Unit) { retryAt = LockSecrets(library).retryAt() }
     val now by produceState(library.clock(), retryAt) {
         while (value < retryAt) {
             delay(1_000)
@@ -289,7 +285,7 @@ internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: 
                 {
                     busy = true
                     scope.launch {
-                        code = library.setLockSecret(kind, first)
+                        code = LockSecrets(library).setSecret(kind, first)
                         busy = false
                     }
                 },

@@ -34,8 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategories
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
@@ -116,9 +114,9 @@ internal fun ChipChannelsDialog(
     onManage: (GroupsFocus) -> Unit,
 ) {
     val shell = LocalShell.current
-    val grouped by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
+    val grouped by remember(library) { library.groups.grouped() }.collectAsState(null)
     val categoriesOf by remember(library, target) {
-        if (target is ChipInspect.AutoCategory) library.channelCategories() else flowOf(emptyMap())
+        if (target is ChipInspect.AutoCategory) library.groups.channelCategories() else flowOf(emptyMap())
     }.collectAsState(emptyMap())
     val all = grouped
     val channels = remember(all, categoriesOf, target) {

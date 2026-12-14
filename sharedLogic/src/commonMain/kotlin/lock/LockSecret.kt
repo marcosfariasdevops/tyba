@@ -92,59 +92,62 @@ public sealed interface Attempt {
     public data class Wait(val retryAtMillis: Long) : Attempt
 }
 
-/** Null while no PIN or password is set. */
-public suspend fun Library.lockSecretKind(): SecretKind? = if (prefValue(LockSecretPref) == null) null else prefValue(LockSecretKindPref)
+/** The desktop lock's PIN or password, its recovery code and the failure count (ADR 0012), stored in [library]'s device settings. */
+public class LockSecrets(private val library: Library) {
+    /** Null while no PIN or password is set. */
+    public suspend fun kind(): SecretKind? = if (library.prefValue(LockSecretPref) == null) null else library.prefValue(LockSecretKindPref)
 
-/** When the next try is allowed; in the past when it is allowed now. */
-public suspend fun Library.lockRetryAt(): Long = prefValue(LockRetryAtPref)
+    /** When the next try is allowed; in the past when it is allowed now. */
+    public suspend fun retryAt(): Long = library.prefValue(LockRetryAtPref)
 
-/** Stores [secret] and a new recovery code, replacing both, and returns the code to show once (formatted). */
-public suspend fun Library.setLockSecret(kind: SecretKind, secret: String): String = setLockSecret(kind, secret, PBKDF2_ITERATIONS)
+    /** Stores [secret] and a new recovery code, replacing both, and returns the code to show once (formatted). */
+    public suspend fun setSecret(kind: SecretKind, secret: String): String = setSecret(kind, secret, PBKDF2_ITERATIONS)
 
-internal suspend fun Library.setLockSecret(kind: SecretKind, secret: String, iterations: Int): String {
-    require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
-    val code = newRecoveryCode()
-    val (secretHash, codeHash) = withContext(defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
-    set(LockSecretPref, secretHash)
-    set(LockSecretKindPref, kind)
-    set(LockRecoveryPref, codeHash)
-    set(LockFailuresPref, 0)
-    set(LockRetryAtPref, 0L)
-    return formatRecoveryCode(code)
-}
-
-public suspend fun Library.checkLockSecret(input: String): Attempt {
-    val stored = prefValue(LockSecretPref)
-    return attempt { verifySecret(input, stored) }
-}
-
-/** Ok means the user may set a new PIN; the old one and this code stay valid until [setLockSecret]. */
-public suspend fun Library.checkRecoveryCode(input: String): Attempt {
-    val stored = prefValue(LockRecoveryPref)
-    return attempt { verifySecret(normalizeRecoveryCode(input), stored) }
-}
-
-/** Turns the lock off and forgets the secret and the recovery code. */
-public suspend fun Library.disableLock() {
-    set(AppLockPref, false)
-    for (p in listOf(LockSecretPref, LockRecoveryPref)) set(p, null)
-    set(LockFailuresPref, 0)
-    set(LockRetryAtPref, 0L)
-}
-
-// why: the PIN and the recovery code share one failure count, so the code is no way around the wait
-private suspend fun Library.attempt(check: () -> Boolean): Attempt {
-    val retryAt = prefValue(LockRetryAtPref)
-    if (clock() < retryAt) return Attempt.Wait(retryAt)
-    if (withContext(defaultDispatcher) { check() }) {
-        set(LockFailuresPref, 0)
-        set(LockRetryAtPref, 0L)
-        return Attempt.Ok
+    internal suspend fun setSecret(kind: SecretKind, secret: String, iterations: Int): String {
+        require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
+        val code = newRecoveryCode()
+        val (secretHash, codeHash) = withContext(library.defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
+        library.set(LockSecretPref, secretHash)
+        library.set(LockSecretKindPref, kind)
+        library.set(LockRecoveryPref, codeHash)
+        library.set(LockFailuresPref, 0)
+        library.set(LockRetryAtPref, 0L)
+        return formatRecoveryCode(code)
     }
-    val failures = prefValue(LockFailuresPref) + 1
-    val wait = waitAfter(failures)
-    val next = if (wait > 0) clock() + wait else 0L
-    set(LockFailuresPref, failures)
-    set(LockRetryAtPref, next)
-    return Attempt.Wrong(next)
+
+    public suspend fun check(input: String): Attempt {
+        val stored = library.prefValue(LockSecretPref)
+        return attempt { verifySecret(input, stored) }
+    }
+
+    /** Ok means the user may set a new PIN; the old one and this code stay valid until [setSecret]. */
+    public suspend fun checkRecoveryCode(input: String): Attempt {
+        val stored = library.prefValue(LockRecoveryPref)
+        return attempt { verifySecret(normalizeRecoveryCode(input), stored) }
+    }
+
+    /** Turns the lock off and forgets the secret and the recovery code. */
+    public suspend fun disableLock() {
+        library.set(AppLockPref, false)
+        for (p in listOf(LockSecretPref, LockRecoveryPref)) library.set(p, null)
+        library.set(LockFailuresPref, 0)
+        library.set(LockRetryAtPref, 0L)
+    }
+
+    // why: the PIN and the recovery code share one failure count, so the code is no way around the wait
+    private suspend fun attempt(check: () -> Boolean): Attempt {
+        val retryAt = library.prefValue(LockRetryAtPref)
+        if (library.clock() < retryAt) return Attempt.Wait(retryAt)
+        if (withContext(library.defaultDispatcher) { check() }) {
+            library.set(LockFailuresPref, 0)
+            library.set(LockRetryAtPref, 0L)
+            return Attempt.Ok
+        }
+        val failures = library.prefValue(LockFailuresPref) + 1
+        val wait = waitAfter(failures)
+        val next = if (wait > 0) library.clock() + wait else 0L
+        library.set(LockFailuresPref, failures)
+        library.set(LockRetryAtPref, next)
+        return Attempt.Wrong(next)
+    }
 }

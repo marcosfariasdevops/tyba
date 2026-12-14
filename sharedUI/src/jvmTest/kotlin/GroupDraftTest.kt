@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
@@ -28,7 +27,7 @@ class GroupDraftTest {
     private val db = testDatabase()
     private val library: Library = testLibrary(db)
 
-    private fun model(): GroupedSubscriptions = runBlocking { library.groupedSubscriptions().first() }
+    private fun model(): GroupedSubscriptions = runBlocking { library.groups.grouped().first() }
     private fun draft(id: Long?) = GroupDraft(id).also { it.load(model()) }
     private fun subs(vararg s: Subscription) = runBlocking { db.subscriptions().insertIgnore(s.toList()) }
 

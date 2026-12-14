@@ -81,4 +81,4 @@ public fun writeOpml(subs: List<Subscription>, groups: List<Group>, membersOf: (
     return out.append("</body>\n</opml>\n").toString()
 }
 
-public suspend fun Library.exportOpml(): String = groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+public suspend fun Library.exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }

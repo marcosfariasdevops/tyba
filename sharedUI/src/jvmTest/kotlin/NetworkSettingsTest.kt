@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohTrustedUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
@@ -54,8 +55,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -112,8 +111,8 @@ class NetworkSettingsTest {
 
     private fun seeded(): Library = tunnelLibrary().also { l ->
         runBlocking {
-            l.importTunnelServer("one.conf", conf("one.example"))
-            l.importTunnelServer("two.conf", conf("two.example"))
+            l.tunnelControl.importServer("one.conf", conf("one.example"))
+            l.tunnelControl.importServer("two.conf", conf("two.example"))
         }
     }
 
@@ -345,7 +344,7 @@ class NetworkSettingsTest {
     @Test
     fun aFileThatIsNotAWireGuardConfigIsRefused() {
         val library = tunnelLibrary()
-        val result = runBlocking { library.importTunnelServer("bad.conf", "hello") }
+        val result = runBlocking { library.tunnelControl.importServer("bad.conf", "hello") }
         assertEquals(TunnelImport.Invalid(ConfigProblem.NO_INTERFACE), result)
         assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
     }
@@ -410,10 +409,10 @@ class NetworkSettingsTest {
 
     private suspend fun Library.cloudflareThenEvilArrives() {
         set(DohPref, DohProvider.CLOUDFLARE)
-        applyNetwork()
+        NetworkPreferences(this).applyStored()
         set(DohPref, DohProvider.CUSTOM)
         set(DohUrlPref, evil)
-        applyNetwork()
+        NetworkPreferences(this).applyStored()
     }
 
     @Test

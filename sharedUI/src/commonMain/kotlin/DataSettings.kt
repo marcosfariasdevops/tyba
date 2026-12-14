@@ -66,14 +66,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -281,7 +279,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
-            val mode by remember { library.categoryMode() }.collectAsState(CategoryMode.OFF)
+            val mode by remember { library.groups.categoryMode() }.collectAsState(CategoryMode.OFF)
             val modeHint = when (mode) {
                 CategoryMode.OFF -> Res.string.data_category_off_hint
                 CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
@@ -308,7 +306,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                 ),
                 mode,
                 hint = stringResource(modeHint),
-            ) { scope.launch { library.setCategoryMode(it) } }
+            ) { scope.launch { library.groups.setCategoryMode(it) } }
             var confirmClear by remember { mutableStateOf(false) }
             ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
             if (confirmClear) {

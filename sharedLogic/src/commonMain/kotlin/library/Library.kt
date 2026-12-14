@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import okio.FileSystem
 import okio.Path
 
@@ -142,7 +141,6 @@ public class Library(
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
         secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
-    internal val categorizing: Mutex = Mutex()
 
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {

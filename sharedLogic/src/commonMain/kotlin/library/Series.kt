@@ -92,7 +92,7 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
         source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
         description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
     )
-    val created = addSubscription(row, groupIds, newGroups)
+    val created = groups.addSubscription(row, groupIds, newGroups)
     val sub = db.subscriptions().get(source, series.id) ?: return created
     rememberSeriesIds(source, series)
     val now = clock()
