@@ -35,6 +35,12 @@ out=$(CI_LOG_LINES=1 sh "$ci" 7 2>&1) || true
 expect "line override keeps the last line" has "$out" "Process completed with exit code 1"
 expect "line override drops preceding diagnostics" ! has "$out" "early diagnostic"
 
+# A Gradle task marker must not hide the assertion that follows it.
+gh_rule 0 'run view --job 456 --log-failed*' "printf 'tests\tstep\t> Task :jvmTest FAILED\ntests\tstep\t    org.opentest4j.AssertionFailedError: expected 2 but was 1\n'"
+gh_rule 1 'pr checks 9 *' "echo '[{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/456\"}]'"
+out=$(sh "$ci" 9 2>&1) || true
+expect "a task failure keeps the assertion message" has "$out" "expected 2 but was 1"
+
 # The summary job failed alone: its log is the only one there is, so it is printed
 new_repo
 gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"check\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"}]'"
