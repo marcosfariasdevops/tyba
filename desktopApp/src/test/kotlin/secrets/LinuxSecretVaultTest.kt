@@ -69,13 +69,16 @@ class LinuxSecretVaultTest {
         assertEquals(1, keyring.lookups, "a dismissed prompt is not shown again this run")
     }
 
-    @Test fun aStoreThatFailsIsAskedAgainNextTime() = runTest {
+    @Test fun aStoreThatFailsIsNotAskedAgainThisRun() = runTest {
         val keyring = FakeKeyring().apply { failing = true }
         val vault = keyringVault(keyring, Dispatchers.Unconfined)
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
         keyring.failing = false
-        val sealed = vault.seal("x".encodeToByteArray(), AAD)
-        assertContentEquals("x".encodeToByteArray(), vault.open(sealed, AAD))
+        assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
+        assertEquals(1, keyring.lookups, "a failed store (a dismissed prompt, a service that does not start) is not asked again this run")
+        val next = keyringVault(keyring, Dispatchers.Unconfined)
+        val sealed = next.seal("x".encodeToByteArray(), AAD)
+        assertContentEquals("x".encodeToByteArray(), next.open(sealed, AAD))
     }
 
     @Test fun anItemThatIsNotAKeyFails() = runTest {
