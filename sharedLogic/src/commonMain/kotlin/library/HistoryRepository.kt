@@ -164,7 +164,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         )
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
-        library.shareWithCopies(entry)
+        library.copies.shareWithCopies(entry)
         library.tracking.trackAfterHistory(item, entry.finished && !wasFinished)
     }
 
@@ -219,7 +219,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = library.clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating))
             .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = library.clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
-        library.shareWithCopies(entry)
+        library.copies.shareWithCopies(entry)
         library.tracking.trackAfterHistory(item, row?.finished != true)
     }
 

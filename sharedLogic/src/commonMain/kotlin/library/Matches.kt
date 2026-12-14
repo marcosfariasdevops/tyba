@@ -7,14 +7,8 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.Query
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -128,116 +122,8 @@ public val DismissedLinksPref: Pref<Set<String>> = Pref(
 
 internal fun installOrder(extensions: List<InstalledExtension>): List<String> = extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
 
-internal suspend fun Library.sourceOrderNow(): List<String> = sourceOrder(prefValue(SourceOrderPref), db.extensions().idsByInstall())
-
 /** The tables whose rows decide match groups; a sync batch that touches one rebuilds them. */
 internal val MATCH_INPUTS: Set<String> = setOf("feed_items", "media_links", "media_link_members", "subscriptions", "settings", "extensions")
 
-/** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
-internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
-    if (tables.none { it in MATCH_INPUTS }) return
-    try {
-        mediaLinkRepository.rematchAll()
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        CrashReports.error("matches", e)
-        // why: stale groups only show a copy twice until the next feed write rebuilds them
-    }
-}
-
-/** Rebuilds the groups of the media links [items] belong to through a member; runs inside the caller's transaction. */
-internal suspend fun Library.rematchFor(items: List<FeedItem>) {
-    if (items.isEmpty()) return
-    val linksOf = db.mediaLinks().listMembers().groupBy({ it.key.subKey }, { it.linkId })
-    if (linksOf.isEmpty()) return
-    rematchMediaLinks(items.flatMap { linksOf[SubKey(it.source, it.creatorId)].orEmpty() }.distinct())
-}
-
-/** Rebuilds the groups of media links [ids] from their followed members' feed items ([copyGroups]); runs inside the caller's transaction. */
-internal suspend fun Library.rematchMediaLinks(ids: Collection<Long>) {
-    if (ids.isEmpty()) return
-    val order = sourceOrderNow()
-    val kinds = subscriptionKinds()
-    for (id in ids.distinct()) {
-        db.matches().deleteFor(id)
-        val link = db.mediaLinks().get(id) ?: continue
-        val bySub = db.mediaLinks().followedUploads(id).groupBy { SubKey(it.source, it.creatorId) }
-        val members = followedMembers(db.mediaLinks().members(id), kinds).map { MemberItems(it.key, it.type, bySub[it.key.subKey].orEmpty()) }
-        val rows = copyGroups(members).flatMap { g ->
-            val shown = preferredCopy(g, order, link.preferredSource)
-            val group = "$id:" + g[0].source + Char(31) + g[0].itemId
-            g.map { FeedMatch(it.source, it.itemId, id, group, it === shown, shown.source, shown.itemId) }
-        }.distinctBy { it.source to it.itemId }
-        if (rows.isNotEmpty()) db.matches().insertAll(rows)
-    }
-}
-
-/** The ones of [members] that are followed: a subscription of their source, id and kind exists. */
-private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, SubscriptionKind>): List<MediaLinkMember> = members.filter { !it.key.isReference && kinds[SubKey(it.source, it.refId)] == it.kind }
-
-// why: one read of the subscriptions per rebuild, not one lookup per member of each link inside the writer transaction
-private suspend fun Library.subscriptionKinds(): Map<SubKey, SubscriptionKind> = db.subscriptions().list().associate { it.key to it.kind }
-
-/**
- * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none.
- */
-internal suspend fun Library.shareWithCopies(entry: HistoryEntry) {
-    for (c in db.matches().copiesOf(entry.source, entry.itemId)) {
-        val ref = c.entry
-        if (ref == null) {
-            db.history().upsert(entry.forCopy(c))
-            continue
-        }
-        if (!entry.finished) continue
-        val row = db.history().get(c.source, c.itemId)
-        if (row?.finished == true) continue
-        db.history().upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
-        tracking.recountTracked(c.source, ref.seriesId)
-    }
-}
-
-// why: copies are published within days of each other, so the newest uploads of each member are enough to find one
-private const val KNOWN_COPIES = 100
-
-/**
- * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])
- * from another followed member of one of its media links is not news (ADR 0006).
- */
-internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedItem> {
-    if (fresh.isEmpty()) return fresh
-    val all = db.mediaLinks().listMembers()
-    val linksOf = all.groupBy({ it.key.subKey }, { it.linkId })
-    val links = fresh.flatMap { linksOf[SubKey(it.source, it.creatorId)].orEmpty() }.toSet()
-    if (links.isEmpty()) return fresh
-    val recent = HashMap<SubKey, List<FeedItem>>()
-    val kinds = subscriptionKinds()
-    val known: Map<Long, List<Pair<MediaLinkMember, MutableList<FeedItem>>>> = links.associateWith { id ->
-        followedMembers(all.filter { it.linkId == id }, kinds).map { m ->
-            m to recent.getOrPut(m.key.subKey) { db.feed().recent(m.source, m.refId, KNOWN_COPIES) }.toMutableList()
-        }
-    }
-    return fresh.filter { f ->
-        val key = SubKey(f.source, f.creatorId)
-        val mine = linksOf[key].orEmpty().mapNotNull { known[it] }
-        val copy = mine.any { ms ->
-            val input = ms.map { (m, items) -> MemberItems(m.key, m.type, if (m.key.subKey == key) listOf(f) else items) }
-            copyGroups(input).any { g -> g.any { it.source == f.source && it.itemId == f.itemId } }
-        }
-        if (!copy) for (ms in mine) for ((m, items) in ms) if (m.key.subKey == key) items += f
-        !copy
-    }
-}
-
 // why: a suggestion compares only recent uploads; three matches among them are plenty of evidence
 internal const val SUGGEST_ITEMS = 200
-
-// why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
-private const val FEED_DEBOUNCE_MILLIS = 3_000L
-
-@OptIn(FlowPreview::class)
-internal fun Library.feedChanges(): Flow<Int> = flow {
-    var first = true
-    emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
-}

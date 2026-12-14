@@ -24,7 +24,7 @@ internal class FeedWrites(private val library: Library) {
      * 1. upserts [items] into the feed;
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
-     * 4. rebuilds the match groups of the media links in [items] ([rematchFor], docs/library.md).
+     * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md).
      * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
      */
     suspend fun store(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
@@ -34,7 +34,7 @@ internal class FeedWrites(private val library: Library) {
                 upsert(items)
                 collectSmart(items)
                 storeUploadGapsOf(items)
-                library.rematchFor(items)
+                library.copies.rematchFor(items)
                 alongside?.invoke()
             }
         }

@@ -121,7 +121,7 @@ internal class SeriesFeed(private val library: Library) {
                 db.pendingProgress().delete(matches.map { it.first })
             }
         }
-        written.forEach { library.shareWithCopies(it) }
+        written.forEach { library.copies.shareWithCopies(it) }
         // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
         library.tracking.recountTracked(source, seriesId)
     }

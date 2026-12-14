@@ -129,7 +129,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
             db.rememberUrlId(library.clock, a.key, a.url)
             db.rememberUrlId(library.clock, b.key, b.url)
-            library.rematchMediaLinks(listOf(id))
+            library.copies.rematchMediaLinks(listOf(id))
             id
         }
     }
@@ -142,7 +142,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 if (members.any { it.key == member.key }) return@immediateTransaction
                 db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
                 db.rememberUrlId(library.clock, member.key, member.url)
-                library.rematchMediaLinks(listOf(id))
+                library.copies.rematchMediaLinks(listOf(id))
             }
         }
     }
@@ -152,7 +152,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             tx.immediateTransaction {
                 db.mediaLinks().removeMember(id, key.source, key.kind, key.refId)
                 db.mediaLinks().prune()
-                library.rematchMediaLinks(listOf(id))
+                library.copies.rematchMediaLinks(listOf(id))
             }
         }
     }
@@ -317,7 +317,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 db.mediaLinks().setPreferredSource(id, source)
-                library.rematchMediaLinks(listOf(id))
+                library.copies.rematchMediaLinks(listOf(id))
             }
         }
     }
@@ -326,13 +326,13 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 db.matches().deleteAll()
-                library.rematchMediaLinks(db.mediaLinks().list().map { it.id })
+                library.copies.rematchMediaLinks(db.mediaLinks().list().map { it.id })
             }
         }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.pref(DismissedLinksPref), library.feedChanges()) { subs, (c, m), dismissed, _ ->
+    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.pref(DismissedLinksPref), library.copies.feedChanges()) { subs, (c, m), dismissed, _ ->
         Triple(subs, mediaLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()

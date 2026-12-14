@@ -123,6 +123,9 @@ public class Library(
     /** The feed's rows before the content gate; [feed] and [hiddenBy] share it. */
     internal val feedReads: FeedReads by lazy { FeedReads(this) }
 
+    /** The media links' match groups: their rebuilds, sharing history with an item's copies and keeping only the first copy as news. */
+    internal val copies: Copies by lazy { Copies(this) }
+
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
 
@@ -161,7 +164,7 @@ public class Library(
 
     /** Device sync (ADR 0007). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
-        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { copies.rematchAfterSync(it) })
     }
 
     /** Watch together sessions and their temporary links. */

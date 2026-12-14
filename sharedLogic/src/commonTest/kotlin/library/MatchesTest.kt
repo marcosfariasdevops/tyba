@@ -107,8 +107,8 @@ class MatchesTest {
         val (lib, _) = linked()
         lib.feedWrites.store(listOf(ytA))
         val ptNew = item(pt, "pn", "Something else", at = t0 + day)
-        assertEquals(listOf(ptNew), lib.onlyFirstCopies(listOf(ptA, ptNew)))
-        assertEquals(listOf(bobA), lib.onlyFirstCopies(listOf(bobA)))
+        assertEquals(listOf(ptNew), lib.copies.onlyFirstCopies(listOf(ptA, ptNew)))
+        assertEquals(listOf(bobA), lib.copies.onlyFirstCopies(listOf(bobA)))
     }
 
     @Test fun suggestionsNeedSimilarNamesAndThreeMatchesAndStayDismissed() = runTest {

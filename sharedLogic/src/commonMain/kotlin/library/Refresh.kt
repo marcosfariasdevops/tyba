@@ -58,7 +58,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
         val channels = news ?: newsChannels(subs).also { news = it }
         val notifying = posting ?: notifyingChannels(subs).also { posting = it }
         val kept = rows.flatMap { it.items }
-        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(newUploadsAmong(kept, channels))
+        val fresh = if (channels.isEmpty()) emptyList() else lib.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
         lib.feedWrites.store(kept) {
             for (r in rows) lib.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
         }
