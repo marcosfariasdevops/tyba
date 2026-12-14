@@ -195,7 +195,7 @@ public class Library(
 
     /** Start-up and its notices; Koin hands the same instance to whoever asks for an [AppStartup]. */
     public val startup: AppStartup by lazy {
-        AppStartup(this, prefs, networkPolicy, history, extensions, groups, tracking, localBooks, feed, playlistRepository, backup, deviceSync, titles)
+        AppStartup(this, prefs, this.networkPolicy, history, extensions, groups, tracking, localBooks, feed, playlistRepository, backup, deviceSync, titles)
     }
 
     /** The per-work reader settings; Koin hands the same instance to whoever asks for a [WorkReaderSettings]. */
