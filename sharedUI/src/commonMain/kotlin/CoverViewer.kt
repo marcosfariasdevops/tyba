@@ -30,7 +30,6 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
@@ -73,7 +72,7 @@ internal fun rememberCoverPicker(library: Library, source: String, refId: String
         if (file != null) {
             scope.launch {
                 try {
-                    library.setCustomCover(source, refId, file.readBytes())
+                    library.artwork.setCustomCover(source, refId, file.readBytes())
                 } catch (e: CoverRejected) {
                     notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) Res.string.series_cover_too_large else Res.string.series_cover_not_image))
                 }

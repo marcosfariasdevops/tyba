@@ -103,11 +103,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -217,7 +215,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
     val browsesTags by produceState(false, route.source) { value = library.seriesRepository.browsesTags(route.source) }
-    val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
+    val customCover by remember(route) { library.artwork.customCover(route.source, route.seriesId) }.collectAsState(null)
     val cover: Any? = customCover ?: series?.poster ?: route.poster
     var viewingCover by remember { mutableStateOf(false) }
     val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
@@ -395,7 +393,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             cover,
             series?.title ?: route.title.orEmpty(),
             pickCover,
-            onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
+            onReset = if (customCover != null) ({ scope.launch { library.artwork.resetCustomCover(route.source, route.seriesId) } }) else null,
         ) { viewingCover = false }
     }
     if (picking) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { picking = false } }

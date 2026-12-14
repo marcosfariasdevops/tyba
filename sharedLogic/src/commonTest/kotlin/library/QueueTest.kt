@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -257,9 +260,10 @@ class QueueTest {
     @Test
     fun itemStateSeesQueuedOnlyWhileUpNext() = runTest {
         val l = filled()
-        assertEquals(true, l.itemState(item("a")).first().queued)
+        val actions = ItemActions(l, DownloadManager(l, FakeDownloadHost(Files.createTempDirectory("queue").toFile())))
+        assertEquals(true, actions.state(item("a")).first().queued)
         l.queueRepository.advanceQueue()
-        assertEquals(false, l.itemState(item("a")).first().queued)
-        assertEquals(false, l.itemState(item("zzz")).first().queued)
+        assertEquals(false, actions.state(item("a")).first().queued)
+        assertEquals(false, actions.state(item("zzz")).first().queued)
     }
 }

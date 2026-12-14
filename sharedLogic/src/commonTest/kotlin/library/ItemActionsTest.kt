@@ -217,7 +217,7 @@ class ItemActionsTest {
 
     @Test fun stateFollowsLibrary() = runTest {
         val lib = testLibrary()
-        lib.itemState(item(), ItemContext.Menu(channel = false)).test {
+        actions(lib).state(item(), ItemContext.Menu(channel = false)).test {
             assertEquals(ItemState(), awaitItem())
             lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item())
             assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED)), awaitItem())

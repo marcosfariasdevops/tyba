@@ -10,11 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
 import kotlin.math.abs
 
@@ -120,6 +123,12 @@ public interface HistoryRepository {
 
     /** Tells the source of audiobook [item] where its listening stands, when the source keeps it (docs/library.md). A failure is logged; playback never waits on it. */
     public suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean)
+
+    /** One item's status; emits on change only. Backed by one shared lookup for every item (history + downloads), so a list of cards runs two queries, not two per card. */
+    public fun status(source: String, itemId: String): Flow<ItemStatus>
+
+    /** The current value of [status] without waiting (the first frame of a card). */
+    public fun statusNow(source: String, itemId: String): ItemStatus
 }
 
 /** [HistoryRepository] over the Room history, part progress and watch session tables of [library]. */
@@ -341,6 +350,25 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             println("(tyba.audiobook) saving progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }
+
+    // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
+    private val statuses: StateFlow<Map<String, ItemStatus>> by lazy {
+        // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing
+        val history = db.history().observeStatus().map { rows ->
+            rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
+        }.distinctUntilChanged()
+        val done = db.downloads().observeDoneKeys().map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
+        combine(history, done) { byKey, doneKeys ->
+            (byKey.keys + doneKeys).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in doneKeys) }
+        }.distinctUntilChanged().stateIn(library.scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    }
+
+    override fun status(source: String, itemId: String): Flow<ItemStatus> {
+        val key = "$source/$itemId"
+        return statuses.map { it[key] ?: ItemStatus.NONE }.distinctUntilChanged()
+    }
+
+    override fun statusNow(source: String, itemId: String): ItemStatus = statuses.value["$source/$itemId"] ?: ItemStatus.NONE
 }
 
 // why: the source may round the position it stores, so its echo of our own push is matched within this many seconds

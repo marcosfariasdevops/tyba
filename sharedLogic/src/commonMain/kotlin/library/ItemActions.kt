@@ -166,10 +166,10 @@ public class ItemActions(private val library: Library, private val downloads: Do
     )
 
     /** The actions offered on [item] in [context], kept current from the Library. */
-    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = library.itemState(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
+    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = state(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
 
     /** What [offered] shows before the Library answers: toggles off, no download. */
-    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = library.itemStatusNow(item.source, item.itemId).watched, downloadKnown = false))
+    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = library.history.statusNow(item.source, item.itemId).watched, downloadKnown = false))
 
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
@@ -207,6 +207,19 @@ public class ItemActions(private val library: Library, private val downloads: Do
         ItemAction.OpenInBrowser -> ItemFeedback.Open(item.url)
     }
 
+    /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
+    internal fun state(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
+        val creatorId = item.creatorId
+        val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) library.channels.canHide(item.source, creatorId) else flowOf(false)
+        return combine(
+            library.playlistRepository.builtinsContaining(item),
+            library.db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+            library.queueRepository.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+            library.history.status(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
+            canHide,
+        ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()
+    }
+
     private fun queued(item: PlayItem, r: QueueResult, playNext: Boolean): ItemFeedback.Queued {
         val change = when (r.outcome) {
             QueueOutcome.Added -> if (playNext && !r.upNextWasEmpty) QueueChange.PLAYING_NEXT else QueueChange.ADDED
@@ -217,17 +230,4 @@ public class ItemActions(private val library: Library, private val downloads: Do
         val changed = change != QueueChange.ALREADY_QUEUED && change != QueueChange.ALREADY_NEXT
         return ItemFeedback.Queued(change, if (changed) ({ library.queueRepository.undoQueue(item, r) }) else null)
     }
-}
-
-/** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
-internal fun Library.itemState(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
-    val creatorId = item.creatorId
-    val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
-    return combine(
-        playlistRepository.builtinsContaining(item),
-        db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-        queueRepository.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-        itemStatus(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
-        canHide,
-    ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()
 }
