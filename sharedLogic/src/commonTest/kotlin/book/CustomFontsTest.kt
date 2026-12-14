@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.security.MessageDigest
@@ -35,7 +35,7 @@ class CustomFontsTest {
     }
 
     @Test fun importCopiesUnderTheHashAndIsIdempotent() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val bytes = ttf(1)
         val ref = lib.localBooks.importFont(bytes) { true }
         assertEquals("custom:" + sha(bytes), ref)
@@ -46,7 +46,7 @@ class CustomFontsTest {
     }
 
     @Test fun aFileThatIsNotAFontOrFailsToLoadLeavesNothing() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val junk = "not a font".encodeToByteArray()
         assertFailsWith<InvalidFont> { lib.localBooks.importFont(junk) { true } }
         val bytes = ttf(2)
@@ -56,7 +56,7 @@ class CustomFontsTest {
     }
 
     @Test fun aMissingOrMalformedRefHasNoFile() {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertNull(lib.localBooks.fontFile(customFontRef(sha(ttf(3)))))
         assertNull(lib.localBooks.fontFile("custom:../x"))
         assertNull(lib.localBooks.fontFile(""))
@@ -68,7 +68,7 @@ class CustomFontsTest {
         assertEquals("reader.book.hyphenation", BookHyphenationPref.key)
         assertTrue(BookCustomFontPref in BookReaderPrefs)
         assertTrue(BookHyphenationPref in BookReaderPrefs)
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(BookCustomFontPref, "custom:x")
         assertEquals("custom:x", lib.prefs.pref(BookCustomFontPref).first())
     }

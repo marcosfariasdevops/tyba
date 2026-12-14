@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,7 +64,7 @@ class LockSecretTest {
     }
 
     @Test fun setAndCheck() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertNull(LockSecrets(lib).kind())
         LockSecrets(lib).setSecret(SecretKind.PASSWORD, "correct horse", iterations = 1)
         assertEquals(SecretKind.PASSWORD, LockSecrets(lib).kind())
@@ -73,7 +73,7 @@ class LockSecretTest {
     }
 
     @Test fun invalidSecretIsRefused() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runCatching { LockSecrets(lib).setSecret(SecretKind.PIN, "12", iterations = 1) }
         assertNull(LockSecrets(lib).kind())
     }
@@ -81,11 +81,11 @@ class LockSecretTest {
     @Test fun rateLimitBlocksEvenTheRightPinAndSurvivesRestarts() = runTest {
         var now = 1_000_000L
         val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase()
-        val lib = testLibrary(db = db, clock = { now })
+        val lib = testGraph(db = db, clock = { now })
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         repeat(4) { assertEquals(Attempt.Wrong(0), LockSecrets(lib).check("0000")) }
         assertEquals(Attempt.Wrong(now + 30_000), LockSecrets(lib).check("0000"))
-        val restarted = testLibrary(db = db, clock = { now })
+        val restarted = testGraph(db = db, clock = { now })
         assertEquals(Attempt.Wait(now + 30_000), LockSecrets(restarted).check("1234"))
         assertEquals(Attempt.Wait(now + 30_000), LockSecrets(restarted).checkRecoveryCode("AAAA-AAAA-AAAA"))
         now += 30_000
@@ -96,7 +96,7 @@ class LockSecretTest {
     }
 
     @Test fun recoveryCodeIsOneTime() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val code = LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         assertIs<Attempt.Wrong>(LockSecrets(lib).checkRecoveryCode("2222-3333-4444"))
         assertEquals(Attempt.Ok, LockSecrets(lib).checkRecoveryCode(code.lowercase().replace("-", " ")))
@@ -108,7 +108,7 @@ class LockSecretTest {
     }
 
     @Test fun disableForgetsEverything() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         lib.prefs.set(AppLockPref, true)
         LockSecrets(lib).check("0000")
@@ -122,23 +122,23 @@ class LockSecretTest {
     @Test fun backupNeitherCarriesNorClearsALock() = runTest {
         val keys = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref).map { it.key }
         assertTrue(keys.all { it.startsWith("device.lock.") })
-        val locked = testLibrary()
+        val locked = testGraph()
         locked.prefs.set(AppLockPref, true)
         locked.prefs.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
         LockSecrets(locked).setSecret(SecretKind.PIN, "1234", iterations = 1)
-        val other = testLibrary()
+        val other = testGraph()
         other.backup.restore(locked.backup.export())
         assertFalse(other.prefs.prefValue(AppLockPref))
         assertEquals(LockTimeout.ONE_MINUTE, other.prefs.prefValue(LockTimeoutPref))
         assertNull(LockSecrets(other).kind())
-        val open = testLibrary()
+        val open = testGraph()
         locked.backup.restore(open.backup.export())
         assertTrue(locked.prefs.prefValue(AppLockPref))
         assertEquals(Attempt.Ok, LockSecrets(locked).check("1234"))
     }
 
     @Test fun unreadableCountersReadAsZero() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         lib.db.settings().put(Setting(LockRetryAtPref.key, "bogus"))
         lib.db.settings().put(Setting(LockFailuresPref.key, "-3"))

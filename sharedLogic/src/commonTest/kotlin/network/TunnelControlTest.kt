@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -22,7 +22,7 @@ class TunnelControlTest {
         AppNetwork.tunnelHooks = null
     }
 
-    private fun lib(tunnel: Tunnel?) = Library(testDatabase(), tunnel = tunnel).also { it.tunnelControl.start() }
+    private fun lib(tunnel: Tunnel?) = TestGraph(testDatabase(), tunnel = tunnel).also { it.tunnelControl.start() }
 
     private suspend fun TunnelControl.reach(match: (TunnelState) -> Boolean) = withTimeout(10_000) { state.first(match) }
 

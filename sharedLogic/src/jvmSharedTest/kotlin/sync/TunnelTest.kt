@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
@@ -9,7 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -37,7 +37,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
-    val library: Library = testLibrary(clock = { System.currentTimeMillis() })
+    val library: TestGraph = testGraph(clock = { System.currentTimeMillis() })
     val sync = if (dial == null) {
         SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = 100)
     } else {

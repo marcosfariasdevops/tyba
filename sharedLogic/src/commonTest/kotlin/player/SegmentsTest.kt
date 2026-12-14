@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -35,7 +35,7 @@ class SegmentsTest {
     }
 
     @Test fun actionsDefaultAndRoundTrip() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         assertEquals(all, l.streams.segmentActions().first())
         l.prefs.set(segmentActionPref(SegmentCategory.INTRO), SegmentAction.ASK)
         assertEquals(SegmentAction.ASK, l.streams.segmentActions().first().getValue(SegmentCategory.INTRO))
@@ -44,7 +44,7 @@ class SegmentsTest {
 
     @Test fun fetch() = runBlocking<Unit> {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         suspend fun install(id: String, sources: List<String>, bundle: String) {
             val mb = lenientJson.encodeToString(manifest().copy(id = id, capabilities = setOf(Capability.SEGMENTS), segmentSources = sources))
@@ -70,7 +70,7 @@ class SegmentsTest {
 
     @Test fun extensionsAreAskedAtTheSameTime() = runBlocking<Unit> {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         // why: each bundle sleeps in a busy loop for 600 ms, so serial calls take at least 1200 ms and concurrent ones about 600 ms
         val bundle = """globalThis.extension = { segments() { const t = Date.now(); while (Date.now() - t < 600) {} return [{ startSeconds: 1, endSeconds: 2, category: "intro" }]; } };"""

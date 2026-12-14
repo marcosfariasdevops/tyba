@@ -4,8 +4,9 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -83,14 +84,14 @@ class ManualTest {
     }
 
     @Test fun storeWritesAreVisibleToTheNextRuntime() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
         l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
         repeat(40) { i -> l.extensions.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
     }
 
     @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -159,7 +160,7 @@ class ManualTest {
     }
 
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
         assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.installUnsigned(ext))
         assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext, approved = setOf("example.org")))
@@ -172,7 +173,7 @@ class ManualTest {
     }
 
     @Test fun unsignedApprovalCoversOnlyTheDomainsShown() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val two = lenientJson.encodeToString(manifest(domains = listOf("example.org", "b.org"))).encodeToByteArray()
         val ext = parseUnsignedExtension(two, CODE.encodeToByteArray())
         assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
@@ -180,7 +181,7 @@ class ManualTest {
     }
 
     @Test fun grantsDoNotOutliveUninstall() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val dao = l.db.extensions()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
         l.extensions.installUnsigned(ext, approved = setOf("example.org"))
@@ -206,7 +207,7 @@ class ManualTest {
     }
 
     @Test fun anExtensionStoreHasATotalCap() = runBlocking<Unit> {
-        val store = testLibrary().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
+        val store = testGraph().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
         val chunk = "a".repeat(1024 * 1024)
         repeat(7) { store.set("k$it", chunk) }
         assertFailsWith<ExtensionRejected> { repeat(3) { store.set("j$it", chunk) } }
