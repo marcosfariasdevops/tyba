@@ -1,0 +1,126 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.book
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** BookReaderViewModel over a test library (docs/reader.md): opening the book, its bookmarks and highlights, the place it keeps and the work's settings. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BookReaderViewModelTest {
+    // why: viewModelScope runs on Main, which the JVM test classpath has none of
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest fun reset() = Dispatchers.resetMain()
+
+    private val book = PlayItem(LOCAL_SOURCE, "h1", ContentType.BOOK, "Book", "u")
+
+    private fun Library.withBook(): Library = also {
+        localBooks.file(book.itemId).toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<p>First chapter</p>", "c2.xhtml" to "<p>Second chapter</p>")))
+    }
+
+    private fun TestScope.viewModel(library: Library, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(library, item).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    // why: the background scope and the database write on threads of their own, so the test waits in real time for what they leave
+    private suspend fun eventually(check: suspend () -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeout(WAIT_MILLIS) { while (!check()) delay(POLL_MILLIS) }
+    }
+
+    @Test fun opensWhereHistoryLeftTheBook() = runTest {
+        val library = testLibrary().withBook()
+        library.history.recordBookProgress(book, 12, 40, atEnd = false)
+        val load = assertIs<BookReaderLoad.Ready>(viewModel(library).open(start = null, watchStart = null))
+        assertEquals(12, load.startOffset)
+        load.book.close()
+    }
+
+    @Test fun aSessionPlaceWinsOverTheStartAndHistory() = runTest {
+        val library = testLibrary().withBook()
+        val load = assertIs<BookReaderLoad.Ready>(viewModel(library).open(start = 3, watchStart = ReaderPosition(1, 2)))
+        assertTrue(load.startOffset > 3, "the second chapter's place, not the start")
+        load.book.close()
+    }
+
+    @Test fun aBookNotOnThisDeviceSaysSo() = runTest {
+        assertIs<BookReaderLoad.NotOnDevice>(viewModel(testLibrary()).open(start = null, watchStart = null))
+    }
+
+    @Test fun aBookmarkTogglesOnAndOff() = runTest {
+        val vm = viewModel(testLibrary())
+        vm.toggleBookmark(10, 100)
+        assertEquals(1, vm.uiState.first { it.bookmarks.isNotEmpty() }.bookmarks.size)
+        vm.toggleBookmark(10, 100)
+        vm.uiState.first { it.bookmarks.isEmpty() }
+    }
+
+    @Test fun aHighlightIsAddedNotedRecolouredAndDeleted() = runTest {
+        val vm = viewModel(testLibrary())
+        vm.addHighlight(0, 5, "First", BookHighlightColor.YELLOW)
+        val id = vm.uiState.first { it.highlights.isNotEmpty() }.highlights.single().id
+        vm.setHighlightNote(id, "A note")
+        vm.uiState.first { it.highlights.singleOrNull()?.note == "A note" }
+        vm.setHighlightColor(id, BookHighlightColor.BLUE)
+        vm.uiState.first { it.highlights.singleOrNull()?.color == BookHighlightColor.BLUE }
+        vm.deleteHighlight(id)
+        vm.uiState.first { it.highlights.isEmpty() }
+    }
+
+    @Test fun thePlaceKeptOnLeavingLandsInHistory() = runTest {
+        val library = testLibrary()
+        viewModel(library).keepProgress(20, 40, atEnd = false)
+        eventually { library.history.resumeOffset(book) == 20 }
+    }
+
+    @Test fun readingKeepsTheScreenOn() = runTest {
+        val library = testLibrary()
+        val vm = viewModel(library)
+        vm.setReading(true)
+        assertTrue(library.device.reading.value)
+        vm.setReading(false)
+        assertFalse(library.device.reading.value)
+    }
+
+    @Test fun useDefaultsDropsTheWorksOwnSettings() = runTest {
+        val library = testLibrary()
+        val inWork = PlayItem("s", "e1", ContentType.BOOK, "Entry 1", "u", entry = EntryRef("w", "Work"))
+        val vm = viewModel(library, inWork)
+        library.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 20)
+        vm.uiState.first { it.overridden }
+        vm.useDefaults()
+        vm.uiState.first { !it.overridden }
+        assertNull(library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first())
+    }
+
+    private companion object {
+        const val WAIT_MILLIS = 10_000L
+        const val POLL_MILLIS = 20L
+    }
+}
