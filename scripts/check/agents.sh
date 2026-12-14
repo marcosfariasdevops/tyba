@@ -6,6 +6,7 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
+# - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
 # --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore) and .claude/agents
 # (rebuilt from .agents/roles).
@@ -24,12 +25,12 @@ expected_deny() {
         }' .antigravityignore | sort -u
 }
 
-# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, tools, hook), added here
+# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hook), added here
 claude_agent() {
     awk '
         NR == 1 && $0 == "---" { infront = 1; next }
         infront && $0 == "---" { infront = 0; body = 1
-            print "---"; print name; print description; print model; print tools
+            print "---"; print name; print description; print model; if (effort != "") print effort; print tools
             matcher = (guard == "read-only" || guard == "reviewer") ? "Bash|Write|Edit|MultiEdit|NotebookEdit" : "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"
             print "hooks:"; print "  PreToolUse:"; print "    - matcher: \"" matcher "\""; print "      hooks:"; print "        - type: command"
             print "          command: sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh\" " guard
@@ -37,6 +38,7 @@ claude_agent() {
         infront && /^name:/ { name = $0 }
         infront && /^description:/ { description = $0 }
         infront && /^model:/ { model = $0 }
+        infront && /^effort:/ { effort = $0 }
         infront && /^tools:/ { tools = $0 }
         infront && /^guard:/ { guard = $2 }
         body { print }
@@ -99,6 +101,9 @@ done
 for hook in $(grep -rhoE '\.claude/hooks/[A-Za-z0-9_.-]+' .claude/agents | sort -u); do
     [ -f "$hook" ] || miss ".claude/agents: names the hook $hook, which does not exist. Create it, or remove the reference from the agent file."
 done
+
+[ "$(head -n 1 CLAUDE.md 2>/dev/null)" = "@AGENTS.md" ] ||
+    miss "CLAUDE.md: its first line must be @AGENTS.md, or Claude Code stops reading AGENTS.md. Put the import back on line 1."
 
 expected_deny > "$want"
 jq -r '.permissions.deny[]' .claude/settings.json | sort -u > "$have"

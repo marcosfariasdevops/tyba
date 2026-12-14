@@ -23,6 +23,8 @@ touches() {
         CHANGELOG.md | LICENSE | scripts/release/changelog.sh) echo sharedUI ;;
         # why: desktopApp's tests seed the fixture extensions from here (ComicFixtureTest)
         harness/fixtures/*) echo harness desktopApp ;;
+        # why: a directory's AGENTS.md holds agent rules for work there; no Gradle task reads it (#983)
+        */AGENTS.md) echo none ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
