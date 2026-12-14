@@ -66,6 +66,6 @@ class ApiV33Test {
         lib.db.settings().put(Setting(extensionSecretKey(m.id, "password"), "pw"))
         lib.db.settings().put(Setting(extensionSettingKey(m.id, "user"), "alice"))
         lib.db.settings().put(Setting(extensionSettingKey(m.id, "password"), "synced"))
-        assertEquals(mapOf("user" to "alice", "password" to "pw"), lib.extensionSettings(m))
+        assertEquals(mapOf("user" to "alice", "password" to "pw"), lib.extensions.settings(m))
     }
 }

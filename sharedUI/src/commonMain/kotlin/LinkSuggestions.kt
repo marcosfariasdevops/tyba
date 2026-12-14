@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.dismissLinkSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder

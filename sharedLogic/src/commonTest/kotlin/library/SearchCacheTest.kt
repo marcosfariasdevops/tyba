@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -44,7 +43,7 @@ class SearchCacheTest {
         val cache = SearchCache({ t })
         val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(listOf("a0", "b0", "a1"), first.items.map { it.item.id })
-        l.uninstall("b.ext")
+        l.extensions.uninstall("b.ext")
         val second = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(first.items, second.items)
         assertEquals(emptyMap(), second.failed)
@@ -56,8 +55,8 @@ class SearchCacheTest {
         val l = library("a.ext" to A, "b.ext" to B, "c.ext" to C)
         val cache = SearchCache({ 0L })
         l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
-        l.uninstall("a.ext")
-        l.uninstall("b.ext")
+        l.extensions.uninstall("a.ext")
+        l.extensions.uninstall("b.ext")
         val page = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext", "c.ext"))
         assertEquals(emptyMap(), page.failed)
         assertEquals(listOf("a0", "b0", "c0", "a1"), page.items.map { it.item.id })

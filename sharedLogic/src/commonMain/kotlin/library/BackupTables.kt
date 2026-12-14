@@ -1,17 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
@@ -22,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -464,38 +456,6 @@ private fun extensions() = backupTable(
     export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
 ) { _, _, _ -> }
 
-/**
- * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
- * domains approved on the device that made the backup.
- */
-private suspend fun Library.reinstallExtensions(backed: List<BExtension>): List<ExtensionRestore> {
-    val outcomes = mutableListOf<ExtensionRestore>()
-    for (e in backed.distinctBy { it.id }) {
-        if (db.extensions().installed(e.id) != null) continue
-        outcomes += try {
-            restoreExtension(e)
-        } catch (c: CancellationException) {
-            // why: a cancelled restore stops here instead of recording every remaining extension as failed
-            throw c
-        } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
-            ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
-        }
-    }
-    return outcomes
-}
-
-private suspend fun Library.restoreExtension(e: BExtension): ExtensionRestore {
-    if (db.extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
-    val repo = previewRepo(e.repoUrl)
-    if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
-    val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
-        ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-    return when (val r = install(e.repoUrl, entry, e.domains.toSet())) {
-        InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
-        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
-    }
-}
-
 /** The settings of one [section] by key: the backup's values win for the keys it holds, other keys stay. */
 private fun settingsTable(name: String, section: BackupSection) = backupTable(
     name,
@@ -554,19 +514,5 @@ private fun secrets() = backupTable(
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
-    }
-}
-
-private suspend fun Library.restoreStore(values: List<BStored>, replace: Boolean) {
-    val store = values.groupBy { it.extensionId }
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            for ((id, values) in store) {
-                if (db.extensions().installed(id) == null) continue
-                if (replace) db.extensions().deleteStoreOf(id)
-                val have = db.extensions().storeOf(id).map { it.key }.toSet()
-                values.filter { it.key !in have }.forEach { db.extensions().putStore(StoredValue(id, it.key, it.value)) }
-            }
-        }
     }
 }

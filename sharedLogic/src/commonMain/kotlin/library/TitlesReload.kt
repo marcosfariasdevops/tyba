@@ -116,7 +116,7 @@ internal class TitlesQueue(
 }
 
 /** The `contentLanguage` each installed source runs with now, by extension id, as [ExtensionRuntime][io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime] gets it. */
-internal fun Library.titlesLanguages(): Flow<Map<String, String>> = combine(installedExtensions(), prefRows.filterNotNull()) { exts, rows ->
+internal fun Library.titlesLanguages(): Flow<Map<String, String>> = combine(extensions.installed(), prefRows.filterNotNull()) { exts, rows ->
     val appTag = java.util.Locale.getDefault().toLanguageTag()
     exts.associate { e -> e.id to contentLanguageFor(titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), rows.read(TitlesLanguagePref)), appTag) }
 }.distinctUntilChanged()

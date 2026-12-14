@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitOf
 
 /**
  * One source as Settings > Updates shows it: subscriptions per watch tier, calls and refusals in the last 24 h,
@@ -34,7 +33,7 @@ internal suspend fun Library.overviewOf(subs: List<Subscription>): List<SourceOv
             ofSource.size,
             ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
             stats.last24h(now),
-            if (rss) RateLimit.Off else rateLimitOf(source),
+            if (rss) RateLimit.Off else extensions.rateLimitOf(source),
             if (rss) 0 else pacers.autoGap(source),
             heavyNow(source, { stats }, { ofSource.size }),
             stats,

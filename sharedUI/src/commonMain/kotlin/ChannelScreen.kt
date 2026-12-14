@@ -90,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.canHideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hideChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref

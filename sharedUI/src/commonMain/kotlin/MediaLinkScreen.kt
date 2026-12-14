@@ -84,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember

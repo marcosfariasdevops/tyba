@@ -309,9 +309,9 @@ class ChatTest {
     @Test fun anExceptionFromTheCollectorReachesTheCaller() = runBlocking<Unit> {
         val l = Library(testDatabase(), extensionHttp = { error("no http") }, chatConnector = OneFrame())
         val ext = parseUnsignedExtension(lenientJson.encodeToString(chatManifest()).encodeToByteArray(), code.encodeToByteArray())
-        l.installUnsigned(ext, approved = setOf("chat.example.org"))
-        val e = assertFailsWith<IllegalStateException> { l.chat("test.ext", "lv1").collect { if (it is ChatEvent.Messages) error("collector failed") } }
+        l.extensions.installUnsigned(ext, approved = setOf("chat.example.org"))
+        val e = assertFailsWith<IllegalStateException> { l.extensions.chat("test.ext", "lv1").collect { if (it is ChatEvent.Messages) error("collector failed") } }
         assertEquals("collector failed", e.message)
-        assertEquals(ChatEvent.Failed("extension not installed: nope"), l.chat("nope", "lv1").toList().single())
+        assertEquals(ChatEvent.Failed("extension not installed: nope"), l.extensions.chat("nope", "lv1").toList().single())
     }
 }

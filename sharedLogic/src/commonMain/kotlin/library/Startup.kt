@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pruneLocalBooks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.seedOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.watchNetwork
@@ -68,7 +67,7 @@ public fun Library.start(
     }
     scope.launch {
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
-        attempt { seedOfficialRepo() }
+        attempt { extensions.seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
         attempt { seedTrackingOnce() }

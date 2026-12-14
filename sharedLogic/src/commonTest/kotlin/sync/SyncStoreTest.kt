@@ -5,7 +5,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
@@ -453,7 +452,7 @@ class SyncStoreTest {
         val b = device("b")
         a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
         a.library.db.extensions().upsertInstalled(InstalledExtension("test.ext", "https://repo", "T", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
-        b.library.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
+        b.library.extensions.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
         val r = pull(b, a)
         assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
         assertEquals(1, r.rejected)
