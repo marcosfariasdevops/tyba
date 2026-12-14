@@ -56,7 +56,7 @@ class ExtensionsViewModelTest {
         assertNull(state.openId)
     }
 
-    @Test fun theSearchTriggerAndTheTitlesLanguageAreStoredAndShownBack() = runTest {
+    @Test fun theSearchTriggerIsStoredAndShownBack() = runTest {
         val vm = viewModel()
         vm.setSearchTrigger(":")
         assertEquals(":", vm.uiState.first { it.keys.trigger == ":" }.keys.trigger)
