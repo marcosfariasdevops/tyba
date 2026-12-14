@@ -18,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_KEY_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryListPref
@@ -43,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

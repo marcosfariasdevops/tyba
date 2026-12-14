@@ -6,8 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MATCH_INPUTS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
@@ -25,8 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
