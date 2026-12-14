@@ -31,7 +31,7 @@ class MatchesTest {
         return lib to id
     }
 
-    private suspend fun Library.feedKeys(filter: FeedFilter = FeedFilter()) = feed(filter).first().map { it.itemId }.toSet()
+    private suspend fun Library.feedKeys(filter: FeedFilter = FeedFilter()) = feed.items(filter).first().map { it.itemId }.toSet()
 
     @Test fun feedShowsOneCopyFromThePreferredSource() = runTest {
         val (lib, id) = linked()

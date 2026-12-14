@@ -102,8 +102,8 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     }.also {
         if (it.added > 0) {
             importsFlow.update { n -> n + 1 }
-            library.refreshLater()
-            library.fetchMissingAvatarsLater()
+            library.feed.refreshLater()
+            library.feed.fetchMissingAvatarsLater()
         }
     }
 

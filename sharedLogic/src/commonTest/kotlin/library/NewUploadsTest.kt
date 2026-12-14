@@ -33,7 +33,7 @@ private class UploadsFx {
 
     suspend fun round(): List<List<String>> {
         announced.clear()
-        lib.refresh(RefreshMode.ALL)
+        lib.feed.refresh(RefreshMode.ALL)
         return announced.toList()
     }
 }
@@ -106,7 +106,7 @@ class NewUploadsTest {
         f.setUp()
         f.lib.onNewUploads = { error("no notification service") }
         f.entries += "new" to NOW - HOUR
-        f.lib.refresh(RefreshMode.ALL)
+        f.lib.feed.refresh(RefreshMode.ALL)
         assertEquals(1, f.lib.db.feed().list().size)
     }
 }

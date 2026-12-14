@@ -88,7 +88,7 @@ class PendingProgressTest {
         val l = library()
         l.db.subscriptions().upsert(Subscription(SRC, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a2")))
-        l.refresh()
+        l.feed.refresh()
         assertTrue(l.db.history().get(SRC, "a2")!!.finished)
         assertTrue(l.db.pendingProgress().list().isEmpty())
         l.scope.cancel()

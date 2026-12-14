@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -16,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +62,9 @@ public class Library(
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
+
+    /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
+    public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
 
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
@@ -115,18 +116,10 @@ public class Library(
             }.invokeOnCompletion { ch.close() }
         }
     }
-    internal val refreshing: Refresh by lazy { Refresh(this) }
-
-    /** Whether a refresh round runs and its progress, for every screen. */
-    public val updates: StateFlow<UpdatesState> get() = refreshing.state
 
     // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
     internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
     internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
-
-    @Volatile internal var avatarJob: Job? = null
-    internal val onScreenAvatars: Mutex = Mutex()
-    internal val avatarsAsked: MutableSet<SubKey> = concurrentSet()
 
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)

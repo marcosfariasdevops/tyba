@@ -97,7 +97,7 @@ class SeriesTest {
     @Test fun refreshOfAFollowedSeriesStoresItsLastSectionsEntries() = runBlocking<Unit> {
         val l = library()
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
-        val r = l.refresh()
+        val r = l.feed.refresh()
         assertTrue(r.failed.isEmpty(), "failed: ${r.failed}")
         // why: the last section in Series.sections order is s2 (s3 is listed before it), so its first page is stored
         assertEquals(listOf("S2E1", "S2E2"), l.stored().map { it.title })
@@ -110,7 +110,7 @@ class SeriesTest {
     @Test fun refreshKeepsTheSeriesTitlePosterAndGenresAndCachesTheSeries() = runBlocking<Unit> {
         val l = library()
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Old title", avatar = "https://example.org/old.png", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
-        l.refresh()
+        l.feed.refresh()
         val sub = l.db.subscriptions().get(SOURCE, "sr")!!
         assertEquals("Show", sub.name)
         assertEquals("https://example.org/p.png", sub.avatar)
@@ -125,7 +125,7 @@ class SeriesTest {
     @Test fun aSeriesWithoutSectionsYieldsNoItemsAndNoError() = runBlocking<Unit> {
         val l = library(NO_SECTIONS_BUNDLE)
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Empty", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
-        l.refresh()
+        l.feed.refresh()
         assertTrue(l.stored().isEmpty())
         assertNull(l.db.subscriptions().get(SOURCE, "sr")!!.lastError)
         l.scope.cancel()
@@ -134,7 +134,7 @@ class SeriesTest {
     @Test fun aFailingSeriesSetsLastErrorLikeAChannel() = runBlocking<Unit> {
         val l = library(FAILING_BUNDLE)
         l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
-        val r = l.refresh()
+        val r = l.feed.refresh()
         assertEquals(1, r.failed.size)
         assertNotNull(l.db.subscriptions().get(SOURCE, "sr")!!.lastError)
         l.scope.cancel()

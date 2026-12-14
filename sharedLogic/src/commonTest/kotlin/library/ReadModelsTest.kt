@@ -85,7 +85,7 @@ class ReadModelsTest {
         ).map { (g, ms) -> g.copy(id = lib.groups.create(g.name, g.types, g.sources, g.allChannels, ms.map { it.key })) }
         val m = lib.groupedSubscriptions().first()
         for (g in groups) {
-            val kept = lib.feed(FeedFilter(groupId = g.id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
+            val kept = lib.feed.items(FeedFilter(groupId = g.id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
             assertEquals(kept, m.membersOf(g.id).map { it.key }.toSet(), g.name)
         }
     }

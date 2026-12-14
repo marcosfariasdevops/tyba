@@ -192,15 +192,15 @@ class AutoCategoryTest {
         assertEquals(0, l.categorizePending())
         assertEquals(emptyList(), l.db.groups().list())
         assertEquals(listOf("Gaming", "Music"), l.feedCategories().first())
-        assertEquals(listOf("a:Gaming:1", "b:Gaming:0"), l.feed(FeedFilter(categories = setOf("Gaming"))).first().map { it.itemId }.sorted())
-        assertEquals(4, l.feed(FeedFilter()).first().size)
+        assertEquals(listOf("a:Gaming:1", "b:Gaming:0"), l.feed.items(FeedFilter(categories = setOf("Gaming"))).first().map { it.itemId }.sorted())
+        assertEquals(4, l.feed.items(FeedFilter()).first().size)
     }
 
     @Test fun categoriesAreWrittenInBatchesNotPerItem() = runBlocking<Unit> {
         val l = library(on = false, videos = true)
         val n = 120
         l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
-        l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).test {
+        l.feed.items(FeedFilter(categories = setOf("Gaming")), limit = n).test {
             l.categorizePending()
             assertEquals(n, l.db.itemCategories().observe().first().size)
             var emissions = 1
@@ -227,7 +227,7 @@ class AutoCategoryTest {
         l.categorizePending()
         assertEquals(CategoryMode.CHANNEL to listOf("Gaming", "Music"), l.filterCategoriesMostUsedFirst().first())
         assertEquals(mapOf(SubKey("test.ext", "a") to setOf("Gaming"), SubKey("test.ext", "b") to setOf("Music")), l.subscriptionCategories(CategoryMode.CHANNEL).first())
-        assertEquals(3, l.feed(FeedFilter(categories = setOf("Gaming"))).first().size)
+        assertEquals(3, l.feed.items(FeedFilter(categories = setOf("Gaming"))).first().size)
     }
 
     @Test fun choosingAModeSetsExactlyOneSwitch() = runBlocking<Unit> {

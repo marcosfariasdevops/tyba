@@ -77,10 +77,10 @@ class RefreshTest {
     @Test fun aBackgroundRoundLeavesTheFeedToTheDeviceHoldingTheLease() = runBlocking<Unit> {
         val l = leaseLibrary(syncOn = true)
         l.db.refreshLease().put(RefreshLease(0, "other", START, START + 10 * 60_000))
-        val left = l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND)
+        val left = l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND)
         assertTrue(left.leftToPeer)
         assertNull(l.sub("ch1").lastRefreshMillis)
-        val own = l.refresh(RefreshMode.ALL, RefreshTrigger.USER)
+        val own = l.feed.refresh(RefreshMode.ALL, RefreshTrigger.USER)
         assertEquals(false, own.leftToPeer)
         assertNotNull(l.sub("ch1").lastRefreshMillis)
         l.scope.cancel()
@@ -90,7 +90,7 @@ class RefreshTest {
         val l = leaseLibrary(syncOn = true)
         val peer = RefreshLease(0, "other", START, START + 10 * 60_000)
         l.db.refreshLease().put(peer)
-        val results = listOf(async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
+        val results = listOf(async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
         assertTrue(results.all { it.leftToPeer })
         assertEquals(peer.deviceId, l.db.refreshLease().get()?.deviceId)
         l.scope.cancel()
@@ -98,14 +98,14 @@ class RefreshTest {
 
     @Test fun twoRoundsStartedTogetherOnAFreeLeaseLeaveItHeldByThisDevice() = runBlocking<Unit> {
         val l = leaseLibrary(syncOn = true)
-        listOf(async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
+        listOf(async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
         assertEquals(l.deviceSync.identity().id, l.db.refreshLease().get()?.deviceId)
         l.scope.cancel()
     }
 
     @Test fun aRoundWritesTheLeaseAndStampsItsEnd() = runBlocking<Unit> {
         val l = leaseLibrary(syncOn = true)
-        l.refresh(RefreshMode.ALL)
+        l.feed.refresh(RefreshMode.ALL)
         val lease = assertNotNull(l.db.refreshLease().get())
         assertEquals(l.deviceSync.identity().id, lease.deviceId)
         assertTrue(lease.untilMillis <= START)
@@ -115,7 +115,7 @@ class RefreshTest {
 
     @Test fun withSyncOffNoLeaseIsWritten() = runBlocking<Unit> {
         val l = leaseLibrary(syncOn = false)
-        l.refresh(RefreshMode.ALL)
+        l.feed.refresh(RefreshMode.ALL)
         assertNull(l.db.refreshLease().get())
         l.scope.cancel()
     }
@@ -140,7 +140,7 @@ class RefreshTest {
     @Test fun sourceLimitStopsTheSourceWithoutFailing() = runBlocking<Unit> {
         val l = sourceLibrary { 429 }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1), Subscription(SOURCE, "ch2", "Two", addedAtMillis = 2)))
-        val r = l.refresh()
+        val r = l.feed.refresh()
         assertTrue(r.failed.isEmpty(), "a source limit is not a failure: ${r.failed}")
         val retryAt = assertNotNull(l.sub("ch1").sourceLimitRetryAt())
         assertTrue(retryAt in START + 60_000..START + 120_000, "retry at $retryAt")
@@ -160,7 +160,7 @@ class RefreshTest {
             if (limited) 429 else 200
         }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))
-        l.refresh()
+        l.feed.refresh()
         assertEquals(START + 120_000, l.sub("ch1").sourceLimitRetryAt())
         limited = false
         advanceTimeBy(119_999)
@@ -169,7 +169,7 @@ class RefreshTest {
         advanceTimeBy(1)
         // why: the retry's last write clears the stored retry time, and Room's flow tells the test when it is there
         l.sourceStats(SOURCE).first { it.retryAtMillis == null }
-        l.updates.first { !it.running }
+        l.feed.updates.first { !it.running }
         assertNull(l.sub("ch1").lastError)
         assertEquals(2, calls.get())
         assertEquals(START + 120_000, l.sub("ch1").lastRefreshMillis)
@@ -181,7 +181,7 @@ class RefreshTest {
         val clock = { START + testScheduler.currentTime }
         val l = sourceLibrary(scope, clock, Pacers(clock)) { 429 }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))
-        l.refresh()
+        l.feed.refresh()
         val day = 24 * 60 * 60 * 1000L
         l.db.feed().upsertAll((1..4).map { FeedItem(SOURCE, "i$it", "ch1", "One", ContentType.VIDEO, "T", "u", publishedAtMillis = it * day, fetchedAtMillis = START) })
         assertNull(l.sub("ch1").uploadGapMillis)
@@ -203,10 +203,10 @@ class RefreshTest {
             }
         }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1), Subscription(SOURCE, "ch2", "Two", addedAtMillis = 2), Subscription(SOURCE, "ch3", "Three", addedAtMillis = 3)))
-        val round = async { l.refresh(RefreshMode.ALL) }
+        val round = async { l.feed.refresh(RefreshMode.ALL) }
         reached.await()
-        assertTrue(l.updates.value.running)
-        l.stopRefresh()
+        assertTrue(l.feed.updates.value.running)
+        l.feed.stopRefresh()
         val r = round.await()
         assertEquals(1, r.refreshed)
         assertTrue(r.failed.isEmpty(), "a stop is not a failure: ${r.failed}")
@@ -214,10 +214,10 @@ class RefreshTest {
         assertNull(l.sub("ch2").lastRefreshMillis)
         assertNull(l.sub("ch3").lastRefreshMillis)
         assertNull(l.sub("ch2").lastError)
-        assertTrue(!l.updates.value.running)
+        assertTrue(!l.feed.updates.value.running)
         assertNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
         hang = false
-        val again = l.refresh(RefreshMode.ALL)
+        val again = l.feed.refresh(RefreshMode.ALL)
         assertEquals(3, again.refreshed)
         assertNotNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis)
         l.scope.cancel()
@@ -225,9 +225,9 @@ class RefreshTest {
 
     @Test fun stoppingWithoutARoundDoesNothing() = runBlocking<Unit> {
         val l = sourceLibrary { 200 }
-        l.stopRefresh()
+        l.feed.stopRefresh()
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1)))
-        assertEquals(1, l.refresh(RefreshMode.ALL).refreshed)
+        assertEquals(1, l.feed.refresh(RefreshMode.ALL).refreshed)
         l.scope.cancel()
     }
 }

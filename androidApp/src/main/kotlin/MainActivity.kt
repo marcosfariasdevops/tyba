@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -160,7 +159,7 @@ class MainActivity : FragmentActivity() {
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
         val lib = get<Library>()
         val open = {
-            lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+            lifecycleScope.launch { lib.feed.item(source, itemId)?.let { player?.open(it.toPlayItem()) } }
             Unit
         }
         // why: ADR 0012, an item opened from a notification waits for the unlock

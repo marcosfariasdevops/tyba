@@ -230,7 +230,7 @@ class MediaLinksTest {
                 FeedItem(yt2.source, "v3", yt2.creatorId, "Bob", ContentType.VIDEO, "v3", "u", publishedAtMillis = 1),
             ),
         )
-        suspend fun ids() = lib.feed(FeedFilter(groupId = g)).first().map { it.itemId }
+        suspend fun ids() = lib.feed.items(FeedFilter(groupId = g)).first().map { it.itemId }
         assertEquals(listOf("v1"), ids())
         val link = lib.newMediaLink(yt.asMember(), pt.asMember())
         assertEquals(listOf("v1"), ids())

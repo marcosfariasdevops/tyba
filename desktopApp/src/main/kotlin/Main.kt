@@ -43,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
@@ -205,7 +204,7 @@ fun main() {
             devices,
             TrayActions(
                 open = show,
-                refresh = { library.refreshLater(RefreshMode.ALL) },
+                refresh = { library.feed.refreshLater(RefreshMode.ALL) },
                 openDevices = { id -> toDevices(DevicesRequest(deviceId = id)) },
                 pairDevice = { toDevices(DevicesRequest(pair = true)) },
                 syncNow = { library.deviceSync.syncNow() },
@@ -255,7 +254,7 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.feed.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
             DisposableEffect(Unit) {
                 Diagnostics.fact("render", window.renderApi.name)

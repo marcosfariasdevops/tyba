@@ -66,25 +66,9 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
     }
 }
 
-/**
- * One refresh round, one at a time: [RefreshMode.SMART] refreshes the subscriptions [planRound] finds due, most watched first;
- * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
- * Per source the round decides heavy load and stores the source's stats; a source limit stops that source until its retry.
- */
-public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshing.round(mode, trigger, onProgress)
-
-/** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
-public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER): Job? = refreshing.later(mode, trigger)
-
-/** Stops the running [refresh] round: what it already fetched stays written, the channels it had not checked keep their schedule. No round: nothing happens. */
-public fun Library.stopRefresh(): Unit = refreshing.stop()
-
-/** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
-public suspend fun Library.refreshSubscription(source: String, creatorId: String): String? = refreshing.one(source, creatorId)
-
 private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 
-/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [Library.refreshing] is the one instance. */
+/** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [RoomFeedRepository] holds the one instance. */
 internal class Refresh(private val lib: Library) {
     private val lock = Mutex()
     private val retries = concurrentMap<String, Job>()
@@ -383,6 +367,6 @@ private class Round(
         lib.rematchAll()
         lib.storeAllUploadGaps()
         lib.categorizeLater()
-        if (heavy.isNotEmpty()) lib.fetchMissingAvatarsLater()
+        if (heavy.isNotEmpty()) lib.feed.fetchMissingAvatarsLater()
     }
 }
