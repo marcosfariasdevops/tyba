@@ -32,11 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-<<<<<<< HEAD
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
-=======
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
->>>>>>> origin/milestone/10-kmp-conventions
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -46,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
-<<<<<<< HEAD
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
@@ -54,9 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
-=======
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
->>>>>>> origin/milestone/10-kmp-conventions
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,11 +131,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-<<<<<<< HEAD
-    includes(historyModule, subscriptionsModule)
-=======
-    includes(historyModule, devicesModule, watchModule)
->>>>>>> origin/milestone/10-kmp-conventions
+    includes(historyModule, devicesModule, watchModule, subscriptionsModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }

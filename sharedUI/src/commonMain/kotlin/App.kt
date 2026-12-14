@@ -117,18 +117,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
-<<<<<<< HEAD
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
-=======
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.LocalWatchUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
->>>>>>> origin/milestone/10-kmp-conventions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged

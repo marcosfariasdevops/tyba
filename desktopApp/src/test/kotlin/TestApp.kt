@@ -15,11 +15,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-<<<<<<< HEAD
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
-=======
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
->>>>>>> origin/milestone/10-kmp-conventions
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -31,11 +28,7 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
         koinApplication {
             modules(
                 module {
-<<<<<<< HEAD
-                    includes(historyModule, subscriptionsModule)
-=======
-                    includes(historyModule, devicesModule, watchModule)
->>>>>>> origin/milestone/10-kmp-conventions
+                    includes(historyModule, devicesModule, watchModule, subscriptionsModule)
                     single { library }
                     single<HistoryRepository> { library.history }
                     single<SubscriptionRepository> { library.subscriptions }
