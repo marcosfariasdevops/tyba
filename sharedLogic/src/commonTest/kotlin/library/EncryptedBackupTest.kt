@@ -34,7 +34,7 @@ class EncryptedBackupTest {
     @Test fun anEncryptedBackupRestoresWithItsPasswordOnly() = runTest {
         val src = testLibrary()
         src.db.subscriptions().insertIgnore(listOf(sub))
-        val bytes = src.exportBackup(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        val bytes = RoomBackupRepository(src).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         assertTrue(isEncryptedBackup(bytes))
         assertFalse(isEncryptedBackup(src.backup.export()))
         val dst = testLibrary()
@@ -46,7 +46,7 @@ class EncryptedBackupTest {
     }
 
     @Test fun aChangedByteIsRejected() = runTest {
-        val bytes = testLibrary().exportBackup(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        val bytes = RoomBackupRepository(testLibrary()).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         for (i in listOf(12, bytes.size - 1)) {
             val bad = bytes.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
             assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(bad, pw) }
@@ -54,7 +54,7 @@ class EncryptedBackupTest {
     }
 
     @Test fun aHeaderAskingForTooMuchMemoryIsRejectedBeforeDerivingAKey() = runTest {
-        val bytes = testLibrary().exportBackup(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        val bytes = RoomBackupRepository(testLibrary()).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
         val greedy = bytes.copyOf().also { java.nio.ByteBuffer.wrap(it).putInt(14, Int.MAX_VALUE) }
         assertEquals("Key derivation settings out of bounds", assertFailsWith<BackupRejected> { testLibrary().backup.previewRestore(greedy, pw) }.message)
     }
@@ -64,7 +64,7 @@ class EncryptedBackupTest {
         src.withSecrets()
         assertFailsWith<IllegalArgumentException> { src.backup.export(all) }
         assertFailsWith<IllegalArgumentException> { src.backup.export(DEFAULT_BACKUP_SECTIONS, "short") }
-        val preview = testLibrary().backup.previewRestore(src.exportBackup(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
+        val preview = testLibrary().backup.previewRestore(RoomBackupRepository(src).export(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
         assertFalse(BackupSection.SECRETS in preview.sections)
         assertTrue(preview.backup.tables.none { it.table.name == "secrets" })
     }
@@ -72,7 +72,7 @@ class EncryptedBackupTest {
     @Test fun secretsTravelInAnEncryptedBackup() = runTest {
         val src = testLibrary()
         src.withSecrets()
-        val bytes = src.exportBackup(all, pw, fast)
+        val bytes = RoomBackupRepository(src).export(all, pw, fast)
         val dst = testLibrary()
         val preview = dst.backup.previewRestore(bytes, pw)
         assertTrue(BackupSection.SECRETS in preview.sections)
@@ -86,7 +86,7 @@ class EncryptedBackupTest {
     @Test fun theProxyLoginGoesOnlyOntoTheProxyItWasMadeFor() = runTest {
         val src = testLibrary()
         src.withSecrets()
-        val bytes = src.exportBackup(all, pw, fast)
+        val bytes = RoomBackupRepository(src).export(all, pw, fast)
         val dst = testLibrary()
         dst.db.settings().put(Setting("device.net.proxy", "HTTP:proxy.other:8080"))
         dst.backup.restore(dst.backup.previewRestore(bytes, pw), sections = setOf(BackupSection.SECRETS))
@@ -101,7 +101,7 @@ class EncryptedBackupTest {
         plain.backup.restore(plain.backup.previewRestore(src.backup.export(DEFAULT_BACKUP_SECTIONS)))
         assertNull(plain.db.settings().get(extensionSecretKey("e", "password")))
         val dst = testLibrary()
-        dst.backup.restore(dst.backup.previewRestore(src.exportBackup(all, pw, fast), pw), sections = all)
+        dst.backup.restore(dst.backup.previewRestore(RoomBackupRepository(src).export(all, pw, fast), pw), sections = all)
         assertEquals("pw", dst.db.settings().get(extensionSecretKey("e", "password")))
         assertNull(dst.db.settings().get(extensionSettingKey("e", "password")))
     }
@@ -110,7 +110,7 @@ class EncryptedBackupTest {
         val src = testLibrary()
         src.withSecrets()
         val dst = testLibrary()
-        dst.backup.restore(dst.backup.previewRestore(src.exportBackup(all, pw, fast), pw), sections = DEFAULT_BACKUP_SECTIONS)
+        dst.backup.restore(dst.backup.previewRestore(RoomBackupRepository(src).export(all, pw, fast), pw), sections = DEFAULT_BACKUP_SECTIONS)
         assertNull(dst.db.settings().get("device.lock.secret"))
         assertNull(dst.db.settings().get("device.net.proxy.user"))
     }

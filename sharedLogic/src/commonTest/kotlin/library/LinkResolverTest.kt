@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.awaitStoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -99,10 +98,10 @@ class LinkResolverTest {
         val r = LinkResolver(lib)
         repeat(3) { r.resolve("https://youtube.com/watch?v=abc") }
         // why: store writes are fire-and-forget, so the database lags the bundle's own count
-        lib.awaitStoreWrites()
+        lib.storeWrites.await()
         assertEquals("1", lib.db.extensions().storeOf("yt").firstOrNull { it.key == "calls" }?.value)
         r.resolve("https://youtube.com/watch?v=abc", LinkContext("ytm"))
-        lib.awaitStoreWrites()
+        lib.storeWrites.await()
         assertEquals("1", lib.db.extensions().storeOf("ytm").firstOrNull { it.key == "calls" }?.value)
     }
 

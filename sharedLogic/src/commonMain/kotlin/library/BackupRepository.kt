@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
@@ -90,7 +92,23 @@ public interface BackupRepository {
 internal class RoomBackupRepository(private val library: Library) : BackupRepository {
     private val db get() = library.db
 
-    override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = library.exportBackup(sections, password, DEFAULT_KDF)
+    override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = export(sections, password, DEFAULT_KDF)
+
+    /** [export] with the key derivation [kdf] in place of [DEFAULT_KDF], so a test can use a cheap one. */
+    internal suspend fun export(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
+        require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
+        require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
+        val gzip = encodeBackup(read(sections))
+        return if (password == null) gzip else withContext(library.defaultDispatcher) { encryptBackup(gzip, password, kdf) }
+    }
+
+    // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
+    private suspend fun read(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
+        tx.deferredTransaction {
+            val run = ExportRun()
+            Backup(BACKUP_VERSION, library.clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(library, run) })
+        }
+    }
 
     override suspend fun autoBackupIfDue(folder: AutoBackupFolder): Boolean {
         if (library.prefValue(AutoBackupFolderPref) == null) return false
@@ -123,7 +141,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         return true
     }
 
-    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(library.defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, library.compareRepos(it.repos)) }
+    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(library.defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, db.compareRepos(it.repos)) }
 
     override suspend fun restore(bytes: ByteArray, mode: RestoreMode): RestoreResult = restore(previewRestore(bytes), mode = mode)
 

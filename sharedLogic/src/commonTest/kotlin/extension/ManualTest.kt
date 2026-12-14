@@ -104,7 +104,7 @@ class ManualTest {
         }
         held.await()
         DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
-        val flushed = async { l.awaitStoreWrites() }
+        val flushed = async { l.storeWrites.await() }
         try {
             // why: the write cannot finish while the transaction holds the writer, so the wait must not either
             assertNull(withTimeoutOrNull(300) { flushed.await() })

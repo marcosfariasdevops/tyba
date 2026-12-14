@@ -37,17 +37,6 @@ public data class WebViewSessionSummary(
     public val hasData: Boolean get() = cookieCount > 0 || hasUserAgent
 }
 
-internal fun Library.buildWebViewPolicy(
-    manifest: Manifest,
-    grantedDomains: List<String>,
-    settings: Map<String, String>,
-): WebViewPolicy {
-    val grants = usableGrants(manifest, grantedDomains)
-    val picked = normalizedSettings(manifest, settings)
-    val server = serverGrants(manifest, picked)
-    return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
-}
-
 internal fun resolveInteractiveStartUrl(
     manifest: Manifest,
     policy: WebViewPolicy,

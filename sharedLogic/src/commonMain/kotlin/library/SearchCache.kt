@@ -32,38 +32,3 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
         merged[query to sources] = items
     }
 }
-
-internal suspend fun Library.searchScopedWith(
-    fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,
-    cache: SearchCache,
-    query: String,
-    sources: List<String>,
-    more: Boolean,
-): SearchPage {
-    val results = if (more) {
-        fetch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
-    } else {
-        val stale = sources.filter { !cache.isFresh(query, it) }
-        stale.forEach { cache.remove(query, it) }
-        fetch(query, stale.map { it to null })
-    }
-    for (r in results) {
-        if (r.error != null) continue
-        val items = r.items.map { SourcedItem(r.source, it, r.sourceId) }
-        val e = cache.entry(query, r.key)
-        if (more && e != null) {
-            e.items += items
-            e.nextCursor = r.cursor
-        } else {
-            cache.put(query, r.key, items, r.cursor)
-        }
-    }
-    val held = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
-    val items = mergeSearch(held.map { (s, e) -> s to e.items }, if (more) cache.merged(query, sources) else emptyList())
-    cache.putMerged(query, sources, items)
-    return SearchPage(
-        items,
-        held.mapNotNull { (s, e) -> e.nextCursor?.let { s to it } }.toMap(),
-        results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
-    )
-}

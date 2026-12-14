@@ -1,17 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import okio.FileSystem
 import okio.Path
 
@@ -72,6 +70,9 @@ public class Library(
     /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
     public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
 
+    // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
+    internal val storeWrites: StoreWrites by lazy { StoreWrites(scope, ioDispatcher) }
+
     /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
 
@@ -115,6 +116,9 @@ public class Library(
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
 
+    /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md). */
+    public val titles: TitlesReload by lazy { TitlesReload(this) }
+
     /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
     public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
 
@@ -141,28 +145,6 @@ public class Library(
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
         secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
-
-    // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
-    internal val storeWrites: Channel<suspend () -> Unit> by lazy {
-        Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-            scope.launch(ioDispatcher) {
-                for (write in ch) {
-                    try {
-                        write()
-                    } catch (e: CancellationException) {
-                        // why: a cancelled scope must end the loop, not log each queued write as a failure
-                        throw e
-                    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                        CrashReports.error("extension-store", e)
-                    }
-                }
-            }.invokeOnCompletion { ch.close() }
-        }
-    }
-
-    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
-    internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
-    internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
 
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)

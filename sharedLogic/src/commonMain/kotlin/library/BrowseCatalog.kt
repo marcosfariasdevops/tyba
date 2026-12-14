@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -14,9 +13,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -498,29 +494,6 @@ public class BrowseCatalog internal constructor(
                 }
                 publish()
             }
-        }
-    }
-}
-
-/** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
-internal fun Library.extensionSettingsChanged(): Flow<String> = flow {
-    var previous: Map<String, Map<String, String>>? = null
-    combine(prefRows.filterNotNull(), extensions.grants()) { rows, grantList ->
-        val byExtension = mutableMapOf<String, MutableMap<String, String>>()
-        rows.forEach { (key, value) ->
-            val ext = extensionIdFromSettingKey(key) ?: return@forEach
-            byExtension.getOrPut(ext) { mutableMapOf() }[key] = value
-        }
-        grantList.groupBy { it.extensionId }.forEach { (ext, list) ->
-            byExtension.getOrPut(ext) { mutableMapOf() }["grants"] = list.map { it.domain }.sorted().joinToString("\n")
-        }
-        byExtension.toMap()
-    }.collect { current ->
-        val prev = previous
-        previous = current
-        if (prev == null) return@collect
-        (prev.keys + current.keys).forEach { ext ->
-            if (prev[ext] != current[ext]) emit(ext)
         }
     }
 }
