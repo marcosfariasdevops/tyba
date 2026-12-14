@@ -3,7 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -41,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -54,13 +59,21 @@ class BookSettingsTest {
     private val inWork = PlayItem("s", "e1", ContentType.BOOK, "Entry 1", "u", entry = EntryRef("w", "Work"))
     private val loose = PlayItem("s", "e2", ContentType.BOOK, "Entry", "u")
 
+    /** The sheet as the reader shows it, over the reader's ViewModel for [item]. */
+    @Composable
+    private fun Sheet(library: Library, item: PlayItem) {
+        val viewModel = remember(item) { testBookReaderViewModel(library, item) }
+        val state by viewModel.uiState.collectAsState()
+        BookSettingsSheet(item, viewModel.prefs, viewModel.books, state.overridden, viewModel::useDefaults, onShowZones = {}) {}
+    }
+
     private fun ComposeUiTest.pickLargeSize() {
         onNodeWithTag("book-size").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
     }
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, inWork, {}) {} } }
+        setContent { TestHost(library) { Sheet(library, inWork) } }
         onNodeWithTag("book-use-defaults").assertIsNotEnabled()
         pickLargeSize()
         waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == 20 }
@@ -86,7 +99,7 @@ class BookSettingsTest {
 
     @Test fun aBookOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, loose, {}) {} } }
+        setContent { TestHost(library) { Sheet(library, loose) } }
         pickLargeSize()
         waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 20 }
     }
