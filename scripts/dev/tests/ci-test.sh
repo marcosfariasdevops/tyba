@@ -25,7 +25,7 @@ expect "summary preserves the early error once" [ "$(printf '%s\n' "$out" | grep
 expect "summary skips build chatter when it found a diagnostic" ! has "$out" "build output"
 expect "a passing job's log is not read" ! gh_called '*--job 11 *'
 
-out=$(sh "$ci" --full-log 7 2>&1) && code=0 || code=$?
+out=$(timeout 5 sh "$ci" --full-log 7 2>&1) && code=0 || code=$?
 expect "full log keeps the failed status" [ "$code" = 1 ]
 expect "full log keeps early output" has "$out" "e: early diagnostic"
 expect "full log keeps late output" has "$out" "build output 70"
