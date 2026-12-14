@@ -114,7 +114,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
-                library.rematchMediaLinks(links)
+                library.copies.rematchMediaLinks(links)
             }
         }
     }

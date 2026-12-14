@@ -272,7 +272,7 @@ class CopiesTest {
         lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1)))
         val b3 = entry(mangaB, "b3", 3.0, section = 2)
         val b4 = entry(mangaB, "b4", 4.0)
-        assertEquals(listOf(b4), lib.onlyFirstCopies(listOf(b3, b4)))
+        assertEquals(listOf(b4), lib.copies.onlyFirstCopies(listOf(b3, b4)))
     }
 
     @Test fun aFreshVideoCopiedInAnotherLinkOfItsChannelIsNotNews() = runTest {
@@ -282,15 +282,15 @@ class CopiesTest {
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
         lib.feedWrites.store(listOf(video(yt, "ya")))
         val oa = video(od, "oa", at = t0 + day)
-        assertEquals(emptyList(), lib.onlyFirstCopies(listOf(oa)))
+        assertEquals(emptyList(), lib.copies.onlyFirstCopies(listOf(oa)))
         val pa = video(pt, "pa", at = t0 + day)
-        assertEquals(emptyList(), lib.onlyFirstCopies(listOf(pa)))
+        assertEquals(emptyList(), lib.copies.onlyFirstCopies(listOf(pa)))
     }
 
     @Test fun aFreshEntryOfAnUnlinkedSeriesIsStillNews() = runTest {
         val (lib, _) = seriesLink()
         lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0)))
         val other = entry(animeA, "n3", 3.0, type = ContentType.VIDEO, duration = 1400)
-        assertEquals(listOf(other), lib.onlyFirstCopies(listOf(other)))
+        assertEquals(listOf(other), lib.copies.onlyFirstCopies(listOf(other)))
     }
 }
