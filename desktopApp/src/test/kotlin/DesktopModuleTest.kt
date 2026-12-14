@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
@@ -22,7 +23,8 @@ class DesktopModuleTest {
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
             // (from the build's ids) and loopback (the literal true). Library, DownloadManager, PlayerController and PlayerUi take only
             // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
-            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class),
+            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
+            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
         )
     }
 }

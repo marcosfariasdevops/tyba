@@ -1,10 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-/** The UI's Koin module (ADR 0002): the player's UI state over the controller, the platform's `PlayerPlatform` and the downloads. */
+/**
+ * The UI's Koin module (ADR 0002): the player's UI state over the controller, the platform's `PlayerPlatform` and the downloads, and each feature's
+ * module with its ViewModels (docs/ui.md).
+ */
 val uiModule: Module = module {
+    includes(historyModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

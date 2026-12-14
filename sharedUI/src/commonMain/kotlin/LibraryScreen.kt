@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
@@ -184,7 +185,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifi
                         LibrarySection.TRACKING -> TrackingSection(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back)) { trackTag = it }
                         LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueSection(library, width, bar)
-                        LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
+                        LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
