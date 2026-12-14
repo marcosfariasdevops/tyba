@@ -4,8 +4,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -109,7 +107,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
     override val thumbnailCache: PlaylistThumbnailCache = PlaylistThumbnailCache()
 
     // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), library.gated(db.playlists().observeAllEntries())) { ps, es ->
+    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), library.gatekeeper.gated(db.playlists().observeAllEntries())) { ps, es ->
         val byList = es.groupBy { it.playlistId }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
@@ -117,7 +115,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         }
     }.onStart { ensureBuiltins() }
 
-    override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = library.gated(db.playlists().observeEntries(id))
+    override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = library.gatekeeper.gated(db.playlists().observeEntries(id))
 
     override fun playlistsContaining(item: PlayItem): Flow<Set<Long>> = db.playlists().observeContaining(item.source, item.itemId).map { it.toSet() }
 
@@ -271,7 +269,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         }
     }
 
-    override fun playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(library.gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
+    override fun playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(library.gatekeeper.gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
 
     override suspend fun removeUnmatched(id: Long) {
         db.useWriterConnection { tx ->
@@ -288,7 +286,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         var failure: Exception? = null
         for (ext in db.extensions().observeInstalled().first()) {
             try {
-                library.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
+                library.sourceCalls.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -315,7 +313,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         val source = p.remoteSource ?: return
         val remoteId = checkNotNull(p.remoteId)
         val items = mutableListOf<Item>()
-        library.callSource(source) { rt ->
+        library.sourceCalls.callSource(source) { rt ->
             var cursor: String? = null
             var pages = 0
             do {
