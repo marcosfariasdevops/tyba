@@ -28,7 +28,7 @@ private class UploadsFx {
     suspend fun setUp(refreshedBefore: Boolean = true, on: Boolean = true) {
         lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = if (refreshedBefore) NOW - HOUR else null)))
         lib.prefs.set(NewUploadsPref, on)
-        lib.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
+        lib.device.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
     }
 
     suspend fun round(): List<List<String>> {
@@ -104,7 +104,7 @@ class NewUploadsTest {
     @Test fun aFailingPosterDoesNotFailTheRound() = runBlocking {
         val f = UploadsFx()
         f.setUp()
-        f.lib.onNewUploads = { error("no notification service") }
+        f.lib.device.onNewUploads = { error("no notification service") }
         f.entries += "new" to NOW - HOUR
         f.lib.feed.refresh(RefreshMode.ALL)
         assertEquals(1, f.lib.db.feed().list().size)

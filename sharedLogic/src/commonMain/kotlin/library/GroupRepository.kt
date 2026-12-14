@@ -399,7 +399,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
         val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE && it.kind == SubscriptionKind.CHANNEL }
         try {
             for ((source, ofSource) in subs.groupBy { it.source }) {
-                val heavy = library.isHeavyLoad(source)
+                val heavy = library.networkPolicy.isHeavyLoad(source)
                 if (heavy) library.feed.updates.first { !it.running }
                 val pause = if (heavy) HEAVY_CATEGORY_PAUSE_MILLIS else 0
                 val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()

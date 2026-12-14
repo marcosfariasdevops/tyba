@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
@@ -35,9 +35,9 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: String, window: ()
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
-    single { getKoin().openLibrary(appVersion).also { it.webView = DesktopWebViewBackend(it.cacheDir.toFile()) } }
+    single { getKoin().openLibrary(appVersion).also { get<DeviceState>().webView = DesktopWebViewBackend(it.cacheDir.toFile()) } }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
-    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<Library>().metered) }
+    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered) }
     single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
 }

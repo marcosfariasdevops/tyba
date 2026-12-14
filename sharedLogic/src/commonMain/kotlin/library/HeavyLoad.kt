@@ -71,9 +71,6 @@ public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
 
 public fun Library.sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
 
-/** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
-public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefs.prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
-
 /**
  * The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load
  * (as the fetch does). Read from the settings held in memory, so a list of cards runs no query per card (#434).
@@ -86,11 +83,6 @@ public fun PrefStore.thumbnailQualityNow(source: String, metered: Boolean): Imag
 private fun thumbnailQuality(rows: Map<String, String>?, metered: Boolean, source: String): ImageQuality {
     val q = (if (metered) rows.read(meteredImagePref(ImageKind.THUMBNAIL)) else null) ?: rows.read(imageQualityPref(ImageKind.THUMBNAIL))
     return if (heavyNow(source, { rows.read(sourceStatsPref(source)) }, { 0 })) q.stepDown() else q
-}
-
-/** Automatic image retries wait while [source] is under heavy load or a source limit has not lifted yet (grill #213 Q2); a tap always retries. */
-public suspend fun Library.sparesImages(source: String): Boolean = isHeavyLoad(source) || db.subscriptions().sourceLimitErrors(source).any {
-    (it.removePrefix(SOURCE_LIMIT_PREFIX).toLongOrNull() ?: return@any false) > clock()
 }
 
 // why: the one heavy-load rule between rounds; the lambdas keep RSS and a stored heavy flag from costing a read

@@ -394,7 +394,7 @@ public class DownloadManager(
                 e.type,
                 e.height,
                 e.audioOnly,
-                pickAudio(streams, library.prefs.playbackPrefs(library.metered.value).savedAudio, systemLanguage()),
+                pickAudio(streams, library.prefs.playbackPrefs(library.device.metered.value).savedAudio, systemLanguage()),
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
@@ -487,7 +487,7 @@ public class DownloadManager(
         val names = parts.mapIndexed { i, part ->
             finishedChapterFile(temp, i, count)?.name ?: run {
                 val streams = library.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
-                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.prefs.playbackPrefs(library.metered.value).savedAudio, systemLanguage()), host.manifests != null)
+                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.prefs.playbackPrefs(library.device.metered.value).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                     return

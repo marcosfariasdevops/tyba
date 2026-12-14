@@ -41,10 +41,10 @@ class HeavyLoadTest {
         val l = testLibrary()
         l.prefs.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
         l.prefs.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
-        l.metered.value = true
-        assertEquals(ImageQuality.LOW, l.prefs.currentImagePrefs(l.metered.value).underHeavyLoad()[ImageKind.THUMBNAIL])
-        l.metered.value = false
-        assertEquals(ImageQuality.MEDIUM, l.prefs.currentImagePrefs(l.metered.value).underHeavyLoad()[ImageKind.THUMBNAIL])
+        l.device.metered.value = true
+        assertEquals(ImageQuality.LOW, l.prefs.currentImagePrefs(l.device.metered.value).underHeavyLoad()[ImageKind.THUMBNAIL])
+        l.device.metered.value = false
+        assertEquals(ImageQuality.MEDIUM, l.prefs.currentImagePrefs(l.device.metered.value).underHeavyLoad()[ImageKind.THUMBNAIL])
     }
 
     @Test fun callsMergeIntoHoursAndAgeOut() {
@@ -60,11 +60,11 @@ class HeavyLoadTest {
         val l = testLibrary()
         l.db.subscriptions().insertIgnore((0..HEAVY_SUBSCRIPTIONS).map { Subscription("big", "c$it", "c$it") })
         l.db.subscriptions().insertIgnore(listOf(Subscription("small", "c", "c"), Subscription(RSS_SOURCE, "https://h/x", "x")))
-        assertTrue(l.isHeavyLoad("big"))
-        assertFalse(l.isHeavyLoad("small"))
-        assertFalse(l.isHeavyLoad(RSS_SOURCE))
+        assertTrue(l.networkPolicy.isHeavyLoad("big"))
+        assertFalse(l.networkPolicy.isHeavyLoad("small"))
+        assertFalse(l.networkPolicy.isHeavyLoad(RSS_SOURCE))
         l.prefs.set(sourceStatsPref("small"), SourceStats(heavy = true))
-        assertTrue(l.isHeavyLoad("small"))
+        assertTrue(l.networkPolicy.isHeavyLoad("small"))
         assertTrue(sourceStatsPref("small").deviceOnly)
     }
 
@@ -94,33 +94,33 @@ class HeavyLoadTest {
     @Test fun thumbnailQualityStepsDownUnderHeavyLoad() = runBlocking<Unit> {
         val l = testLibrary()
         l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
-        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality("ext", l.metered).first())
-        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQualityNow("ext", l.metered.value))
+        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality("ext", l.device.metered).first())
+        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQualityNow("ext", l.device.metered.value))
         l.setAndWait(sourceStatsPref("ext"), SourceStats(heavy = true))
-        assertEquals(ImageQuality.MEDIUM, l.prefs.thumbnailQuality("ext", l.metered).first())
-        assertEquals(ImageQuality.MEDIUM, l.prefs.thumbnailQualityNow("ext", l.metered.value))
+        assertEquals(ImageQuality.MEDIUM, l.prefs.thumbnailQuality("ext", l.device.metered).first())
+        assertEquals(ImageQuality.MEDIUM, l.prefs.thumbnailQualityNow("ext", l.device.metered.value))
         l.setAndWait(sourceStatsPref(RSS_SOURCE), SourceStats(heavy = true))
-        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality(RSS_SOURCE, l.metered).first())
+        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality(RSS_SOURCE, l.device.metered).first())
     }
 
     @Test fun thumbnailQualityUsesSaverWhenMetered() = runBlocking<Unit> {
         val l = testLibrary()
         l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         l.setAndWait(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
-        l.metered.value = true
-        assertEquals(ImageQuality.LOW, l.prefs.thumbnailQuality("ext", l.metered).first())
-        l.metered.value = false
-        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality("ext", l.metered).first())
+        l.device.metered.value = true
+        assertEquals(ImageQuality.LOW, l.prefs.thumbnailQuality("ext", l.device.metered).first())
+        l.device.metered.value = false
+        assertEquals(ImageQuality.HIGH, l.prefs.thumbnailQuality("ext", l.device.metered).first())
     }
 
     @Test fun sparesImagesOnSourceLimit() = runBlocking<Unit> {
         val l = testLibrary()
-        assertFalse(l.sparesImages("a"))
+        assertFalse(l.networkPolicy.sparesImages("a"))
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(l.clock() + 60_000))))
-        assertTrue(l.sparesImages("a"))
+        assertTrue(l.networkPolicy.sparesImages("a"))
         l.db.subscriptions().setRefreshed("a", "c1", 0, sourceLimitError(l.clock() - 1))
-        assertFalse(l.sparesImages("a"))
+        assertFalse(l.networkPolicy.sparesImages("a"))
         l.prefs.set(sourceStatsPref("a"), SourceStats(heavy = true))
-        assertTrue(l.sparesImages("a"))
+        assertTrue(l.networkPolicy.sparesImages("a"))
     }
 }
