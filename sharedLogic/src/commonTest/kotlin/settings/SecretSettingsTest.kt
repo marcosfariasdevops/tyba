@@ -4,13 +4,13 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -254,7 +254,7 @@ class SecretSettingsTest {
         val src = testLibrary()
         src.prefs.set(extensionSecret, "s3cret")
         src.prefs.set(token, "t0ken")
-        val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
+        val bytes = (src.backup as RoomBackupRepository).export(BackupSection.entries.toSet(), "correct horse", fast)
         val db = testDatabase()
         testLibrary(db = db, secretVault = FakeSecretVault()).prefs.set(extensionSecret, "old")
         val plain = testLibrary(db = db)
@@ -267,7 +267,7 @@ class SecretSettingsTest {
     @Test fun theSecretsSectionCarriesOpenedValuesAndARestoreSealsThemAgain() = runTest {
         val src = testLibrary(secretVault = FakeSecretVault())
         src.prefs.set(extensionSecret, "s3cret")
-        val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
+        val bytes = (src.backup as RoomBackupRepository).export(BackupSection.entries.toSet(), "correct horse", fast)
         val sealing = testLibrary(secretVault = FakeSecretVault())
         sealing.backup.restore(sealing.backup.previewRestore(bytes, "correct horse"))
         assertEquals("s3cret", sealing.prefs.prefValue(extensionSecret))
