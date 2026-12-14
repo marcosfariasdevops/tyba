@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
@@ -114,7 +115,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen

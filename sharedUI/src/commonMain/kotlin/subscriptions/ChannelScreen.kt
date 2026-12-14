@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
@@ -114,12 +115,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.PostCard
-import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
@@ -177,9 +178,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-@Serializable
-internal data class ChannelRoute(val source: String, val creatorId: String, val name: String? = null, val avatar: String? = null) : PushedRoute
 
 internal fun compactCount(n: Long): String {
     val (div, unit) = when {

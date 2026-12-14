@@ -42,8 +42,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

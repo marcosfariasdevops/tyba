@@ -49,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
@@ -59,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable

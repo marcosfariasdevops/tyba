@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -41,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft

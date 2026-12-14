@@ -33,13 +33,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 

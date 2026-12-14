@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
@@ -51,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_image
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
 

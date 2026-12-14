@@ -4,7 +4,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import kotlin.reflect.KClass
 
 /** A page pushed over a top-level destination, which the [Navigator] pops when another destination is selected. */

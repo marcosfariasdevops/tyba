@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_add_to_queue
@@ -23,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString

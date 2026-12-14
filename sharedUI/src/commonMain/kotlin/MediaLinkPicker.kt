@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -77,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_picker_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

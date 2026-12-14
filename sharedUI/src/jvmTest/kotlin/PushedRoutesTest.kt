@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
