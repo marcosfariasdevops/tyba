@@ -119,7 +119,7 @@ class KeystoreVaultTest {
         const val KEY_BITS = 256
 
         // why: the real Keystore throws KeyPermanentlyInvalidatedException from Cipher.init, which a software key never does
-        fun invalidatedCipher(): Cipher = object : Cipher(InvalidatedSpi(), object : Provider("invalidated", "1", "test") {}, "AES/GCM/NoPadding") {}
+        fun invalidatedCipher(): Cipher = object : Cipher(InvalidatedSpi(), object : Provider("invalidated", 1.0, "test") {}, "AES/GCM/NoPadding") {}
     }
 
     private class InvalidatedSpi : CipherSpi() {
