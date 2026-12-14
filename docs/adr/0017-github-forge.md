@@ -9,7 +9,7 @@ The project is public on GitHub, whose hosted runners are free for public reposi
 - GitHub holds code, issues, pull requests, CI and releases; `gh` is the tool. There is no other forge and no mirror.
 - An issue comes first, work happens on a branch from `dev`, and a draft pull request is merged on GitHub, never locally. The day-to-day workflow is in `AGENTS.md`.
 - A release is a `v*` tag made by a script from the commit headers; a tag workflow builds every package and attaches it to the GitHub release.
-- The reviewer posts a comment review, since GitHub refuses an approval on one's own pull request.
+- The reviewer posts a comment review, since GitHub refuses an approval on one's own pull request. How deep a pull request is reviewed follows from the paths it touches (`scripts/dev/review-tier.sh`): docs and strings merge on CI alone, and an approved pull request auto-merges whatever its risk, since one person makes every change; the risk shows as a label.
 - The local machine only builds, one Gradle run at a time through a queue.
 - Release mechanics are in [docs/platforms.md](../platforms.md), the CI jobs in [docs/testing.md](../testing.md) and the caches in [docs/build-performance.md](../build-performance.md).
 
@@ -20,3 +20,4 @@ The project is public on GitHub, whose hosted runners are free for public reposi
 ## Consequences
 - CI and local builds do not compete for memory, and pull requests do not wait for each other.
 - CI depends on GitHub's runners and on Actions availability.
+- A wrong change to docs or strings, or a high-risk one the reviewer approved, reaches `dev` without a person looking; a revert undoes it.
