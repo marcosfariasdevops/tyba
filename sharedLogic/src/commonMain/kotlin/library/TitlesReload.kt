@@ -182,7 +182,7 @@ public class TitlesReload internal constructor(private val library: Library) {
         if (sub.kind == SubscriptionKind.CHANNEL && library.channels.supportsCreator(sub.source)) {
             val c = library.callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
             library.write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
-            library.storeDetails(sub.source, sub.creatorId, c)
+            library.db.storeDetails(library.clock, sub.source, sub.creatorId, c)
         }
     }
 }

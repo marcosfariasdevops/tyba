@@ -57,7 +57,7 @@ class SmartPlaylistsTest {
         lib.subscribed("a")
         val bad = lib.db.playlists().insert(Playlist(name = "Bad", createdAtMillis = 0, rules = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))))
         val good = lib.playlistRepository.createSmartPlaylist("Good", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "a"))))
-        lib.storeFeed(listOf(feed("1", "a")))
+        lib.feedWrites.store(listOf(feed("1", "a")))
         assertEquals(listOf("a"), lib.titles(good))
         assertEquals(emptyList(), lib.titles(bad))
         assertFalse(SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(", negate = true))).matcher().matches("rss", "a", ContentType.VIDEO, "a", 1))
@@ -69,7 +69,7 @@ class SmartPlaylistsTest {
         lib.db.feed().upsertAll(listOf(feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1), feed("x", "Vlog", published = 3), feed("b1", "Hardcore b", creator = "b", published = 4)))
         val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(channels = setOf(SmartChannel("rss", "a")), title = listOf(TitleCondition(TitleOp.STARTS_WITH, "hardcore"))))
         assertEquals(listOf("Hardcore 1", "Hardcore 2"), lib.titles(id))
-        lib.storeFeed(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
+        lib.feedWrites.store(listOf(feed("3", "Hardcore 3", published = 5), feed("2", "Hardcore 2", published = 2)))
         assertEquals(listOf("Hardcore 1", "Hardcore 2", "Hardcore 3"), lib.titles(id))
         assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(id).map { it.position })
     }
@@ -80,7 +80,7 @@ class SmartPlaylistsTest {
         lib.db.feed().upsertAll(listOf(feed("1", "Hardcore 1")))
         val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         lib.playlistRepository.removeFromPlaylist(id, "rss", "1")
-        lib.storeFeed(listOf(feed("1", "Hardcore 1")))
+        lib.feedWrites.store(listOf(feed("1", "Hardcore 1")))
         assertEquals(emptyList(), lib.titles(id))
     }
 
@@ -121,7 +121,7 @@ class SmartPlaylistsTest {
         val a = lib.playlistRepository.createSmartPlaylist("A", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         lib.playlistRepository.removeFromPlaylist(a, "rss", "2")
         val b = lib.playlistRepository.createSmartPlaylist("B", SmartRules(title = listOf(TitleCondition(TitleOp.ENDS_WITH, "2"))))
-        lib.storeFeed(
+        lib.feedWrites.store(
             listOf(
                 feed("4", "Hardcore 4", published = 4),
                 feed("2", "Hardcore 2", published = 2),
@@ -143,7 +143,7 @@ class SmartPlaylistsTest {
         lib.db.feed().upsertAll((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) })
         val id = lib.playlistRepository.createSmartPlaylist("HC", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         lib.playlistRepository.removeFromPlaylist(id, "rss", "7")
-        lib.storeFeed((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) } + feed("new", "Hardcore new", published = n.toLong()))
+        lib.feedWrites.store((0 until n).map { feed("$it", "Hardcore $it", published = it.toLong()) } + feed("new", "Hardcore new", published = n.toLong()))
         val ids = lib.db.playlists().entries(id).map { it.itemId }
         assertEquals((0 until n).map { "$it" }.filter { it != "7" } + "new", ids)
     }

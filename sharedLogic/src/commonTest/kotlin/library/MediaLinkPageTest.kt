@@ -129,7 +129,7 @@ class MediaLinkPageTest {
         val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
-        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0), video(yt, "y2", "Gamma", t0 + 2 * day)))
+        lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0), video(yt, "y2", "Gamma", t0 + 2 * day)))
         val page = lib.settled(id)
         assertEquals(listOf("y2", "p1", "y1"), page.ids())
         assertEquals(ptKey, page.recent.first { it.item.itemId == "p1" }.member)
@@ -144,7 +144,7 @@ class MediaLinkPageTest {
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
         lib.mediaLinkRepository.setSourceOrder(listOf("ch.yt", "ch.pt"))
-        lib.storeFeed(listOf(video(yt, "y1", "Rockets explained", t0)))
+        lib.feedWrites.store(listOf(video(yt, "y1", "Rockets explained", t0)))
         val page = lib.settled(id)
         assertEquals(listOf("y1"), page.ids())
         assertEquals(listOf("p1"), page.recent.single().otherCopies.map { it.itemId })
@@ -160,7 +160,7 @@ class MediaLinkPageTest {
         lib.db.subscriptions().insertIgnore(listOf(seriesA))
         val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO))
         lib.mediaLinkRepository.setSourceOrder(listOf("se.a", "se.b"))
-        lib.storeFeed(listOf(episodeItem(seriesA, "a1", 1.0, t0)))
+        lib.feedWrites.store(listOf(episodeItem(seriesA, "a1", 1.0, t0)))
         val page = lib.settled(id)
         assertEquals(listOf("b2", "a1"), page.ids())
         assertEquals(listOf("b1"), page.recent.last().otherCopies.map { it.itemId })
@@ -188,7 +188,7 @@ class MediaLinkPageTest {
         val lib = library(chan("alice", fail = true))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
-        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0)))
         val page = lib.settled(id)
         assertEquals(listOf("y1"), page.ids())
         assertNotNull(page.members.first { it.view.key == ptKey }.error)
@@ -250,7 +250,7 @@ class MediaLinkPageTest {
         val ref = MemberKey.reference(SubscriptionKind.CHANNEL, "youtube:abc")
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), seriesA.asMember(ContentType.VIDEO))
         lib.mediaLinkRepository.addToMediaLink(id, NewMember(ref, "Not on your sources"))
-        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0)))
         lib.history.recordProgress(watch(seriesA, "a1", 1.0), 30_000, 60_000, live = false)
         val page = lib.settled(id) { it.continues.size == 1 }
         assertEquals(listOf("y1"), page.ids())
@@ -264,12 +264,12 @@ class MediaLinkPageTest {
         val lib = library(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"))
         lib.db.subscriptions().insertIgnore(listOf(yt))
         val id = lib.mediaLinkRepository.newMediaLink(yt.asMember(ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
-        lib.storeFeed(listOf(video(yt, "y1", "Alpha", t0)))
+        lib.feedWrites.store(listOf(video(yt, "y1", "Alpha", t0)))
         withTimeout(10_000) {
             var emissions = 0
             lib.mediaLinkRepository.mediaLinkPage(id).filterNotNull().first { p ->
                 if (p.members.any { it.loading }) return@first false
-                if (++emissions == 1) lib.storeFeed(listOf(video(yt, "y2", "Gamma", t0 + 2 * day)))
+                if (++emissions == 1) lib.feedWrites.store(listOf(video(yt, "y2", "Gamma", t0 + 2 * day)))
                 p.ids().contains("y2")
             }
         }

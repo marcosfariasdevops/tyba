@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -54,15 +55,62 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
 
     private suspend fun write(rows: List<RefreshRow>) {
         val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
-        val channels = news ?: lib.newsChannels(subs).also { news = it }
-        val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
+        val channels = news ?: newsChannels(subs).also { news = it }
+        val notifying = posting ?: notifyingChannels(subs).also { posting = it }
         val kept = rows.flatMap { it.items }
-        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(kept, channels))
-        lib.storeFeed(kept) {
+        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(newUploadsAmong(kept, channels))
+        lib.feedWrites.store(kept) {
             for (r in rows) lib.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
         }
-        lib.recordUpdates(fresh, roundAt)
-        lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
+        lib.updates.record(fresh, roundAt)
+        announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
+    }
+
+    /**
+     * Of a refresh batch, the items worth a notification: from a channel refreshed before (so a new subscription or an import stays quiet)
+     * whose notifications are on, not in the feed yet, published in the last [NEW_UPLOAD_MAX_AGE_MILLIS], and not hidden by Distractions (switches and hidden words).
+     */
+    private suspend fun newUploadsAmong(items: List<FeedItem>, seasoned: Set<SubKey>): List<FeedItem> {
+        val now = lib.clock()
+        val d = lib.distractionsNow()
+        val candidates = items.filter { i ->
+            SubKey(i.source, i.creatorId) in seasoned && i.publishedAtMillis?.let { now - it <= NEW_UPLOAD_MAX_AGE_MILLIS } == true && !d.hides(Surface.NOTIFICATION, i.candidate())
+        }
+        if (candidates.isEmpty()) return emptyList()
+        return candidates.groupBy { it.source }.flatMap { (source, list) ->
+            val known = list.map { it.itemId }.chunked(500).flatMap { lib.db.feed().known(source, it) }.toSet()
+            list.filter { it.itemId !in known }
+        }.distinctBy { it.source to it.itemId }.sortedByDescending { it.publishedAtMillis }
+    }
+
+    /** The channels of [subs] whose new uploads are news by [notifies]: refreshed at least once; says nothing of the notifications switch. */
+    private suspend fun newsChannels(subs: List<Subscription>): Set<SubKey> {
+        val global = lib.prefValue(NotifyForPref)
+        val tiers = if (global == NotifyFor.OFTEN) watchTiers(lib.db.history().list(), lib.clock()) else emptyMap()
+        return subs.filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
+    }
+
+    /** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
+    private suspend fun notifyingChannels(subs: List<Subscription>): Set<SubKey> {
+        if (lib.onNewUploads == null || !lib.prefValue(NewUploadsPref)) return emptySet()
+        return newsChannels(subs)
+    }
+
+    /** Hands [items] to the platform; a failure to post never fails the refresh. */
+    private suspend fun announce(all: List<FeedItem>) {
+        if (all.isEmpty()) return
+        // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
+        val gate = lib.contentGateNow()
+        val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
+        if (items.isEmpty()) return
+        try {
+            lib.onNewUploads?.invoke(items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            CrashReports.error("new-uploads", e)
+            // why: a notification that cannot be posted is lost, the items are still in the feed
+        }
     }
 }
 
@@ -71,6 +119,7 @@ private const val REFRESH_SYNC_WAIT_MILLIS = 5_000L
 /** Rounds one at a time, the state every screen sees, and one source-limit retry per source; [RoomFeedRepository] holds the one instance. */
 internal class Refresh(private val lib: Library) {
     private val lock = Mutex()
+    private val uploads = Uploads(lib)
     private val retries = concurrentMap<String, Job>()
     val state: MutableStateFlow<UpdatesState> = MutableStateFlow(UpdatesState())
 
@@ -126,7 +175,7 @@ internal class Refresh(private val lib: Library) {
                         } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = lib.db.subscriptions().list()
-                    val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
+                    val plan = planRound(all, channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
                     Round(lib, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
@@ -154,6 +203,13 @@ internal class Refresh(private val lib: Library) {
         }
     }
 
+    // why: tiers come from history, cadence from the known uploads already in the feed, so planning a round costs no calls
+    suspend fun channelSignals(): Map<SubKey, ChannelSignals> {
+        val watch = watchTiers(lib.db.history().list(), lib.clock())
+        val uploads = lib.db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })
+        return (watch.keys + uploads.keys).associateWith { k -> ChannelSignals(watch[k] ?: UNWATCHED, uploads[k]?.let(::uploadCadence), uploads[k]?.let { weeklySlot(it) }) }
+    }
+
     fun later(mode: RefreshMode, trigger: RefreshTrigger): Job? {
         if (lock.isLocked) return null
         return lib.scope.launch {
@@ -172,7 +228,7 @@ internal class Refresh(private val lib: Library) {
         val sub = lib.db.subscriptions().get(source, creatorId) ?: return "not subscribed"
         var items = emptyList<FeedItem>()
         val error = try {
-            items = if (source == RSS_SOURCE) lib.rssUploads(sub) else lib.callSource(source) { rt -> lib.uploadsOf(rt, sub) }
+            items = if (source == RSS_SOURCE) uploads.rss(sub) else lib.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         } catch (e: CancellationException) {
             throw e
@@ -209,9 +265,12 @@ internal class Refresh(private val lib: Library) {
     }
 }
 
-private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = updates.fetchFeed(sub.creatorId).items
+// why: a round and a one-subscription refresh fetch uploads the same way; it holds nothing, so each makes its own
+private class Uploads(private val lib: Library) {
+    suspend fun rss(sub: Subscription): List<FeedItem> = lib.updates.fetchFeed(sub.creatorId).items
 
-private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed.items(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
+    suspend fun of(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) lib.seriesFeed.items(rt, sub, lib.clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, lib.clock()) }
+}
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
@@ -238,6 +297,7 @@ private class Round(
     private var noExtension = 0
     private var done = 0
     private val writes = RefreshWrites(lib)
+    private val uploads = Uploads(lib)
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
     // why: the callback runs outside the lock, with the counts captured inside it
@@ -280,7 +340,7 @@ private class Round(
                 async {
                     gate.withPermit {
                         try {
-                            ok(sub, lib.rssUploads(sub))
+                            ok(sub, uploads.rss(sub))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -328,7 +388,7 @@ private class Round(
                     }
                 }
                 fetched = emptyList()
-            }) { rt, sub -> fetched = lib.uploadsOf(rt, sub) }
+            }) { rt, sub -> fetched = uploads.of(rt, sub) }
         } catch (ignored: SourceLimited) {
             // why: the rest of the source keeps its state and is due again in the retry round
         }
@@ -365,7 +425,7 @@ private class Round(
         // why: a round where nothing was fetched (offline after a long break) must not age out the whole feed
         if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         lib.mediaLinkRepository.rematchAll()
-        lib.storeAllUploadGaps()
+        lib.feedWrites.storeAllUploadGaps()
         lib.groups.categorizeLater()
         if (heavy.isNotEmpty()) lib.feed.fetchMissingAvatarsLater()
     }

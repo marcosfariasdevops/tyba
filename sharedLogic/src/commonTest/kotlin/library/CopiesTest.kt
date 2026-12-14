@@ -151,7 +151,7 @@ class CopiesTest {
 
     @Test fun seriesCopiesAreStoredAsFeedMatchesAndTheFeedKeepsOne() = runTest {
         val (lib, id) = seriesLink()
-        lib.storeFeed(listOf(entry(mangaA, "a3", 3.0, section = 1), entry(mangaB, "b3", 3.0, section = 2), entry(mangaB, "b4", 4.0)))
+        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1), entry(mangaB, "b3", 3.0, section = 2), entry(mangaB, "b4", 4.0)))
         val rows = lib.db.matches().list().filter { it.linkId == id }
         assertEquals(setOf("a3", "b3"), rows.map { it.itemId }.toSet())
         assertEquals(1, rows.map { it.groupKey }.toSet().size)
@@ -162,7 +162,7 @@ class CopiesTest {
 
     @Test fun unfollowedMembersTakeNoPartInFeedMatches() = runTest {
         val (lib, id) = seriesLink()
-        lib.storeFeed(listOf(entry(mangaA, "a3", 3.0), entry(mangaB, "b3", 3.0)))
+        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0), entry(mangaB, "b3", 3.0)))
         assertEquals(2, lib.db.matches().list().size)
         lib.subscriptions.remove(mangaB.source, mangaB.creatorId)
         assertTrue(lib.db.matches().list().none { it.linkId == id })
@@ -174,7 +174,7 @@ class CopiesTest {
         val a = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val b = lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
         lib.mediaLinkRepository.setSourceOrder(listOf(YOUTUBE_SOURCE, "peertube", "odysee"))
-        lib.storeFeed(listOf(video(yt, "ya"), video(pt, "pa", at = t0 + day), video(od, "oa", at = t0 + day)))
+        lib.feedWrites.store(listOf(video(yt, "ya"), video(pt, "pa", at = t0 + day), video(od, "oa", at = t0 + day)))
         assertEquals(setOf(a, b), lib.db.matches().list().filter { it.itemId == "ya" }.map { it.linkId }.toSet())
         assertEquals(setOf("ya"), lib.feedKeys())
         lib.mediaLinkRepository.setPreferredSource(a, "peertube")
@@ -196,7 +196,7 @@ class CopiesTest {
         val ya = video(yt, "ya")
         val pa = video(pt, "pa", at = t0 + day)
         val oa = video(od, "oa", at = t0 + day)
-        lib.storeFeed(listOf(ya, pa, oa))
+        lib.feedWrites.store(listOf(ya, pa, oa))
         val yaKey = ItemKey(ya.source, ya.itemId)
         val union = lib.mediaLinkRepository.matchIndex().first()
         val onA = lib.mediaLinkRepository.matchIndex(a).first()
@@ -216,7 +216,7 @@ class CopiesTest {
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
-        lib.storeFeed(listOf(video(yt, "ya"), video(pt, "pa", at = t0 + day), video(od, "oa", at = t0 + day)))
+        lib.feedWrites.store(listOf(video(yt, "ya"), video(pt, "pa", at = t0 + day), video(od, "oa", at = t0 + day)))
         val copies = lib.db.matches().copiesOf(YOUTUBE_SOURCE, "ya")
         assertEquals(listOf("oa", "pa"), copies.map { it.itemId }.sorted())
     }
@@ -228,7 +228,7 @@ class CopiesTest {
         val n1 = entry(animeA, "n1", 1.0, type = ContentType.VIDEO, duration = 1400)
         val k1 = entry(animeB, "k1", 1.0, type = ContentType.VIDEO, duration = 900)
         val n2 = entry(animeA, "n2", 2.0, type = ContentType.VIDEO, duration = 1400)
-        lib.storeFeed(listOf(n1, k1, n2))
+        lib.feedWrites.store(listOf(n1, k1, n2))
         lib.history.recordProgress(n1.toPlayItem(), 120_000, 1_400_000, live = false)
         assertEquals(0, lib.db.history().get(animeB.source, "k1")?.positionMillis ?: 0)
         assertTrue(lib.db.history().get(animeB.source, "k1")?.finished != true)
@@ -247,7 +247,7 @@ class CopiesTest {
         val (lib, _) = seriesLink()
         val a3 = entry(mangaA, "a3", 3.0, section = 1)
         val b3 = entry(mangaB, "b3", 3.0, section = 2)
-        lib.storeFeed(listOf(a3, b3))
+        lib.feedWrites.store(listOf(a3, b3))
         lib.history.markWatched(b3.toPlayItem())
         val copy = lib.db.history().get(mangaA.source, "a3")!!
         assertEquals(true, copy.finished)
@@ -260,7 +260,7 @@ class CopiesTest {
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val ya = video(yt, "ya")
         val pa = video(pt, "pa", at = t0 + day, duration = 601)
-        lib.storeFeed(listOf(ya, pa))
+        lib.feedWrites.store(listOf(ya, pa))
         lib.history.recordProgress(ya.toPlayItem(), 120_000, 600_000, live = false)
         assertEquals(120_000, lib.db.history().get(pt.source, "pa")?.positionMillis)
         lib.history.markWatched(pa.toPlayItem())
@@ -269,7 +269,7 @@ class CopiesTest {
 
     @Test fun aFreshEntryThatCopiesAKnownOneIsNotNews() = runTest {
         val (lib, _) = seriesLink()
-        lib.storeFeed(listOf(entry(mangaA, "a3", 3.0, section = 1)))
+        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0, section = 1)))
         val b3 = entry(mangaB, "b3", 3.0, section = 2)
         val b4 = entry(mangaB, "b4", 4.0)
         assertEquals(listOf(b4), lib.onlyFirstCopies(listOf(b3, b4)))
@@ -280,7 +280,7 @@ class CopiesTest {
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.mediaLinkRepository.newMediaLink(yt.asMember(), od.asMember())
-        lib.storeFeed(listOf(video(yt, "ya")))
+        lib.feedWrites.store(listOf(video(yt, "ya")))
         val oa = video(od, "oa", at = t0 + day)
         assertEquals(emptyList(), lib.onlyFirstCopies(listOf(oa)))
         val pa = video(pt, "pa", at = t0 + day)
@@ -289,7 +289,7 @@ class CopiesTest {
 
     @Test fun aFreshEntryOfAnUnlinkedSeriesIsStillNews() = runTest {
         val (lib, _) = seriesLink()
-        lib.storeFeed(listOf(entry(mangaA, "a3", 3.0)))
+        lib.feedWrites.store(listOf(entry(mangaA, "a3", 3.0)))
         val other = entry(animeA, "n3", 3.0, type = ContentType.VIDEO, duration = 1400)
         assertEquals(listOf(other), lib.onlyFirstCopies(listOf(other)))
     }
