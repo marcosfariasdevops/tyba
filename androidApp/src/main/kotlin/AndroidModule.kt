@@ -40,7 +40,17 @@ internal val androidModule: Module = module {
     single<CoroutineScope>(AppScope) { MainScope() }
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<Tunnel> { androidTunnel(androidContext()) }
-    single { AndroidStart(androidContext(), get(), get(), get(), get(), get(), get()) }
+    single {
+        AndroidStart(
+            context = androidContext(),
+            tunnelControl = get(),
+            network = get(),
+            device = get(),
+            prefs = get(),
+            syncHost = get(),
+            watchTogether = get(),
+        )
+    }
     single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
