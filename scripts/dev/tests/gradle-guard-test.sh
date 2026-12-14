@@ -1,0 +1,20 @@
+#!/bin/sh
+# why: the Bash hook keeps every Claude Code session from running the gate locally (#983), and must never block a compile or a run
+# Usage: sh scripts/dev/tests/gradle-guard-test.sh
+. "$(dirname "$0")/lib.sh"
+hook=$(cd "$scripts/.." && pwd)/.claude/hooks/gradle-guard.sh
+
+run() { jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | sh "$hook" 2>/dev/null; }
+
+for c in './gradlew check' './gradlew --continue check coverageRatchet' 'tyba-gradle :sharedLogic:jvmTest --tests Foo' \
+    './gradlew spotlessCheck' './gradlew detektChecks' 'tyba-gradle :sharedLogic:detektMainJvm' './gradlew :androidApp:lint' \
+    './gradlew koverXmlReport' './gradlew test' 'cd x && ./gradlew :androidApp:testDebugUnitTest' 'tyba-gradle :sharedUI:compileAndroidHostTest :sharedUI:testAndroidHostTest'; do
+    expect "blocks: $c" ! run "$c"
+done
+for c in 'tyba-gradle :sharedLogic:compileKotlinJvm :sharedLogic:compileTestKotlinJvm' 'tyba-gradle :testing:compileKotlinJvm' \
+    './gradlew :desktopApp:run' './gradlew :sharedUI:recordScreenshots' 'git commit -m "test: check lint"' 'ls build' \
+    'tyba-gradle :sharedUI:compileAndroidMain :sharedUI:compileAndroidHostTest'; do
+    expect "allows: $c" run "$c"
+done
+
+finish_tests
