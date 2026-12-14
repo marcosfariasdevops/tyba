@@ -63,7 +63,8 @@ internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<
  * chat connector and store write queue. The platform module binds [AppScope], [DatabaseFile], [CacheDir], [BooksDir] and the platform's
  * `SyncHost`.
  */
-public val coreModule: Module = coreModule()
+// why: a getter, so each graph gets its own module (see repositoryModule)
+public val coreModule: Module get() = coreModule()
 
 /** [coreModule] over [ioDispatcher] and [defaultDispatcher]; a test can pass its own. */
 public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): Module = module {

@@ -26,7 +26,8 @@ import org.koin.dsl.module
  * The UI's Koin module (ADR 0002): the player's UI state over the controller, the platform's `PlayerPlatform` and the downloads, and each feature's
  * module with its ViewModels (docs/ui.md).
  */
-val uiModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance (PlayerUi) in the module's definition, and each test builds a graph
+val uiModule: Module get() = module {
     includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

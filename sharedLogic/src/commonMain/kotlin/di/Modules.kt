@@ -187,12 +187,16 @@ public val repositoryModule: Module get() = module {
 }
 
 /** The screens' [Library] over this graph, while they move to ViewModels (#716). */
-public val libraryModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
+// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+public val libraryModule: Module get() = module {
     single { Library(getKoin()) }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
-public val downloadModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
+// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+public val downloadModule: Module get() = module {
     single {
         DownloadManager(
             db = get(),
@@ -213,7 +217,9 @@ public val downloadModule: Module = module {
 }
 
 /** The player controller over the platform's `PlayerEngine`, on [AppScope]. */
-public val playerModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
+// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+public val playerModule: Module get() = module {
     single { PlayerParts(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock)) }
     single { PlayerController(get(), get(), get(AppScope)) }
 }
@@ -223,7 +229,8 @@ public val playerModule: Module = module {
  * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` where there is one, the
  * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
-public val sharedLogicModules: List<Module> = listOf(
+// why: a getter, so each graph that takes the list gets fresh modules (see repositoryModule)
+public val sharedLogicModules: List<Module> get() = listOf(
     coreModule,
     repositoryModule,
     syncModule,
