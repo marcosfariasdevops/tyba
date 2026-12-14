@@ -22,7 +22,7 @@ Pull requests: `sh scripts/dev/pr.sh --body-file <file>` pushes the branch and o
 
 ## Checks
 
-Checks: CI is the only gate ([ADR 0015](../../../docs/adr/0015-zero-findings-gate.md), [ADR 0016](../../../docs/adr/0016-ci-pipeline.md)); `docs/testing.md` has what each job runs, the light gate of a pull request into a milestone branch, the coverage floors and the nightly workflow. Push to a draft pull request to verify, and run no Gradle check locally (`AGENTS.md`). Before pushing to a branch into a milestone, compile the affected modules through `tyba-gradle` (compile tasks only): so a compile error costs no CI round ([ADR 0024](../../../docs/adr/0024-milestone-integration-branches.md)). The checks that take seconds run from the pre-push hook (`scripts/check/fast.sh`), so a push does not spend a CI run on a header, a doc link or formatting.
+Checks: CI is the only gate ([ADR 0015](../../../docs/adr/0015-zero-findings-gate.md), [ADR 0016](../../../docs/adr/0016-ci-pipeline.md)); `docs/testing.md` has what each job runs, the light gate of a pull request into a milestone branch, the coverage floors and the nightly workflow. Push to a draft pull request to verify; what may run locally is in `AGENTS.md`. The pre-push hook runs the checks that take seconds (`scripts/check/fast.sh`, the shell tests included when their paths changed) and compiles the affected modules (`scripts/check/compile.sh`, about a minute; `TYBA_PUSH_COMPILE=0` skips it), so a push does not spend a CI run on a header, a doc link, formatting or a compile error.
 
 ## Review
 
