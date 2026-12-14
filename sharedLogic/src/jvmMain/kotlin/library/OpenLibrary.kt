@@ -8,7 +8,7 @@ import okio.Path.Companion.toOkioPath
 import java.io.File
 
 public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
-    dataDir.mkdirs()
+    prepareDataDir(dataDir)
     return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir().toOkioPath(), booksDir = File(dataDir, "books").toOkioPath(), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
 }
 
@@ -34,7 +34,14 @@ private fun hostName(): String = System.getenv("HOSTNAME")?.takeIf { it.isNotBla
     ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
     ?: "Desktop"
 
-/** XDG_CACHE_HOME/tyba; in the Flatpak that is ~/.var/app/<id>/cache/tyba, which outlives the session, unlike its /tmp. */
-public fun desktopCacheDir(): File = File(System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotEmpty() } ?: "${System.getProperty("user.home")}/.cache", "tyba")
+/** The platform cache dir (XDG_CACHE_HOME/tyba, %LOCALAPPDATA%\Tyba\Cache, ~/Library/Caches/Tyba); in the Flatpak that is ~/.var/app/<id>/cache/tyba, which outlives the session, unlike its /tmp. */
+public fun desktopCacheDir(): File = currentDesktopDirs().cache
 
-public fun desktopDataDir(): File = File(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: "${System.getProperty("user.home")}/.local/share", "tyba")
+/** The platform data dir; see [desktopDirs]. */
+public fun desktopDataDir(): File = currentDesktopDirs().data
+
+/** Moves data kept by an earlier version into [desktopDataDir], once; call before anything opens the data dir. A no-op on Linux. */
+public fun migrateDesktopData() {
+    val dirs = currentDesktopDirs()
+    migrateLegacyData(dirs.legacyData, dirs.data)
+}

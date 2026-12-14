@@ -31,6 +31,19 @@ What Tyba runs on, how each build is made, and how the interface differs between
 - Android: minimum API 29, so every device-sync socket can enforce TLS 1.3 (`TLSv1.3` only, see `sharedLogic/src/commonMain/kotlin/sync/Identity.kt`).
 - Theme: materialkolor builds a Material 3 scheme from the Linux accent, read from the portal's `org.freedesktop.appearance` through `gdbus`, so no new permission is needed.
 
+## Data directories
+
+The desktop app keeps `tyba.db` (with its `-wal` and `-shm`), the books and the diagnostics in the data dir, and rebuildable files in the cache dir (`sharedLogic/src/jvmMain/kotlin/library/DesktopDirs.kt`).
+
+| System | Data | Cache |
+|---|---|---|
+| Linux | `$XDG_DATA_HOME/tyba` or `~/.local/share/tyba` | `$XDG_CACHE_HOME/tyba` or `~/.cache/tyba` |
+| Windows | `%LOCALAPPDATA%\Tyba` (not roaming: the data belongs to this device) | `%LOCALAPPDATA%\Tyba\Cache` |
+| macOS | `~/Library/Application Support/Tyba` | `~/Library/Caches/Tyba` |
+
+- Versions before this layout used the Linux path on every system. At start, before anything opens the data dir, `migrateDesktopData` moves that folder to the new one, once: it copies to a sibling, checks every file (the `-wal` and `-shm` included), renames it into place and only then removes the old folder. It does nothing when the new folder already holds data, so it never overwrites, and a failure leaves the old folder as it was. It is a no-op on Linux. The old cache is not moved.
+- The data dir is `0700` and the database files `0600` on POSIX systems; on Windows an ACL grants only the current user. The database file is created before SQLite opens it, because SQLite gives `-wal` and `-shm` the database file's mode.
+
 ## Linux sandbox
 
 The Flatpak runs on `org.gnome.Platform` with these permissions: network, PulseAudio, DRI, X11 with shared IPC (AWT draws only through X11, so the app runs on XWayland), `xdg-pictures/tyba` for screenshots and `xdg-videos/tyba` for downloads, read-only `xdg-config/kwinrc`, and notification and tray bus names. There is no `--filesystem=home`.

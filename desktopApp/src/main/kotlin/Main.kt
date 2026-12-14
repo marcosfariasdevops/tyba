@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.migrateDesktopData
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -90,6 +91,7 @@ private suspend fun Library.endWatchForQuit(expected: ActiveWatch? = null) {
 }
 
 fun main() {
+    migrateDesktopData()
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     scope.launch { appVersion.set(appVersion()) }
