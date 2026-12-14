@@ -355,7 +355,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
             dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
-    if (state.editing && l != null && page != null) EditMembersDialog(library, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
+    if (state.editing && l != null) EditMembersDialog(library, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
     if (state.addingMember && l != null) AddMemberPicker(library, l) { events.onAddingMember(false) }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     val backNow by rememberUpdatedState(onBack)
