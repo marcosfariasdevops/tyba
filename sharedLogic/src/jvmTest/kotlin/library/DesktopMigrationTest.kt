@@ -99,12 +99,41 @@ class DesktopMigrationTest {
         val root = tmp()
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
-        // why: simulates a crash after the rename: the target is complete and marked, the legacy folder is still there
+        val stamps = legacy.listFiles()!!.associate { it.name to it.lastModified() }
         assertTrue(migrateLegacyData(legacy, target))
-        legacyWithLibrary(root)
+        // why: simulates a crash after the rename: the target is complete and marked, the identical legacy folder is still there
+        legacyWithLibrary(root).listFiles()!!.forEach { it.setLastModified(stamps.getValue(it.name)) }
         assertFalse(migrateLegacyData(legacy, target))
         assertFalse(legacy.exists())
         assertEquals("database", File(target, "tyba.db").readText())
+    }
+
+    @Test fun aLibraryWrittenToTheLegacyFolderAfterTheMigrationSurvives() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        assertTrue(migrateLegacyData(legacy, target))
+        File(legacy, "tyba.db").also { it.parentFile.mkdirs() }.writeText("an older build wrote this")
+        assertFalse(migrateLegacyData(legacy, target))
+        assertEquals("an older build wrote this", File(legacy, "tyba.db").readText())
+        assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
+        assertEquals("database", File(target, "tyba.db").readText())
+    }
+
+    @Test fun aSecondStartWaitsForTheLockAndThenFindsTheMigratedData() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        val held = java.nio.channels.FileChannel.open(File(root, "Tyba.migrate.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
+        val lock = held.lock()
+        Thread {
+            Thread.sleep(400)
+            lock.release()
+            held.close()
+        }.start()
+        assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
+        assertEquals("database", File(target, "tyba.db").readText())
+        assertFalse(legacy.exists())
     }
 
     @Test fun cacheFolderInTheTargetDoesNotBlockTheMigration() {
