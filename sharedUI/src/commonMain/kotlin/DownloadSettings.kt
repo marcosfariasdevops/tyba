@@ -180,7 +180,7 @@ internal fun RemovedPage(library: Library, onBack: () -> Unit) {
                 if (shown.isEmpty()) SettingNote(stringResource(Res.string.dlset_removed_none))
                 shown.take(limit).forEach { r ->
                     SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
-                        TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
+                        TextButton({ library.scope.launch { library.prefs.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
                     }
                 }
                 // why: thousands of rows in the settings column would all be laid out at once, so the list grows a page at a time

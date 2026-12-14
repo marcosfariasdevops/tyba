@@ -197,7 +197,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
     val player = LocalPlayerUi.current
-    val archiveOffer by rememberRetained("feed.archiveOffer", library, false) { library.archiveOfferShown() }
+    val archiveOffer by rememberRetained("feed.archiveOffer", library, false) { library.prefs.archiveOfferShown() }
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
     val updates = library.feed.updates.collectAsState()
     val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
@@ -301,8 +301,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
             RefreshStrips(library, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
             if (archiveOffer) {
                 ArchiveBanner(
-                    onEnable = { scope.launch { library.acceptArchiveOffer() } },
-                    onLater = { scope.launch { library.declineArchiveOffer() } },
+                    onEnable = { scope.launch { library.prefs.acceptArchiveOffer() } },
+                    onLater = { scope.launch { library.prefs.declineArchiveOffer() } },
                 )
             }
             if (LocalCompactWindow.current && strip.isNotEmpty()) {

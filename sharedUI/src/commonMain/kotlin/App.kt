@@ -412,7 +412,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
                     val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
                     LaunchedEffect(player) {
-                        Handoff(library, player.controller).run { e ->
+                        Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, player.controller).run { e ->
                             notices.show(
                                 when (e) {
                                     is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)
