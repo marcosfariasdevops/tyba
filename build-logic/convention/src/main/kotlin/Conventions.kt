@@ -22,7 +22,13 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
-private fun Project.catalogVersion(name: String): Int = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
+private fun Project.catalogVersion(name: String): Int = catalogString(name).toInt()
+
+private fun Project.catalogString(name: String): String = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion
+
+// why: Google publishes the JVM (desktop) variant of these AndroidX Compose groups only up to 1.7; Compose Multiplatform publishes the current
+// one under org.jetbrains.compose.<same suffix>, at the catalog's compose version
+private val composeGroupsPublishedByJetBrains = setOf("ui", "foundation", "animation", "material").map { "androidx.compose.$it" }.toSet()
 
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {
@@ -122,6 +128,7 @@ fun KotlinMultiplatformExtension.enableAndroidHostTest() {
  */
 fun Project.androidHostTestOnJvmVariants(libraries: Set<String>, groups: List<String> = emptyList(), excludes: List<Pair<String, String>> = emptyList()) {
     val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
+    val composeVersion = catalogString("compose")
     extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
         onVariants { variant ->
             variant.hostTests.values.forEach { hostTest ->
@@ -131,9 +138,16 @@ fun Project.androidHostTestOnJvmVariants(libraries: Set<String>, groups: List<St
                         all {
                             val dependency = requested as? ModuleComponentSelector
                             if (dependency != null && (dependency.moduleIdentifier.toString() in libraries || groups.any { dependency.group.startsWith(it) })) {
+                                // why: an Android-only library (activity-compose under FileKit) asks for androidx.compose.ui, whose JVM variant stops at the
+                                // stale ui-desktop 1.7.0 and would sit beside the Compose Multiplatform classes; the JetBrains module of the same name replaces it
+                                val target = if (dependency.group in composeGroupsPublishedByJetBrains) {
+                                    module("org.jetbrains.compose.${dependency.group.removePrefix("androidx.compose.")}:${dependency.module}:$composeVersion")
+                                } else {
+                                    dependency
+                                }
                                 // why: use the JVM variant (fixtures, JNI libraries, HTTP client, UI host) instead of the Android one
                                 useTarget(
-                                    variant(dependency) {
+                                    variant(target) {
                                         attributes {
                                             attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
                                             attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
