@@ -6,6 +6,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+// why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
+internal const val WRITE_BATCH: Int = 50
+
 // why: a buffer of writes is due after [size] entries or [every] since the last flush, so a slow source still shows its results
 internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds, private val time: TimeSource = TimeSource.Monotonic) {
     private var last = time.markNow()
@@ -22,7 +25,7 @@ internal class FlushRule(private val size: Int = WRITE_BATCH, private val every:
  * and its exception reaches the caller. Safe to call from several coroutines at once.
  */
 internal class WriteBatch<R>(
-    private val lib: Library,
+    private val db: TybaDatabase,
     private val rule: FlushRule = FlushRule(),
     /** The subscription a row needs to exist; null for a row that needs none. */
     private val subscriptionOf: (R) -> SubKey?,
@@ -46,7 +49,7 @@ internal class WriteBatch<R>(
         // why: a failed batch must not be retried by every later write, and a removed subscription would fail a foreign key
         try {
             val needed = buffer.any { subscriptionOf(it) != null }
-            val existing = if (needed) lib.db.subscriptions().list().mapTo(HashSet()) { it.key } else emptySet()
+            val existing = if (needed) db.subscriptions().list().mapTo(HashSet()) { it.key } else emptySet()
             val kept = buffer.filter { r -> subscriptionOf(r)?.let { it in existing } ?: true }
             write(kept)
         } finally {

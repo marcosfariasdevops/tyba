@@ -123,8 +123,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderDescription
-import io.gitlab.marcosfariasdev.tyba.sharedui.LibraryButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
@@ -151,6 +149,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.entryStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
@@ -159,7 +158,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
@@ -208,6 +206,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.titlesChanges
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

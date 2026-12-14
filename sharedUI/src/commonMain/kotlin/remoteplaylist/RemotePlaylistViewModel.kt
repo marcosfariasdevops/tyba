@@ -7,10 +7,10 @@ import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

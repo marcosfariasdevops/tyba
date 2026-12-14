@@ -83,14 +83,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -106,8 +105,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -215,6 +216,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val library = koinInject<Library>()
     val player = koinInject<PlayerUi>()
     val trackers = koinInject<TrackerConfig>()
+    val startup = koinInject<AppStartup>()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
         AppLanguage(library) {
             DataSaverImageLoader(library, player.downloads)
@@ -230,6 +232,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val notices = remember { Notices(SnackbarHostState(), scope) }
                 val watchUi = koinViewModel<WatchTogetherViewModel>()
                 WatchNotices(watchUi, notices)
+                val pairingUi = koinViewModel<PairingViewModel>()
                 // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (docs/reader.md)
                 LaunchedEffect(player.blocked) {
                     val item = player.blocked ?: return@LaunchedEffect
@@ -240,8 +243,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val queueFeedback = remember { QueueFeedback() }
                 val search: BrowseViewModel = koinViewModel()
                 val tabs = remember(library) { TabMemories(scope) }
-                DisposableEffect(library) {
-                    library.start(backupFolder = autoBackupFolder(library))
+                DisposableEffect(startup) {
+                    startup.start(backupFolder = autoBackupFolder(library))
                     onDispose {}
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
@@ -283,8 +286,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                 }
-                LaunchedEffect(library, lock) {
-                    library.startupNotices.collect {
+                LaunchedEffect(startup, lock) {
+                    startup.notices.collect {
                         untilShown()
                         notices.show(it, navigator)
                     }
@@ -346,7 +349,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val gate = rememberContentGate(library)
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
-                if (pairFromTray) PairDialog(library) { pairFromTray = false }
+                if (pairFromTray) {
+                    val pairing by pairingUi.uiState.collectAsState()
+                    PairDialog(pairing, pairingUi.events) { pairFromTray = false }
+                }
                 // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
                 // why: ADR 0012, the confirmation of an opened link therefore also appears only after the unlock
                 val request = pairLink?.collectAsState()?.value
@@ -355,7 +361,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         navigator.openSettings(SettingsCategory.DEVICES)
                         onDispose {}
                     }
-                    PairDialog(library, request) { pairLink.value = null }
+                    val pairing by pairingUi.uiState.collectAsState()
+                    PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
                 CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }

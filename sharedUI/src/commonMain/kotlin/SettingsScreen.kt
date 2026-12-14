@@ -105,6 +105,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingUiState
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
@@ -365,10 +368,10 @@ internal val GroupInset = Spacing.lg
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents) = when (category) {
+private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
     SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
-    SettingsCategory.DEVICES -> DevicesSettings(library, devices, devicesEvents, null)
+    SettingsCategory.DEVICES -> DevicesSettings(devices, devicesEvents, pairing, pairingEvents, null)
     SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
     SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(library, category, section)
@@ -377,9 +380,11 @@ private fun CategoryContent(library: Library, category: SettingsCategory, sectio
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?, devicesViewModel: DevicesViewModel = koinViewModel()) {
+internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?, devicesViewModel: DevicesViewModel = koinViewModel(), pairingViewModel: PairingViewModel = koinViewModel()) {
     val title = stringResource(Res.string.nav_settings)
     val devices by devicesViewModel.uiState.collectAsState()
+    // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
+    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsState().value }
     val devicesEvents = remember(devicesViewModel) {
         DevicesEvents(
             devicesViewModel::setSyncOn,
@@ -500,12 +505,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section, devices, devicesEvents) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(library, category, section, devices, devicesEvents) }
+                            SettingsPage { CategoryContent(library, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     }
                 },
