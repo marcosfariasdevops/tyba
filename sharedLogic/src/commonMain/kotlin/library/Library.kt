@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -16,10 +17,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -34,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
@@ -96,11 +100,11 @@ public class Library(
     /** The content gate, the lists it empties and the trusted link domains; Koin hands the same instance to whoever asks for [ContentGatekeeper]. */
     public val gatekeeper: ContentGatekeeper by lazy { ContentGatekeeper(db, prefs, lazy { feedReads }) }
 
-    /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
-    public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
+    /** Browse and search: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val browse: BrowseRepository by lazy { graph.get<BrowseRepository>() }
 
-    /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
-    public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
+    /** Extensions, their repos and trust: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val extensions: ExtensionRepository by lazy { graph.get<ExtensionRepository>() }
 
     // why: lazy, as before Koin built it, since the queue starts its loop on [scope] when it is made
     internal val storeWrites: StoreWrites by storeWrites
@@ -151,8 +155,8 @@ public class Library(
         graph.get<BackupRepository>()
     }
 
-    /** Resolving what an item plays; Koin hands the same instance to whoever asks for a [StreamRepository]. */
-    public val streams: StreamRepository by lazy { RoomStreamRepository(this) }
+    /** Resolving what an item plays: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val streams: StreamRepository by lazy { graph.get<StreamRepository>() }
 
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
@@ -172,8 +176,8 @@ public class Library(
     /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md); Koin hands the same instance to whoever asks for a [TitlesReload]. */
     public val titles: TitlesReload by lazy { TitlesReload(this) }
 
-    /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
-    public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
+    /** History and resume points: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val history: HistoryRepository by lazy { graph.get<HistoryRepository>() }
 
     /** Groups and categories; Koin hands the same instance to whoever asks for a [GroupRepository]. */
     public val groups: GroupRepository by lazy { RoomGroupRepository(this) }

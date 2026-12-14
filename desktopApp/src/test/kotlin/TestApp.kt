@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App

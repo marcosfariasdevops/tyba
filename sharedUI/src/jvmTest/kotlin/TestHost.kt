@@ -16,10 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -106,6 +106,9 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<BrowseRepository> { library.browse }
     single<ExtensionRepository> { library.extensions }
     single { library.prefs }
+    // why: coreModule's, which this graph leaves out
+    single { library.syncHost }
+    single { library.networkPolicy }
     single { player }
     single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }

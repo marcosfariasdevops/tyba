@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,14 +33,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DevicesSettingsTest {
@@ -99,7 +102,7 @@ class DevicesSettingsTest {
         val library = testLibrary()
         var scans = 0
         var scanner: QrScanner? = null
-        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(library) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner {
@@ -109,14 +112,22 @@ class DevicesSettingsTest {
 
             override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
     }
 
+    // why: the pairing dialog over its own ViewModel, as App and Settings hand it one
+    @Composable
+    private fun PairDialogOf(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
+        val vm = remember(library) { PairingViewModel(library.deviceSync) }
+        val state by vm.uiState.collectAsState()
+        PairDialog(state, vm.events, request, onDismiss)
+    }
+
     private val phoneLink = PairLink("id1", "Phone", listOf("10.0.0.5:47110")).encode()
 
-    private fun ComposeUiTest.showPair(library: Library, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(library, shell = testShell(expanded = true)) { PairDialog(library, request, onDismiss) } }
+    private fun ComposeUiTest.showPair(library: Library, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(library, shell = testShell(expanded = true)) { PairDialogOf(library, request, onDismiss) } }
 
     @Test
     fun anOpenedLinkAsksBeforePairing() = runComposeUiTest {
@@ -128,9 +139,8 @@ class DevicesSettingsTest {
         assertFalse(library.deviceSync.isRunning)
         assertNull(library.deviceSync.pairing.value)
         onNodeWithTag("pair-confirm").performClick()
-        waitForIdle()
-        assertTrue(library.deviceSync.isRunning)
-        assertNotNull(library.deviceSync.pairing.value)
+        // why: pairing opens in the ViewModel's scope, on the main thread rather than the composition's test clock
+        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
         onNodeWithTag("pair-confirm").assertDoesNotExist()
     }
 
@@ -154,8 +164,7 @@ class DevicesSettingsTest {
         waitForIdle()
         onNodeWithTag("pair-confirm").assertDoesNotExist()
         onNodeWithTag("pair-dialog").assertExists()
-        assertTrue(library.deviceSync.isRunning)
-        assertNotNull(library.deviceSync.pairing.value)
+        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
     }
 
     private fun ComposeUiTest.assertInvalidLink(library: Library) {
