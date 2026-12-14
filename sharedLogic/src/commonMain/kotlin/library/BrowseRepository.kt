@@ -101,9 +101,9 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
             val fetch = suspend { parseSourceKey(key).let { (e, s) -> sectionPage(e, section, cursor, s) } }
             if (cursor != null) fetch() else library.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
         },
-        library.distractions(),
-        library.autoload(AutoloadList.EXPLORE),
-        library::sourceBusy,
+        library.channels.distractions(),
+        library.channels.autoload(AutoloadList.EXPLORE),
+        library.channels::sourceBusy,
         library.sourceOrder(),
         library.pref(BrowseShelvesPref),
         { library.set(BrowseShelvesPref, it) },
@@ -119,14 +119,14 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         library.extensionSettingsChanged(),
     )
 
-    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(library.clock), { c, q, s, m -> searchScoped(c, q, s, m) }, library.distractions(), library.autoload(AutoloadList.SEARCH), library::sourceBusy, ::recordSearch)
+    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(library.clock), { c, q, s, m -> searchScoped(c, q, s, m) }, library.channels.distractions(), library.channels.autoload(AutoloadList.SEARCH), library.channels::sourceBusy, ::recordSearch)
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
         return library.callSource(ext, sid) { it.suggestions(query) }
     }
 
-    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library::sourceBusy)
+    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
 
     override fun searchHistory(): Flow<List<String>> = combine(library.pref(SearchHistoryPref), library.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
 

@@ -91,7 +91,7 @@ public sealed interface CategoryTarget {
 /** Every category as a new tag of the same name (docs/backup.md). */
 public fun MihonPreview.defaultCategoryTargets(): Map<Long, CategoryTarget> = categories.associate { it.order to CategoryTarget.Tag(it.name) }
 
-/** [sources]: Mihon source id to extension id, null or absent to skip. [baseUrls]: from [fetchMihonSourceHosts]. */
+/** [sources]: Mihon source id to extension id, null or absent to skip. [baseUrls]: from [ExtensionRepository.fetchMihonSourceHosts]. */
 public data class MihonMapping(
     val categories: Map<Long, CategoryTarget>,
     val sources: Map<Long, String?>,

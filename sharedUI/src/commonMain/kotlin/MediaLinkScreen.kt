@@ -81,8 +81,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
@@ -185,8 +183,8 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val channel = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.CHANNEL && !memberKey.isReference) {
         key(memberKey) {
             val info by produceState<ChannelInfo?>(null, memberKey, reload) {
-                value = library.cachedChannelInfo(memberKey.source, memberKey.refId)
-                value = library.channelInfo(memberKey.source, memberKey.refId, selected.view.name)
+                value = library.channels.cachedInfo(memberKey.source, memberKey.refId)
+                value = library.channels.info(memberKey.source, memberKey.refId, selected.view.name)
             }
             rememberChannelBody(library, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, info)
         }

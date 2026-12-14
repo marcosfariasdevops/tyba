@@ -45,10 +45,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.linkTracker
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.searchTracker
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.unlinkTracker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_confirm
@@ -79,7 +75,7 @@ internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: Tra
 private fun LinkBody(library: Library, work: TrackedWork, service: TrackerService, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val name = trackerName(service)
-    val current = remember(library, work) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap()).value[service]
+    val current = remember(library, work) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap()).value[service]
     var query by remember { mutableStateOf(work.title) }
     var results by remember { mutableStateOf<List<TrackerMatch>?>(null) }
     var selected by remember { mutableStateOf<TrackerMatch?>(null) }
@@ -91,7 +87,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
         if (current != null) {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.tracker_link_current, current), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton({ scope.launch { library.unlinkTracker(work, service) } }, Modifier.testTag("tracker-unlink")) { Text(stringResource(Res.string.tracker_unlink)) }
+                TextButton({ scope.launch { library.tracking.unlink(work, service) } }, Modifier.testTag("tracker-unlink")) { Text(stringResource(Res.string.tracker_unlink)) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -110,7 +106,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
                     selected = null
                     scope.launch {
                         try {
-                            results = library.searchTracker(service, query.trim(), work.type == ContentType.COMIC)
+                            results = library.tracking.searchTracker(service, query.trim(), work.type == ContentType.COMIC)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -143,7 +139,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
                 {
                     val m = selected ?: return@Button
                     scope.launch {
-                        library.linkTracker(work, service, m.id)
+                        library.tracking.link(work, service, m.id)
                         onDismiss()
                     }
                 },
