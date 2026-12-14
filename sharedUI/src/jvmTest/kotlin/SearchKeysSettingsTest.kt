@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,12 +17,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionSearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -35,7 +42,15 @@ class SearchKeysSettingsTest {
     @Test
     fun triggerIsStored() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsGroup { SearchKeysSection(library, null, sources) } } }
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                SettingsGroup {
+                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val scope = rememberCoroutineScope()
+                    SearchKeysSection(null, sources, keys) { scope.launch { library.prefs.set(SearchTriggerPref, it) } }
+                }
+            }
+        }
         onNodeWithText(runBlocking { getString(Res.string.search_keys_trigger) }).performClick()
         onAllNodesWithText(":").onLast().performClick()
         waitUntil { runBlocking { library.prefs.pref(SearchTriggerPref).first() } == ":" }
@@ -44,7 +59,15 @@ class SearchKeysSettingsTest {
     @Test
     fun keyIsEditedOnTheExtensionsPage() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsGroup { SearchKeyRows(library, "a.ext", sources) } } }
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                SettingsGroup {
+                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val scope = rememberCoroutineScope()
+                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { library.prefs.set(searchKeyPref(source), key) } }
+                }
+            }
+        }
         onNodeWithTag("search-key-b.ext").assertDoesNotExist()
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")
@@ -56,7 +79,15 @@ class SearchKeysSettingsTest {
     fun aKeyAnotherSourceHasIsFlagged() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(searchKeyPref("b.ext"), "zz") }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsGroup { SearchKeyRows(library, "a.ext", sources) } } }
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                SettingsGroup {
+                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val scope = rememberCoroutineScope()
+                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { library.prefs.set(searchKeyPref(source), key) } }
+                }
+            }
+        }
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")
         onNodeWithText(runBlocking { getString(Res.string.search_keys_duplicate, "Beta") }).assertExists()
