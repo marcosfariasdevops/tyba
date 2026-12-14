@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Mark
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier

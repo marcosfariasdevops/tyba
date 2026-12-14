@@ -8,6 +8,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.homeScope
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.pickedType
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.provisionalCatalog
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.reorderBy
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.rowsPerSource
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.searchedKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.shelfRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.shelvesOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.typeSources
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

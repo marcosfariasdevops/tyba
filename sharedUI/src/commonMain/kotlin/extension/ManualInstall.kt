@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +32,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -49,10 +59,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
+internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (UnsignedExtension, Set<String>) -> Unit) {
     val r = rememberActionRunner()
     // why: several files can be picked at once; each still gets its own unsigned-code approval, one dialog after the other
     var pending by remember { mutableStateOf<List<UnsignedExtension>>(emptyList()) }
@@ -116,7 +128,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, {
                     pending = pending.drop(1)
                     r.run {
-                        library.extensions.installUnsigned(ext, approved = m.domains.toSet())
+                        onInstall(ext, m.domains.toSet())
                         done = done + m.name
                     }
                 })

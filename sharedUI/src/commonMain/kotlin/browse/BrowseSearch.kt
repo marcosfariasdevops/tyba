@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
@@ -24,9 +24,17 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchHint
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchOffers
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchTopBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -38,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowseSearchBar(
-    session: BrowseSession,
+    session: BrowseViewModel,
     state: SearchBarState,
     hint: String,
     scope: List<String>,
@@ -62,7 +70,7 @@ internal fun BrowseSearchBar(
             session.offer(scope)
         } else {
             session.closeSuggestions()
-            if (session.query != session.submitted) session.query = session.submitted
+            session.restoreQuery()
         }
         onDispose {}
     }
