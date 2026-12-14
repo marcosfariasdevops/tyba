@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +33,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.GroupSizeRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalTray
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.columnCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_auto
@@ -77,34 +85,34 @@ private val LayoutScreen.catalogueEntry: Setting
 
 /** Appearance & accessibility › Theme. */
 @Composable
-internal fun ThemeSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.THEME, shown) { ThemeRows(library) }
+internal fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.THEME, shown) { ThemeRows(model) }
 
 /** Appearance & accessibility › Layout: the interface, the start section, closing the window, and each screen's layout. */
 @Composable
-internal fun LayoutSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.LAYOUT, shown) {
-    InterfaceRow(library)
-    LibraryStartRow(library)
-    if (LocalDesktop.current) CloseRow(library)
-    GroupSizeRow(Setting.seriesEpisodesPerGroup, library, EpisodeBlockPresets)
+internal fun LayoutSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LAYOUT, shown) {
+    InterfaceRow(model)
+    LibraryStartRow(model)
+    if (LocalDesktop.current) CloseRow(model)
+    GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
     SettingNote(stringResource(Res.string.appearance_layout_hint))
-    LayoutScreen.entries.forEach { LayoutRow(library, it) }
+    LayoutScreen.entries.forEach { LayoutRow(model, it) }
 }
 
 @Composable
-private fun ThemeRows(library: Library) {
-    val highContrast = rememberPref(library.prefs, HighContrastPref).value
+private fun ThemeRows(model: SettingsModel) {
+    val highContrast = rememberPref(model.prefs, HighContrastPref).value
     if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
     Box(Modifier.testTag("theme-palette")) {
         ChoiceRow(
             Setting.appearancePalette,
-            library,
+            model.prefs,
             listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
         )
     }
     Box(Modifier.testTag("theme-mode")) {
         ChoiceRow(
             Setting.appearanceMode,
-            library,
+            model.prefs,
             listOf(
                 ThemeMode.SYSTEM to stringResource(Res.string.appearance_mode_system),
                 ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
@@ -115,28 +123,28 @@ private fun ThemeRows(library: Library) {
 }
 
 @Composable
-private fun CloseRow(library: Library) {
+private fun CloseRow(model: SettingsModel) {
     val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
-    Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, library, hint = stringResource(hint)) }
+    Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, model.prefs, hint = stringResource(hint)) }
 }
 
 @Composable
-private fun LibraryStartRow(library: Library) {
+private fun LibraryStartRow(model: SettingsModel) {
     Box(Modifier.testTag("library-start")) {
         ChoiceRow(
             Setting.libraryStart,
-            library,
+            model.prefs,
             LibrarySection.entries.map { it to stringResource(it.label) },
         )
     }
 }
 
 @Composable
-private fun InterfaceRow(library: Library) {
+private fun InterfaceRow(model: SettingsModel) {
     Box(Modifier.testTag("ui-layout")) {
         ChoiceRow(
             Setting.appearanceInterface,
-            library,
+            model.prefs,
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
@@ -148,10 +156,10 @@ private fun InterfaceRow(library: Library) {
 }
 
 @Composable
-private fun LayoutRow(library: Library, screen: LayoutScreen) {
-    val d = rememberDensity(library.prefs, screen)
+private fun LayoutRow(model: SettingsModel, screen: LayoutScreen) {
+    val d = rememberDensity(model.prefs, screen)
     val scope = rememberCoroutineScope()
-    val set: (FeedDensity) -> Unit = { n -> scope.launch { library.prefs.set(screen.pref, n) } }
+    val set: (FeedDensity) -> Unit = { n -> scope.launch { model.prefs.set(screen.pref, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
     val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
     SettingRow(screen.catalogueEntry, modifier = Modifier.testTag("layout-row-${screen.name}")) {

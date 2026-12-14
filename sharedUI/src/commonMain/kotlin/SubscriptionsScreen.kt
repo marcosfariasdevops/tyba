@@ -125,6 +125,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.span
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged

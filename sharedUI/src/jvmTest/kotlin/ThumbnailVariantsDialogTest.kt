@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -115,7 +117,7 @@ class ThumbnailVariantsDialogTest {
         val lib = testLibrary()
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
-                Column { ManualDownloadsSection(lib, SettingsSection.MANUAL) }
+                Column { ManualDownloadsSection(testSettingsModel(lib), SettingsSection.MANUAL) }
             }
         }
         waitUntil { runCatching { onAllNodesWithText("Keep every thumbnail variant").fetchSemanticsNodes().isNotEmpty() }.isSuccess }

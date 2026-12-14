@@ -23,6 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -56,7 +59,7 @@ class SfwModeTest {
     @Test
     fun theSettingsRowsAreHiddenWhileTheLimitIsSuggestive() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(library, SettingsSection.RATING, null) } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(library), SettingsSection.RATING, null) } } }
         onNodeWithTag("age-rating").assertExists()
         onAllNodesWithTag("sfw-mode").assertCountEquals(0)
         onAllNodesWithTag("sfw-style").assertCountEquals(0)
@@ -66,7 +69,7 @@ class SfwModeTest {
     fun theStyleChoiceWritesSfwStyle() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(library, SettingsSection.RATING, null) } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(library), SettingsSection.RATING, null) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-style").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(SfwStyle.BLUR, runBlocking { library.prefs.prefValue(SfwStylePref) })
         onNodeWithTag("sfw-style").performScrollTo().performClick()
@@ -78,7 +81,7 @@ class SfwModeTest {
     fun theSwitchRowWritesSfwMode() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(library, SettingsSection.RATING, null) } } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(library), SettingsSection.RATING, null) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-mode").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("sfw-mode").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.prefValue(SfwModePref) } }

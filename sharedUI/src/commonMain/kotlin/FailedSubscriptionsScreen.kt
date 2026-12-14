@@ -37,6 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource

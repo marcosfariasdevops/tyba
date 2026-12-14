@@ -48,10 +48,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
@@ -59,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -97,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_target_tag
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_works
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -106,18 +109,21 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val NOT_IMPORTED_SHOWN = 50
 
+/** The repositories a Mihon import reads and writes. */
+internal class MihonRepos(val extensions: ExtensionRepository, val tracking: TrackingRepository, val backup: BackupRepository)
+
 /**
  * docs/backup.md: what a Mihon backup becomes, before anything is written. A dialog on a wide window and a sheet on a compact one, with Import in its top bar.
  * [onDone] gets the result and how many of the backup's repositories were added.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismiss: () -> Unit, onDone: (MihonImportResult, reposAdded: Int) -> Unit) {
+internal fun MihonImportDialog(repos: MihonRepos, preview: MihonPreview, onDismiss: () -> Unit, onDone: (MihonImportResult, reposAdded: Int) -> Unit) {
     val importing = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) })
     val draft by produceState<MihonImportDraft?>(null, preview) {
-        val extensions = library.extensions.importExtensions()
-        val tags = trackTags(library.tracking.works().first())
-        val m = library.backup.matchMihonSources(preview, null)
+        val extensions = repos.extensions.importExtensions()
+        val tags = trackTags(repos.tracking.works().first())
+        val m = repos.backup.matchMihonSources(preview, null)
         value = MihonImportDraft(preview, extensions, tags).also { it.matched(m, null) }
     }
     // why: read here, not only inside the dialog's content, so a draft that arrives from the loading thread recomposes the whole dialog
@@ -131,12 +137,12 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
                     {
                         val d = loaded ?: return@Button
                         importing.runIfIdle {
-                            val result = library.backup.importMihon(preview, d.mapping())
+                            val result = repos.backup.importMihon(preview, d.mapping())
                             var added = 0
                             for (check in d.repos.values) {
                                 val p = (check as? RepoCheck.Ready)?.preview ?: continue
                                 if (p.key is KeyCheck.FirstUse) {
-                                    library.extensions.trustRepo(p)
+                                    repos.extensions.trustRepo(p)
                                     added++
                                 }
                             }
@@ -154,7 +160,7 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
             if (importing.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             importing.error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
             HorizontalDivider()
-            loaded?.let { MihonBody(library, it, !importing.busy, Modifier.weight(1f, fill = false)) }
+            loaded?.let { MihonBody(repos, it, !importing.busy, Modifier.weight(1f, fill = false)) }
         }
     }
     // why: the mapping has its own top bar and a long scrolling body, so it takes the custom-content dialog
@@ -163,7 +169,7 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolean, modifier: Modifier) {
+private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boolean, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     val preview = draft.preview
     var fetching by remember { mutableStateOf(false) }
@@ -201,8 +207,8 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                                 fetching = true
                                 scope.launch {
                                     try {
-                                        val hosts = library.extensions.fetchMihonSourceHosts(preview.repos)
-                                        draft.matched(library.backup.matchMihonSources(preview, hosts), hosts)
+                                        val hosts = repos.extensions.fetchMihonSourceHosts(preview.repos)
+                                        draft.matched(repos.backup.matchMihonSources(preview, hosts), hosts)
                                     } finally {
                                         fetching = false
                                     }
@@ -283,7 +289,7 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                 SwitchRow(stringResource(Res.string.mihon_follow), stringResource(Res.string.mihon_follow_hint), draft.follow, enabled) { draft.follow = it }
             }
         }
-        reposSection(library, draft, enabled)
+        reposSection(repos, draft, enabled)
         if (notImported.isNotEmpty()) {
             item("not-imported-title") { SectionHeader(stringResource(Res.string.mihon_not_imported, notImported.size)) }
             items(notImported.take(NOT_IMPORTED_SHOWN).size, key = { "not-imported-$it" }) { i ->
@@ -307,7 +313,7 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
     }
 }
 
-private fun LazyListScope.reposSection(library: Library, draft: MihonImportDraft, enabled: Boolean) {
+private fun LazyListScope.reposSection(repos: MihonRepos, draft: MihonImportDraft, enabled: Boolean) {
     val repos = draft.preview.repos
     if (repos.isEmpty()) return
     item("repos-title") {
@@ -328,7 +334,7 @@ private fun LazyListScope.reposSection(library: Library, draft: MihonImportDraft
                     draft.repos[repo.url] = RepoCheck.Checking
                     scope.launch {
                         val next = try {
-                            val p = library.extensions.previewRepo(repo.url)
+                            val p = repos.extensions.previewRepo(repo.url)
                             if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
                         } catch (e: CancellationException) {
                             throw e

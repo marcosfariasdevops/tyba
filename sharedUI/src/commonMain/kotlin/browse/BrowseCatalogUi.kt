@@ -107,7 +107,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
@@ -146,6 +145,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title

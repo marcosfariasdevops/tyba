@@ -64,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
@@ -89,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_where_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title

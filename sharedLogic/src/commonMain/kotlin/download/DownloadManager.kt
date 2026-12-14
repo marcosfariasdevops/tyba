@@ -122,7 +122,7 @@ public class DownloadManager(
     /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
-        library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
+        library.prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), library.clock()))

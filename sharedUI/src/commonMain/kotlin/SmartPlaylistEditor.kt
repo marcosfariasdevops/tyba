@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

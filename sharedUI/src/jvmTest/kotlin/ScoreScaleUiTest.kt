@@ -11,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,7 +33,7 @@ class ScoreScaleUiTest {
 
     @Test fun historySettingsShowOneScaleRowPerType() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SectionContent(library, SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(library), SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
         waitForIdle()
         listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("5 stars").assertCountEquals(2)

@@ -16,17 +16,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
@@ -40,6 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +81,34 @@ internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixtu
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
+
+/** Settings' ViewModel over [library], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
+internal fun testSettingsViewModel(library: Library): SettingsViewModel = SettingsViewModel(
+    prefs = library.prefs,
+    feed = library.feed,
+    streams = library.streams,
+    browse = library.browse,
+    channels = library.channels,
+    gatekeeper = library.gatekeeper,
+    backup = library.backup,
+    groups = library.groups,
+    subscriptions = library.subscriptions,
+    extensions = library.extensions,
+    history = library.history,
+    tracking = library.tracking,
+    tunnel = library.tunnelControl,
+    trackerLogin = library.trackerLogin,
+    device = library.device,
+    networkPreferences = NetworkPreferences(library),
+    tunnelProviders = TunnelProviders(library),
+    lockSecrets = LockSecrets(library),
+    background = library.scope,
+    clock = library.clock,
+    ioDispatcher = library.ioDispatcher,
+)
+
+/** The pages' [SettingsModel] over [library]. */
+internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
 
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
 internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
@@ -100,11 +144,25 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, settingsModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<BrowseRepository> { library.browse }
     single<ExtensionRepository> { library.extensions }
+    single<FeedRepository> { library.feed }
+    single<StreamRepository> { library.streams }
+    single<ChannelRepository> { library.channels }
+    single<GroupRepository> { library.groups }
+    single<SubscriptionRepository> { library.subscriptions }
+    single<BackupRepository> { library.backup }
+    single<TrackingRepository> { library.tracking }
+    single { library.gatekeeper }
+    single { library.tunnelControl }
+    single { library.trackerLogin }
+    single { library.device }
+    single(BackgroundScope) { library.scope }
+    single<() -> Long>(Clock) { library.clock }
+    single(IoDispatcher) { library.ioDispatcher }
     single { library.prefs }
     // why: coreModule's, which this graph leaves out
     single { library.syncHost }

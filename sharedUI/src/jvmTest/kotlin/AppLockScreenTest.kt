@@ -34,6 +34,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -65,7 +68,7 @@ class AppLockScreenTest {
 
     private fun ComposeUiTest.settings(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalLock provides LockUi(lock, auth)) { SettingsScreen(library, SettingsSection.APP_LOCK, {}, null) }
+            CompositionLocalProvider(LocalLock provides LockUi(lock, auth)) { SettingsScreen(SettingsSection.APP_LOCK, {}, null) }
         }
     }
 

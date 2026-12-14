@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -7,7 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_server
@@ -15,18 +16,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segments_categories_hin
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun AniSkipSettings(library: Library, shown: SettingsSection?) {
-    val enabled = rememberPref(library.prefs, IntegrationSwitch.ANISKIP.pref)
-    val server = remember { library.streams.integrationServer(IntegrationServer.ANISKIP) }.collectAsState(IntegrationServer.ANISKIP.default).value
+internal fun AniSkipSettings(model: SettingsModel, shown: SettingsSection?) {
+    val enabled = rememberPref(model.prefs, IntegrationSwitch.ANISKIP.pref)
+    val server = remember { model.integrationServer(IntegrationServer.ANISKIP) }.collectAsState(IntegrationServer.ANISKIP.default).value
 
     SettingNote(stringResource(Res.string.aniskip_privacy))
 
     Section(SettingsSection.ANISKIP, shown) {
-        SwitchRow(Setting.aniskipEnable, library)
+        SwitchRow(Setting.aniskipEnable, model.prefs)
         ServerField(stringResource(Res.string.integrations_server), server, IntegrationServer.ANISKIP.default, enabled.value) {
-            library.streams.setIntegrationServer(IntegrationServer.ANISKIP, it)
+            model.setIntegrationServer(IntegrationServer.ANISKIP, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
-        SegmentRows(library, listOf(SegmentCategory.INTRO, SegmentCategory.OUTRO, SegmentCategory.RECAP))
+        SegmentRows(model, listOf(SegmentCategory.INTRO, SegmentCategory.OUTRO, SegmentCategory.RECAP))
     }
 }

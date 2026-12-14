@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,9 +31,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.MAX_DOWNLOAD_AHEAD
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_value
@@ -65,23 +68,23 @@ private val AHEAD_CHOICES = listOf(0, 1, 2, 3, 5, MAX_DOWNLOAD_AHEAD)
 
 /** Downloads & data › Archive; the items removed from it are a page in place (docs/ui.md). */
 @Composable
-internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
-    val archive = rememberPref(library.prefs, ArchivePref)
-    val ahead = rememberPref(library.prefs, DownloadAheadPref)
+internal fun ArchiveSection(model: SettingsModel, shown: SettingsSection?) {
+    val archive = rememberPref(model.prefs, ArchivePref)
+    val ahead = rememberPref(model.prefs, DownloadAheadPref)
     // why: chapters downloaded ahead are archive rows, so the space and the Wi-Fi rule apply to them with archiving off too (ADR 0010)
     val archived = archive.value || ahead.value > 0
-    val removed = rememberPref(library.prefs, RemovedDownloadsPref)
+    val removed = rememberPref(model.prefs, RemovedDownloadsPref)
     val page = LocalOpenPage.current
     Section(SettingsSection.ARCHIVE, shown) {
-        SwitchRow(Setting.dlsetArchive, library)
+        SwitchRow(Setting.dlsetArchive, model.prefs)
         ChoiceRow(
             Setting.dlsetCap,
-            library,
+            model.prefs,
             CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) },
             enabled = archived,
         )
-        SwitchRow(Setting.dlsetWifi, library, enabled = archived)
-        ArchiveRulesSettings(library, enabled = archive.value)
+        SwitchRow(Setting.dlsetWifi, model.prefs, enabled = archived)
+        ArchiveRulesSettings(model, enabled = archive.value)
         // why: docs/ui.md, the removed list grows with use, so it is a page of its own opened from one tile
         if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { page.value = InPlace.REMOVED_DOWNLOADS }
     }
@@ -89,32 +92,32 @@ internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
 
 /** Downloads & data › Manual downloads. */
 @Composable
-internal fun ManualDownloadsSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.MANUAL, shown) {
+internal fun ManualDownloadsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.MANUAL, shown) {
     ChoiceRow(
         Setting.dlsetQuality,
-        library,
+        model.prefs,
         listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
     )
-    SwitchRow(Setting.dlsetSaveVariants, library)
+    SwitchRow(Setting.dlsetSaveVariants, model.prefs)
 }
 
 /** Downloads & data › Chapters: download the next chapters ahead and delete the read ones (ADR 0010). */
 @Composable
-internal fun DownloadChaptersSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.CHAPTERS, shown) {
+internal fun DownloadChaptersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.CHAPTERS, shown) {
     val off = stringResource(Res.string.dlset_ahead_off)
-    ChoiceRow(Setting.dlsetAhead, library, AHEAD_CHOICES.map { it to if (it == 0) off else pluralStringResource(Res.plurals.dlset_ahead_value, it, it) })
-    SwitchRow(Setting.dlsetDeleteRead, library)
+    ChoiceRow(Setting.dlsetAhead, model.prefs, AHEAD_CHOICES.map { it to if (it == 0) off else pluralStringResource(Res.plurals.dlset_ahead_value, it, it) })
+    SwitchRow(Setting.dlsetDeleteRead, model.prefs)
 }
 
 /** Downloads & data › Location: where downloads go, and moving them there. */
 @Composable
-internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) {
+internal fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
     val downloads = LocalPlayerUi.current.downloads
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val locSetting = rememberPref(library.prefs, DownloadLocationPref).value
+    val locSetting = rememberPref(model.prefs, DownloadLocationPref).value
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.LOCATION, shown) {
@@ -146,7 +149,7 @@ internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) 
                     moving = true
                     error = null
                     // why: the library scope lets the move survive leaving Settings
-                    library.scope.launch {
+                    model.launchInBackground {
                         error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.errorText()
                         moving = false
                     }
@@ -159,8 +162,8 @@ internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) 
 
 /** Settings › Downloads › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
 @Composable
-internal fun RemovedPage(library: Library, onBack: () -> Unit) {
-    val removed = rememberPref(library.prefs, RemovedDownloadsPref)
+internal fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
+    val removed = rememberPref(model.prefs, RemovedDownloadsPref)
     var query by rememberSaveable { mutableStateOf("") }
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
@@ -180,7 +183,7 @@ internal fun RemovedPage(library: Library, onBack: () -> Unit) {
                 if (shown.isEmpty()) SettingNote(stringResource(Res.string.dlset_removed_none))
                 shown.take(limit).forEach { r ->
                     SettingRow(r.title.ifEmpty { r.itemId }, r.creatorName ?: r.source) {
-                        TextButton({ library.scope.launch { library.restoreRemovedDownload(r.key) } }) { Text(stringResource(Res.string.dlset_removed_restore)) }
+                        TextButton({ model.restoreRemovedDownload(r.key) }) { Text(stringResource(Res.string.dlset_removed_restore)) }
                     }
                 }
                 // why: thousands of rows in the settings column would all be laid out at once, so the list grows a page at a time

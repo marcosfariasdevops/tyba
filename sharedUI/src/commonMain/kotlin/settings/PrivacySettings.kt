@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,13 +20,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalLock
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint_android
@@ -47,24 +52,24 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Settings › Privacy: its sections on one page, with WireGuard a page of its own opened from Network. [section] is the page a search result or a deep link opens. */
 @Composable
-internal fun PrivacySettings(library: Library, shown: SettingsSection?, section: SettingsSection? = null) {
+internal fun PrivacySettings(model: SettingsModel, shown: SettingsSection?, section: SettingsSection? = null) {
     var wireGuard by rememberSaveable(section) { mutableStateOf(section == SettingsSection.WIREGUARD) }
     if (wireGuard) {
-        SubPage(stringResource(Res.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(library) }
+        SubPage(stringResource(Res.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(model) }
         return
     }
-    Section(SettingsSection.APP_LOCK, shown) { LockRows(library) }
-    Section(SettingsSection.SEARCH_PRIVACY, shown) { SearchPrivacyRows(library) }
-    Section(SettingsSection.NETWORK, shown) { NetworkRows(library) { wireGuard = true } }
+    Section(SettingsSection.APP_LOCK, shown) { LockRows(model) }
+    Section(SettingsSection.SEARCH_PRIVACY, shown) { SearchPrivacyRows(model) }
+    Section(SettingsSection.NETWORK, shown) { NetworkRows(model) { wireGuard = true } }
 }
 
 @Composable
-private fun SearchPrivacyRows(library: Library) {
+private fun SearchPrivacyRows(model: SettingsModel) {
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
-    SwitchRow(Setting.privacySearchHistory, library)
-    SwitchRow(Setting.privacySearchSuggestions, library)
+    SwitchRow(Setting.privacySearchHistory, model.prefs)
+    SwitchRow(Setting.privacySearchSuggestions, model.prefs)
     SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
     if (confirm) {
         ConfirmDialog(
@@ -72,7 +77,7 @@ private fun SearchPrivacyRows(library: Library) {
             stringResource(Res.string.privacy_search_clear_action),
             onConfirm = {
                 scope.launch {
-                    library.browse.clearSearchHistory()
+                    model.clearSearchHistory()
                     notices.show(getString(Res.string.privacy_search_cleared))
                 }
             },
@@ -93,11 +98,11 @@ private fun timeoutOptions(): List<Pair<LockTimeout, String>> = listOf(
 private enum class SetupFor { TURN_ON, CHANGE }
 
 @Composable
-private fun LockRows(library: Library) {
+private fun LockRows(model: SettingsModel) {
     val ui = LocalLock.current
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
-    val enabled = rememberPref(library.prefs, AppLockPref).value
+    val enabled = rememberPref(model.prefs, AppLockPref).value
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
@@ -110,36 +115,36 @@ private fun LockRows(library: Library) {
     Box(Modifier.testTag("lock-switch")) {
         SwitchRow(Setting.lockSwitch, enabled, enabled = available || enabled, hint = hint) { on ->
             when {
-                !on -> scope.launch { LockSecrets(library).disableLock() }
-                os != null -> scope.launch { if (os.verify(reason)) library.prefs.set(AppLockPref, true) }
+                !on -> scope.launch { model.lockSecrets.disableLock() }
+                os != null -> scope.launch { if (os.verify(reason)) model.prefs.set(AppLockPref, true) }
                 else -> setup = SetupFor.TURN_ON
             }
         }
     }
     if (enabled) {
-        ChoiceRow(Setting.lockTimeout, library, timeoutOptions())
+        ChoiceRow(Setting.lockTimeout, model.prefs, timeoutOptions())
         if (os == null && ui != null) {
             SettingRow(Setting.lockChange, onClick = { setup = SetupFor.CHANGE })
             SettingRow(Setting.lockNow, onClick = ui.lock::lockNow)
         }
     }
     setup?.let { why ->
-        SetupDialog(library, onCancel = { setup = null }) {
+        SetupDialog(model, onCancel = { setup = null }) {
             setup = null
-            if (why == SetupFor.TURN_ON) scope.launch { library.prefs.set(AppLockPref, true) }
+            if (why == SetupFor.TURN_ON) scope.launch { model.prefs.set(AppLockPref, true) }
         }
     }
 }
 
 // why: once the code shows, the secret is already replaced, so only Done may close the dialog
 @Composable
-private fun SetupDialog(library: Library, onCancel: () -> Unit, onDone: () -> Unit) = Dialog(
+private fun SetupDialog(model: SettingsModel, onCancel: () -> Unit, onDone: () -> Unit) = Dialog(
     onCancel,
     DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
 ) {
     Surface(Modifier.widthIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.xl)) {
-            SecretSetup(library, stringResource(Res.string.lock_setup_title), onCancel, onDone)
+            SecretSetup(model.lockSecrets, stringResource(Res.string.lock_setup_title), onCancel, onDone)
         }
     }
 }

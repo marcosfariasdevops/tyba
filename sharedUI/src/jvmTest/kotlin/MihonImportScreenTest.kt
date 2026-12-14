@@ -69,7 +69,7 @@ class MihonImportScreenTest {
         val l = library()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
-        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { r, n -> done = r to n } } }
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(MihonRepos(l.extensions, l.tracking, l.backup), preview, {}) { r, n -> done = r to n } } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-source-1001").assertTextContains("Matched by name", substring = true)
         onNodeWithTag("mihon-fetch").performClick()
@@ -93,7 +93,7 @@ class MihonImportScreenTest {
     @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
         val l = library()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
-        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { _, _ -> } } }
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(MihonRepos(l.extensions, l.tracking, l.backup), preview, {}) { _, _ -> } } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-repo-0"))
         onNodeWithTag("mihon-repo-0").performClick()

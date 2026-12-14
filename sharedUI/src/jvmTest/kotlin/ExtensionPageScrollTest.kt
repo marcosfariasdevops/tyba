@@ -18,6 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -39,7 +41,7 @@ class ExtensionPageScrollTest {
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Long Ext", "1", manifest, "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library, shell = shell) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
+        setContent { TestHost(library, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
         waitForIdle()
         onNodeWithText("Long Ext", substring = true).performClick()
         waitForIdle()

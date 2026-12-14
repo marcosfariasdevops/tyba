@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -16,9 +16,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
@@ -36,21 +39,21 @@ internal fun qualityOptions(): List<Pair<Quality, String>> = listOf(Quality.Auto
 
 /** Watching & listening › Playback. */
 @Composable
-internal fun PlaybackSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.QUALITY, shown) {
-    ChoiceRow(Setting.playbackQuality, library, qualityOptions())
+internal fun PlaybackSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.QUALITY, shown) {
+    ChoiceRow(Setting.playbackQuality, model.prefs, qualityOptions())
     Box(Modifier.testTag("audio-quality")) {
-        ChoiceRow(Setting.playbackAudioQuality, library, audioQualityOptions())
+        ChoiceRow(Setting.playbackAudioQuality, model.prefs, audioQualityOptions())
     }
-    SwitchRow(Setting.playbackMusicAudioOnly, library)
-    SwitchRow(Setting.playbackSkipSilence, library)
-    SwitchRow(Setting.playbackNormalizeVolume, library)
-    SwitchRow(Setting.playbackKeepAwake, library)
-    Box(Modifier.testTag("comments-below")) { SwitchRow(Setting.distractionsComments, library) }
+    SwitchRow(Setting.playbackMusicAudioOnly, model.prefs)
+    SwitchRow(Setting.playbackSkipSilence, model.prefs)
+    SwitchRow(Setting.playbackNormalizeVolume, model.prefs)
+    SwitchRow(Setting.playbackKeepAwake, model.prefs)
+    Box(Modifier.testTag("comments-below")) { SwitchRow(Setting.distractionsComments, model.prefs) }
 }
 
 /** Library & feed › History; its per-source list is a page in place (docs/ui.md). */
 @Composable
-internal fun HistorySection(library: Library, shown: SettingsSection?) {
+internal fun HistorySection(model: SettingsModel, shown: SettingsSection?) {
     val page = LocalOpenPage.current
     val focus = LocalSettingFocus.current
     // why: a search hit on a per-source row opens the Per source page that holds it
@@ -59,18 +62,18 @@ internal fun HistorySection(library: Library, shown: SettingsSection?) {
         onDispose {}
     }
     Section(SettingsSection.HISTORY, shown) {
-        SwitchRow(Setting.playbackPauseHistory, library)
-        HistoryKeepRow(library)
-        HistorySourcesRow(library) { page.value = InPlace.HISTORY_SOURCES }
+        SwitchRow(Setting.playbackPauseHistory, model.prefs)
+        HistoryKeepRow(model)
+        HistorySourcesRow(model) { page.value = InPlace.HISTORY_SOURCES }
     }
 }
 
 /** Watching & listening › Gestures. */
 @Composable
-internal fun GesturesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.GESTURES, shown) {
-    val all = rememberPref(library.prefs, GesturesPref)
+internal fun GesturesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.GESTURES, shown) {
+    val all = rememberPref(model.prefs, GesturesPref)
     Box(Modifier.testTag("gestures-all")) {
-        SwitchRow(Setting.gesturesEnabled, library)
+        SwitchRow(Setting.gesturesEnabled, model.prefs)
     }
     Gesture.entries.forEach { gesture ->
         val setting = when (gesture) {
@@ -84,16 +87,16 @@ internal fun GesturesSection(library: Library, shown: SettingsSection?) = Sectio
             Gesture.PINCH_ZOOM -> Setting.gesturesPinchZoom
         }
         Box(Modifier.testTag("gesture-${gesture.name}")) {
-            SwitchRow(setting, library, enabled = all.value)
+            SwitchRow(setting, model.prefs, enabled = all.value)
         }
     }
     val levels = LocalPlayerUi.current.platform.levels
     if (levels.offersSystem) {
         val scopes = listOf(false to stringResource(Res.string.gestures_scope_app), true to stringResource(Res.string.gestures_scope_system))
         Box(Modifier.testTag("gestures-volume-scope")) {
-            ChoiceRow(Setting.gesturesVolumeScope, library, scopes, enabled = all.value)
+            ChoiceRow(Setting.gesturesVolumeScope, model.prefs, scopes, enabled = all.value)
         }
-        val brightness = rememberPref(library.prefs, SystemBrightnessPref)
+        val brightness = rememberPref(model.prefs, SystemBrightnessPref)
         Box(Modifier.testTag("gestures-brightness-scope")) {
             ChoiceRow(Setting.gesturesBrightnessScope, scopes, brightness.value, enabled = all.value) { system ->
                 brightness.set(system)
@@ -105,16 +108,16 @@ internal fun GesturesSection(library: Library, shown: SettingsSection?) = Sectio
 
 /** Watching & listening › Links: the domains whose links open without asking. */
 @Composable
-internal fun LinksSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.LINKS, shown) {
+internal fun LinksSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LINKS, shown) {
     val scope = rememberCoroutineScope()
-    val trusted = rememberPref(library.prefs, TrustedLinkDomains).value
+    val trusted = rememberPref(model.prefs, TrustedLinkDomains).value
     if (trusted.isEmpty()) {
         SettingNote(stringResource(Res.string.links_trusted_empty))
     } else {
         SettingNote(stringResource(Res.string.links_trusted))
         trusted.sorted().forEach { domain ->
             SettingRow(domain) {
-                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.gatekeeper.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
+                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { model.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
             }
         }
     }

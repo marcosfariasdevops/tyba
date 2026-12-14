@@ -67,7 +67,7 @@ private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNu
 }
 
 /** Lets archiving save [key] again. */
-public suspend fun Library.restoreRemovedDownload(key: String): Unit = prefs.set(RemovedDownloadsPref, prefs.prefValue(RemovedDownloadsPref).filterNot { it.key == key })
+public suspend fun PrefStore.restoreRemovedDownload(key: String): Unit = set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun PrefStore.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }

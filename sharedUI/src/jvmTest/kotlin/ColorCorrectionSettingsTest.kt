@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ColorCorrectionRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -39,7 +41,7 @@ class ColorCorrectionSettingsTest {
         os: OsCorrection = OsCorrection.None,
         mac: Boolean = false,
         highContrast: Boolean = false,
-    ) = setContent { TestHost(library) { SettingsGroup { ColorCorrectionRows(library, os, mac, highContrast) { true } } } }
+    ) = setContent { TestHost(library) { SettingsGroup { ColorCorrectionRows(testSettingsModel(library), os, mac, highContrast) { true } } } }
 
     private fun ComposeUiTest.assertShown(tag: String, shown: Boolean) {
         if (shown) onNodeWithTag(tag).assertExists() else onNodeWithTag(tag).assertDoesNotExist()

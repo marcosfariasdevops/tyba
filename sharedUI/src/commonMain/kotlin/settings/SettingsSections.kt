@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -7,7 +7,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesPage
 import org.jetbrains.compose.resources.stringResource
@@ -29,7 +31,7 @@ internal val LocalOpenPage = staticCompositionLocalOf<MutableState<String?>> { m
 
 /** A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
 @Composable
-internal fun SectionsPage(library: Library, category: SettingsCategory, section: SettingsSection?) {
+internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?) {
     val desktop = LocalDesktop.current
     val open = rememberSaveable(section) { mutableStateOf(section?.takeIf { it.page != null }?.name) }
     val back = { open.value = null }
@@ -44,7 +46,7 @@ internal fun SectionsPage(library: Library, category: SettingsCategory, section:
         when {
             page == null -> {
                 val sections = category.sections.filter { desktop || !it.desktopOnly }
-                sections.filter { it.page == null }.forEach { SectionContent(library, it, null) }
+                sections.filter { it.page == null }.forEach { SectionContent(model, it, null) }
                 val pages = sections.filter { it.page != null }
                 if (pages.isNotEmpty()) {
                     category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
@@ -57,17 +59,17 @@ internal fun SectionsPage(library: Library, category: SettingsCategory, section:
                 }
             }
 
-            page == InPlace.REMOVED_DOWNLOADS -> RemovedPage(library, back)
+            page == InPlace.REMOVED_DOWNLOADS -> RemovedPage(model, back)
 
             page.substringBefore(':') == InPlace.HISTORY_SOURCES -> HistorySourcesPage(
-                library,
+                model,
                 page.substringAfter(':', "").ifEmpty { null },
                 { id -> open.value = InPlace.HISTORY_SOURCES + id?.let { ":$it" }.orEmpty() },
                 back,
             )
 
             else -> SettingsSection.entries.firstOrNull { it.name == page }?.let { s ->
-                SubPage(stringResource(s.title), back) { SectionContent(library, s, s) }
+                SubPage(stringResource(s.title), back) { SectionContent(model, s, s) }
             }
         }
     }
@@ -75,79 +77,79 @@ internal fun SectionsPage(library: Library, category: SettingsCategory, section:
 
 /** The rows of [section] as its category's page draws them: under its header when [shown] is null, alone when it is [shown]. */
 @Composable
-internal fun SectionContent(library: Library, section: SettingsSection, shown: SettingsSection?) {
+internal fun SectionContent(model: SettingsModel, section: SettingsSection, shown: SettingsSection?) {
     when (section) {
-        SettingsSection.QUALITY -> PlaybackSection(library, shown)
+        SettingsSection.QUALITY -> PlaybackSection(model, shown)
 
-        SettingsSection.AUDIO -> AudioLanguageSection(library, shown)
+        SettingsSection.AUDIO -> AudioLanguageSection(model, shown)
 
-        SettingsSection.CAPTIONS -> CaptionsLanguageSection(library, shown)
+        SettingsSection.CAPTIONS -> CaptionsLanguageSection(model, shown)
 
-        SettingsSection.GESTURES -> GesturesSection(library, shown)
+        SettingsSection.GESTURES -> GesturesSection(model, shown)
 
-        SettingsSection.LINKS -> LinksSection(library, shown)
+        SettingsSection.LINKS -> LinksSection(model, shown)
 
-        SettingsSection.SPONSORBLOCK -> SponsorBlockSection(library, shown)
+        SettingsSection.SPONSORBLOCK -> SponsorBlockSection(model, shown)
 
-        SettingsSection.DEARROW -> DeArrowSection(library, shown)
+        SettingsSection.DEARROW -> DeArrowSection(model, shown)
 
-        SettingsSection.RYD -> RydSection(library, shown)
+        SettingsSection.RYD -> RydSection(model, shown)
 
-        SettingsSection.ANISKIP -> AniSkipSettings(library, shown)
+        SettingsSection.ANISKIP -> AniSkipSettings(model, shown)
 
-        SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(library, shown)
+        SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(model, shown)
 
-        SettingsSection.NOTIFICATIONS -> NotificationsSection(library, shown)
+        SettingsSection.NOTIFICATIONS -> NotificationsSection(model, shown)
 
-        SettingsSection.UPDATES_SMART -> SmartUpdatesSection(library, shown)
+        SettingsSection.UPDATES_SMART -> SmartUpdatesSection(model, shown)
 
-        SettingsSection.AUTOLOAD -> AutoloadSection(library, shown)
+        SettingsSection.AUTOLOAD -> AutoloadSection(model, shown)
 
-        SettingsSection.HISTORY -> HistorySection(library, shown)
+        SettingsSection.HISTORY -> HistorySection(model, shown)
 
-        SettingsSection.TRACKERS -> TrackingSection(library, shown)
+        SettingsSection.TRACKERS -> TrackersSection(model, shown)
 
-        SettingsSection.RATING -> RatingSection(library, shown)
+        SettingsSection.RATING -> RatingSection(model, shown)
 
-        SettingsSection.READING -> ReadingLanguagesSection(library, shown)
+        SettingsSection.READING -> ReadingLanguagesSection(model, shown)
 
-        SettingsSection.TITLES -> TitlesLanguageSection(library, shown)
+        SettingsSection.TITLES -> TitlesLanguageSection(model, shown)
 
-        SettingsSection.DISTRACTIONS -> DistractionsSettings(library, shown)
+        SettingsSection.DISTRACTIONS -> DistractionsSettings(model, shown)
 
-        SettingsSection.ARCHIVE -> ArchiveSection(library, shown)
+        SettingsSection.ARCHIVE -> ArchiveSection(model, shown)
 
-        SettingsSection.MANUAL -> ManualDownloadsSection(library, shown)
+        SettingsSection.MANUAL -> ManualDownloadsSection(model, shown)
 
-        SettingsSection.CHAPTERS -> DownloadChaptersSection(library, shown)
+        SettingsSection.CHAPTERS -> DownloadChaptersSection(model, shown)
 
-        SettingsSection.LOCATION -> DownloadLocationSection(library, shown)
+        SettingsSection.LOCATION -> DownloadLocationSection(model, shown)
 
-        SettingsSection.IMAGES -> ImagesSection(library, shown)
+        SettingsSection.IMAGES -> ImagesSection(model, shown)
 
-        SettingsSection.METERED -> MeteredSection(library, shown)
+        SettingsSection.METERED -> MeteredSection(model, shown)
 
-        SettingsSection.BACKUP -> BackupSection(library, shown)
+        SettingsSection.BACKUP -> BackupSection(model, shown)
 
-        SettingsSection.THEME -> ThemeSection(library, shown)
+        SettingsSection.THEME -> ThemeSection(model, shown)
 
-        SettingsSection.LAYOUT -> LayoutSection(library, shown)
+        SettingsSection.LAYOUT -> LayoutSection(model, shown)
 
-        SettingsSection.LANGUAGE -> AppLanguageSection(library, shown)
+        SettingsSection.LANGUAGE -> AppLanguageSection(model, shown)
 
-        SettingsSection.ACCESSIBILITY -> AccessibilitySettings(library, shown)
+        SettingsSection.ACCESSIBILITY -> AccessibilitySettings(model, shown)
 
-        SettingsSection.SHORTCUTS -> ShortcutsSettings(library, shown)
+        SettingsSection.SHORTCUTS -> ShortcutsSettings(model, shown)
 
         // why: these categories share state across their sections and draw themselves (CategoryContent)
-        SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> ReaderDefaultsSettings(library, shown ?: section)
+        SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> ReaderDefaultsSettings(model, shown ?: section)
 
         SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtensionSettingsScreen(section)
 
         // why: the Devices category keeps its state in a ViewModel, so SettingsScreen's CategoryContent draws it and its sections never come through here
         SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION -> error("$section is drawn by SettingsScreen")
 
-        SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD -> PrivacySettings(library, shown ?: section, section)
+        SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD -> PrivacySettings(model, shown ?: section, section)
 
         SettingsSection.ABOUT -> AboutSettings(shown)
     }

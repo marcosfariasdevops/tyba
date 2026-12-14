@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +21,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_connect
@@ -45,17 +50,17 @@ internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { nul
 
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
-internal fun TrackerRows(library: Library) {
+internal fun TrackerRows(model: SettingsModel) {
     SettingNote(stringResource(Res.string.trackers_privacy))
-    TrackerRow(library, TrackerService.ANILIST, Setting.trackersAnilist)
-    TrackerRow(library, TrackerService.MAL, Setting.trackersMal)
+    TrackerRow(model, TrackerService.ANILIST, Setting.trackersAnilist)
+    TrackerRow(model, TrackerService.MAL, Setting.trackersMal)
 }
 
 @Composable
-private fun TrackerRow(library: Library, service: TrackerService, setting: Setting) {
+private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting) {
     val config = LocalTrackerConfig.current
     val client = config?.of(service)
-    val account = rememberPref(library.prefs, trackerAccountPref(service)).value
+    val account = rememberPref(model.prefs, trackerAccountPref(service)).value
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var waiting by remember { mutableStateOf<Job?>(null) }
@@ -78,19 +83,19 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
             waiting != null -> TextButton({
                 waiting?.cancel()
                 waiting = null
-                library.trackerLogin.cancel(service)
+                model.cancelTrackerLogin(service)
             }) { Text(stringResource(Res.string.trackers_cancel)) }
 
             client != null -> TextButton({
                 failed = false
-                val url = library.trackerLogin.begin(service, client)
+                val url = model.beginTrackerLogin(service, client)
                 if (config.loopback) {
                     waiting = scope.launch {
                         val ok = try {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
                             val receiver = LoopbackRedirect()
                             uri.openWeb(url)
-                            receiver.await()?.let { library.trackerLogin.complete(it) } is TrackerLoginResult.SignedIn
+                            receiver.await()?.let { model.completeTrackerLogin(it) } is TrackerLoginResult.SignedIn
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -114,7 +119,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
             text = stringResource(Res.string.trackers_disconnect_body),
             confirmLabel = stringResource(Res.string.trackers_disconnect),
             destructive = true,
-            onConfirm = { scope.launch { library.prefs.set(trackerAccountPref(service), null) } },
+            onConfirm = { scope.launch { model.prefs.set(trackerAccountPref(service), null) } },
             onDismiss = { confirm = false },
         )
     }
@@ -122,15 +127,15 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
 
 /** Library & feed › Tracking: the AniList and MyAnimeList accounts, automatic tracking and the score scale of each type. */
 @Composable
-internal fun TrackingSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) {
-    TrackerRows(library)
-    SwitchRow(Setting.trackingAuto, library)
+internal fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) {
+    TrackerRows(model)
+    SwitchRow(Setting.trackingAuto, model.prefs)
     // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
     Text(stringResource(Res.string.tracking_scale), Modifier.padding(start = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     val scales = ScoreScale.entries.map { it to stringResource(it.label) }
-    ChoiceRow(Setting.trackingScaleVideo, library, scales)
-    ChoiceRow(Setting.trackingScalePodcast, library, scales)
-    ChoiceRow(Setting.trackingScaleMusic, library, scales)
-    ChoiceRow(Setting.trackingScaleComic, library, scales)
-    ChoiceRow(Setting.trackingScaleBook, library, scales)
+    ChoiceRow(Setting.trackingScaleVideo, model.prefs, scales)
+    ChoiceRow(Setting.trackingScalePodcast, model.prefs, scales)
+    ChoiceRow(Setting.trackingScaleMusic, model.prefs, scales)
+    ChoiceRow(Setting.trackingScaleComic, model.prefs, scales)
+    ChoiceRow(Setting.trackingScaleBook, model.prefs, scales)
 }

@@ -18,6 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -71,7 +73,7 @@ class FailedSubscriptionsTest {
     fun settingsEntryOpensPage() = runComposeUiTest {
         val library = seeded(testDatabase())
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(library, SettingsSection.SUBSCRIPTIONS, {}, null) } }
+        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
     }

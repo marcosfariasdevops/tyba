@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Bind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FixedShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
@@ -62,7 +61,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.caps
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_add
@@ -76,6 +84,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_replace
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken_fixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,12 +102,12 @@ private class Editor {
 
 /** Settings › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
 @Composable
-internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
+internal fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return
-    val keymap = rememberPref(library.prefs, ShortcutsPref).value
+    val keymap = rememberPref(model.prefs, ShortcutsPref).value
     val scope = rememberCoroutineScope()
     val editor = remember { Editor() }
-    val save: (Keymap) -> Unit = { scope.launch { library.prefs.set(ShortcutsPref, it) } }
+    val save: (Keymap) -> Unit = { scope.launch { model.prefs.set(ShortcutsPref, it) } }
     val recording = editor.recording != null
     DisposableEffect(recording) {
         KeyRecording.active = recording

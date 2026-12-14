@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_unset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
