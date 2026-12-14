@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref

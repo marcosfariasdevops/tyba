@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview

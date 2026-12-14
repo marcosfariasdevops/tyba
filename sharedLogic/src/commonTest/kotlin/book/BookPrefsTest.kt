@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden

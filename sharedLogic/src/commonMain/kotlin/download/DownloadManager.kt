@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
