@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
@@ -59,6 +60,7 @@ class KoinModulesTest {
             assertSame(f.library.groups, koin.get<GroupRepository>())
             assertSame(f.library.subscriptions, koin.get<SubscriptionRepository>())
             assertSame(f.library.feed, koin.get<FeedRepository>())
+            assertSame(f.library.browse, koin.get<BrowseRepository>())
         } finally {
             koin.close()
             f.close()

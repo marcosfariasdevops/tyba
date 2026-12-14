@@ -63,6 +63,9 @@ public class Library(
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
 
+    /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
+    public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
+
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
 

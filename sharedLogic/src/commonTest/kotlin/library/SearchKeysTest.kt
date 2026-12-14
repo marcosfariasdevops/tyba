@@ -13,9 +13,9 @@ class SearchKeysTest {
         val l = testLibrary()
         l.set(searchKeyPref("x#live"), normalizeSearchKey(" ZZ "))
         l.set(searchKeyPref("yt.ext"), "a")
-        assertEquals(mapOf("x#live" to "zz", "yt.ext" to "a"), l.searchKeyOverrides().first())
+        assertEquals(mapOf("x#live" to "zz", "yt.ext" to "a"), l.browse.searchKeyOverrides().first())
         l.set(searchKeyPref("yt.ext"), normalizeSearchKey(" "))
-        assertEquals(mapOf("x#live" to "zz"), l.searchKeyOverrides().first())
+        assertEquals(mapOf("x#live" to "zz"), l.browse.searchKeyOverrides().first())
     }
 
     private val names = mapOf("yt.ext" to "YouTube", "tw.ext" to "Twitch", "ytm.ext" to "YouTube Music", "pt.ext" to "PeerTube", "pi.ext" to "Piped")

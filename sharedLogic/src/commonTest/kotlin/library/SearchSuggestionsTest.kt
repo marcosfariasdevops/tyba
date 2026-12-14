@@ -38,18 +38,18 @@ class SearchSuggestionsTest {
 
     @Test fun recordingFollowsThePrivacySwitch() = runTest {
         val lib = testLibrary()
-        lib.recordSearch("  cats ")
-        lib.recordSearch("dogs")
-        assertEquals(listOf("dogs", "cats"), lib.searchHistory().first())
+        lib.browse.recordSearch("  cats ")
+        lib.browse.recordSearch("dogs")
+        assertEquals(listOf("dogs", "cats"), lib.browse.searchHistory().first())
         lib.set(SearchHistoryPref, false)
-        lib.recordSearch("birds")
-        assertEquals(emptyList(), lib.searchHistory().first())
+        lib.browse.recordSearch("birds")
+        assertEquals(emptyList(), lib.browse.searchHistory().first())
         lib.set(SearchHistoryPref, true)
-        assertEquals(listOf("dogs", "cats"), lib.searchHistory().first())
-        lib.removeSearch("dogs")
-        assertEquals(listOf("cats"), lib.searchHistory().first())
-        lib.clearSearchHistory()
-        assertEquals(emptyList(), lib.searchHistory().first())
+        assertEquals(listOf("dogs", "cats"), lib.browse.searchHistory().first())
+        lib.browse.removeSearch("dogs")
+        assertEquals(listOf("cats"), lib.browse.searchHistory().first())
+        lib.browse.clearSearchHistory()
+        assertEquals(emptyList(), lib.browse.searchHistory().first())
     }
 
     @Test fun historyIsNotInBackups() {

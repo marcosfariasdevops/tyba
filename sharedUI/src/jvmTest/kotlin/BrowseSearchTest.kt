@@ -21,7 +21,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordSearch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +34,7 @@ class BrowseSearchTest {
 
     private fun ComposeUiTest.browse(shell: Shell): BrowseSession {
         val library = testLibrary()
-        runBlocking { library.recordSearch("cats") }
+        runBlocking { library.browse.recordSearch("cats") }
         lateinit var session: BrowseSession
         setContent {
             TestHost(library, shell = shell) {
