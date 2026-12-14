@@ -89,7 +89,7 @@ else
         base=origin/dev
         milestone=$(printf '%s' "$issue" | jq -r '.milestone.number // empty')
         if [ -n "$milestone" ]; then
-            # why: the trailing dash keeps milestone 1 from matching milestone/10-...
+            # why: the trailing dash keeps milestone 1 from matching milestone/10-...; the fetch above brought origin/milestone/* up to date
             integration=$(git for-each-ref --format='%(refname:short)' "refs/remotes/origin/milestone/$milestone-*" | head -n 1)
             [ -z "$integration" ] || base=$integration
         fi

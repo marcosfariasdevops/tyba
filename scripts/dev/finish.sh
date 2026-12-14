@@ -42,6 +42,8 @@ keep() {
 clean_up() {
     branch=$1
     shift
+    # why: the integration branches are never a work branch to delete; a sync pull request (milestone.sh) has dev as its head
+    case $branch in dev | master | milestone/*) return 0 ;; esac
     git show-ref --verify --quiet "refs/heads/$branch" || return 0
     in=
     for base; do
@@ -84,7 +86,6 @@ if [ -n "$sweep" ]; then
     git fetch -q --prune origin
     # why: a for loop, not a pipe into while, so keep() sets kept in this shell; branch names hold no spaces
     for branch in $(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | sed -n 's/ \[gone\]$//p'); do
-        case $branch in dev | master | milestone/*) continue ;; esac
         # shellcheck disable=SC2046 # branch names hold no spaces
         clean_up "$branch" origin/dev $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/milestone/*')
     done
@@ -151,8 +152,9 @@ clean_up "$head" "origin/$base"
 update_dev
 issues=$(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number')
 # why: GitHub links and closes issues only for a pull request into the default branch; one into a milestone branch closes its own
-[ "$base" = dev ] || issues="$issues
-$(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')"
+own=$(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
+[ "$base" = dev ] || [ -z "$own" ] || issues="$issues
+$own"
 for issue in $(printf '%s\n' "$issues" | sort -u); do
     if [ "$(gh issue view "$issue" --json state | jq -r .state)" = OPEN ]; then
         gh issue close "$issue" --comment "Done in #$pr."

@@ -55,6 +55,18 @@ expect "merged into a milestone removes the worktree" [ ! -d "$tmp/wt" ]
 expect "merged into a milestone deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
 expect "merged into a milestone closes the branch's issue" gh_called 'issue close 9 *'
 
+# A merged sync pull request (dev into a milestone branch, milestone.sh sync): dev and its checkout stay
+new_repo
+git push -q origin dev:milestone/3-kmp
+git switch -q --detach
+git worktree add -q "$tmp/wt" dev
+gh_rule 0 'pr view 9 *' "$(answer "$(BASE=milestone/3-kmp pr_json MERGED false dev abc '' '' | sed 's/"closingIssuesReferences":\[[^]]*\]/"closingIssuesReferences":[]/')")"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a merged sync pull request exits 0" [ "$code" = 0 ]
+expect "a merged sync pull request keeps dev" git show-ref --verify --quiet refs/heads/dev
+expect "a merged sync pull request keeps dev's worktree" [ -d "$tmp/wt" ]
+expect "a merged sync pull request closes no issue" ! gh_called 'issue close*'
+
 # Merged, but the worktree has uncommitted work: it stays, and so does the branch
 new_repo
 merged_branch feat/9-x "$tmp/wt"

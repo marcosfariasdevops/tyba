@@ -13,15 +13,15 @@ cmd=
 m=
 body=
 dry=
+usage="usage: sh scripts/dev/milestone.sh start|sync|finish <m> [--body-file <file>] [--dry-run]"
 while [ $# -gt 0 ]; do
     case $1 in
-        --body-file) body=$2; shift 2 ;;
+        --body-file) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; body=$2; shift 2 ;;
         --dry-run) dry=1; shift ;;
         -*) echo "milestone.sh: unknown option $1" >&2; exit 2 ;;
         *) if [ -z "$cmd" ]; then cmd=$1; else m=$1; fi; shift ;;
     esac
 done
-usage="usage: sh scripts/dev/milestone.sh start|sync|finish <m> [--body-file <file>] [--dry-run]"
 case $cmd in start | sync | finish) ;; *) echo "$usage" >&2; exit 2 ;; esac
 case $m in '' | *[!0-9]*) echo "$usage" >&2; exit 2 ;; esac
 
