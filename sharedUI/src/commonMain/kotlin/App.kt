@@ -74,23 +74,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
@@ -146,13 +140,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -223,14 +217,17 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val player = koinInject<PlayerUi>()
     val trackers = koinInject<TrackerConfig>()
     val startup = koinInject<AppStartup>()
+    val shell = koinViewModel<AppViewModel>()
+    val io = koinInject<CoroutineDispatcher>(IoDispatcher)
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
         AppLanguage(library) {
             DataSaverImageLoader(library, player.downloads)
-            val look by remember(library) { library.prefs.appearance() }.collectAsState(Appearance())
-            val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
+            val shellState by shell.uiState.collectAsState()
+            val look = shellState.look
+            val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))
             val uiLayout = look.layout
             val colors = themeColors(look.palette, look.mode, systemTheme())
-            TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(library.ioDispatcher)), look.correction, look.correctionIntensity, wholeApp), colors) {
+            TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(io)), look.correction, look.correctionIntensity, wholeApp), colors) {
                 SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
                 val nav = rememberNavController()
                 val reduce = reduceMotion()
@@ -255,7 +252,6 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
                 val overlays = remember(player) { Overlays(player) }
-                val readerTuck = rememberPref(library.prefs, ReaderPlayerTuckPref)
                 val navigator = rememberSaveable(
                     nav,
                     overlays,
@@ -336,8 +332,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val watchSession by watchUi.watch.session.collectAsState()
                 val nowPlaying by player.controller.nowPlaying.collectAsState()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
-                val deArrow by remember { library.streams.deArrowConfig() }.collectAsState(null)
-                val unreadUpdates by remember(library) { library.updates.unread() }.collectAsState(0)
+                val deArrow = shellState.deArrow
+                val unreadUpdates = shellState.unreadUpdates
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                     onDispose { player.showSeries = {} }
@@ -351,7 +347,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val inSettings = navigator.inSettings
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
-                val keymap = rememberPref(library.prefs, ShortcutsPref).value
+                val keymap = shellState.keymap
                 val gate = rememberContentGate(library)
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
@@ -406,14 +402,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 player.expanded = false
                             } else if ((player.reading != null || player.readingBook != null) && nowPlaying != null) {
                                 // why: docs/player.md, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
-                                readerTuck.set(if (readerTuck.value == ReaderPlayerTuck.SHOWN) ReaderPlayerTuck.END else ReaderPlayerTuck.SHOWN)
+                                shell.toggleReaderTuck()
                             } else if (nowPlaying != null) {
                                 player.expanded = true
                             }
 
                             AppShortcut.ShowShortcuts -> showHelp = true
 
-                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.prefs.set(SfwModePref, !gate.sfwMode) }
+                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) shell.setSfwMode(!gate.sfwMode)
 
                             else -> return@onPreviewKeyEvent false
                         }
@@ -425,9 +421,9 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val rail = suite.isRail
                     // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
                     val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
-                    val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
+                    val shellLayout = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
                     LaunchedEffect(player) {
-                        Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, player.controller).run { e ->
+                        shell.runHandoff { e ->
                             notices.show(
                                 when (e) {
                                     is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)
@@ -495,13 +491,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                 }
                                 // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
                                 if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
-                                if (floatingPlayer) FloatingPlayer(player, Modifier)
+                                if (floatingPlayer) FloatingPlayer(player, shellState.miniPlayerAnchor, shell::moveMiniPlayer, Modifier)
                             }
                             if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                         }
                     }
                     val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkPolicy.networkImagesBlocked().first() || (s != null && library.networkPolicy.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkPolicy.networkImagesBlocked().first() || (s != null && library.networkPolicy.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

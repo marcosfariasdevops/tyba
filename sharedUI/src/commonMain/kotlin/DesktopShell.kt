@@ -106,9 +106,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
@@ -247,15 +245,16 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     }
 }
 
-/** The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
+/**
+ * The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions.
+ * [anchor] is where it sits, and [onMove] keeps the one it was moved to.
+ */
 @Composable
-internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
+internal fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlayerAnchor) -> Unit, modifier: Modifier = Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
-    val anchorPref = rememberPref(player.library.prefs, MiniPlayerAnchorPref)
-    val anchor = anchorPref.value
     val reduce = reduceMotion()
     val density = LocalDensity.current
     DisposableEffect(Unit) { onDispose { player.floatingLift = 0.dp } }
@@ -292,7 +291,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     isTraversalGroup = true
                     customActions = labels.map { (a, label) ->
                         CustomAccessibilityAction(label) {
-                            anchorPref.set(a)
+                            onMove(a)
                             true
                         }
                     }
@@ -314,7 +313,7 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                             },
                             onDragEnd = {
                                 val to = area.nearest(position.value.x, position.value.y)
-                                anchorPref.set(to)
+                                onMove(to)
                                 scope.launch {
                                     settle(area.spot(to))
                                     dragging = false
