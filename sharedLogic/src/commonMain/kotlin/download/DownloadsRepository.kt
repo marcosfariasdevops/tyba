@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import kotlinx.coroutines.flow.Flow
 
 /** What the Downloads section reads and does with the downloads (docs/library.md): the rows, and each action on one row or on several. */
-// why: the narrowest seam over DownloadManager, so DownloadsViewModel does not take the manager (with its Library and its start-up) and a test fakes it with a
+// why: the narrowest seam over DownloadManager, so DownloadsViewModel does not take the manager (with its graph parts and its start-up) and a test fakes it with a
 // list in memory; it sits here, so the fake lives in :testing with the others
 public interface DownloadsRepository {
     public fun downloads(): Flow<List<DownloadEntry>>

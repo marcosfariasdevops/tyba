@@ -34,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshState
@@ -72,10 +71,10 @@ import org.koin.dsl.module
 
 /**
  * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002), built from their own
- * dependencies. `Library` hands the same instances to the screens not yet on ViewModels (#716).
+ * dependencies.
  */
-// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
-// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's repositories to the next
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
     single<HistoryRepository> {
         RoomHistoryRepository(
@@ -186,16 +185,9 @@ public val repositoryModule: Module get() = module {
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }
 
-/** The screens' [Library] over this graph, while they move to ViewModels (#716). */
-// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
-// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
-public val libraryModule: Module get() = module {
-    single { Library(getKoin()) }
-}
-
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
-// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
-// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val downloadModule: Module get() = module {
     single {
         DownloadManager(
@@ -217,8 +209,8 @@ public val downloadModule: Module get() = module {
 }
 
 /** The player controller over the platform's `PlayerEngine`, on [AppScope]. */
-// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
-// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val playerModule: Module get() = module {
     single { PlayerParts(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock)) }
     single { PlayerController(get(), get(), get(AppScope)) }
@@ -242,7 +234,6 @@ public val sharedLogicModules: List<Module> get() = listOf(
     readerModule,
     lockModule,
     startupModule,
-    libraryModule,
     downloadModule,
     playerModule,
 )

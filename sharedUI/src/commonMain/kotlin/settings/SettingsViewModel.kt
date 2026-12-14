@@ -61,7 +61,7 @@ import okio.Path
 internal interface SettingsModel {
     val prefs: PrefStore
 
-    // why: the pages get these helpers from the graph (networkModule, lockModule, and settingsModule, which builds the tunnel providers), so none of them reads Library
+    // why: the pages get these helpers from the graph (networkModule, lockModule, and settingsModule, which builds the tunnel providers)
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets

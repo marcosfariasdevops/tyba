@@ -44,7 +44,7 @@ internal object ImageRetryLimit {
     val permits = Semaphore(2)
 }
 
-/** Whether automatic retries for [source]'s images must wait; the app's asks the Library, tests and previews always allow. */
+/** Whether automatic retries for [source]'s images must wait; the app's asks the network policy, tests and previews always allow. */
 internal fun interface RetryPolicy {
     suspend fun spared(source: String?): Boolean
 }

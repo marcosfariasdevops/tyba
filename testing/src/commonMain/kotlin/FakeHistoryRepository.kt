@@ -95,6 +95,6 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
 
     override suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean): Unit = unfaked()
 
-    // why: a screen test that reaches playback's side of history is using the wrong fake; the Room repository over testLibrary() covers that
-    private fun unfaked(): Nothing = throw UnsupportedOperationException("FakeHistoryRepository fakes what History's screens read and edit; use testLibrary() for playback")
+    // why: a screen test that reaches playback's side of history is using the wrong fake; the Room repository over testGraph() covers that
+    private fun unfaked(): Nothing = throw UnsupportedOperationException("FakeHistoryRepository fakes what History's screens read and edit; use testGraph() for playback")
 }

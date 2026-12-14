@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -58,7 +57,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
-import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -88,12 +86,12 @@ class KoinModulesTest {
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
-            // at the destination, from the NavBackStackEntry; Library takes the graph itself
+            // at the destination, from the NavBackStackEntry
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
             // pass to Koin, like ReaderOpen the comic reader's and ChannelListOpening the channel list's; a Path is a directory the platform module names
             // (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients, which each platform module declares
             extraTypes = listOf(
-                Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class,
+                SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class,
                 SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, Path::class, TrackerConfig::class,
             ),
         )
@@ -104,7 +102,6 @@ class KoinModulesTest {
         val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope)) }.koin
         try {
             val ui = koin.get<PlayerUi>()
-            val library = koin.get<Library>()
             assertSame(koin.get<PlayerController>(), ui.controller)
             assertSame(koin.get<DownloadManager>(), ui.downloads)
             assertSame(f.engine, ui.controller.engine)
@@ -112,16 +109,16 @@ class KoinModulesTest {
             assertIs<RoomBrowseRepository>(koin.get<BrowseRepository>())
             assertIs<RoomExtensionRepository>(koin.get<ExtensionRepository>())
             assertIs<RoomStreamRepository>(koin.get<StreamRepository>())
-            assertSame(koin.get<SyncService>(), library.deviceSync)
-            assertSame(koin.get<SourceRelay>(), library.sourceRelay)
-            assertSame(koin.get<WatchTogether>(), library.watchTogether)
-            assertSame(koin.get<TunnelControl>(), library.tunnelControl)
-            assertSame(koin.get<TrackerLogin>(), library.trackerLogin)
-            assertSame(koin.get<BrandingCache>(), library.branding)
-            assertSame(koin.get<TitlesReload>(), library.titles)
-            assertSame(koin.get<WorkReaderSettings>(), library.workReader)
-            assertSame(koin.get<AppStartup>(), library.startup)
             // why: Koin builds these from their own dependencies (over the fixture's database), once each
+            assertSame(koin.get<SyncService>(), koin.get<SyncService>())
+            assertSame(koin.get<SourceRelay>(), koin.get<SourceRelay>())
+            assertSame(koin.get<WatchTogether>(), koin.get<WatchTogether>())
+            assertSame(koin.get<TunnelControl>(), koin.get<TunnelControl>())
+            assertSame(koin.get<TrackerLogin>(), koin.get<TrackerLogin>())
+            assertSame(koin.get<BrandingCache>(), koin.get<BrandingCache>())
+            assertSame(koin.get<TitlesReload>(), koin.get<TitlesReload>())
+            assertSame(koin.get<WorkReaderSettings>(), koin.get<WorkReaderSettings>())
+            assertSame(koin.get<AppStartup>(), koin.get<AppStartup>())
             assertSame(koin.get<ArtworkRepository>(), koin.get<ArtworkRepository>())
             assertSame(koin.get<BookmarkRepository>(), koin.get<BookmarkRepository>())
             assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
@@ -145,7 +142,7 @@ class KoinModulesTest {
 
     @Test fun aTestModuleOverridesADefinition() = runTest {
         val f = testFixture()
-        val own = DownloadManager(f.library, FakeDownloadHost())
+        val own = DownloadManager(f.graph, FakeDownloadHost())
         val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope) + module { single { own } }) }.koin
         try {
             assertSame(own, koin.get<PlayerUi>().downloads)

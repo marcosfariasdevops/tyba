@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.minutes
  * playlists synced from a source, the folders that tag them, and the mosaic thumbnails of remote playlists.
  */
 public interface PlaylistRepository {
-    /** In-memory mosaic thumbnails of remote playlists, filled by [playlistThumbnails]; lives as long as the Library. */
+    /** In-memory mosaic thumbnails of remote playlists, filled by [playlistThumbnails]; lives as long as this repository. */
     public val thumbnailCache: PlaylistThumbnailCache
 
     /** Built-ins first (LIKED, DISLIKED, WATCH_LATER), then user playlists oldest first. */
