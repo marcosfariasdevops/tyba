@@ -51,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
@@ -73,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
