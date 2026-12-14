@@ -108,7 +108,7 @@ private val prefJson = Json { ignoreUnknownKeys = true }
 private val stringList = ListSerializer(String.serializer())
 private val stringSet = SetSerializer(String.serializer())
 
-/** The order copies of one video are picked in (Settings › Extensions › Source order); sources not in it follow ([sourceOrder]). */
+/** The order copies of one video are picked in (Settings › Extensions › Source order); sources not in it follow ([MediaLinkRepository.sourceOrder]). */
 public val SourceOrderPref: Pref<List<String>> = Pref(
     "sources.order",
     PrefScope.SYNCED,
