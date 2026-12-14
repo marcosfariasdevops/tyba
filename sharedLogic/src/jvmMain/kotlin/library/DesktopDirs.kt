@@ -46,32 +46,31 @@ public fun currentDesktopDirs(): DesktopDirs = desktopDirs(desktopOsOf(System.ge
 
 internal const val MIGRATION_MARKER: String = ".migrated"
 
+private const val MARKER_DONE = "done"
+internal const val MARKER_PENDING = "pending "
+private const val LOCK_WAIT_MILLIS = 15_000L
+
 private val log = System.getLogger("tyba.migration")
 
 private val copyTree: (File, File) -> Unit = { from, to -> from.copyRecursively(to, overwrite = true) }
 
 /**
  * Moves an install's data from [legacy] to [target], once: copy into a private sibling, check it against the original, write
- * [MIGRATION_MARKER] into it, rename it into place, then remove [legacy]. Returns true when [target] now holds the data.
- * It changes nothing and returns false when there is nothing to move or [target] already holds data; a failure leaves [legacy] untouched
- * (and is logged), so the next start tries again. A crash after the rename leaves a marked [target]; the next start finishes the removal.
+ * [MIGRATION_MARKER] into it (the fingerprint of what was copied), rename it into place, remove [legacy] and mark the move done.
+ * Returns true when this call moved the data. It changes nothing and returns false when there is nothing to move or [target] already
+ * holds data; a failure leaves [legacy] untouched (and is logged), so the next start tries again.
  *
- * The old app must be closed: files that change while they are copied fail the check. Two new instances are serialised by a lock file
- * beside [target]; one that cannot take it does not migrate.
+ * A crash after the rename leaves a pending marker: the next start removes [legacy] only if it still matches that fingerprint, so a
+ * library an older build wrote there later is never deleted. The old app must be closed: files that change while they are copied fail
+ * the check. Starts are serialised by a lock file beside [target]; one waits for it (bounded) and then sees what the first one did.
  */
 public fun migrateLegacyData(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree): Boolean {
     if (legacy == null || !legacy.isDirectory || legacy.canonicalFile == target.canonicalFile) return false
-    if (File(target, MIGRATION_MARKER).exists()) {
-        legacy.deleteRecursively()
-        return false
-    }
-    // why: the cache dir sits inside the target on Windows and may exist before the first migration; it is rebuildable
-    if (target.list().orEmpty().any { it != "Cache" }) return false
     val staging = File(target.parentFile, "${target.name}.migrating")
     return try {
         target.parentFile.mkdirs()
         FileChannel.open(File(target.parentFile, "${target.name}.migrate.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
-            val lock = channel.tryLock() ?: return false
+            val lock = waitForLock(channel) ?: return false
             lock.use { moveTree(legacy, target, staging, copy) }
         }
     } catch (e: IOException) {
@@ -85,7 +84,28 @@ public fun migrateLegacyData(legacy: File?, target: File, copy: (File, File) -> 
     }
 }
 
+private fun waitForLock(channel: FileChannel): java.nio.channels.FileLock? {
+    val deadline = System.nanoTime() + LOCK_WAIT_MILLIS * 1_000_000
+    while (true) {
+        // why: inside one JVM a held lock throws instead of returning null
+        val lock = try {
+            channel.tryLock()
+        } catch (_: java.nio.channels.OverlappingFileLockException) {
+            null
+        }
+        if (lock != null || System.nanoTime() > deadline) return lock
+        Thread.sleep(50)
+    }
+}
+
 private fun moveTree(legacy: File, target: File, staging: File, copy: (File, File) -> Unit): Boolean {
+    val marker = File(target, MIGRATION_MARKER)
+    if (marker.exists()) {
+        finishInterruptedMove(legacy, marker)
+        return false
+    }
+    // why: the cache dir sits inside the target on Windows and may exist before the first migration; it is rebuildable
+    if (target.list().orEmpty().any { it != "Cache" }) return false
     staging.deleteRecursively()
     // why: the staging folder becomes the data dir, so it is private before the first file is copied into it
     staging.mkdirs()
@@ -94,14 +114,32 @@ private fun moveTree(legacy: File, target: File, staging: File, copy: (File, Fil
     copy(legacy, staging)
     check(snapshot(legacy) == before) { "$legacy changed while it was copied; is another Tyba still running?" }
     check(sameTree(legacy, staging)) { "the copy of $legacy differs from the original" }
-    File(staging, MIGRATION_MARKER).writeText("")
+    File(staging, MIGRATION_MARKER).writeText(MARKER_PENDING + fingerprint(before))
     target.deleteRecursively()
     Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
     legacy.deleteRecursively()
+    marker.writeText(MARKER_DONE)
     return true
 }
 
+private fun finishInterruptedMove(legacy: File, marker: File) {
+    val state = marker.readText()
+    if (state.startsWith(MARKER_PENDING) && state.removePrefix(MARKER_PENDING) == fingerprint(snapshot(legacy))) {
+        legacy.deleteRecursively()
+        marker.writeText(MARKER_DONE)
+    } else if (state != MARKER_DONE || legacy.exists()) {
+        log.log(System.Logger.Level.WARNING, "$legacy holds files that were not part of the move to ${marker.parentFile}; they are left alone")
+    }
+}
+
 private fun snapshot(dir: File): Map<String, Pair<Long, Long>> = dir.walkTopDown().filter { it.isFile }.associate { it.relativeTo(dir).path to (it.length() to it.lastModified()) }
+
+internal fun legacyFingerprint(dir: File): String = fingerprint(snapshot(dir))
+
+private fun fingerprint(snapshot: Map<String, Pair<Long, Long>>): String {
+    val text = snapshot.toSortedMap().entries.joinToString("\n") { "${it.key}:${it.value.first}:${it.value.second}" }
+    return java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+}
 
 private fun sameTree(a: File, b: File): Boolean {
     fun files(dir: File) = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.toSet()
@@ -110,15 +148,17 @@ private fun sameTree(a: File, b: File): Boolean {
 }
 
 /**
- * The folder to use for this run: [target], except while a library is still waiting in [legacy] (the move failed or [target] already holds
- * other data), so that no empty library is ever created beside one that was not moved.
+ * The folder to use for this run: [target], except while a library is still waiting in [legacy] (the move failed, or [target] already
+ * holds other data and nothing is merged), so that no empty library is ever created beside one that was not moved.
  */
 public fun dataDirToUse(legacy: File?, target: File, copy: (File, File) -> Unit = copyTree): File {
     migrateLegacyData(legacy, target, copy)
-    if (legacy != null && File(legacy, "tyba.db").exists() && !File(target, MIGRATION_MARKER).exists()) {
-        log.log(System.Logger.Level.WARNING, "Using the library in $legacy until it is moved to $target")
+    val legacyHasLibrary = legacy != null && File(legacy, "tyba.db").exists()
+    if (legacy != null && legacyHasLibrary && !File(target, MIGRATION_MARKER).exists()) {
+        log.log(System.Logger.Level.WARNING, "Using the library in $legacy, which was not moved to $target (the move failed, or $target already holds other data and nothing is merged); to use $target instead, remove or move one of the two folders")
         return legacy
     }
+    if (legacyHasLibrary) log.log(System.Logger.Level.WARNING, "$legacy holds a library that was written after the move to $target; $target is used and $legacy is left alone")
     return target
 }
 
