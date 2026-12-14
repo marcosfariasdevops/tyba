@@ -46,7 +46,9 @@ runs:
     # ones on this ref are dead weight. This step runs before actions/cache's post step saves the new ones, so it keeps none that ends
     # in this commit (a re-run of the same commit hits its entry and saves nothing). It runs on a pull request too, where the ref is the
     # pull request's own, so dev's entries are never listed. Best-effort: a failed list or delete (a fork's read-only token) is a
-    # warning, never a failed job. Listing and deleting needs actions: write, which only the Gradle jobs hold
+    # warning, never a failed job. Only entries created before this run started go: a dev or master push runs beside the next one (no
+    # cancel), and a newer commit's entries must survive the older run finishing last. Listing and deleting needs actions: write, which
+    # only the Gradle jobs hold
     - if: ${{ success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'pull_request') }}
       shell: sh
       env:
@@ -55,11 +57,14 @@ runs:
         REF: ${{ github.ref }}
         JOB: ${{ github.job }}
         SHA: ${{ github.sha }}
+        RUN_ID: ${{ github.run_id }}
       run: |
+        start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
+          echo "::warning::gradle-save: cannot read this run's start, nothing deleted"; exit 0; }
         for prefix in "gradle-build-$JOB-" "gradle-config-$JOB-"; do
-          list=$(gh cache list --ref "$REF" --key "$prefix" --limit 100 --json id,key) || {
+          list=$(gh cache list --ref "$REF" --key "$prefix" --limit 100 --json id,key,createdAt) || {
             echo "::warning::gradle-save: cannot list $prefix caches, nothing deleted"; continue; }
-          printf '%s' "$list" | jq -r --arg s "-$SHA" '.[] | select(.key | endswith($s) | not) | "\(.id) \(.key)"' |
+          printf '%s' "$list" | jq -r --arg s "-$SHA" --arg t "$start" '.[] | select((.key | endswith($s) | not) and .createdAt < $t) | "\(.id) \(.key)"' |
             while read -r id key; do
               echo "deleting superseded $key"
               gh cache delete "$id" || echo "::warning::gradle-save: could not delete $key"
