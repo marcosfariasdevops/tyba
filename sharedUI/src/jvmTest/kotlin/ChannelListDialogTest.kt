@@ -19,8 +19,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelListScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PostCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open

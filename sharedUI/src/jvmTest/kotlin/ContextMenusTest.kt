@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more

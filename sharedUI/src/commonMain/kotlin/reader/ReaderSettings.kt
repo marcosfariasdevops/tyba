@@ -69,12 +69,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
-import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_black

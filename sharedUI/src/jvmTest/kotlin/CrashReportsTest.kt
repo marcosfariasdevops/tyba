@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashReportsPage
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource

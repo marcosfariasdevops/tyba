@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots

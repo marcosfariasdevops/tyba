@@ -23,6 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.OsAuth
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ImageFormat
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.imageFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

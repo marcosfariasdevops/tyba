@@ -13,6 +13,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DialogMaxHeight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pickerLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

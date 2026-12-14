@@ -11,6 +11,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseGnomeAnimations
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

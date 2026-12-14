@@ -19,6 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSlot
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.hiddenChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowWidth
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chips_more_filters
 import kotlinx.coroutines.runBlocking

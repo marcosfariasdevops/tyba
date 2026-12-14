@@ -17,6 +17,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

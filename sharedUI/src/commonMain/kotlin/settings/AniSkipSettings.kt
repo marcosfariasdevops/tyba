@@ -7,8 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_server

@@ -86,9 +86,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ShowTapZonesButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkChoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkToggle

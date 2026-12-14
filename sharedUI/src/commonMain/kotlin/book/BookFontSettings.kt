@@ -7,8 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_active
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_hint
@@ -17,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import org.jetbrains.compose.resources.stringResource

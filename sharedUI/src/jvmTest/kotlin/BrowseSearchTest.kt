@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSearchBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

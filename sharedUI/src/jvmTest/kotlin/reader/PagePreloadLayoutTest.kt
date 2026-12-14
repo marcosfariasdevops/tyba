@@ -20,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.addPlatformDecoders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers

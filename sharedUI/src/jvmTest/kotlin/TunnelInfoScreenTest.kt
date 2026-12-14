@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_providers_t
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_rotation_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_through_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test

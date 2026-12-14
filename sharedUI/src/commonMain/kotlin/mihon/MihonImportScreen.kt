@@ -60,9 +60,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close

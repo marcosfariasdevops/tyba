@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for

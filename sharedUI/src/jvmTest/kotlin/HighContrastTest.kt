@@ -4,6 +4,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastRatio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

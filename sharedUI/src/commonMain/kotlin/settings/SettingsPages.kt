@@ -16,9 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.PageBack
 
 /** A tile that opens a page: [icon], [title], [hint] and a chevron. */

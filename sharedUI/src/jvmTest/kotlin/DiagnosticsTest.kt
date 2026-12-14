@@ -19,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_mark
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_restart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.DiagnosticsPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.MemoryPage
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource

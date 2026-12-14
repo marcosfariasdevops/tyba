@@ -40,16 +40,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.ColorPlate
-import io.gitlab.marcosfariasdev.tyba.sharedui.OsCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.OsCorrectionType
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.correctionLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.correctionMatrix
-import io.gitlab.marcosfariasdev.tyba.sharedui.isMacOs
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberOpenSystemColorCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.correctionMatrix
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.isMacOs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberOpenSystemColorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.systemColorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppOffered
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_on
@@ -69,8 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_whole
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.systemColorCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.wholeAppOffered
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

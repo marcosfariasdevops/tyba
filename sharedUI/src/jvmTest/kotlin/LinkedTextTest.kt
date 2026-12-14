@@ -14,7 +14,13 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HandleLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TimeLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.UrlLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.findLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

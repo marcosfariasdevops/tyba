@@ -40,11 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_then
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_type
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }

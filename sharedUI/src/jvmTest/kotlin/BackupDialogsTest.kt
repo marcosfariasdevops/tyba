@@ -12,7 +12,11 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.AutoBackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupPasswordDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.RestoreDialog
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -40,7 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

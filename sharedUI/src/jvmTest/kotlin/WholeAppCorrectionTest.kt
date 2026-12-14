@@ -16,6 +16,14 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.colorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.correctionMatrix
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

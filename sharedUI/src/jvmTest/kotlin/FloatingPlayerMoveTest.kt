@@ -10,6 +10,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

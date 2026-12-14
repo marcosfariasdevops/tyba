@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

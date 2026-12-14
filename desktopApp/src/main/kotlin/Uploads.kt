@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.newUploadsSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.openActionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

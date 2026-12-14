@@ -14,6 +14,12 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.showsSlots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.slotKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.trailingSlotCount
 import io.gitlab.marcosfariasdev.tyba.testing.FakePaged
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

@@ -34,8 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
-import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
-import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import kotlinx.coroutines.Job

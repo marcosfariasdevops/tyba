@@ -21,11 +21,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
@@ -48,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ListFilterField
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel

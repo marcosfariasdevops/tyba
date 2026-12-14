@@ -12,6 +12,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.simulationMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
@@ -19,7 +23,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ColorCorrectionRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ColorPlate
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.glyphHit
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateDigit
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateDots
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateFigure
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateGround
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

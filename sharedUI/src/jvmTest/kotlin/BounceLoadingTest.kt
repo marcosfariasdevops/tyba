@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Bounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerLoading
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepBounce
