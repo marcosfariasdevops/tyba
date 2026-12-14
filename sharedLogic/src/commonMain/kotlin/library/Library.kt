@@ -64,7 +64,7 @@ public class Library(
     public val device: DeviceState,
     networkPolicy: Lazy<NetworkPolicy>,
     // why: lazy, since Koin builds these repositories over services this library still holds (the source relay, the source calls); the same
-    // instances Koin hands out, for the screens not yet on ViewModels (#716)
+    // instances Koin hands out, for the screens not yet on ViewModels (#716); these parameters go once those services leave Library (#951)
     extensions: Lazy<ExtensionRepository>,
     browse: Lazy<BrowseRepository>,
     streams: Lazy<StreamRepository>,

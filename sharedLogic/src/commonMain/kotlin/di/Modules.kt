@@ -52,14 +52,50 @@ import org.koin.dsl.module
  */
 public val repositoryModule: Module = module {
     single<HistoryRepository> {
-        RoomHistoryRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock))
+        RoomHistoryRepository(
+            db = get(),
+            prefs = get(),
+            thisDevice = get(),
+            deviceSync = get(),
+            tracking = get(),
+            mediaLinks = get(),
+            gatekeeper = get(),
+            sourceCalls = get(),
+            scope = get(BackgroundScope),
+            clock = get(Clock),
+        )
     }
     single<GroupRepository> { get<Library>().groups }
     single<SubscriptionRepository> { get<Library>().subscriptions }
     single<FeedRepository> { get<Library>().feed }
-    single<BrowseRepository> { RoomBrowseRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<BrowseRepository> {
+        RoomBrowseRepository(
+            settings = get(),
+            extensionDao = get(),
+            prefs = get(),
+            sourceCalls = get(),
+            channels = get(),
+            mediaLinks = get(),
+            extensions = get(),
+            titles = get(),
+            clock = get(Clock),
+        )
+    }
     single<ExtensionRepository> {
-        RoomExtensionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(CacheDir), get(Clock))
+        RoomExtensionRepository(
+            db = get(),
+            http = get(),
+            extensionHttp = get(),
+            prefs = get(),
+            device = get(),
+            networkPolicy = get(),
+            sourceRelay = get(),
+            storeWrites = get(),
+            pacers = get(),
+            chatConnector = get(),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+        )
     }
     single<ChannelRepository> { get<Library>().channels }
     single<SeriesRepository> { get<Library>().seriesRepository }
@@ -72,7 +108,22 @@ public val repositoryModule: Module = module {
     single<UpdatesRepository> { get<Library>().updates }
     single<BackupRepository> { get<Library>().backup }
     single<StreamRepository> {
-        RoomStreamRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock))
+        RoomStreamRepository(
+            feedDao = get(),
+            extensionDao = get(),
+            mediaLinkDao = get(),
+            downloads = get(),
+            prefs = get(),
+            sourceCalls = get(),
+            history = get(),
+            tracking = get(),
+            channels = get(),
+            extensions = get(),
+            http = get(),
+            ioDispatcher = get(IoDispatcher),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+        )
     }
     single<ArtworkRepository> { get<Library>().artwork }
     single<SourceCalls> { get<Library>().sourceCalls }
@@ -91,10 +142,9 @@ public val playerModule: Module = module {
 }
 
 /**
- * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in their
- * feature packages and [startupModule] for the app's start-up. `Library`
- * (built over [coreModule] with `newLibrary`), the `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names
- * come from the entry point's platform module.
+ * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
+ * their feature packages and [startupModule] for the app's start-up. `Library` (built over [coreModule] with `newLibrary`), the
+ * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
 public val sharedLogicModules: List<Module> = listOf(
     coreModule,
