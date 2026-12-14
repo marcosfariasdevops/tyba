@@ -183,7 +183,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
         return library.scope.launch {
             onScreenAvatars.withLock {
                 for ((source, subs) in wanted.groupBy { it.source }) {
-                    if (!library.isHeavyLoad(source) || !library.channels.supportsCreator(source)) {
+                    if (!library.networkPolicy.isHeavyLoad(source) || !library.channels.supportsCreator(source)) {
                         subs.forEach { avatarsAsked.remove(it.key) }
                         continue
                     }
@@ -202,7 +202,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     /** One source's share of [FeedRepository.fetchMissingAvatars]: its workers take [found] (or, under heavy load, the channels refreshed without error) from one queue. */
     private suspend fun avatarsOf(source: String, found: List<Subscription>, gate: Semaphore): Int = coroutineScope {
-        val heavy = library.isHeavyLoad(source)
+        val heavy = library.networkPolicy.isHeavyLoad(source)
         if (heavy) updates.first { !it.running }
         val subs = if (heavy) db.subscriptions().missingDetails().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
         val queue = Channel<Subscription>(Channel.UNLIMITED).also { q ->

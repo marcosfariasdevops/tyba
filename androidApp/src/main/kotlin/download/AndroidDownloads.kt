@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.notify.isCharging
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable
 import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
@@ -27,13 +28,14 @@ object AndroidDownloads {
 
     /** Opens the library over [koin]'s core graph with its Android hooks attached; Koin's definition of `Library` (`androidModule`). */
     fun newLibrary(koin: Koin, context: Context): Library = koin.openLibrary(context.applicationContext).also {
-        it.webView = AndroidWebViewBackend(context.applicationContext)
-        AndroidUploads.attach(context, it)
+        val device = koin.get<DeviceState>()
+        device.webView = AndroidWebViewBackend(context.applicationContext)
+        AndroidUploads.attach(context, it, device)
         Reachable.attach(context, it)
         WatchSessionService.attach(context, it.watchTogether)
         relayOnlyUnmetered(context.applicationContext, it)
         SyncNetworkMonitor.attach(context.applicationContext, it)
-        it.onBattery.value = !isCharging(context.applicationContext)
+        device.onBattery.value = !isCharging(context.applicationContext)
     }
 
     // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0007)

@@ -29,17 +29,21 @@ flowchart TD
     checks --> static["static<br/>spotlessCheck, detektChecks"]
     checks --> tests["tests<br/>check, coverageRatchet"]
     checks --> lint["lint<br/>Android Lint"]
+    checks --> compile["compile, into milestone/* only<br/>spotlessCheck, compile tasks"]
     push --> configure["configure<br/>Isolated Projects dry run"]
     static --> check{{"check (required)"}}
     tests --> check
     lint --> check
+    compile --> check
     configure --> check
     checks --> check
 ```
 
 On a pull request `static`, `tests` and `lint` run Gradle only for the modules `affected.sh` names and are skipped when none applies; a push to `dev` or `master` runs every module.
 
-Two more workflows sit outside the gate. `.github/workflows/pr-agent.yml` runs PR-Agent with DeepSeek on pull request events (an automatic review and improvement suggestions, a `/review` on each push) and on `/review`, `/improve`, `/describe` and `/ask` comments, and skips cleanly when `DEEPSEEK_API_KEY` is not available, as on a fork. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed.
+A pull request whose base is a milestone's integration branch (`milestone/*`, [ADR 0024](adr/0024-milestone-integration-branches.md)) runs the light gate: `static`, `tests` and `lint` are skipped, and the `compile` job runs the `spotless` tasks and the `compile` line of `affected.sh`, the main and test Kotlin compilations of the affected modules for the JVM and Android (`compileKotlinJvm`, `compileTestKotlinJvm`, `compileAndroidMain` and `compileAndroidHostTest` in a KMP module, `compileKotlin` and `compileTestKotlin` in a JVM one, `compileDebugKotlin` and `compileDebugUnitTestKotlin` in `androidApp`). `checks` and `configure` run as usual, and `desktop.yml` does not run. No push runs `compile`, so it restores the `tests` job's Gradle home and build cache when it has none of its own (the `fallback-job` input of `.github/actions/gradle`). The milestone's pull request into `dev` runs the full gate. Before pushing to a branch into a milestone, compile locally with the same tasks through `tyba-gradle`.
+
+Two more workflows sit outside the gate. `.github/workflows/pr-agent.yml` runs PR-Agent with DeepSeek on pull request events (an automatic review and improvement suggestions, a `/review` on each push) and on `/review`, `/improve`, `/describe` and `/ask` comments, and skips cleanly when `DEEPSEEK_API_KEY` is not available, as on a fork. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed and its integration branch, if it has one, has merged into `dev`; it checks again when that branch's pull request into `dev` merges.
 
 ## Layers
 | Layer | Tool | Catches |

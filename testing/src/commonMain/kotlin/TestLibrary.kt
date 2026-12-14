@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -55,25 +57,30 @@ public fun Library(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-): Library = Library(
-    db,
-    http,
-    extensionHttp,
-    scope,
-    clock,
-    chatConnector,
-    pacers,
-    lazy { StoreWrites(scope, ioDispatcher) },
-    cacheDir,
-    booksDir,
-    ioDispatcher,
-    defaultDispatcher,
-    PrefStore(db, scope, secretVault),
-    relayPeers,
-    syncHost,
-    tunnel,
-    webView,
-)
+): Library {
+    val prefs = PrefStore(db, scope, secretVault)
+    val device = DeviceState().apply { this.webView = webView }
+    return Library(
+        db,
+        http,
+        extensionHttp,
+        scope,
+        clock,
+        chatConnector,
+        pacers,
+        lazy { StoreWrites(scope, ioDispatcher) },
+        cacheDir,
+        booksDir,
+        ioDispatcher,
+        defaultDispatcher,
+        prefs,
+        device,
+        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
+        relayPeers,
+        syncHost,
+        tunnel,
+    )
+}
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
