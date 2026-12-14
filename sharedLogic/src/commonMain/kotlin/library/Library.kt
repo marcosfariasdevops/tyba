@@ -117,7 +117,7 @@ public class Library(
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
 
-    /** The one write path for fetched feed items and the upload gaps it keeps; the refresh and the channel, series and subscription repositories share it. */
+    /** The one write path for fetched feed items and the upload gaps it keeps; the refresh and the channel, series, subscription and playlist repositories share it. */
     internal val feedWrites: FeedWrites by lazy { FeedWrites(this) }
 
     /** The feed's rows before the content gate; [feed] and [hiddenBy] share it. */

@@ -110,7 +110,7 @@ class HiddenWordsTest {
         val l = feedLibrary()
         l.channels.addHiddenWord(HiddenWord("spoiler"))
         val id = l.playlistRepository.createSmartPlaylist("All", SmartRules())
-        l.playlistRepository.collectSmart(items)
+        l.feedWrites.collectSmart(items)
         assertEquals(20, l.db.playlists().listEntries().count { it.playlistId == id })
     }
 

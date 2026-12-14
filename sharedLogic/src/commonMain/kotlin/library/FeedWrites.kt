@@ -8,6 +8,9 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
     sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating,
 )
 
+// why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
+private const val KNOWN_CHUNK: Int = 400
+
 // why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
 internal const val WRITE_BATCH: Int = 50
 
@@ -19,7 +22,7 @@ internal class FeedWrites(private val library: Library) {
     /**
      * The one write path for fetched feed items. In a single transaction it has three effects, in order:
      * 1. upserts [items] into the feed;
-     * 2. appends the matching ones to every smart playlist ([PlaylistRepository.collectSmart], docs/library.md);
+     * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
      * 4. rebuilds the match groups of the media links in [items] ([rematchFor], docs/library.md).
      * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
@@ -39,7 +42,33 @@ internal class FeedWrites(private val library: Library) {
 
     private suspend fun upsert(items: List<FeedItem>) = db.feed().upsertAll(items)
 
-    private suspend fun collectIntoSmartPlaylists(items: List<FeedItem>) = library.playlistRepository.collectSmart(items)
+    private suspend fun collectIntoSmartPlaylists(items: List<FeedItem>) = collectSmart(items)
+
+    /**
+     * Call inside a transaction. Appends [allItems] that match to every smart playlist, or only to [only], when no hidden word or members-only switch
+     * hides them (docs/library.md), oldest first, skipping ones already in or removed by hand.
+     */
+    suspend fun collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
+        if (allItems.isEmpty()) return
+        val d = library.distractionsNow()
+        val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
+        if (items.isEmpty()) return
+        val smart = only?.let(::listOf) ?: db.playlists().listSmart()
+        if (smart.isEmpty()) return
+        val oldestFirst = items.sortedWith(compareBy(nullsLast()) { it.publishedAtMillis })
+        val now = library.clock()
+        for (p in smart) {
+            val m = checkNotNull(p.rules).matcher()
+            val matching = oldestFirst.filter(m::matches)
+            if (matching.isEmpty()) continue
+            val skip = HashSet<Pair<String, String>>()
+            for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
+            var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
+            val add = matching.filter { skip.add(it.source to it.itemId) }
+                .map { it.toPlaylistEntry(p.id, position++, now) }
+            db.playlists().insertEntries(add)
+        }
+    }
 
     private suspend fun storeUploadGapsOf(items: List<FeedItem>) = storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
 
