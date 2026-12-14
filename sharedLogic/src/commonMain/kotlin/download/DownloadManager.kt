@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -615,7 +614,7 @@ public class DownloadManager(
 
     // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
     private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
-        val skipRead = library.workReaderSetting(SkipReadPref, source, ref.seriesId).first()
+        val skipRead = library.workReader.setting(SkipReadPref, source, ref.seriesId).first()
         return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) library.seriesRepository.nextUnreadEntry(source, at, id) else library.seriesRepository.nextEntry(source, at, id) }
     }
 

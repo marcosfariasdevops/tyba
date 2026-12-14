@@ -20,6 +20,7 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
                 module {
                     single { library }
                     single { player }
+                    single { library.startup }
                     single { TrackerConfig(null, null, loopback = false) }
                 },
             )

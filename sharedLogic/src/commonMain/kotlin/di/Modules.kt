@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
@@ -22,7 +23,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -62,8 +70,22 @@ public val playerModule: Module = module {
 }
 
 /**
- * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain. `Library`
+ * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in their
+ * feature packages and [startupModule] for the app's start-up. `Library`
  * (built over [coreModule] with `newLibrary`), the `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names
  * come from the entry point's platform module.
  */
-public val sharedLogicModules: List<Module> = listOf(coreModule, repositoryModule, downloadModule, playerModule)
+public val sharedLogicModules: List<Module> = listOf(
+    coreModule,
+    repositoryModule,
+    syncModule,
+    watchModule,
+    networkModule,
+    trackersModule,
+    integrationsModule,
+    titlesModule,
+    readerModule,
+    startupModule,
+    downloadModule,
+    playerModule,
+)

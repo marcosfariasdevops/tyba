@@ -83,6 +83,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
     single { library }
     single { player }
+    single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }
 }
 

@@ -86,8 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -242,7 +240,7 @@ internal fun BookSettingsSheet(
     onDismiss: () -> Unit,
 ) {
     val seriesId = item.entry?.seriesId
-    val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
+    val overridden by remember(seriesId) { seriesId?.let { library.workReader.overridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
     val flow = rememberReaderPref(library, BookFlowPref, item).value
     // why: half open, the sheet hides most of a tab
@@ -302,7 +300,7 @@ internal fun BookSettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (seriesId != null) {
-                TextButton({ scope.launch { library.resetWorkReader(item.source, seriesId) } }, Modifier.testTag("book-use-defaults"), enabled = overridden) {
+                TextButton({ scope.launch { library.workReader.reset(item.source, seriesId) } }, Modifier.testTag("book-use-defaults"), enabled = overridden) {
                     Text(stringResource(Res.string.reader_use_defaults))
                 }
             }
