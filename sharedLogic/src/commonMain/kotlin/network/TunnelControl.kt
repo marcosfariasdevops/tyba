@@ -164,7 +164,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
             _state.value = TunnelState.Up(name)
             // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
             if (target is Target.Provider) {
-                library.scope.launch { library.refreshProviderRelays() }
+                library.scope.launch { TunnelProviders(library).refreshRelays() }
             }
         } catch (e: CancellationException) {
             throw e
@@ -255,6 +255,37 @@ public class TunnelControl internal constructor(private val library: Library, pr
         if (!library.prefValue(TunnelOnPref) || !library.prefValue(TunnelRotateVideoPref)) return
         rotate()
     }
+
+    /** Parses [text] and appends it as a server named after [fileName]. */
+    public suspend fun importServer(fileName: String, text: String): TunnelImport {
+        val servers = library.prefValue(TunnelServersPref)
+        val name = serverName(fileName, servers.map { it.name })
+        try {
+            parseWireGuardConfig(name, text)
+        } catch (e: WireGuardConfigException) {
+            return TunnelImport.Invalid(e.problem)
+        }
+        library.set(TunnelServersPref, servers + TunnelServer(name, text))
+        return TunnelImport.Added(name)
+    }
+
+    /** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
+    public suspend fun removeServer(name: String) {
+        val servers = library.prefValue(TunnelServersPref)
+        val index = servers.indexOfFirst { it.name == name }
+        if (index < 0) return
+        val current = library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
+        val left = servers - servers[index]
+        // why: the chosen server stays chosen when an earlier one goes; when the chosen one goes the first takes over
+        val next = when {
+            left.isEmpty() || index == current -> 0
+            index < current -> current - 1
+            else -> current
+        }
+        if (left.isEmpty() && library.prefValue(TunnelSourcePref) == TunnelSource.FILES) library.set(TunnelOnPref, false)
+        library.set(TunnelCurrentPref, next)
+        library.set(TunnelServersPref, left)
+    }
 }
 
 /** What an import did. */
@@ -264,35 +295,4 @@ public sealed interface TunnelImport {
 
     /** The file was refused and nothing was stored. */
     public data class Invalid(val problem: ConfigProblem) : TunnelImport
-}
-
-/** Parses [text] and appends it as a server named after [fileName]. */
-public suspend fun Library.importTunnelServer(fileName: String, text: String): TunnelImport {
-    val servers = prefValue(TunnelServersPref)
-    val name = serverName(fileName, servers.map { it.name })
-    try {
-        parseWireGuardConfig(name, text)
-    } catch (e: WireGuardConfigException) {
-        return TunnelImport.Invalid(e.problem)
-    }
-    set(TunnelServersPref, servers + TunnelServer(name, text))
-    return TunnelImport.Added(name)
-}
-
-/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
-public suspend fun Library.removeTunnelServer(name: String) {
-    val servers = prefValue(TunnelServersPref)
-    val index = servers.indexOfFirst { it.name == name }
-    if (index < 0) return
-    val current = prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
-    val left = servers - servers[index]
-    // why: the chosen server stays chosen when an earlier one goes; when the chosen one goes the first takes over
-    val next = when {
-        left.isEmpty() || index == current -> 0
-        index < current -> current - 1
-        else -> current
-    }
-    if (left.isEmpty() && prefValue(TunnelSourcePref) == TunnelSource.FILES) set(TunnelOnPref, false)
-    set(TunnelCurrentPref, next)
-    set(TunnelServersPref, left)
 }

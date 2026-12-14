@@ -54,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
@@ -104,7 +103,7 @@ private fun minutes(seconds: Long?): String = seconds?.let { (it / 60).toString(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: () -> Unit, onDone: (Long) -> Unit) {
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
     val start = playlist?.rules ?: SmartRules()
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(playlist?.name.orEmpty()) }

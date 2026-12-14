@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.watchNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -132,6 +131,7 @@ private suspend fun <T> attempt(block: suspend () -> T): T? = try {
 internal fun Library.withNetwork(): Library = apply {
     AppNetwork.tunnelHooks = tunnelControl
     tunnelControl.start()
-    runBlocking { applyNetwork() }
-    watchNetwork()
+    val network = NetworkPreferences(this)
+    runBlocking { network.applyStored() }
+    network.watch()
 }

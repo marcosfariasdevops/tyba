@@ -97,10 +97,10 @@ class FeedDensityTest {
     fun channelAndRemotePlaylistFollowBrowseUntilSet() = runTest {
         val lib = testLibrary()
         for (screen in listOf(LayoutScreen.CHANNEL, LayoutScreen.REMOTE_PLAYLIST)) {
-            lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+            lib.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
             assertEquals(FeedDensity.LIST, lib.density(screen).first())
-            lib.setDensity(screen, FeedDensity.AUTO)
-            lib.setDensity(LayoutScreen.BROWSE, grid(3))
+            lib.set(screen.pref, FeedDensity.AUTO)
+            lib.set(LayoutScreen.BROWSE.pref, grid(3))
             assertEquals(FeedDensity.AUTO, lib.density(screen).first())
             assertEquals(grid(3), lib.density(LayoutScreen.BROWSE).first())
         }
@@ -129,8 +129,8 @@ class FeedDensityTest {
     @Test
     fun densityStateStartsFromTheStoredLayout() = runTest {
         val lib = testLibrary()
-        lib.setDensity(LayoutScreen.FEED, grid(3))
-        lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+        lib.set(LayoutScreen.FEED.pref, grid(3))
+        lib.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
         lib.densityState(LayoutScreen.FEED).first { it == grid(3) }
         assertEquals(grid(3), lib.densityState(LayoutScreen.FEED).value)
         assertEquals(FeedDensity.LIST, lib.densityState(LayoutScreen.CHANNEL).value)

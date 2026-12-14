@@ -45,7 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
@@ -116,7 +116,7 @@ fun main() {
     val player = koin.get<PlayerUi>()
     inhibitWhilePlaying(controller, library, scope)
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
-    val lock = library.appLock(scope, needsSecret = true)
+    val lock = AppLock.following(library, scope, needsSecret = true)
     // why: escape hatch for window managers where the app-drawn frame misbehaves
     val decorated = System.getenv("TYBA_DECORATED") == "1"
     // why: AWT's tray is XEmbed, which KDE bridges with a white fringe; a StatusNotifierWatcher on the bus takes a native item instead (docs/ui.md)

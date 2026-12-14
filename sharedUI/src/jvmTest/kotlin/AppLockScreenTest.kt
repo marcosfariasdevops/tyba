@@ -21,12 +21,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockSecretKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved
@@ -78,7 +76,7 @@ class AppLockScreenTest {
     @Test
     fun wrongPinThenRightPinUnlocks() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.setLockSecret(SecretKind.PIN, "2468") }
+        runBlocking { LockSecrets(library).setSecret(SecretKind.PIN, "2468") }
         val lock = locked(library)
         showLock(library, lock)
         onNodeWithTag("lock-field").performTextInput("1111")
@@ -91,7 +89,7 @@ class AppLockScreenTest {
     @Test
     fun recoveryCodeSetsANewPinAndShowsANewCode() = runComposeUiTest {
         val library = testLibrary()
-        val code = runBlocking { library.setLockSecret(SecretKind.PIN, "2468") }
+        val code = runBlocking { LockSecrets(library).setSecret(SecretKind.PIN, "2468") }
         val lock = locked(library)
         showLock(library, lock)
         onNodeWithText(str(Res.string.lock_forgot)).performClick()
@@ -108,8 +106,8 @@ class AppLockScreenTest {
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
         onNodeWithText(str(Res.string.common_done)).performClick()
         waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
-        assertIs<Attempt.Wrong>(runBlocking { library.checkLockSecret("2468") })
-        assertEquals(Attempt.Ok, runBlocking { library.checkLockSecret("1357") })
+        assertIs<Attempt.Wrong>(runBlocking { LockSecrets(library).check("2468") })
+        assertEquals(Attempt.Ok, runBlocking { LockSecrets(library).check("1357") })
     }
 
     @Test
@@ -147,7 +145,7 @@ class AppLockScreenTest {
         onNodeWithText(str(Res.string.lock_now)).assertExists()
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { !library.pref(AppLockPref).first() } }
-        assertNull(runBlocking { library.lockSecretKind() })
+        assertNull(runBlocking { LockSecrets(library).kind() })
     }
 
     private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.settings_cat_devices)).fetchSemanticsNodes().isNotEmpty()

@@ -184,7 +184,7 @@ internal class Refresh(private val lib: Library) {
             add(sub, items, error)
             flush()
         }
-        if (error == null) lib.categorizeLater()
+        if (error == null) lib.groups.categorizeLater()
         return error
     }
 
@@ -209,7 +209,7 @@ internal class Refresh(private val lib: Library) {
     }
 }
 
-private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = fetchFeed(sub.creatorId).items
+private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = updates.fetchFeed(sub.creatorId).items
 
 private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
 
@@ -366,7 +366,7 @@ private class Round(
         if (tallies.values.any { it.attempted > it.failed }) lib.db.feed().deleteFetchedBefore(now - FEED_KEEP_MILLIS)
         lib.mediaLinkRepository.rematchAll()
         lib.storeAllUploadGaps()
-        lib.categorizeLater()
+        lib.groups.categorizeLater()
         if (heavy.isNotEmpty()) lib.feed.fetchMissingAvatarsLater()
     }
 }

@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -1347,8 +1346,8 @@ class ControllerTest {
         val l = testLibrary(tunnel = tunnel)
         val c = PlayerController(l, FakeEngine(), backgroundScope)
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
-        l.importTunnelServer("s1.conf", conf.format(Locale.ROOT, "s1"))
-        l.importTunnelServer("s2.conf", conf.format(Locale.ROOT, "s2"))
+        l.tunnelControl.importServer("s1.conf", conf.format(Locale.ROOT, "s1"))
+        l.tunnelControl.importServer("s2.conf", conf.format(Locale.ROOT, "s2"))
         l.set(TunnelRotateVideoPref, true)
         l.set(TunnelOnPref, true)
         l.tunnelControl.start()

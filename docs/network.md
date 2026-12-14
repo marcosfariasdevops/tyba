@@ -89,13 +89,13 @@ Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. 
 - Lookups are not cached beyond connection reuse.
 - The choice is synced and backed up (`net.doh`, `net.doh.url`). A preset or Off from a restore or a peer applies at once. A custom URL from a restore or a peer is held as pending: `device.net.doh.active` is the resolver in use, `device.net.doh.trusted` the custom URL this device accepted, and Settings > Network offers Use and Keep current. A URL typed on this device applies at once.
 
-How a custom DoH URL from a peer or a restore waits for the user (a URL typed on this device applies at once through `setCustomDohUrl`):
+How a custom DoH URL from a peer or a restore waits for the user (a URL typed on this device applies at once through `NetworkPreferences.setCustomDohUrl`):
 
 ```mermaid
 sequenceDiagram
     participant P as Peer or restore
     participant L as Library prefs
-    participant W as watchNetwork<br/>resolveDoh
+    participant W as NetworkPreferences.watch<br/>resolveDoh
     participant U as Settings Network
     P->>L: net.doh is CUSTOM and net.doh.url is the new URL
     L->>W: dohResolution()
@@ -179,9 +179,9 @@ sequenceDiagram
     participant T as TunnelControl
     participant M as Mullvad API
     participant P as Provider server list
-    U->>L: addMullvadProvider(accountNumber)
+    U->>L: TunnelProviders.addMullvad(accountNumber)
     opt an account is already stored
-        L->>M: removeProvider calls removeDevice to free its slot
+        L->>M: TunnelProviders.remove calls removeDevice to free its slot
     end
     L->>M: MullvadApi.login over Route.OUTSIDE_TUNNEL
     M-->>L: device id and addresses, or MAX_DEVICES_REACHED when 5 slots are taken
@@ -193,11 +193,11 @@ sequenceDiagram
     end
     Note over L,P: once the tunnel is Up later fetches go through it
     T->>T: apply(Target.Provider) once the tunnel is Up
-    T->>L: refreshProviderRelays()
+    T->>L: TunnelProviders.refreshRelays()
     opt the list is RELAY_REFRESH_MILLIS (24 h) old or older
         L->>P: fetchProviderServers through the tunnel
     end
-    U->>L: removeProvider()
+    U->>L: TunnelProviders.remove()
     L->>M: removeDevice frees the slot
 ```
 

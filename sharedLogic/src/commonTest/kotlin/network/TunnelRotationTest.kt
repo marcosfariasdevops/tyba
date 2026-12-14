@@ -41,7 +41,7 @@ class TunnelRotationTest {
         lib.set(TunnelProviderPref, account)
         lib.set(TunnelRelaysPref, ProviderRelays(Long.MAX_VALUE / 2, listOf(ca1, ca2, de1)))
         lib.set(TunnelSourcePref, if (files) TunnelSource.FILES else TunnelSource.PROVIDER)
-        if (files) listOf("a", "b", "c").forEach { lib.importTunnelServer("$it.conf", conf("$it.example")) }
+        if (files) listOf("a", "b", "c").forEach { lib.tunnelControl.importServer("$it.conf", conf("$it.example")) }
         lib.tunnelControl.random = Random(7)
         lib.tunnelControl.minuteMillis = 20
         before(lib)

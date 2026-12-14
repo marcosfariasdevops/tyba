@@ -70,7 +70,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     override fun of(source: String, creatorId: String): Flow<Subscription?> = db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
 
     override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
-        val created = library.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)
+        val created = library.groups.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)
         fetchUploads(source, creator)
         return created
     }
@@ -94,7 +94,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
-        if (error == null) library.categorizeLater()
+        if (error == null) library.groups.categorizeLater()
     }
 
     // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
@@ -132,7 +132,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             for ((name, keys) in groups) {
                 val members = keys.filter { it in subscribed }.distinct()
                 if (members.isEmpty()) continue
-                if (library.addToGroupNamed(name, members)) touched++
+                if (db.addToGroupNamed(name, members)) touched++
             }
             ImportResult(added, unique.size - added, touched, skipped)
         }
@@ -146,7 +146,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
 
     override suspend fun addRssFeed(input: String): Subscription {
         val url = normalizeFeedUrl(input)
-        val feed = library.fetchFeed(url)
+        val feed = library.updates.fetchFeed(url)
         val now = library.clock()
         val sub = Subscription(
             RSS_SOURCE,
@@ -166,17 +166,4 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)
 
     override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) library.clock() else null)
-}
-
-/** The write half of [SubscriptionRepository.subscribe] for any kind: creates [newGroups], writes [row] when missing and ticks the groups, in one transaction. */
-internal suspend fun Library.addSubscription(row: Subscription, groupIds: Set<Long>, newGroups: List<String>): List<Long> = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        val ids = newGroups.map { createGroupNamed(it) }
-        if (db.subscriptions().get(row.source, row.creatorId) == null) {
-            db.subscriptions().upsert(row)
-            rememberUrlId(row.memberKey, row.url)
-        }
-        applyTicks(groupModel(), listOf(row.key), groupIds + ids)
-        ids
-    }
 }

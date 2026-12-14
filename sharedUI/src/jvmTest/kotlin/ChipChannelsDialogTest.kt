@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -117,7 +116,7 @@ class ChipChannelsDialogTest {
         val group = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             val id = library.groups.create("Lofi", members = listOf(lofi.key))
-            library.groupedSubscriptions().first().groups.first { it.id == id }
+            library.groups.grouped().first().groups.first { it.id == id }
         }
         var managed: GroupsFocus? = null
         setContent {
@@ -138,7 +137,7 @@ class ChipChannelsDialogTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             val id = db.groups().insert(Group(name = "Gaming", position = 9, autoCategory = "gaming"))
             db.groups().addMembers(listOf(GroupMember(id, lofi.source, lofi.creatorId)))
-            library.groupedSubscriptions().first().groups.first { it.id == id }
+            library.groups.grouped().first().groups.first { it.id == id }
         }
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
@@ -156,7 +155,7 @@ class ChipChannelsDialogTest {
         val group = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi))
             val id = library.groups.create("Lofi", members = listOf(lofi.key))
-            library.groupedSubscriptions().first().groups.first { it.id == id }
+            library.groups.grouped().first().groups.first { it.id == id }
         }
         val opened = mutableListOf<ChannelRoute>()
         setContent {
