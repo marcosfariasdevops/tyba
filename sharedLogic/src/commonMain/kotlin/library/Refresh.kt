@@ -219,7 +219,7 @@ internal class Refresh(
                     val all = db.subscriptions().list()
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { networkPolicy.isHeavyLoad(it) }.toSet()
-                    Round(this, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
+                    Round(this@Refresh, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {
                 // why: only our own stop is swallowed; a cancelled caller still cancels the round without its finish, as before
