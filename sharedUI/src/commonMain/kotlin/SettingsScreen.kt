@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -366,7 +367,7 @@ internal val GroupInset = Spacing.lg
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
-    SettingsCategory.SOURCES -> ExtensionSettings(library, section)
+    SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
     SettingsCategory.DEVICES -> DevicesSettings(library, devices, devicesEvents, null)
     SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
