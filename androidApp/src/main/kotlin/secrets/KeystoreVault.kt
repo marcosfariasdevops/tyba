@@ -47,7 +47,7 @@ internal class KeystoreVault(
     private var key: SecretKey? = null
 
     override suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray = keystore {
-        val current = lock.withLock { key ?: keys.existing() ?: newKey() }
+        val current = lock.withLock { cachedKey() ?: newKey() }
         val cipher = try {
             encrypting(current)
         } catch (_: KeyPermanentlyInvalidatedException) {
@@ -61,7 +61,7 @@ internal class KeystoreVault(
     override suspend fun open(sealed: ByteArray, aad: ByteArray): ByteArray {
         if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) throw SecretVaultException("too short to be sealed")
         return keystore {
-            val k = lock.withLock { key ?: keys.existing()?.also { key = it } } ?: throw SecretVaultException("key lost: no Keystore key")
+            val k = lock.withLock { cachedKey() } ?: throw SecretVaultException("key lost: no Keystore key")
             val cipher = newCipher()
             try {
                 cipher.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
@@ -78,6 +78,9 @@ internal class KeystoreVault(
     }
 
     private fun encrypting(k: SecretKey): Cipher = newCipher().apply { init(Cipher.ENCRYPT_MODE, k) }
+
+    // why: called under [lock]; the Keystore lookup is a binder call, so the key it finds is kept for the next seal or open
+    private fun cachedKey(): SecretKey? = key ?: keys.existing()?.also { key = it }
 
     private fun newKey(): SecretKey = keys.create().also { key = it }
 
