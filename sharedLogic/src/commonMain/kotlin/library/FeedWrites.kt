@@ -20,7 +20,7 @@ internal class FeedWrites(private val library: Library) {
     private val db get() = library.db
 
     /**
-     * The one write path for fetched feed items. In a single transaction it has three effects, in order:
+     * The one write path for fetched feed items. In a single transaction it has four effects, in order:
      * 1. upserts [items] into the feed;
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
@@ -32,7 +32,7 @@ internal class FeedWrites(private val library: Library) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 upsert(items)
-                collectIntoSmartPlaylists(items)
+                collectSmart(items)
                 storeUploadGapsOf(items)
                 library.rematchFor(items)
                 alongside?.invoke()
@@ -41,8 +41,6 @@ internal class FeedWrites(private val library: Library) {
     }
 
     private suspend fun upsert(items: List<FeedItem>) = db.feed().upsertAll(items)
-
-    private suspend fun collectIntoSmartPlaylists(items: List<FeedItem>) = collectSmart(items)
 
     /**
      * Call inside a transaction. Appends [allItems] that match to every smart playlist, or only to [only], when no hidden word or members-only switch
