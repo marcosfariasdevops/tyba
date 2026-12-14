@@ -350,7 +350,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
 
     override suspend fun rateLimitOf(extensionId: String): RateLimit = library.prefValue(rateLimitPref(extensionId))
 
-    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> db.settings().get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> library.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
     override suspend fun hasChat(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 

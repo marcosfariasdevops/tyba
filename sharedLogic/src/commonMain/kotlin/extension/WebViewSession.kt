@@ -115,7 +115,7 @@ internal class DbWebViewSessionStore(
         val encoded = cookiesPref.encode(cookies)
         val ua = userAgent?.takeIf { it.isNotBlank() }
         library.storeWrites.trySend {
-            if (encoded.isEmpty()) settings.delete(cookiesPref.key) else settings.put(Setting(cookiesPref.key, encoded))
+            if (encoded.isEmpty()) settings.delete(cookiesPref.key) else library.secrets.put(cookiesPref.key, encoded)
             if (ua == null) settings.delete(uaPref.key) else settings.put(Setting(uaPref.key, ua))
         }
     }
