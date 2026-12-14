@@ -174,7 +174,7 @@ internal fun MediaLinkRepository.pickerEvents(): LinkPickerEvents = LinkPickerEv
 /** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
 private suspend fun MediaLinkRepository.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
 
-/** The pickers' state over [library], for the forms that still take it. */
+/** The pickers' state over [library], for [AddToMediaLinkPicker]'s form that still takes it (Channel, Subscriptions, Browse and search until #1031). */
 @Composable
 private fun rememberPickerState(library: Library): LinkPickerState {
     val links by remember(library) { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
@@ -230,13 +230,6 @@ internal fun AddToMediaLinkPicker(
     onDismiss: () -> Unit,
 ) {
     AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(state, newSearch, events, member, other, onLinked, onDismiss, it) }
-}
-
-/** [AddMemberPicker] over [library]; a screen opens [AddMemberScreen] instead. */
-@Composable
-internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
-    val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
-    AddMemberPicker(rememberPickerState(library), library.browse::searchSession, events, link, wide, onDismiss)
 }
 
 /**
