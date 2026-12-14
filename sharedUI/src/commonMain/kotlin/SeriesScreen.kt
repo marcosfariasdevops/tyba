@@ -112,6 +112,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
@@ -149,6 +150,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,90 +18,98 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_by_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_empty
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
-internal val BookmarkGroup.key get() = item.source + "\n" + item.itemId
+/** What Library › Bookmarks asks of its ViewModel: each event is one function of it. */
+internal class BookmarkEvents(
+    val onByChannel: (Boolean) -> Unit,
+    val onChannel: (String?) -> Unit,
+    val onItem: (String?) -> Unit,
+    val onEdit: (Bookmark?) -> Unit,
+    val onSaveNote: (Bookmark, String) -> Unit,
+    val onDelete: (Bookmark) -> Unit,
+)
 
 /**
  * Library › Bookmarks. By channel (the default) shows one card per channel in the playlists grid; a card opens the channel's items with a timeline each,
  * and an item opens its own page with every bookmark, beside the items where the window has two panes. All lists every bookmark under its item, the item with the newest bookmark first.
+ * Its state is [viewModel]'s.
  */
+@Composable
+internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete)
+    BookmarksContent(library, state, events, width, bar)
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
+private fun BookmarksContent(library: Library, state: BookmarksUiState, events: BookmarkEvents, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
-    // why: null until the first query answers, so the first frame is a skeleton and not "no bookmarks"
-    val all by remember(library) { library.bookmarkRepository.all() }.collectAsState(null)
-    val groups = remember(all) { all?.let(::groupBookmarks) }
-    val channels = remember(all) { all?.let(::groupBookmarksByChannel) }
-    val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf<Bookmark?>(null) }
-    var byChannel by rememberSaveable { mutableStateOf(true) }
-    var channelKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val channel = channels?.firstOrNull { it.key == channelKey }
-    // why: deleting the last bookmark of the open channel leaves nothing to show there, so the page closes
-    DisposableEffect(channel, all) {
-        if (all != null && channelKey != null && channel == null) channelKey = null
-        onDispose {}
-    }
+    val groups = state.groups
+    val channels = state.channels
+    val channel = state.channel
     val scroll = rememberBarScroll()
-    val edit = { b: Bookmark -> editing = b }
-    val delete = { b: Bookmark ->
-        scope.launch { library.bookmarkRepository.delete(b.id) }
-        Unit
-    }
 
     when {
         channel != null -> {
-            BackHandler { channelKey = null }
-            BookmarkChannelPage(library, channel, { channelKey = null }, edit, delete)
+            BackHandler { events.onChannel(null) }
+            BookmarkChannelPage(channel, state.itemKey, events.onItem, { events.onChannel(null) }, events.onEdit, events.onDelete)
         }
 
         else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(bar.title, bar.onBack, scroll = scroll)
-            if (!groups.isNullOrEmpty()) ViewSwitch(byChannel) { byChannel = it }
+            if (!groups.isNullOrEmpty()) ViewSwitch(state.byChannel, events.onByChannel)
             val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
 
                 groups.isEmpty() -> GateOrEmpty(library, StoredList.Bookmarks) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
 
-                byChannel -> {
+                state.byChannel -> {
                     val d = rememberDensity(library.prefs, LayoutScreen.PLAYLISTS)
                     val gridState = rememberLazyGridState()
                     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size
                     PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
-                        items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { channelKey = c.key } }
+                        items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { events.onChannel(c.key) } }
                     }
                 }
 
@@ -115,7 +123,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
                             }
                             items(g.bookmarks.size, key = { "b/${g.bookmarks[it].id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "bookmark" }) { i ->
                                 val b = g.bookmarks[i]
-                                BookmarkRow(b, { player.open(g.item, b.positionMillis) }, { edit(b) }, { delete(b) })
+                                BookmarkRow(b, { player.open(g.item, b.positionMillis) }, { events.onEdit(b) }, { events.onDelete(b) })
                             }
                         }
                     }
@@ -123,8 +131,8 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
             }
         }
     }
-    editing?.let { b ->
-        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.bookmarkRepository.setNote(b.id, it) } }, { editing = null })
+    state.editing?.let { b ->
+        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { events.onSaveNote(b, it) }, { events.onEdit(null) })
     }
 }
 

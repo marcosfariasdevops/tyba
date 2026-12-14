@@ -109,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaLinkRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
@@ -137,6 +136,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.pagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity

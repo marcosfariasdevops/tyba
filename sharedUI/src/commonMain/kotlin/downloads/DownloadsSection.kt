@@ -1,5 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
-
+package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -52,15 +51,10 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -72,7 +66,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
@@ -80,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveUsedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -91,7 +83,48 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.Badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.PORTRAIT_ASPECT
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Scrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.localized
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -142,10 +175,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_tile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionNote
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 private fun bytes(b: Long): String = if (b >= 1_000_000_000L) localized("%.1f GB", b / 1e9) else localized("%.0f MB", b / 1e6)
 
@@ -194,8 +230,6 @@ internal fun seriesSummary(s: SeriesDownloads, words: SeriesWords): String = lis
 /** The number column of a chapter row, "10.5" or "3"; empty for a row with no entry. */
 internal fun chapterNumber(e: DownloadEntry): String = e.entry?.number?.let { chapterRanges(listOf(it)) }.orEmpty()
 
-private val SeriesDownloads.key: String get() = "$source/$seriesId"
-
 @Composable
 private fun seriesWords(s: SeriesDownloads) = SeriesWords(
     pluralStringResource(Res.plurals.downloads_series_chapters, s.rows.size, s.done, s.rows.size),
@@ -207,64 +241,146 @@ private fun seriesWords(s: SeriesDownloads) = SeriesWords(
 private val PaneMainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
 private val PaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
+/**
+ * Library › Downloads (docs/ui.md): the comics as a shelf of series and the videos by kind, filtered by the chips, with a series' chapters beside the shelf or as a page
+ * under it. Its state is [viewModel]'s.
+ */
+// why: library still feeds the parts Downloads shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716)
+@Composable
+internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val events = DownloadsEvents(
+        viewModel::setFilter,
+        viewModel::select,
+        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete),
+        SeriesEvents(viewModel::pauseAll, viewModel::resumeAll, viewModel::cancelAll, viewModel::readRows, viewModel::askRead, viewModel::askAll),
+        DialogEvents(viewModel::dismissDelete, viewModel::delete, viewModel::dismissRead, viewModel::deleteRead, viewModel::dismissAll, viewModel::deleteAll),
+    )
+    DownloadsContent(state, events, library, onPlay, width, bar)
+}
+
+/** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
+internal class RowEvents(
+    val onPause: (DownloadEntry) -> Unit,
+    val onResume: (DownloadEntry) -> Unit,
+    val onCancel: (DownloadEntry) -> Unit,
+    val onPin: (DownloadEntry, Boolean) -> Unit,
+    val onAskDelete: (DownloadEntry) -> Unit,
+)
+
+/** What a series' page asks of its ViewModel: the bulk actions, and the questions that open a dialog. */
+internal class SeriesEvents(
+    val onPauseAll: (List<DownloadEntry>) -> Unit,
+    val onResumeAll: (List<DownloadEntry>) -> Unit,
+    val onCancelAll: (List<DownloadEntry>) -> Unit,
+    val onReadRows: suspend (List<DownloadEntry>) -> List<DownloadEntry>,
+    val onAskRead: (List<DownloadEntry>) -> Unit,
+    val onAskAll: () -> Unit,
+)
+
+/** Answers to the confirm dialogs: each dialog's dismissal and what its confirmation deletes. */
+internal class DialogEvents(
+    val onDismissDelete: () -> Unit,
+    val onDelete: (DownloadEntry) -> Unit,
+    val onDismissRead: () -> Unit,
+    val onDeleteRead: (List<DownloadEntry>) -> Unit,
+    val onDismissAll: () -> Unit,
+    val onDeleteAll: (List<DownloadEntry>) -> Unit,
+)
+
+/** What the Downloads section asks of its ViewModel. */
+internal class DownloadsEvents(
+    val onFilter: (DownloadFilter) -> Unit,
+    val onSelect: (String?) -> Unit,
+    val row: RowEvents,
+    val series: SeriesEvents,
+    val dialogs: DialogEvents,
+)
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    val downloads = LocalPlayerUi.current.downloads
-    // why: null until the first query answers, so the first frame is a skeleton and not "nothing downloaded"
-    val loaded by remember { downloads.downloads() }.collectAsState(null)
+private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val d = rememberDensity(library.prefs, LayoutScreen.DOWNLOADS)
-    val cap = rememberPref(library.prefs, ArchiveCapPref).value
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-    var filter by rememberSaveable { mutableStateOf(DownloadFilter.ALL) }
-    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val series = remember(loaded) { loaded?.let(::seriesDownloads).orEmpty() }
-    val selected = series.firstOrNull { it.key == selectedKey }
-    // why: deleting a series' last chapter leaves nothing to show, so its detail closes
-    DisposableEffect(loaded, selected) {
-        if (loaded != null && selectedKey != null && selected == null) selectedKey = null
-        onDispose {}
-    }
+    val selected = state.selected
     val wide = paneSizeClass(width).atLeastExpanded
 
     if (!wide && selected != null) {
-        BackHandler { selectedKey = null }
-        SeriesDownloadsPage(selected, onPlay, LocalGridMargin.current, onBack = { selectedKey = null })
-        return
-    }
-    val scroll = rememberBarScroll()
-    Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, d, width) }
-        val rows = loaded
-        when {
-            rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
+        BackHandler { events.onSelect(null) }
+        SeriesDownloadsPage(selected, onPlay, LocalGridMargin.current, events, onBack = { events.onSelect(null) })
+    } else {
+        val scroll = rememberBarScroll()
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, d, width) }
+            val rows = state.rows
+            when {
+                rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
 
-            rows.isEmpty() -> GateOrEmpty(library, StoredList.Downloads) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
+                rows.isEmpty() -> GateOrEmpty(library, StoredList.Downloads) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
-            else -> {
-                val filters = downloadFilters(rows)
-                val shown = filter.takeIf { it in filters } ?: DownloadFilter.ALL
-                val main: @Composable (Dp) -> Unit = { mainWidth ->
-                    Column(Modifier.fillMaxSize()) {
-                        FilterChips(filters, shown, rows.count { it.inProgress }) { filter = it }
-                        DownloadsGrid(rows, series, shown, gridLayout(d, mainWidth), gridState, cap, selectedKey.takeIf { wide }, onPlay) { selectedKey = it.key }
+                else -> {
+                    val filters = downloadFilters(rows)
+                    val shown = state.filter.takeIf { it in filters } ?: DownloadFilter.ALL
+                    val main: @Composable (Dp) -> Unit = { mainWidth ->
+                        Column(Modifier.fillMaxSize()) {
+                            FilterChips(filters, shown, rows.count { it.inProgress }, events.onFilter)
+                            DownloadsGrid(rows, state.series, shown, gridLayout(d, mainWidth), gridState, state.cap, state.selectedKey.takeIf { wide }, onPlay, events.row) { events.onSelect(it.key) }
+                        }
                     }
-                }
-                if (!wide) {
-                    main(width)
-                } else {
-                    SidePaneScaffold(
-                        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
-                        if (selected != null) PaneBeside else PaneMainOnly,
-                        "downloads",
-                        "downloads-series-pane",
-                        main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
-                        side = { selected?.let { SeriesDownloadsPage(it, onPlay, Spacing.md, onClose = { selectedKey = null }) } },
-                    )
+                    if (!wide) {
+                        main(width)
+                    } else {
+                        SidePaneScaffold(
+                            calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
+                            if (selected != null) PaneBeside else PaneMainOnly,
+                            "downloads",
+                            "downloads-series-pane",
+                            main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
+                            side = { selected?.let { SeriesDownloadsPage(it, onPlay, Spacing.md, events, onClose = { events.onSelect(null) }) } },
+                        )
+                    }
                 }
             }
         }
+    }
+    DownloadDialogs(state, events.dialogs)
+}
+
+/** The three confirm dialogs, each held in [DownloadsUiState] so an open one survives process death. */
+@Composable
+private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
+    state.confirmDelete?.let { e ->
+        ConfirmDialog(
+            title = stringResource(Res.string.downloads_delete_title),
+            text = stringResource(Res.string.downloads_delete_body),
+            confirmLabel = stringResource(Res.string.common_delete),
+            destructive = true,
+            onConfirm = { events.onDelete(e) },
+            onDismiss = events.onDismissDelete,
+        )
+    }
+    val read = state.confirmRead
+    if (read.isNotEmpty()) {
+        ConfirmDialog(
+            title = pluralStringResource(Res.plurals.downloads_delete_read_title, read.size, read.size),
+            text = stringResource(Res.string.downloads_delete_body),
+            confirmLabel = stringResource(Res.string.common_delete),
+            destructive = true,
+            onConfirm = { events.onDeleteRead(read) },
+            onDismiss = events.onDismissRead,
+        )
+    }
+    val s = state.selected
+    if (state.confirmAll && s != null) {
+        ConfirmDialog(
+            title = stringResource(Res.string.downloads_delete_all_title, s.title),
+            text = pluralStringResource(Res.plurals.downloads_delete_all_body, s.rows.size, s.rows.size),
+            confirmLabel = stringResource(Res.string.common_delete),
+            destructive = true,
+            onConfirm = { events.onDeleteAll(s.rows) },
+            onDismiss = events.onDismissAll,
+        )
     }
 }
 
@@ -298,6 +414,7 @@ private fun DownloadsGrid(
     cap: Long,
     selected: String?,
     onPlay: (PlayItem) -> Unit,
+    row: RowEvents,
     onOpen: (SeriesDownloads) -> Unit,
 ) {
     val active = filter == DownloadFilter.IN_PROGRESS
@@ -336,7 +453,7 @@ private fun DownloadsGrid(
                     stringResource(Res.string.downloads_section, stringResource(title), used)
                 }
                 if (list.isEmpty()) sectionNote("empty/$kind", layout) { stringResource(Res.string.downloads_section_empty) }
-                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, layout, onPlay) }
+                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, layout, row, onPlay) }
             }
         }
         if (active && comics.isEmpty() && videos.none { it.inProgress }) sectionNote("none-active", layout) { stringResource(Res.string.downloads_none_in_progress) }
@@ -387,13 +504,10 @@ internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifie
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, inset: Dp, onBack: (() -> Unit)? = null, onClose: (() -> Unit)? = null) {
-    val downloads = LocalPlayerUi.current.downloads
+private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, inset: Dp, events: DownloadsEvents, onBack: (() -> Unit)? = null, onClose: (() -> Unit)? = null) {
     val shell = LocalShell.current
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
-    var confirmRead by remember { mutableStateOf<List<DownloadEntry>?>(null) }
-    var confirmAll by remember { mutableStateOf(false) }
     val pending = s.rows.filter { it.status != DownloadStatus.DONE }
     val done = s.rows.filter { it.status == DownloadStatus.DONE }
     val menu: @Composable () -> Unit = {
@@ -401,13 +515,13 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
             OverflowItem(stringResource(Res.string.downloads_delete_read), Icons.Default.DeleteSweep, enabled = done.isNotEmpty()) {
                 close()
                 scope.launch {
-                    val read = downloads.readRows(s.rows)
-                    if (read.isEmpty()) notices.show(getString(Res.string.downloads_delete_read_none)) else confirmRead = read
+                    val read = events.series.onReadRows(s.rows)
+                    if (read.isEmpty()) notices.show(getString(Res.string.downloads_delete_read_none)) else events.series.onAskRead(read)
                 }
             }
             OverflowItem(stringResource(Res.string.downloads_delete_all), Icons.Default.Delete) {
                 close()
-                confirmAll = true
+                events.series.onAskAll()
             }
             OverflowItem(stringResource(Res.string.series_open), Icons.AutoMirrored.Filled.MenuBook) {
                 close()
@@ -442,17 +556,17 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                             ) {
                                 if (bulk == DownloadAction.PAUSE) {
                                     HeaderButton(Icons.Default.Pause, stringResource(Res.string.downloads_pause_all), {
-                                        scope.launch { downloads.pauseAll(s.rows.filter { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }) }
+                                        events.series.onPauseAll(s.rows.filter { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED })
                                     }, HeaderButtonStyle.TONAL)
                                 }
                                 if (bulk == DownloadAction.RESUME) {
                                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.downloads_resume_all), {
-                                        scope.launch { downloads.resumeAll(s.rows) }
+                                        events.series.onResumeAll(s.rows)
                                     }, HeaderButtonStyle.TONAL)
                                 }
                                 if (s.active > 0) {
                                     HeaderButton(Icons.Default.Close, pluralStringResource(Res.plurals.downloads_cancel_count, s.active, s.active), {
-                                        scope.launch { downloads.cancelAll(s.rows.filter { it.inProgress }) }
+                                        events.series.onCancelAll(s.rows.filter { it.inProgress })
                                     })
                                 }
                             }
@@ -461,47 +575,23 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                 }
                 if (pending.isNotEmpty()) {
                     item(key = "pending", contentType = "title") { SectionHeader(stringResource(Res.string.downloads_in_progress, pending.size), inset = inset) }
-                    items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
+                    items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, events.row, onPlay) }
                 }
                 if (done.isNotEmpty()) {
                     item(key = "done", contentType = "title") {
                         SectionHeader(stringResource(Res.string.downloads_series_downloaded, chapterRanges(done.mapNotNull { it.entry?.number })), inset = inset)
                     }
-                    items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
+                    items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, events.row, onPlay) }
                 }
             }
             ListScrollbar(seriesList, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
-
-    confirmRead?.let { read ->
-        ConfirmDialog(
-            title = pluralStringResource(Res.plurals.downloads_delete_read_title, read.size, read.size),
-            text = stringResource(Res.string.downloads_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
-            destructive = true,
-            onConfirm = { scope.launch { downloads.deleteAll(read) } },
-            onDismiss = { confirmRead = null },
-        )
-    }
-    if (confirmAll) {
-        ConfirmDialog(
-            title = stringResource(Res.string.downloads_delete_all_title, s.title),
-            text = pluralStringResource(Res.plurals.downloads_delete_all_body, s.rows.size, s.rows.size),
-            confirmLabel = stringResource(Res.string.common_delete),
-            destructive = true,
-            onConfirm = { scope.launch { downloads.deleteAll(s.rows) } },
-            onDismiss = { confirmAll = false },
-        )
-    }
 }
 
 /** A compact chapter row: its number, title and state, a thin bar while it downloads, and one button ([chapterAction]); a done one opens in the reader. */
 @Composable
-private fun ChapterRow(e: DownloadEntry, inset: Dp, onPlay: (PlayItem) -> Unit) {
-    val downloads = LocalPlayerUi.current.downloads
-    val scope = rememberCoroutineScope()
-    var confirmDelete by remember { mutableStateOf(false) }
+private fun ChapterRow(e: DownloadEntry, inset: Dp, row: RowEvents, onPlay: (PlayItem) -> Unit) {
     val done = e.status == DownloadStatus.DONE
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     Row(
@@ -525,18 +615,14 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, onPlay: (PlayItem) -> Unit) 
                 if (f == null && e.status == DownloadStatus.RUNNING) LinearProgressIndicator(bar) else LinearProgressIndicator({ f ?: 0f }, bar)
             }
         }
-        val resume = {
-            scope.launch { downloads.resume(e.source, e.itemId) }
-            Unit
-        }
+        val resume = { row.onResume(e) }
         when (chapterAction(e)) {
-            DownloadAction.DELETE -> IconAction(Icons.Default.Delete, stringResource(Res.string.common_delete), { confirmDelete = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            DownloadAction.DELETE -> IconAction(Icons.Default.Delete, stringResource(Res.string.common_delete), { row.onAskDelete(e) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             DownloadAction.RETRY -> IconAction(Icons.Default.Refresh, stringResource(Res.string.downloads_retry), resume)
             DownloadAction.DOWNLOAD_AGAIN -> IconAction(Icons.Default.Refresh, stringResource(Res.string.downloads_again), resume)
-            else -> IconAction(Icons.Default.Close, stringResource(Res.string.common_cancel), { scope.launch { downloads.cancel(e.source, e.itemId) } })
+            else -> IconAction(Icons.Default.Close, stringResource(Res.string.common_cancel), { row.onCancel(e) })
         }
     }
-    if (confirmDelete) DeleteDownloadDialog(e) { confirmDelete = false }
 }
 
 /** A download's state in words, the same on a video card and on a chapter row. */
@@ -575,24 +661,7 @@ private fun downloadStatus(e: DownloadEntry): String {
 }
 
 @Composable
-private fun DeleteDownloadDialog(e: DownloadEntry, onDismiss: () -> Unit) {
-    val downloads = LocalPlayerUi.current.downloads
-    val scope = rememberCoroutineScope()
-    ConfirmDialog(
-        title = stringResource(Res.string.downloads_delete_title),
-        text = stringResource(Res.string.downloads_delete_body),
-        confirmLabel = stringResource(Res.string.common_delete),
-        destructive = true,
-        onConfirm = { scope.launch { downloads.delete(e.source, e.itemId) } },
-        onDismiss = onDismiss,
-    )
-}
-
-@Composable
-private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (PlayItem) -> Unit) {
-    val downloads = LocalPlayerUi.current.downloads
-    val scope = rememberCoroutineScope()
-    var confirmDelete by remember { mutableStateOf(false) }
+private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, events: RowEvents, onPlay: (PlayItem) -> Unit) {
     val item = remember(e) { e.toPlayItem() }
     val done = e.status == DownloadStatus.DONE
     val total = e.totalBytes?.takeIf { it > 0 }
@@ -601,20 +670,17 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     val pinned = stringResource(Res.string.downloads_pinned)
     val audio = stringResource(Res.string.downloads_audio)
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
-    val resume = {
-        scope.launch { downloads.resume(e.source, e.itemId) }
-        Unit
-    }
+    val resume = { events.onResume(e) }
 
     @Composable fun map(a: DownloadAction): ItemAction = when (a) {
-        DownloadAction.PAUSE -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { scope.launch { downloads.pause(e.source, e.itemId) } }
+        DownloadAction.PAUSE -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { events.onPause(e) }
         DownloadAction.RESUME -> ItemAction(stringResource(Res.string.downloads_resume), Icons.Default.PlayArrow, onClick = resume)
         DownloadAction.RETRY -> ItemAction(stringResource(Res.string.downloads_retry), Icons.Default.Refresh, onClick = resume)
         DownloadAction.DOWNLOAD_AGAIN -> ItemAction(stringResource(Res.string.downloads_again), Icons.Default.Download, onClick = resume)
-        DownloadAction.CANCEL -> ItemAction(stringResource(Res.string.common_cancel), Icons.Default.Close) { scope.launch { downloads.cancel(e.source, e.itemId) } }
-        DownloadAction.DELETE -> ItemAction(stringResource(Res.string.common_delete), Icons.Default.Delete) { confirmDelete = true }
-        DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, true) } }
-        DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { scope.launch { downloads.setPinned(e.source, e.itemId, false) } }
+        DownloadAction.CANCEL -> ItemAction(stringResource(Res.string.common_cancel), Icons.Default.Close) { events.onCancel(e) }
+        DownloadAction.DELETE -> ItemAction(stringResource(Res.string.common_delete), Icons.Default.Delete) { events.onAskDelete(e) }
+        DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { events.onPin(e, true) }
+        DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { events.onPin(e, false) }
     }
     val row = rowActions(e)
 
@@ -635,6 +701,4 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         // why: queueing needs the file
         queueActions = done,
     )
-
-    if (confirmDelete) DeleteDownloadDialog(e) { confirmDelete = false }
 }
