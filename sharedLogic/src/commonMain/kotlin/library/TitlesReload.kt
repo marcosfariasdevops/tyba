@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentLanguageFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
@@ -180,8 +179,8 @@ public class TitlesReload internal constructor(private val library: Library) {
         if (!sub.titlesStale(library.prefs.prefValue(titlesStaleBeforePref(sub.source)))) return
         library.feed.refreshSubscription(sub.source, sub.creatorId)
         if (sub.kind == SubscriptionKind.CHANNEL && library.channels.supportsCreator(sub.source)) {
-            val c = library.callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
-            library.write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
+            val c = library.sourceCalls.callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
+            library.sourceCalls.write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
             library.db.storeDetails(library.clock, sub.source, sub.creatorId, c)
         }
     }

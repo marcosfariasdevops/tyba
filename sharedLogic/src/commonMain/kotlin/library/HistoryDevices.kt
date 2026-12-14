@@ -33,9 +33,6 @@ public data class SeenDevice(val deviceId: String?, val deviceName: String?, val
 /** An item a device has a watch session of. */
 public data class ItemDevice(val source: String, val itemId: String, val deviceId: String)
 
-/** This device's sync id and name, for the rows it writes; the id exists with sync off too. */
-internal suspend fun Library.thisDevice(): Pair<String, String> = deviceSync.identity().id to deviceSync.name()
-
 /**
  * [entries] under [device]: a row counts for the device that wrote it and for every device with a session of its item ([sessions]);
  * [DeviceFilter.Unknown] keeps rows that count for no device.

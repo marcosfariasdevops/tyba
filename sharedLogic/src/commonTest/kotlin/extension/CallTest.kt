@@ -33,18 +33,18 @@ class CallTest {
 
     private suspend fun outcomes(l: Library, source: String, items: List<String>, each: suspend (ExtensionRuntime, String) -> Unit = { rt, id -> rt.uploads(id) }): List<CallOutcome> {
         val out = mutableListOf<CallOutcome>()
-        l.forEachOfSource(source, items, { _, o -> out += o }, each)
+        l.sourceCalls.forEachOfSource(source, items, { _, o -> out += o }, each)
         return out
     }
 
     @Test fun callSourceMissingIsNotInstalled() = runBlocking<Unit> {
-        val e = assertFailsWith<ExtensionRejected> { library().callSource("nope") { } }
+        val e = assertFailsWith<ExtensionRejected> { library().sourceCalls.callSource("nope") { } }
         assertEquals("extension not installed: nope", e.message)
     }
 
-    @Test fun callSourceOrNullMissingIsNull() = runBlocking<Unit> { assertNull(library().callSourceOrNull("nope") { 1 }) }
+    @Test fun callSourceOrNullMissingIsNull() = runBlocking<Unit> { assertNull(library().sourceCalls.callSourceOrNull("nope") { 1 }) }
 
-    @Test fun callSourceReturnsBlockValue() = runBlocking<Unit> { assertEquals(7, library().callSource("c.ext") { 7 }) }
+    @Test fun callSourceReturnsBlockValue() = runBlocking<Unit> { assertEquals(7, library().sourceCalls.callSource("c.ext") { 7 }) }
 
     @Test fun batchOutcomesInOrder() = runBlocking<Unit> {
         val o = outcomes(library(), "c.ext", listOf("a", "bad", "c"))
