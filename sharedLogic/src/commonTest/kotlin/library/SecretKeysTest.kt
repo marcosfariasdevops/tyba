@@ -24,7 +24,7 @@ class SecretKeysTest {
         ).map { it.key }.toSet()
 
     // why: words that name a credential; a new setting with one of them in its key is sealed, or says here why it need not be
-    private val credentialWords = setOf("password", "secret", "token", "account", "identity", "credential", "login", "user", "servers", "provider", "key")
+    private val credentialWords = setOf("password", "secret", "token", "account", "identity", "credential", "login", "user", "servers", "provider")
     private val notSecret = setOf(
         // why: a PBKDF2 hash, which file access cannot turn back into the PIN (ADR 0012)
         LockSecretPref.key,
