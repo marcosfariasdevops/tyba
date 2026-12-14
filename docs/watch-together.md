@@ -152,3 +152,7 @@ stateDiagram-v2
     Listening --> Ended: creator ends the session or quits
     Ended --> [*]
 ```
+
+## Decisions
+
+- [0020: Watch together sessions are ephemeral, outside the sync group, and carry no content](adr/0020-watch-together-sessions.md)

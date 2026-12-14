@@ -8,7 +8,7 @@ For sessions with other people, see [Watch together](watch-together.md).
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
-- After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side. The handshake itself accepts any valid self-signed certificate (`AnyCertificate`); right after it the device id is read from the certificate, and a connection from a device that is not in `sync_devices` gets `Bye(BYE_NOT_PAIRED)` and is closed, unless this connection is a pairing and both devices are open for it.
+- After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side, which the handshake accepts as valid (`AnyCertificate`); the device id is then read from it, and the diagram below shows what a connection from an unpaired device gets.
 - Repos (with their pinned key), extensions and grants sync without the restore dialog, since a paired device is trusted. An extension row applies only if its signature verifies against its repo's pinned key and it passes the install rules: id and version are the signed manifest's, no move to another repo, not older than installed. Manual installs stay local.
 
 What a later connection accepts:
@@ -38,7 +38,7 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
-- Rows that only the author rule cannot settle (see review below) wait at timestamp -1, unsent.
+- Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
 
@@ -126,7 +126,7 @@ Any typed address can be tested too.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 - Changing a switch, or Sync now, restarts the connections, and they redial at once.
 - Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
-- Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all and a per-row Review list.
+- Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
 
 What happens when a data type's switch is turned back on.
 
@@ -147,7 +147,7 @@ flowchart TD
 - The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
 - Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
-- Feed refresh is coordinated by a synced one-row `refresh_lease`. A background round is skipped while another device's lease is valid, and a device on battery skips a background round when the group's last round finished within the background-check interval. A round the user starts always runs.
+- Feed refresh is coordinated by a synced one-row `refresh_lease`: one device refreshes the feed for the group and the others skip their background round. The rule and its diagram are in [Library > Feed refresh](library.md#feed-refresh).
 
 The life of the connection to one paired member.
 
