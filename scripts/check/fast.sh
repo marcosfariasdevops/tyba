@@ -52,8 +52,12 @@ run agents sh scripts/check/agents.sh
 # why: the shell tests take seconds and the checks job runs them on the same paths (ci.yml), so a red one costs a CI run (#1022);
 # their output shows only when one fails
 changed() { ! git diff --quiet "$base" -- "$@"; }
+# why: a git hook exports GIT_DIR and friends, which would point the tests' throwaway repositories at this one
 quiet() {
-    out=$("$@" 2>&1) || { printf '%s\n' "$out" >&2; return 1; }
+    out=$(unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_QUARANTINE_PATH; "$@" 2>&1) || {
+        printf '%s\n' "$out" >&2
+        return 1
+    }
 }
 if changed scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
     for t in scripts/dev/tests/*-test.sh; do run "$(basename "$t" .sh)" quiet sh "$t"; done
