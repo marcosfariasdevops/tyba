@@ -87,10 +87,13 @@ class KeychainVaultTest {
             override fun add(key: ByteArray): Int = KeychainStatus.DUPLICATE_ITEM
         }
         val vault = keychainVault(keychain, counting())
-        val other = keychainVault(object : Keychain {
-            override fun read(): KeychainRead = KeychainRead.Found(winner.copyOf())
-            override fun add(key: ByteArray): Int = KeychainStatus.SUCCESS
-        }, counting())
+        val other = keychainVault(
+            object : Keychain {
+                override fun read(): KeychainRead = KeychainRead.Found(winner.copyOf())
+                override fun add(key: ByteArray): Int = KeychainStatus.SUCCESS
+            },
+            counting(),
+        )
         assertContentEquals(plain, other.open(vault.seal(plain, aad), aad))
     }
 

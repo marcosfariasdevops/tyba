@@ -44,8 +44,7 @@ private const val KEY_BYTES = 32
  * A denied or cancelled prompt, or any other failure, throws [SecretVaultException], which the Library reads as "no store";
  * a deleted item makes a new key on the next use, so what the old one sealed is "key lost".
  */
-internal fun keychainVault(keychain: Keychain = SecurityKeychain, random: (Int) -> ByteArray = ::randomBytes): SecretVault =
-    AesGcmVault(KeychainKey(keychain, random)::key)
+internal fun keychainVault(keychain: Keychain = SecurityKeychain, random: (Int) -> ByteArray = ::randomBytes): SecretVault = AesGcmVault(KeychainKey(keychain, random)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 
@@ -71,8 +70,10 @@ internal class KeychainKey(private val keychain: Keychain, private val random: (
         val key = random(KEY_BYTES)
         return when (val status = keychain.add(key)) {
             KeychainStatus.SUCCESS -> key
+
             // why: another process made the item between our read and add; its key wins, so both sides seal under one key
             KeychainStatus.DUPLICATE_ITEM -> (keychain.read() as? KeychainRead.Found)?.key ?: throw unavailable("add", status)
+
             else -> throw unavailable("add", status)
         }
     }
@@ -84,6 +85,7 @@ private const val SERVICE = "io.gitlab.marcosfariasdev.tyba"
 private const val ACCOUNT = "vault-key"
 private const val UTF8 = 0x08000100
 
+@Suppress("FunctionName")
 private interface CoreFoundation : Library {
     fun CFStringCreateWithCString(alloc: Pointer?, value: String, encoding: Int): Pointer
     fun CFDataCreate(alloc: Pointer?, bytes: ByteArray, length: Long): Pointer
@@ -93,6 +95,7 @@ private interface CoreFoundation : Library {
     fun CFRelease(ref: Pointer)
 }
 
+@Suppress("FunctionName")
 private interface Security : Library {
     fun SecItemAdd(attributes: Pointer, result: Pointer?): Int
     fun SecItemCopyMatching(query: Pointer, result: PointerByReference): Int
@@ -118,7 +121,9 @@ private object SecurityKeychain : Keychain {
                 refs += data
                 KeychainRead.Found(cf.CFDataGetBytePtr(data).getByteArray(0, cf.CFDataGetLength(data).toInt()))
             }
+
             KeychainStatus.ITEM_NOT_FOUND -> KeychainRead.NotFound
+
             else -> KeychainRead.Failed(status)
         }
     }

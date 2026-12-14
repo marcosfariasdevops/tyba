@@ -39,8 +39,7 @@ private const val KEY_BYTES = 32
  * one sealed no longer opens. A blob that cannot be read or written, or DPAPI failing to run, throws [SecretVaultException], "no store".
  * The Credential Manager (`CredWrite`) was the alternative; DPAPI has no size limit and no roaming.
  */
-internal fun dpapiVault(dataDir: File, dpapi: Dpapi = WindowsDpapi, random: (Int) -> ByteArray = ::randomBytes): SecretVault =
-    AesGcmVault(DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random)::key)
+internal fun dpapiVault(dataDir: File, dpapi: Dpapi = WindowsDpapi, random: (Int) -> ByteArray = ::randomBytes): SecretVault = AesGcmVault(DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 
@@ -84,6 +83,7 @@ internal class DpapiKey(private val file: File, private val dpapi: Dpapi, privat
 @Structure.FieldOrder("cbData", "pbData")
 internal class DataBlob() : Structure() {
     @JvmField var cbData: Int = 0
+
     @JvmField var pbData: Pointer? = null
 
     constructor(bytes: ByteArray) : this() {
@@ -94,11 +94,13 @@ internal class DataBlob() : Structure() {
     fun bytes(): ByteArray = pbData?.getByteArray(0, cbData) ?: ByteArray(0)
 }
 
+@Suppress("FunctionName")
 private interface Crypt32 : Library {
     fun CryptProtectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
     fun CryptUnprotectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
 }
 
+@Suppress("FunctionName")
 private interface Kernel32 : Library {
     fun LocalFree(memory: Pointer?): Pointer?
 }
