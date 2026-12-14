@@ -3,8 +3,9 @@
 # nothing Gradle reads (#451, ADR 0016). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
-# Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
-# (#546); all are empty when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
+# Prints five lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
+# (#546), and compile=, the compile tasks of the light gate on a pull request into a milestone branch (#964, ADR 0024); all are empty
+# when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
 # a path it reads is in the change. The tests job runs check without detekt and Android lint, which the other two
 # run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
 # tasks, so each adds that task alone.
@@ -55,6 +56,32 @@ deps() {
     return 0
 }
 
+# compile_tasks <module>: its main and test Kotlin compilations for the JVM and Android, named after its convention plugin (#964)
+compile_tasks() {
+    f=$1/build.gradle.kts
+    if grep -qE 'id\("tyba\.kmp\.library"\)' "$f"; then
+        # why: only a module that calls enableAndroidHostTest() (build-logic) compiles commonTest for Android
+        if grep -q 'enableAndroidHostTest()' "$f"; then
+            echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain :$1:compileAndroidHostTest"
+        else
+            echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain"
+        fi
+    elif grep -qE 'id\("tyba\.kmp"\)' "$f"; then
+        echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm"
+    elif grep -qE 'id\("tyba\.jvm"\)' "$f"; then
+        echo ":$1:compileKotlin :$1:compileTestKotlin"
+    elif grep -qE 'id\("tyba\.android\.application"\)' "$f"; then
+        echo ":$1:compileDebugKotlin :$1:compileDebugUnitTestKotlin"
+    elif grep -qE 'id\("tyba\.android\.test"\)' "$f"; then
+        # why: the baselineprofile module has no unit tests, and its sources build only for the app's release variants
+        echo ":$1:compileNonMinifiedReleaseKotlin"
+    else
+        # why: a module of an unknown kind would compile nothing in the light gate, silently
+        echo "affected.sh: no compile tasks known for $1's convention plugin" >&2
+        exit 1
+    fi
+}
+
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
     -) changed=$(cat) ;;
@@ -84,6 +111,10 @@ case " $hit " in
             echo "check=check coverageRatchet"
         fi
         echo "lint=lint"
+        compile=
+        for m in $modules; do compile="$compile $(compile_tasks "$m")"; done
+        [ $buildlogic = 0 ] || compile="$compile :build-logic:convention:compileTestKotlin"
+        echo "compile=${compile# }"
         exit 0
         ;;
 esac
@@ -95,6 +126,7 @@ if [ -z "$touched" ]; then
     if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static="; fi
     if [ $ratchet = 1 ]; then echo "check=coverageRatchet"; else echo "check="; fi
     echo "lint="
+    echo "compile="
     exit 0
 fi
 
@@ -116,12 +148,13 @@ done
 affected="$affected architecture "
 
 # In settings.gradle.kts order, so the output is stable
-spotless='' static='' check='' lint=''
+spotless='' static='' check='' lint='' compile=''
 for m in $modules; do
     case $affected in *" $m "*) ;; *) continue ;; esac
     spotless="$spotless :$m:spotlessCheck"
     static="$static :$m:detektChecks"
     check="$check :$m:check"
+    compile="$compile $(compile_tasks "$m")"
     # why: only the Android library and app conventions add Android lint, so only those modules have a lint task
     grep -qE 'id\("tyba\.(kmp\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
@@ -131,3 +164,4 @@ if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detek
 # modules a change leaves alone take their test results from the build cache
 echo "check=${check# } coverageRatchet"
 echo "lint=${lint# }"
+echo "compile=${compile# }"

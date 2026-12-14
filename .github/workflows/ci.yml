@@ -28,6 +28,7 @@ jobs:
       static: ${{ steps.affected.outputs.static }}
       check: ${{ steps.affected.outputs.check }}
       lint: ${{ steps.affected.outputs.lint }}
+      compile: ${{ steps.affected.outputs.compile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,10 +139,11 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
-  # why: formatting fails in seconds, before detekt compiles for type resolution (#482)
+  # why: formatting fails in seconds, before detekt compiles for type resolution (#482). A pull request into a milestone branch runs the
+  # light gate (compile, below) instead of static, tests and lint; its way into dev runs them all (ADR 0024)
   static:
     needs: checks
-    if: ${{ needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '' }}
+    if: ${{ !startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '') }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -183,7 +185,7 @@ jobs:
   # and coverageRatchet holds each module to its coverage floor (ADR 0015)
   tests:
     needs: checks
-    if: ${{ needs.checks.outputs.check != '' }}
+    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.check != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -231,7 +233,7 @@ jobs:
 
   lint:
     needs: checks
-    if: ${{ needs.checks.outputs.lint != '' }}
+    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.lint != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -263,6 +265,40 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
+  # why: the light gate of a pull request into a milestone branch (ADR 0024, #964): formatting, and the main and test Kotlin of the
+  # affected modules for the JVM and Android, compiled but not tested, linted or measured; the milestone's pull request into dev runs
+  # static, tests and lint on all of it. No push runs this job, so its Gradle home is never saved under its own key: it starts from the
+  # tests job's home and build cache on dev, which hold the same dependencies and compile outputs
+  compile:
+    needs: checks
+    if: ${{ startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.compile != '' || needs.checks.outputs.spotless != '') }}
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          fallback-job: tests
+      - name: spotless
+        if: ${{ needs.checks.outputs.spotless != '' }}
+        env:
+          TASKS: ${{ needs.checks.outputs.spotless }}
+        run: ./gradlew --continue $TASKS
+      - name: compile
+        if: ${{ needs.checks.outputs.compile != '' }}
+        env:
+          TASKS: ${{ needs.checks.outputs.compile }}
+        run: ./gradlew --continue $TASKS
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
+
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
   # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to master (#803: a dev push
   # resolves every configuration of every project from Maven Central for a graph only the release branch needs), without a cache, and off
@@ -289,9 +325,10 @@ jobs:
           # Projects refuses (gradle/github-dependency-graph-gradle-plugin#109, open); this job only reads the dependency graph
           additional-arguments: -Dorg.gradle.isolated-projects=false
 
-  # why: the one check branch protection requires; a job skipped because the change does not affect it counts as passed
+  # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
+  # replaces it, counts as passed
   check:
-    needs: [checks, configure, static, tests, lint]
+    needs: [checks, configure, static, tests, lint, compile]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -300,7 +337,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "checks configure static tests lint: $RESULTS"
+          echo "checks configure static tests lint compile: $RESULTS"
           for r in $RESULTS; do
             case $r in success | skipped) ;; *) exit 1 ;; esac
           done
