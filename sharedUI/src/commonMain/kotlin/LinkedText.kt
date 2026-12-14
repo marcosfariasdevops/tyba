@@ -54,8 +54,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
@@ -65,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isTrustedLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -189,7 +186,7 @@ internal fun LinkedText(
                     onSeek((time * 1000).toLong())
                     return
                 }
-                val item = library.callSource(claim.source, claim.sourceId) { it.detail(t.id) }.item.toPlayItem(claim.source, claim.sourceId)
+                val item = player.links.item(claim)
                 menuItem = item
                 menuAt = tap
                 menuOpen = true
@@ -198,7 +195,7 @@ internal fun LinkedText(
             UrlKind.CREATOR -> shell.nav.openChannel(ChannelRoute(claim.source, t.id))
 
             UrlKind.PLAYLIST -> {
-                val ref = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == t.id }
+                val ref = player.links.playlist(claim, url)
                 shell.nav.openPlaylist(
                     RemotePlaylistRoute(
                         claim.source,
