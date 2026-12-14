@@ -1,15 +1,42 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LegacyScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingSeededPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isLast
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.today
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.totalEntries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.MalClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
@@ -80,26 +107,35 @@ public interface TrackingRepository {
     public suspend fun recountTracked(source: String, seriesId: String)
 }
 
-// why: takes Library for what is not tracking's own: the clock, the settings, the series cache, the external ids and the HTTP client
-internal class RoomTrackingRepository(private val library: Library) : TrackingRepository {
-    private val db get() = library.db
+/**
+ * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history, watch sessions and subscriptions
+ * it seeds from; [sourceCalls] reads the cached series, [http] reaches the trackers.
+ */
+internal class RoomTrackingRepository(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val sourceCalls: SourceCalls,
+    private val http: HttpClient,
+    /** [Clock]. */
+    private val clock: () -> Long,
+) : TrackingRepository {
 
     override fun works(): Flow<List<TrackedWork>> = db.tracked().observe()
 
     override fun work(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeOne(source, seriesId)
 
     override fun newWork(source: String, series: Series): TrackedWork {
-        val now = library.clock()
+        val now = clock()
         return TrackedWork(source, series.id, series.type, series.title, series.url, series.poster, total = series.totalEntries(), ongoing = series.ongoing, addedAtMillis = now, updatedAtMillis = now)
     }
 
     override suspend fun save(row: TrackedWork) {
-        db.tracked().upsert(row.copy(progress = db.tracked().finishedEntries(row.source, row.seriesId), updatedAtMillis = library.clock()))
+        db.tracked().upsert(row.copy(progress = db.tracked().finishedEntries(row.source, row.seriesId), updatedAtMillis = clock()))
     }
 
     override suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone) {
         val row = db.tracked().get(source, seriesId) ?: return
-        db.tracked().upsert(row.withStatus(status, today(library.clock, zone)).copy(updatedAtMillis = library.clock()))
+        db.tracked().upsert(row.withStatus(status, today(clock, zone)).copy(updatedAtMillis = clock()))
     }
 
     override suspend fun untrack(source: String, seriesId: String) {
@@ -123,13 +159,13 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     private suspend fun retag(tag: String, change: (List<String>) -> List<String>) {
-        val now = library.clock()
+        val now = clock()
         db.tracked().list().filter { tag in it.tagList }.forEach { db.tracked().upsert(it.withTags(change(it.tagList)).copy(updatedAtMillis = now)) }
     }
 
     override suspend fun seedOnce(zone: TimeZone) {
-        if (library.prefs.prefValue(TrackingSeededPref)) return
-        val now = library.clock()
+        if (prefs.prefValue(TrackingSeededPref)) return
+        val now = clock()
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
         val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
         fun date(millis: Long) = localDateOf(millis, zone).toString()
@@ -138,7 +174,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
             val last = rows.maxOf { it.lastWatchedAtMillis }
-            val series = library.sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
+            val series = sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
             val progress = rows.count { it.finished }
@@ -158,7 +194,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         for (s in db.subscriptions().list()) {
             val key = SubKey(s.source, s.creatorId)
             if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-            val series = library.sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
+            val series = sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
             db.tracked().upsert(
                 TrackedWork(
                     s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
@@ -166,23 +202,23 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
                 ),
             )
         }
-        library.prefs.set(TrackingSeededPref, true)
+        prefs.set(TrackingSeededPref, true)
     }
 
     override suspend fun seedScoreScales() {
         val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
         val legacy = LegacyScoreScalePref.decode(raw)
         if (legacy != null) {
-            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.prefs.set(scoreScalePref(t), legacy)
+            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) prefs.set(scoreScalePref(t), legacy)
         }
         db.settings().delete(LegacyScoreScalePref.key)
     }
 
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
-        val account = checkNotNull(library.prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
+        val account = checkNotNull(prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
         return when (service) {
-            TrackerService.ANILIST -> AniListClient(library.http).search(query, comic, account.token)
-            TrackerService.MAL -> MalClient(library.http, account.clientId).search(query, comic, account.token)
+            TrackerService.ANILIST -> AniListClient(http).search(query, comic, account.token)
+            TrackerService.MAL -> MalClient(http, account.clientId).search(query, comic, account.token)
         }
     }
 
@@ -202,7 +238,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         val s = scheme.trim().lowercase()
         val i = id.trim()
         require(s.isNotEmpty() && i.isNotEmpty()) { "Scheme and id must not be blank" }
-        db.externalIds().put(ExternalId(localKey, s, i, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = library.clock()))
+        db.externalIds().put(ExternalId(localKey, s, i, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = clock()))
     }
 
     override suspend fun removeExternalId(localKey: String, scheme: String) {
@@ -213,19 +249,19 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
-        val series = library.sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
-        val now = library.clock()
+        val series = sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val now = clock()
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefs.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
+        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 
     override suspend fun recountTracked(source: String, seriesId: String) {
         val row = db.tracked().get(source, seriesId) ?: return
         val progress = db.tracked().finishedEntries(source, seriesId)
-        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = library.clock()))
+        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = clock()))
     }
 }
 

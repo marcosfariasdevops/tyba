@@ -1,5 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CUSTOM_COVER_MAX_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCover
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCoverDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnailDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnailDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -39,39 +49,43 @@ public interface ArtworkRepository {
     public suspend fun storeThumbnailVariants(source: String, itemId: String, images: Map<String, ByteArray>)
 }
 
-/** [ArtworkRepository] over the Room custom cover, pinned thumbnail and stored thumbnail tables of [library]. */
-// why: takes Library for its clock, which is not an artwork row
-internal class RoomArtworkRepository(private val library: Library) : ArtworkRepository {
-    private val db get() = library.db
+/** [ArtworkRepository] over the Room custom cover, pinned thumbnail and stored thumbnail tables. */
+internal class RoomArtworkRepository(
+    private val covers: CustomCoverDao,
+    private val pins: PinnedThumbnailDao,
+    private val stored: StoredThumbnailDao,
+    /** [Clock]. */
+    private val clock: () -> Long,
+) : ArtworkRepository {
 
-    override fun customCover(source: String, refId: String): Flow<ByteArray?> = db.customCovers().observe(source, refId).map { it?.image }
+    override fun customCover(source: String, refId: String): Flow<ByteArray?> = covers.observe(source, refId).map { it?.image }
 
-    override fun customCovers(): Flow<Map<Pair<String, String>, ByteArray>> = db.customCovers().observeAll().map { l -> l.associate { (it.source to it.refId) to it.image } }
+    override fun customCovers(): Flow<Map<Pair<String, String>, ByteArray>> = covers.observeAll().map { l -> l.associate { (it.source to it.refId) to it.image } }
 
     override suspend fun setCustomCover(source: String, refId: String, image: ByteArray) {
         if (image.size > CUSTOM_COVER_MAX_BYTES) throw CoverRejected(CoverRejected.Reason.TOO_LARGE)
         if (!looksLikeImage(image)) throw CoverRejected(CoverRejected.Reason.NOT_AN_IMAGE)
-        db.customCovers().upsert(CustomCover(source, refId, image, library.clock()))
+        covers.upsert(CustomCover(source, refId, image, clock()))
     }
 
-    override suspend fun resetCustomCover(source: String, refId: String): Unit = db.customCovers().delete(source, refId)
+    override suspend fun resetCustomCover(source: String, refId: String): Unit = covers.delete(source, refId)
 
-    override fun pinnedThumbnailRow(source: String, itemId: String): Flow<PinnedThumbnail?> = db.pinnedThumbnails().observe(source, itemId)
+    override fun pinnedThumbnailRow(source: String, itemId: String): Flow<PinnedThumbnail?> = pins.observe(source, itemId)
 
     override fun pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?> = pinnedThumbnailRow(source, itemId).map { it?.image }
 
     override suspend fun setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray) {
-        db.pinnedThumbnails().upsert(PinnedThumbnail(source, itemId, variantId, image, library.clock()))
+        pins.upsert(PinnedThumbnail(source, itemId, variantId, image, clock()))
     }
 
     override suspend fun clearPinnedThumbnail(source: String, itemId: String) {
-        db.pinnedThumbnails().delete(source, itemId)
+        pins.delete(source, itemId)
     }
 
-    override fun storedThumbnails(source: String, itemId: String): Flow<Map<String, ByteArray>> = db.storedThumbnails().observe(source, itemId).map { l -> l.associate { it.variantId to it.image } }
+    override fun storedThumbnails(source: String, itemId: String): Flow<Map<String, ByteArray>> = stored.observe(source, itemId).map { l -> l.associate { it.variantId to it.image } }
 
     override suspend fun storeThumbnailVariants(source: String, itemId: String, images: Map<String, ByteArray>) {
-        val now = library.clock()
-        if (images.isNotEmpty()) db.storedThumbnails().upsertAll(images.map { (id, bytes) -> StoredThumbnail(source, itemId, id, bytes, now) })
+        val now = clock()
+        if (images.isNotEmpty()) stored.upsertAll(images.map { (id, bytes) -> StoredThumbnail(source, itemId, id, bytes, now) })
     }
 }

@@ -15,6 +15,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchParticipantAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchParticipantDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchParticipantMenu
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
