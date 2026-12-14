@@ -182,6 +182,7 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     val proxyPassword = rememberPref(library, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
     val doh = rememberPref(library, DohPref).value
+    val networkPrefs = remember(library) { NetworkPreferences(library) }
     val dohUrl = rememberPref(library, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
     var editUrl by remember { mutableStateOf(false) }
@@ -197,22 +198,22 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
         if (pick == DohService.CUSTOM) {
             editUrl = true
         } else {
-            scope.launch { NetworkPreferences(library).pickDohService(pick) }
+            scope.launch { networkPrefs.pickDohService(pick) }
         }
     }
     val variants = doh.service.variants
     if (variants.size > 1) {
         val labels = variants.map { it to stringResource(variantName(it.variant)) }
-        ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { NetworkPreferences(library).pickDohVariant(pick) } }
+        ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { networkPrefs.pickDohVariant(pick) } }
     }
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
-    val pendingUrl by NetworkPreferences(library).pendingDohUrl().collectAsState(null)
+    val pendingUrl by networkPrefs.pendingDohUrl().collectAsState(null)
     pendingUrl?.let { url ->
         Column(Modifier.testTag("doh-pending")) {
             SettingNote(stringResource(Res.string.net_doh_pending, url))
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Button({ scope.launch { NetworkPreferences(library).confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(Res.string.net_doh_pending_use)) }
-                OutlinedButton({ scope.launch { NetworkPreferences(library).keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(Res.string.net_doh_pending_keep)) }
+                Button({ scope.launch { networkPrefs.confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(Res.string.net_doh_pending_use)) }
+                OutlinedButton({ scope.launch { networkPrefs.keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(Res.string.net_doh_pending_keep)) }
             }
         }
     }
@@ -222,13 +223,13 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
-            scope.launch { NetworkPreferences(library).setProxy(next) }
+            scope.launch { networkPrefs.setProxy(next) }
         }
     }
     if (editUrl) {
         UrlDialog(dohUrl, { editUrl = false }) { url ->
             editUrl = false
-            scope.launch { NetworkPreferences(library).setCustomDohUrl(url) }
+            scope.launch { networkPrefs.setCustomDohUrl(url) }
         }
     }
 }
