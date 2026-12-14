@@ -67,15 +67,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveInQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -244,7 +238,7 @@ private fun SectionList(
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
-    val loaded by remember { library.queue() }.collectAsState(null)
+    val loaded by remember { library.queueRepository.queue() }.collectAsState(null)
     val nowPlaying by player.controller.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -260,7 +254,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
             OverflowAction { close ->
                 OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) {
                     close()
-                    scope.launch { library.clearPlayed() }
+                    scope.launch { library.queueRepository.clearPlayed() }
                 }
                 OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) {
                     close()
@@ -282,25 +276,25 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                 val upNextRows = entries.upNext()
                 val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
                 val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
-                    indexOf[onto]?.let { to -> scope.launch { library.moveInQueue(from as Long, to) } }
+                    indexOf[onto]?.let { to -> scope.launch { library.queueRepository.moveInQueue(from as Long, to) } }
                 }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
                         val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
-                        val move: (Int) -> Unit = { by -> scope.launch { library.moveInQueue(e.id, i + by) } }
+                        val move: (Int) -> Unit = { by -> scope.launch { library.queueRepository.moveInQueue(e.id, i + by) } }
                         Box(Modifier.reorderShift(reorder, e.id)) {
                             SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                                 MediaRow(
                                     item,
                                     {
                                         scope.launch {
-                                            library.playFromQueue(e.id)
+                                            library.queueRepository.playFromQueue(e.id)
                                             player.open(item)
                                         }
                                     },
                                     Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
-                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.queueRepository.removeFromQueue(e.id) } }),
                                     queueActions = false,
                                     thumbnail = l.thumbnail,
                                     large = l.cardRows,
@@ -369,7 +363,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
             title = stringResource(Res.string.queue_clear_title),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.clearQueue() } },
+            onConfirm = { scope.launch { library.queueRepository.clearQueue() } },
             onDismiss = { confirmClear = false },
         )
     }

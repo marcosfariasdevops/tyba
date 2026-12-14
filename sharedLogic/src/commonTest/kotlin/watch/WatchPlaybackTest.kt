@@ -4,8 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
@@ -126,7 +124,7 @@ class WatchPlaybackTest {
 
     @Test fun guestsCannotAdvanceTheQueueFromControlsOrEngineEvents() = runTest {
         val f = fixture()
-        f.library.enqueue(track.copy(itemId = "next"))
+        f.library.queueRepository.enqueue(track.copy(itemId = "next"))
         follow(f)
         f.controller.next()
         f.controller.previous()
@@ -266,10 +264,10 @@ class WatchPlaybackTest {
     @Test fun hostPreviousProposesThePreviousQueuedItem() = runTest {
         val f = fixture(host = true)
         val previous = track.copy(itemId = "previous")
-        f.library.enqueue(previous)
-        f.library.enqueue(track)
-        f.library.advanceQueue()
-        f.library.advanceQueue()
+        f.library.queueRepository.enqueue(previous)
+        f.library.queueRepository.enqueue(track)
+        f.library.queueRepository.advanceQueue()
+        f.library.queueRepository.advanceQueue()
         follow(f)
 
         f.controller.previous()
@@ -282,7 +280,7 @@ class WatchPlaybackTest {
     @Test fun hostEndOfItemProposesTheNextQueuedVideo() = runTest {
         val f = fixture(host = true)
         val next = track.copy(itemId = "video", type = ContentType.VIDEO)
-        f.library.enqueue(next)
+        f.library.queueRepository.enqueue(next)
         follow(f, playing = true)
         f.engine.finish()
         runCurrent()
@@ -297,7 +295,7 @@ class WatchPlaybackTest {
         f.controller.setLoop(true)
         assertTrue(f.controller.loop.value)
         val next = track.copy(itemId = "next")
-        f.library.enqueue(next)
+        f.library.queueRepository.enqueue(next)
         f.active.value = f.session
         follow(f)
         assertFalse(f.controller.loop.value)

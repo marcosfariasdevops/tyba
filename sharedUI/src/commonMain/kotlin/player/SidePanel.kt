@@ -51,8 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -136,7 +134,7 @@ internal fun SidePanel(
     requestedTab: PanelTab? = null,
     onTabShown: () -> Unit = {},
 ) {
-    val entries by player.library.queue().collectAsState(emptyList())
+    val entries by player.library.queueRepository.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.chapters
@@ -210,7 +208,7 @@ internal fun SidePanel(
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 playing = n.item,
-                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let { q -> player.open(q) } } },
+                onPlay = { scope.launch { player.library.queueRepository.playFromQueue(it.id)?.let { q -> player.open(q) } } },
                 modifier = content,
                 thumbnail = thumbnail,
             )

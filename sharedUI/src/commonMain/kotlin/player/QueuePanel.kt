@@ -41,13 +41,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveInQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreToQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
@@ -112,8 +106,8 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
 /** Removes [entry] (shown at [index]) and offers to put it back where it was. */
 internal fun removeWithUndo(library: Library, notices: Notices, scope: CoroutineScope, entry: QueueEntry, index: Int, message: String, undo: String) {
     scope.launch {
-        library.removeFromQueue(entry.id)
-        notices.showSuspending(message, undo) { library.restoreToQueue(entry, index) }
+        library.queueRepository.removeFromQueue(entry.id)
+        notices.showSuspending(message, undo) { library.queueRepository.restoreToQueue(entry, index) }
     }
 }
 
@@ -127,7 +121,7 @@ fun QueuePanel(
     thumbnail: Dp = Sizes.rowThumbnail,
     playing: PlayItem? = null,
 ) {
-    val entries by library.queue().collectAsState(emptyList())
+    val entries by library.queueRepository.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
@@ -137,10 +131,10 @@ fun QueuePanel(
     LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End, Alignment.CenterVertically) {
-            TextButton({ scope.launch { library.clearPlayed() } }, enabled = pointer > 0) {
+            TextButton({ scope.launch { library.queueRepository.clearPlayed() } }, enabled = pointer > 0) {
                 Text(stringResource(Res.string.queue_clear_played))
             }
-            TextButton({ scope.launch { library.clearQueue() } }, enabled = entries.isNotEmpty()) {
+            TextButton({ scope.launch { library.queueRepository.clearQueue() } }, enabled = entries.isNotEmpty()) {
                 Text(stringResource(Res.string.common_clear))
             }
         }
@@ -149,12 +143,12 @@ fun QueuePanel(
         } else {
             val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
             val reorder = rememberLazyReorder(listState::slots) { from, onto ->
-                indexOf[onto]?.let { to -> scope.launch { library.moveInQueue(from as Long, to) } }
+                indexOf[onto]?.let { to -> scope.launch { library.queueRepository.moveInQueue(from as Long, to) } }
             }
             LazyColumn(Modifier.weight(1f, fill = false), listState) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val item = remember(e) { e.toPlayItem() }
-                    val move: (Int) -> Unit = { by -> scope.launch { library.moveInQueue(e.id, i + by) } }
+                    val move: (Int) -> Unit = { by -> scope.launch { library.queueRepository.moveInQueue(e.id, i + by) } }
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
                     Box(Modifier.reorderShift(reorder, e.id)) {
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
@@ -168,7 +162,7 @@ fun QueuePanel(
                                     null
                                 },
                                 statusColor = MaterialTheme.colorScheme.primary,
-                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.queueRepository.removeFromQueue(e.id) } }),
                                 queueActions = false,
                                 thumbnail = thumbnail,
                                 trailing = { DragGrip(reorder.dragged == e.id, Modifier.reorderHandle(reorder, e.id, lockX = true)) },

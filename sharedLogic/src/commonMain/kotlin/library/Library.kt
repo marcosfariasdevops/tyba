@@ -77,7 +77,8 @@ public class Library(
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
 
     // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
-    // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
+    // plain names are taken by Library extension functions (bookmarks(), mediaLinks()) or, for series, shadow a test fixture; playlistRepository and
+    // queueRepository keep it for consistency with the other repositories, though playlists() and queue() are now repository methods
 
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
@@ -124,8 +125,6 @@ public class Library(
 
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
-
-    public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
 
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
