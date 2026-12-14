@@ -26,7 +26,7 @@ class ResolveTest {
     private val rss = PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3")
 
     @Test fun rssItemIsItsEnclosure() = runTest {
-        val r = testLibrary().resolveMedia(rss)
+        val r = testLibrary().streams.resolveMedia(rss)
         assertEquals("https://x/p.mp3", r.streams.streams.single().url)
         assertNull(r.detail)
         assertNull(r.partIndex)
@@ -42,16 +42,16 @@ class ResolveTest {
                 status = DownloadStatus.DONE, path = f.path, detailJson = encodeDetail(Detail(Item("p", ContentType.PODCAST, "P", "u"))), createdAtMillis = 1,
             ),
         )
-        val local = l.resolveMedia(rss)
+        val local = l.streams.resolveMedia(rss)
         assertNotNull(local.local)
         assertEquals(f.path, local.streams.streams.single().url)
-        val remote = l.resolveMedia(rss, forDownload = true)
+        val remote = l.streams.resolveMedia(rss, forDownload = true)
         assertNull(remote.local)
         assertEquals("https://x/p.mp3", remote.streams.streams.single().url)
     }
 
     @Test fun missingExtensionFails() = runTest {
-        assertFailsWith<ExtensionRejected> { testLibrary().resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
+        assertFailsWith<ExtensionRejected> { testLibrary().streams.resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
     }
 
     private val web = Stream("https://x/v.mp4", StreamKind.PROGRESSIVE)

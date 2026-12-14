@@ -48,12 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSorts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.sourceSortFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timedComments
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_latest
@@ -101,7 +97,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val source = n?.item?.source
     val sourceId = n?.item?.sourceId
     val live = n != null && isLive(n)
-    val known by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(null)
+    val known by remember(library, source, sourceId, live) { source?.let { library.streams.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(null)
     val surfaces = known ?: CommentSurfaces()
     val chatOn = surfaces.chat.on
     val timedOn = surfaces.timed.on
@@ -109,7 +105,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
     val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
     val sorts by produceState<List<CommentSort>?>(null, library, source, sourceId, belowOn) {
-        value = if (source != null && belowOn) library.commentSorts(source, sourceId) else emptyList()
+        value = if (source != null && belowOn) library.streams.commentSorts(source, sourceId) else emptyList()
     }
     val order by remember(library) { library.pref(CommentOrderPref) }.collectAsState(CommentOrder.LIKED)
     val offered = sorts.orEmpty()
@@ -119,7 +115,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val below = n?.item?.takeIf { belowOn && sorts != null }?.let { i ->
         key(i.source, i.sourceId, i.itemId, sort) {
             val scope = rememberCoroutineScope()
-            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId, sort) }
+            remember { library.streams.commentThreads(scope, i.source, i.sourceId, i.itemId, sort) }
         }
     }
     return CommentsUi(
@@ -134,7 +130,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
 @Composable
 internal fun rememberTimedComments(library: Library, n: NowPlaying, enabled: Boolean, positionMillis: Long): TimedCommentsTrack? {
     val track = remember(n.item.source, n.item.sourceId, n.playId, enabled) {
-        if (enabled) library.timedComments(n.item.source, n.playId, n.item.sourceId) else null
+        if (enabled) library.streams.timedComments(n.item.source, n.playId, n.item.sourceId) else null
     }
     val position by rememberUpdatedState(positionMillis)
     LaunchedEffect(track) {

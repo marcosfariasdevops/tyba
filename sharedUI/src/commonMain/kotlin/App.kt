@@ -77,7 +77,6 @@ import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.deArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -305,7 +304,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val watchSession by watchUi.watch.session.collectAsState()
                 val nowPlaying by player.controller.nowPlaying.collectAsState()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
-                val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
+                val deArrow by remember { library.streams.deArrowConfig() }.collectAsState(null)
                 val unreadUpdates by remember(library) { library.updates.unread() }.collectAsState(0)
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }

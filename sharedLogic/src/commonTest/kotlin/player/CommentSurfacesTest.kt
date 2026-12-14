@@ -38,7 +38,7 @@ class CommentSurfacesTest {
         return l
     }
 
-    private suspend fun Library.surfaces(live: Boolean = false, source: String = "src") = commentSurfaces(source, null, live).first()
+    private suspend fun Library.surfaces(live: Boolean = false, source: String = "src") = streams.commentSurfaces(source, null, live).first()
 
     @Test fun onDemandItemGetsBelowAndTimedButNotChat() = runTest {
         val s = library().surfaces()

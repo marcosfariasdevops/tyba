@@ -10,7 +10,7 @@ From a picked item to playback, history and sync. `PlayerController.open` starts
 sequenceDiagram
     participant UI as sharedUI
     participant PC as PlayerController
-    participant Lib as Library.resolveMedia
+    participant Lib as StreamRepository.resolveMedia
     participant Ext as Extension
     participant HR as HistoryRepository
     participant Eng as PlayerEngine
@@ -46,7 +46,7 @@ flowchart TB
 
 - Code: `PlaylistRepository.kt` (playlists: the built-ins, the user's own, smart and synced playlists, their folders and the remote playlist thumbnails).
 - Code: `QueueRepository.kt` (the play queue: enqueue, play next and undo, reorder, remove and restore, and the pointer the player advances and retreats).
-- Code: `StreamRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `StreamRepository.kt` in `sharedLogic/src/commonMain/kotlin/library/` resolves what an item plays (`resolveMedia`), reads finished downloads back from disk (`localMedia`, `localPages`, `localBook`) and applies the archive rules (`archivePlan`), offers the comment surfaces, comments and time-synced comments (`commentSurfaces`, `hasComments`, `commentSorts`, `commentThreads`, `hasTimedComments`, `timedComments`), fetches skip segments (`fetchSegments`, `sponsorBlockSegments`, `aniSkipSegments`, `segmentActions`, `segmentColors`) and runs the DeArrow and Return YouTube Dislike lookups with their servers (`deArrowConfig`, `dislikeVotes`, `integrationServer`, `setIntegrationServer`).
 
 ## Controls
 

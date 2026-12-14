@@ -46,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -90,7 +89,7 @@ public class DownloadManager(
     private val scope: CoroutineScope = library.scope,
     private val systemLanguage: () -> String = ::deviceLanguage,
     /** Detail + streams for an item; tests replace it. */
-    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
+    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.streams.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it
     internal val pages: suspend (PlayItem) -> Pages = { library.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
 ) {
@@ -209,7 +208,7 @@ public class DownloadManager(
         if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
         if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
-        val plan = library.archivePlan(item, height, audioOnly) ?: return
+        val plan = library.streams.archivePlan(item, height, audioOnly) ?: return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
         kick()
     }
@@ -519,7 +518,7 @@ public class DownloadManager(
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
     private suspend fun processBook(e: DownloadEntry, dir: Path, base: String) {
         val content = try {
-            library.bookContent(e.source, e.itemId)
+            library.streams.bookContent(e.source, e.itemId)
         } catch (_: BookUnsupported) {
             null
         }

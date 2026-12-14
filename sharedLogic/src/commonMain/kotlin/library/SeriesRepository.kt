@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
@@ -273,7 +272,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, library.chapterVisit(source, ref.seriesId))
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else library.localPages(source, itemId)) ?: library.cachedOrFetch(CacheEntry.pages(source, itemId)) {
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else library.streams.localPages(source, itemId)) ?: library.cachedOrFetch(CacheEntry.pages(source, itemId)) {
         library.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
     }
 

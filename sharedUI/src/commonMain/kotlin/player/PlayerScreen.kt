@@ -167,7 +167,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlpha
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
@@ -729,7 +728,7 @@ private fun Controls(
 ) {
     val chapters = n.chapters
     val library = player.library
-    val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
+    val segmentColors by remember(library) { library.streams.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
