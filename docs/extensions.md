@@ -92,6 +92,8 @@ flowchart TD
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
+- Code: `ExtensionRepository.kt` (an empty slot until #724 moves this domain into it).
+
 ## Domains
 
 - The allowlist is the signed `domains` plus the user's grants, stored per extension on the device; a repo update cannot add, see or remove them.

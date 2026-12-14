@@ -120,7 +120,7 @@ class PendingProgressTest {
         l.db.tracked().insertAll(listOf(work(), work(seriesId = "other")))
         l.db.pendingProgress().insertAll(listOf(pending("/a"), pending("/a", seriesId = "other")))
         l.db.trackerRecords().upsertAll(listOf(record("sr"), record("other")))
-        l.untrack(SRC, "sr")
+        l.tracking.untrack(SRC, "sr")
         assertEquals(listOf("other"), l.db.pendingProgress().list().map { it.seriesId })
         assertEquals(listOf("other"), l.db.trackerRecords().list().map { it.seriesId })
         assertNull(l.db.tracked().get(SRC, "sr"))

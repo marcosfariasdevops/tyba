@@ -84,13 +84,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteTrackTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameTrackTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setTrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
@@ -223,7 +219,7 @@ internal fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel
 /** docs/library.md: the statuses head Library's list, with their counts, under a Tracking heading, then the user's tags (docs/backup.md); the sections follow under Library. */
 @Composable
 internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStatus?, selectedTag: String?, onPick: (TrackStatus) -> Unit, onTag: (String) -> Unit) {
-    val rows by remember { library.trackedWorks() }.collectAsState(emptyList())
+    val rows by remember { library.tracking.works() }.collectAsState(emptyList())
     val type = rows.oneType()
     ListHeading(stringResource(Res.string.tracking_title))
     TrackStatus.entries.forEach { s ->
@@ -270,7 +266,7 @@ private enum class TrackSort(val label: StringResource) {
  */
 @Composable
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
-    val rows by remember { library.trackedWorks() }.collectAsState(null)
+    val rows by remember { library.tracking.works() }.collectAsState(null)
     val onTagNow by rememberUpdatedState(onTag)
     DisposableEffect(rows, tag) {
         val current = rows
@@ -385,7 +381,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
             Icons.Default.Check,
             { name ->
                 scope.launch {
-                    library.renameTrackTag(tag, name)
+                    library.tracking.renameTag(tag, name)
                     onTag(name)
                 }
             },
@@ -401,7 +397,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.deleteTrackTag(tag)
+                    library.tracking.deleteTag(tag)
                     onTag(null)
                 }
             },
@@ -423,7 +419,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
                 { Text(trackStatusLabel(s, w.type)) },
                 {
                     close()
-                    scope.launch { library.setTrackStatus(w.source, w.seriesId, s) }
+                    scope.launch { library.tracking.setStatus(w.source, w.seriesId, s) }
                 },
                 leadingIcon = { Icon(s.icon, null) },
                 trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },

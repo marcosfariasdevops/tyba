@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
@@ -50,7 +49,7 @@ internal fun parseAniSkip(body: String): List<Segment> {
  * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0005).
  */
 internal suspend fun Library.malIdFor(source: String, seriesId: String): String? {
-    val links = trackerLinks(source, seriesId).first()
+    val links = tracking.links(source, seriesId).first()
     links[TrackerService.MAL]?.let { return it }
     mediaLinkMalId(source, seriesId)?.let { return it }
     val anilist = links[TrackerService.ANILIST] ?: return null
