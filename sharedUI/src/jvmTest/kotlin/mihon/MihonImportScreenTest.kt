@@ -1,5 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
@@ -21,6 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testMihonImportViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -69,7 +74,7 @@ class MihonImportScreenTest {
         val l = library()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
-        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { r, n -> done = r to n } } }
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(preview, {}, { r, n -> done = r to n }, remember { testMihonImportViewModel(l) }) } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-source-1001").assertTextContains("Matched by name", substring = true)
         onNodeWithTag("mihon-fetch").performClick()
@@ -93,7 +98,7 @@ class MihonImportScreenTest {
     @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
         val l = library()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
-        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { _, _ -> } } }
+        setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-repo-0"))
         onNodeWithTag("mihon-repo-0").performClick()

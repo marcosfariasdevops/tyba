@@ -4,6 +4,10 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlin.reflect.KClass
 
 /** A page pushed over a top-level destination, which the [Navigator] pops when another destination is selected. */

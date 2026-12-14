@@ -47,6 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_all

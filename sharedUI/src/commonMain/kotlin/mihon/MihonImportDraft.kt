@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf

@@ -135,6 +135,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource

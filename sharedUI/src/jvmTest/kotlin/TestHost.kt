@@ -16,9 +16,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -27,6 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -34,6 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,9 +106,20 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule)
+    includes(historyModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule)
     single { library }
     single<HistoryRepository> { library.history }
+    single<SeriesRepository> { library.seriesRepository }
+    single<ChannelRepository> { library.channels }
+    single<PlaylistRepository> { library.playlistRepository }
+    single<MediaLinkRepository> { library.mediaLinkRepository }
+    single<SubscriptionRepository> { library.subscriptions }
+    single<TrackingRepository> { library.tracking }
+    single<ArtworkRepository> { library.artwork }
+    single<LocalBookRepository> { library.localBooks }
+    single<FeedRepository> { library.feed }
+    single<BackupRepository> { library.backup }
+    single<ExtensionRepository> { library.extensions }
     single { library.prefs }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }

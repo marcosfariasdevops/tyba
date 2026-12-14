@@ -1,7 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -10,6 +15,6 @@ import org.koin.dsl.module
  * module with its ViewModels (docs/ui.md).
  */
 val uiModule: Module = module {
-    includes(historyModule)
+    includes(historyModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

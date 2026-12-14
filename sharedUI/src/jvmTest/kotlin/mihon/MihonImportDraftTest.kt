@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
