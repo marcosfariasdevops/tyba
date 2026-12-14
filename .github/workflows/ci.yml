@@ -85,6 +85,8 @@ jobs:
           else
             sh scripts/ci/affected-test.sh
           fi
+      - name: desktop-paths-test
+        run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test
         env:
           BASE_REF: ${{ github.base_ref }}
