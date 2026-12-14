@@ -67,13 +67,13 @@ flowchart TD
 - Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none). A key this device holds sealed but has no store to seal again is left as it was and named in `RestoreResult.skippedSecrets`; the rest restores.
 - A forgotten password loses the file.
 
-How `exportBackup` builds a file, from the ticked sections to the optional encryption.
+How `BackupRepository.export` builds a file, from the ticked sections to the optional encryption.
 
 ```mermaid
 flowchart TD
-    A["Library.exportBackup(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
+    A["BackupRepository.export(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
     B -->|"yes, no password"| X["refused: secrets go only in an encrypted backup"]
-    B -->|"no, or password set"| C["readBackup: each BackupTable in BackupTables.all order, parents first"]
+    B -->|"no, or password set"| C["read: each BackupTable in BackupTables.all order, parents first"]
     C --> D["Backup(version, createdAtMillis, sections, tables) as JSON"]
     D --> E["gzip"]
     E --> F{"password?"}

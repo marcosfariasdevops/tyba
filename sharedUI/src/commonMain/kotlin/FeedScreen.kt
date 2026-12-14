@@ -85,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -240,7 +239,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            library.titlesOnScreen(onScreen.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) }.distinct())
+            library.titles.onScreen(onScreen.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) }.distinct())
         }
     }
 

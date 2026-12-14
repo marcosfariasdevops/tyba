@@ -194,7 +194,7 @@ internal suspend fun Library.shareWithCopies(entry: HistoryEntry) {
         val row = db.history().get(c.source, c.itemId)
         if (row?.finished == true) continue
         db.history().upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
-        recountTracked(c.source, ref.seriesId)
+        tracking.recountTracked(c.source, ref.seriesId)
     }
 }
 

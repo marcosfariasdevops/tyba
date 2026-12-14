@@ -78,6 +78,9 @@ class AudiobooksTest {
         assertTrue(lib.db.partProgress().get("rss", "b", "c1")!!.finished)
     }
 
+    // why: the pull is internal to the Room repository, so the cast lives here once
+    private suspend fun Library.pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>) = (streams as RoomStreamRepository).pullProgress(rt, item, parts)
+
     private suspend fun source(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
 
     @Test fun thePullAdoptsTheSourcesPlace() = runTest {

@@ -68,7 +68,7 @@ internal class SeriesFeed(private val library: Library) {
     /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
     private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
         library.write(CacheEntry.series(sub.source, sub.creatorId), series)
-        library.rememberSeriesIds(sub.source, series, sub.creatorId)
+        library.db.rememberSeriesIds(library.clock, sub.source, series, sub.creatorId)
         val next = sub.copy(
             name = series.title.ifBlank { sub.name },
             avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
@@ -123,7 +123,7 @@ internal class SeriesFeed(private val library: Library) {
         }
         written.forEach { library.shareWithCopies(it) }
         // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
-        library.recountTracked(source, seriesId)
+        library.tracking.recountTracked(source, seriesId)
     }
 }
 

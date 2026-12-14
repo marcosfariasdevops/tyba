@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.awaitStoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -17,6 +16,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -42,6 +42,18 @@ private const val CHANNEL_BUNDLE = """globalThis.extension = {
 
 private const val SLOW_BUNDLE = """globalThis.extension = {
   async resolveUrl(url) { await http.get("https://example.org/slow"); return { kind: "item", id: "late" }; } };"""
+
+// why: detail names the item after the id it was asked for; resolvePlaylist answers with the id after "list=", has none without it and fails on "private"
+private const val DETAIL_BUNDLE = """globalThis.extension = {
+  async detail(id) {
+    if (id === "boom") throw new Error("detail down");
+    return { item: { id: id, type: "video", title: "T-" + id, url: "https://example.org/" + id } };
+  },
+  async resolvePlaylist(url) {
+    if (url.includes("private")) throw new Error("playlist is private");
+    const m = /list=(\w+)/.exec(url);
+    return m ? { id: m[1], title: "P", url: url } : null;
+  } };"""
 
 private const val OLD_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
 
@@ -99,11 +111,43 @@ class LinkResolverTest {
         val r = LinkResolver(lib)
         repeat(3) { r.resolve("https://youtube.com/watch?v=abc") }
         // why: store writes are fire-and-forget, so the database lags the bundle's own count
-        lib.awaitStoreWrites()
+        lib.storeWrites.await()
         assertEquals("1", lib.db.extensions().storeOf("yt").firstOrNull { it.key == "calls" }?.value)
         r.resolve("https://youtube.com/watch?v=abc", LinkContext("ytm"))
-        lib.awaitStoreWrites()
+        lib.storeWrites.await()
         assertEquals("1", lib.db.extensions().storeOf("ytm").firstOrNull { it.key == "calls" }?.value)
+    }
+
+    private fun claim(id: String) = LinkClaim("det", null, UrlTarget(UrlKind.ITEM, id))
+
+    @Test fun anItemClaimLoadsTheSourcesDetail() = runTest {
+        val r = LinkResolver(library(exts = arrayOf(Triple("det", null, DETAIL_BUNDLE))))
+        val item = r.item(claim("abc"))
+        assertEquals("abc", item.itemId)
+        assertEquals("det", item.source)
+        assertEquals("T-abc", item.title)
+    }
+
+    @Test fun anItemClaimWhoseSourceFailsThrows() = runTest {
+        val r = LinkResolver(library(exts = arrayOf(Triple("det", null, DETAIL_BUNDLE))))
+        assertTrue("detail down" in assertFailsWith<Exception> { r.item(claim("boom")) }.message.orEmpty())
+    }
+
+    @Test fun aPlaylistIsReturnedWhenItsIdMatchesTheClaim() = runTest {
+        val r = LinkResolver(library(exts = arrayOf(Triple("det", null, DETAIL_BUNDLE))))
+        assertEquals("pl1", r.playlist(claim("pl1"), "https://example.org/p?list=pl1")?.id)
+    }
+
+    @Test fun aPlaylistNamingAnotherIdIsDropped() = runTest {
+        val r = LinkResolver(library(exts = arrayOf(Triple("det", null, DETAIL_BUNDLE))))
+        assertNull(r.playlist(claim("pl1"), "https://example.org/p?list=other"))
+    }
+
+    @Test fun aPlaylistTheSourceDoesNotKnowOrFailsOnIsNull() = runTest {
+        val r = LinkResolver(library(exts = arrayOf(Triple("det", null, DETAIL_BUNDLE))))
+        assertNull(r.playlist(claim("pl1"), "https://example.org/none"))
+        assertNull(r.playlist(claim("pl1"), "https://example.org/private?list=pl1"))
+        assertNull(r.playlist(LinkClaim("missing", null, UrlTarget(UrlKind.ITEM, "pl1")), "https://example.org/p?list=pl1"))
     }
 
     @Test fun aSlowExtensionTimesOutAsUnclaimed() = runTest {

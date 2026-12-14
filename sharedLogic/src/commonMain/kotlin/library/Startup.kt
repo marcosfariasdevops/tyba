@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.runTrackerPush
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -69,7 +68,7 @@ public fun Library.start(
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { extensions.seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
-        attempt { seedScoreScales() }
+        attempt { tracking.seedScoreScales() }
         attempt { tracking.seedOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it
         launch { attempt { localBooks.prune() } }
@@ -77,11 +76,11 @@ public fun Library.start(
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
-        launch { attempt { watchTitlesLanguage() } }
+        launch { attempt { titles.watchLanguage() } }
         attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         feed.fetchMissingAvatarsLater()
         launch { playlistRepository.runPlaylistSync() }
-        launch { runTrackerPush() }
+        launch { trackerPush.run() }
         launch {
             while (true) {
                 attempt { backup.autoBackupIfDue(backupFolder) }

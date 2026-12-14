@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
@@ -50,6 +51,7 @@ public val repositoryModule: Module = module {
     single<UpdatesRepository> { get<Library>().updates }
     single<BackupRepository> { get<Library>().backup }
     single<StreamRepository> { get<Library>().streams }
+    single<ArtworkRepository> { get<Library>().artwork }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */

@@ -167,10 +167,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -1370,9 +1367,9 @@ internal fun MediaEntry(
     copies: List<FeedItem> = emptyList(),
 ) {
     val library = LocalPlayerUi.current.library
-    val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
-        .collectAsState(library.itemStatusNow(item.source, item.itemId))
-    val pinned by remember(library, item.source, item.itemId) { library.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
+    val itemStatus by remember(library, item.source, item.itemId) { library.history.status(item.source, item.itemId) }
+        .collectAsState(library.history.statusNow(item.source, item.itemId))
+    val pinned by remember(library, item.source, item.itemId) { library.artwork.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
     val shown = progress ?: itemStatus.progress
     if (layout.list) {
         MediaRow(

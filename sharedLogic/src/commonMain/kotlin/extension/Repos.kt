@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
@@ -10,7 +11,12 @@ import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
@@ -82,7 +88,34 @@ internal class DbExtensionStore(
     }
 }
 
-/** Returns once every store write queued before the call is in the database. */
-internal suspend fun Library.awaitStoreWrites() {
-    CompletableDeferred<Unit>().also { done -> storeWrites.send { done.complete(Unit) } }.await()
+/**
+ * Extension store and WebView session writes, run one at a time in call order on [scope] with [dispatcher]; a failed write is logged and the
+ * next one runs.
+ */
+internal class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatcher) {
+    // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+        scope.launch(dispatcher) {
+            for (write in ch) {
+                try {
+                    write()
+                } catch (e: CancellationException) {
+                    // why: a cancelled scope must end the loop, not log each queued write as a failure
+                    throw e
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    CrashReports.error("extension-store", e)
+                }
+            }
+        }.invokeOnCompletion { ch.close() }
+    }
+
+    /** Queues [write] behind the writes already waiting. */
+    fun trySend(write: suspend () -> Unit) {
+        channel.trySend(write)
+    }
+
+    /** Returns once every write queued before the call is in the database. */
+    suspend fun await() {
+        CompletableDeferred<Unit>().also { done -> channel.send { done.complete(Unit) } }.await()
+    }
 }

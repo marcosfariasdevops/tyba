@@ -314,7 +314,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
         val rows = combine(db.groups().observe(), db.groups().observeMembers(), db.groups().observeBans(), db.groups().observeExclusions(), db.groups().observeMediaLinks(), ::GroupRows)
         val categories = db.groups().observe().map { gs -> gs.any { RuleField.CATEGORIES in it.rule?.fields.orEmpty() } }.distinctUntilChanged()
             .flatMapLatest { needed -> if (needed) channelCategories() else flowOf(emptyMap()) }
-        return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), library.linkRows(), categories) { r, s, e, (c, l), k ->
+        return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), db.linkRows(), categories) { r, s, e, (c, l), k ->
             GroupedSubscriptions(r.groups, r.members, s, e, mediaLinks(c, l, s), r.bans, k, r.exclusions, r.links)
         }
     }
@@ -467,7 +467,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
             val ids = newGroups.map { createGroupNamed(it) }
             if (db.subscriptions().get(row.source, row.creatorId) == null) {
                 db.subscriptions().upsert(row)
-                library.rememberUrlId(row.memberKey, row.url)
+                db.rememberUrlId(library.clock, row.memberKey, row.url)
             }
             applyTicks(db.groupModel(), listOf(row.key), groupIds + ids)
             ids

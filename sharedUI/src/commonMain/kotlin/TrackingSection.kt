@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
@@ -409,7 +408,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
 @Composable
 private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
     val nav = LocalShell.current.nav
-    val custom by remember(w.source, w.seriesId) { library.customCover(w.source, w.seriesId) }.collectAsState(null)
+    val custom by remember(w.source, w.seriesId) { library.artwork.customCover(w.source, w.seriesId) }.collectAsState(null)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(Res.string.common_more_options)

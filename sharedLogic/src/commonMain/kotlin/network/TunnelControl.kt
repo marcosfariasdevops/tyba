@@ -53,6 +53,9 @@ public class TunnelControl internal constructor(private val library: Library, pr
     private val switching = Mutex()
     private val playing = MutableStateFlow(false)
 
+    // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
+    internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
+
     internal var minuteMillis: Long = 60_000L
     internal var random: Random = Random.Default
 
@@ -79,9 +82,8 @@ public class TunnelControl internal constructor(private val library: Library, pr
                     if (m <= 0) return@collectLatest
                     while (true) {
                         delay(m * minuteMillis)
-                        // why: a timed switch never cuts playback, so it waits until no video is open
-                        playing.first { !it }
-                        rotate()
+                        // why: a timed switch never cuts playback, so it waits until no video is open; a playback that started while it waited for the switch lock sends it back to waiting
+                        do playing.first { !it } while (!rotateUnlessPlaying())
                     }
                 }
         }
@@ -229,8 +231,18 @@ public class TunnelControl internal constructor(private val library: Library, pr
         }
     }
 
-    internal suspend fun rotate(): Boolean = switching.withLock {
-        if (_state.value !is TunnelState.Up) return@withLock false
+    internal suspend fun rotate(): Boolean = switching.withLock { rotateLocked() }
+
+    /** False, without switching, when playback is active once the switch lock is held; true once a rotation was tried. */
+    private suspend fun rotateUnlessPlaying(): Boolean = switching.withLock {
+        // why: the switch for a new video can hold the lock while that video starts, so playback is checked again under it
+        if (playing.value) return@withLock false
+        rotateLocked()
+        true
+    }
+
+    private suspend fun rotateLocked(): Boolean {
+        if (_state.value !is TunnelState.Up) return false
         val settled = moveTo {
             if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
                 val candidates = providerCandidates()
@@ -247,7 +259,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
                 servers[next].name
             }
         }
-        settled is TunnelState.Up
+        return settled is TunnelState.Up
     }
 
     /** Called by the player before a new item's stream is resolved; moves to a random other server when "rotate on each video" is on. */

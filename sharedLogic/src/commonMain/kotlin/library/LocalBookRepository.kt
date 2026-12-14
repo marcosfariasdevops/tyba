@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNotOnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.DETECT_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
@@ -22,25 +23,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cachedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.customFontRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.detectBookFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.formatOfCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.isFontData
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBookFile
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openFromSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.parseCustomFontRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.writeHtmlBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.DigestAlgorithm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.newDigest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fetchTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.lastModifiedMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import kotlinx.coroutines.withContext
 import okio.Buffer
 import okio.Path
+import okio.Path.Companion.toPath
 import okio.Source
 import okio.buffer
 import okio.use
@@ -132,7 +139,7 @@ private fun streamToPart(input: Source, part: Path): Copied {
 }
 
 /** [LocalBookRepository] over [Library.booksDir], the book file cache and the tracked rows of [LOCAL_SOURCE]. */
-// why: takes Library for its directories, dispatcher, clock, the downloads and the extension calls, which are not local book state
+// why: takes Library for its directories, dispatcher, clock, the downloads, the extension calls and the HTTP clients a source's book is fetched with, which are not local book state
 internal class RoomLocalBookRepository(private val library: Library) : LocalBookRepository {
     private val db get() = library.db
     private val booksDir get() = library.booksDir
@@ -229,8 +236,43 @@ internal class RoomLocalBookRepository(private val library: Library) : LocalBook
             }
             val dir = (library.cacheDir / "books").apply { mkdirs() }
             val key = cacheKey(source, itemId)
-            cachedBook(dir, key, itemId, title) ?: library.openFromSource(source, itemId, title, dir, key)
+            cachedBook(dir, key, itemId, title) ?: openFromSource(source, itemId, title, dir, key)
         }
+    }
+
+    private suspend fun openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
+        val content = library.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+        val epubUrl = content.epub
+        if (epubUrl != null) {
+            val epub = dir / "$key.epub"
+            fetchBookEpub(source, epubUrl, content.headers, epub)
+            return try {
+                openEpubFile(epub)
+            } catch (e: BookRejected) {
+                epub.deleteQuietly()
+                throw e
+            }
+        }
+        val html = content.html.orEmpty()
+        writeHtmlBook(dir, key, html, content.baseUrl, content.headers)
+        return htmlBook(html, content.baseUrl, content.headers, title, itemId)
+    }
+
+    // why: the file is renamed into place only when whole, so a half download never reads as a cached book; a cancelled fetch keeps its part for the retry
+    internal suspend fun fetchBookEpub(source: String, url: String, headers: Map<String, String>, target: Path, maxBytes: Long = MAX_EPUB_BYTES) {
+        val part = (target.toString() + ".part").toPath()
+        val client = library.sourceRelay.proxyFor(source)?.http ?: library.http
+        try {
+            fetchTo(client, url, headers, part, library.ioDispatcher) { done, total ->
+                if (done > maxBytes || (total ?: 0L) > maxBytes) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $maxBytes bytes")
+            }
+        } catch (e: BookRejected) {
+            part.deleteQuietly()
+            totalFile(part).deleteQuietly()
+            throw e
+        }
+        totalFile(part).deleteQuietly()
+        check(part.renameOver(target)) { "cannot move ${part.name} to ${target.name}" }
     }
 
     override val fontsDir: Path get() = (booksDir.parent ?: booksDir) / "custom-fonts"

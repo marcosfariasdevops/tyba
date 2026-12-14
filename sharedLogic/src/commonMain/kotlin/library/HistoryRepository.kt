@@ -10,11 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
 import kotlin.math.abs
 
@@ -120,6 +123,12 @@ public interface HistoryRepository {
 
     /** Tells the source of audiobook [item] where its listening stands, when the source keeps it (docs/library.md). A failure is logged; playback never waits on it. */
     public suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean)
+
+    /** One item's status; emits on change only. Backed by one shared lookup for every item (history + downloads), so a list of cards runs two queries, not two per card. */
+    public fun status(source: String, itemId: String): Flow<ItemStatus>
+
+    /** The current value of [status] without waiting (the first frame of a card). */
+    public fun statusNow(source: String, itemId: String): ItemStatus
 }
 
 /** [HistoryRepository] over the Room history, part progress and watch session tables of [library]. */
@@ -156,7 +165,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
         library.shareWithCopies(entry)
-        library.trackAfterHistory(item, entry.finished && !wasFinished)
+        library.tracking.trackAfterHistory(item, entry.finished && !wasFinished)
     }
 
     override suspend fun recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
@@ -173,7 +182,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
                 part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
             ),
         )
-        library.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
+        library.tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
     }
 
     override suspend fun partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
@@ -211,7 +220,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = library.clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
         library.shareWithCopies(entry)
-        library.trackAfterHistory(item, row?.finished != true)
+        library.tracking.trackAfterHistory(item, row?.finished != true)
     }
 
     override suspend fun markUnwatched(source: String, itemId: String) {
@@ -220,13 +229,13 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
-            if (series != null) library.recountTracked(key.source, series)
+            if (series != null) library.tracking.recountTracked(key.source, series)
         }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
             db.history().upsert(row.copy(finished = false))
-            library.recountTracked(c.source, ref.seriesId)
+            library.tracking.recountTracked(c.source, ref.seriesId)
         }
     }
 
@@ -341,6 +350,25 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             println("(tyba.audiobook) saving progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }
+
+    // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
+    private val statuses: StateFlow<Map<String, ItemStatus>> by lazy {
+        // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing
+        val history = db.history().observeStatus().map { rows ->
+            rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
+        }.distinctUntilChanged()
+        val done = db.downloads().observeDoneKeys().map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
+        combine(history, done) { byKey, doneKeys ->
+            (byKey.keys + doneKeys).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in doneKeys) }
+        }.distinctUntilChanged().stateIn(library.scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    }
+
+    override fun status(source: String, itemId: String): Flow<ItemStatus> {
+        val key = "$source/$itemId"
+        return statuses.map { it[key] ?: ItemStatus.NONE }.distinctUntilChanged()
+    }
+
+    override fun statusNow(source: String, itemId: String): ItemStatus = statuses.value["$source/$itemId"] ?: ItemStatus.NONE
 }
 
 // why: the source may round the position it stores, so its echo of our own push is matched within this many seconds

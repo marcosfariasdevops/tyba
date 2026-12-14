@@ -1,12 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.deferredTransaction
-import androidx.room.useReaderConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -547,22 +544,7 @@ private val json = Json {
     encodeDefaults = true
 }
 
-internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
-    require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
-    require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
-    val gzip = encodeBackup(readBackup(sections))
-    return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
-}
-
-// why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
-    tx.deferredTransaction {
-        val run = ExportRun()
-        Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(this@readBackup, run) })
-    }
-}
-
-private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
+internal suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
 @OptIn(ExperimentalSerializationApi::class)
 internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {

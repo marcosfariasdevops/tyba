@@ -31,13 +31,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.acceptGrant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.audienceOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.awaitStoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.buildWebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.chatSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.checkInstall
@@ -56,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeRepoUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizedSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.notInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -65,8 +65,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.resolveInteractiveStartUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizedExtensionStorageName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.serverGrants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.usableGrants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyInstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
@@ -82,7 +84,8 @@ import okio.Path
 
 /**
  * Extensions, their repos and trust (docs/extensions.md): the repos and what they install, the grants, opening an extension's runtime with its
- * settings, chat, image quality and WebView session, and the extension side of a backup restore and of a Mihon import.
+ * settings, chat, image quality and WebView session, and the extension side of a Mihon import. The extension side of a backup restore
+ * ([reinstallExtensions], [restoreStore]) sits below it, on the database, since the backup tables call it with the backup's own rows.
  * Every write to repos, extensions and grants goes through here and `extension/Trust.kt` (ADRs 0004, 0005, 0009).
  */
 public interface ExtensionRepository {
@@ -218,7 +221,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     }
 
     override suspend fun removeRepo(url: String) {
-        library.awaitStoreWrites()
+        library.storeWrites.await()
         val removedIds = db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.extensions()
@@ -281,7 +284,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
 
     // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
     override suspend fun uninstall(id: String) {
-        library.awaitStoreWrites()
+        library.storeWrites.await()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 dropExtension(db.extensions(), id)
@@ -304,7 +307,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     override suspend fun openRuntime(extensionId: String, sourceId: String?): ExtensionRuntime? {
         val dao = db.extensions()
         // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
-        library.awaitStoreWrites()
+        library.storeWrites.await()
         val ext = dao.installed(extensionId) ?: return null
         // why: an installed extension is checked again on every open, so one that a newer app rejects throws here, once, as ExtensionUnloadable
         val verified = try {
@@ -378,7 +381,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     }
 
     override suspend fun openInteractiveWebView(extensionId: String, url: String?): WebViewSessionSnapshot {
-        library.awaitStoreWrites()
+        library.storeWrites.await()
         val dao = db.extensions()
         val ext = dao.installed(extensionId) ?: throw notInstalled(extensionId)
         val verified = verifyInstalledExtension(dao, ext)
@@ -387,7 +390,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             throw ExtensionRejected("$extensionId does not declare webview capability")
         }
         val backend = library.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
-        val policy = library.buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
+        val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
@@ -405,7 +408,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
-        library.awaitStoreWrites()
+        library.storeWrites.await()
         library.set(webViewCookiesPref(extensionId), emptyList())
         library.set(webViewUserAgentPref(extensionId), null)
         val storageDir = webViewStorageDir(extensionId)
@@ -435,18 +438,29 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         }
         return SourceHosts(urls, failed)
     }
+
+    private fun buildWebViewPolicy(
+        manifest: Manifest,
+        grantedDomains: List<String>,
+        settings: Map<String, String>,
+    ): WebViewPolicy {
+        val grants = usableGrants(manifest, grantedDomains)
+        val picked = normalizedSettings(manifest, settings)
+        val server = serverGrants(manifest, picked)
+        return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
+    }
 }
 
 /**
  * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
- * domains approved on the device that made the backup.
+ * domains approved on the device that made the backup. [repository] previews the repos and installs.
  */
-internal suspend fun Library.reinstallExtensions(backed: List<BExtension>): List<ExtensionRestore> {
+internal suspend fun TybaDatabase.reinstallExtensions(repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
-        if (db.extensions().installed(e.id) != null) continue
+        if (extensions().installed(e.id) != null) continue
         outcomes += try {
-            restoreExtension(e)
+            restoreExtension(repository, e)
         } catch (c: CancellationException) {
             // why: a cancelled restore stops here instead of recording every remaining extension as failed
             throw c
@@ -457,28 +471,28 @@ internal suspend fun Library.reinstallExtensions(backed: List<BExtension>): List
     return outcomes
 }
 
-private suspend fun Library.restoreExtension(e: BExtension): ExtensionRestore {
-    if (db.extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
-    val repo = extensions.previewRepo(e.repoUrl)
+private suspend fun TybaDatabase.restoreExtension(repository: ExtensionRepository, e: BExtension): ExtensionRestore {
+    if (extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
+    val repo = repository.previewRepo(e.repoUrl)
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
         ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-    return when (val r = extensions.install(e.repoUrl, entry, e.domains.toSet())) {
+    return when (val r = repository.install(e.repoUrl, entry, e.domains.toSet())) {
         InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
         is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
     }
 }
 
 /** The stored values of installed extensions from a backup's Secrets section (ADR 0008): on a merge only the keys this device lacks. */
-internal suspend fun Library.restoreStore(values: List<BStored>, replace: Boolean) {
+internal suspend fun TybaDatabase.restoreStore(values: List<BStored>, replace: Boolean) {
     val store = values.groupBy { it.extensionId }
-    db.useWriterConnection { tx ->
+    useWriterConnection { tx ->
         tx.immediateTransaction {
             for ((id, values) in store) {
-                if (db.extensions().installed(id) == null) continue
-                if (replace) db.extensions().deleteStoreOf(id)
-                val have = db.extensions().storeOf(id).map { it.key }.toSet()
-                values.filter { it.key !in have }.forEach { db.extensions().putStore(StoredValue(id, it.key, it.value)) }
+                if (extensions().installed(id) == null) continue
+                if (replace) extensions().deleteStoreOf(id)
+                val have = extensions().storeOf(id).map { it.key }.toSet()
+                values.filter { it.key !in have }.forEach { extensions().putStore(StoredValue(id, it.key, it.value)) }
             }
         }
     }

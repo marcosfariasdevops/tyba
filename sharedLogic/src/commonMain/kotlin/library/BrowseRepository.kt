@@ -4,14 +4,22 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /**
@@ -69,7 +77,7 @@ public interface BrowseRepository {
     public fun searchKeyOverrides(): Flow<Map<String, String>>
 }
 
-// why: takes Library for what is not Browse's own: the extension calls, the page cache, the distractions, autoload and source order prefs, and the titles queue
+// why: takes Library for what is not Browse's own: the extension calls, the page cache, the distractions, autoload and source order prefs, the titles reload and the extension settings
 internal class RoomBrowseRepository(private val library: Library) : BrowseRepository {
     private val db get() = library.db
 
@@ -82,8 +90,8 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     // shortcut: results are not streamed, so one slow source holds the page until its call timeout
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {
         val targets = if (cursors == null) sources.map { it to null } else sources.filter { it in cursors }.map { it to cursors[it] }
-        val results = library.fetchSearch(query, targets)
-        val items = library.mergeSearch(results.map { r -> r.key to r.items.map { SourcedItem(r.source, it, r.sourceId) } })
+        val results = fetchSearch(query, targets)
+        val items = mergeSearch(results.map { r -> r.key to r.items.map { SourcedItem(r.source, it, r.sourceId) } })
         return SearchPage(
             items,
             results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
@@ -91,7 +99,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         )
     }
 
-    override suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean): SearchPage = library.searchScopedWith(library::fetchSearch, cache, query, sources, more)
+    override suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean): SearchPage = searchScopedWith(::fetchSearch, cache, query, sources, more)
 
     override fun catalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
         scope,
@@ -109,14 +117,14 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         { library.set(BrowseShelvesPref, it) },
         library.pref(BrowseShelfLabelsPref),
         { library.set(BrowseShelfLabelsPref, it) },
-        library.titlesChanged,
+        library.titles.changed,
         combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }
             }.toSet()
         }.distinctUntilChanged(),
-        library.extensionSettingsChanged(),
+        extensionSettingsChanged(),
     )
 
     override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(library.clock), { c, q, s, m -> searchScoped(c, q, s, m) }, library.channels.distractions(), library.channels.autoload(AutoloadList.SEARCH), library.channels::sourceBusy, ::recordSearch)
@@ -144,5 +152,95 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
 
     override fun searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
+    }
+
+    /** One parallel search call per target (source key to cursor); a failure is caught per source. */
+    private suspend fun fetchSearch(query: String, targets: List<Pair<String, String?>>): List<SourceResult> = coroutineScope {
+        targets.map { (s, c) ->
+            async {
+                val (ext, sid) = parseSourceKey(s)
+                try {
+                    val page = search(ext, query, c, sid)
+                    SourceResult(s, ext, sid, page.items, page.nextCursor, null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                    SourceResult(s, ext, sid, emptyList(), null, e.errorText())
+                }
+            }
+        }.awaitAll()
+    }
+
+    /**
+     * Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id).
+     * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
+     */
+    private suspend fun mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
+        val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.manifestOrNull()?.idSpace ?: it }
+        val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
+        val merged = dedupe(interleave(lists.map { it.second }), id)
+        if (shown.isEmpty()) return merged
+        val known = shown.mapTo(HashSet(), id)
+        return shown + merged.filter { id(it) !in known }
+    }
+
+    /** [searchScoped] with [fetch] in place of the sources, so a test can stand in for them. */
+    internal suspend fun searchScopedWith(
+        fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,
+        cache: SearchCache,
+        query: String,
+        sources: List<String>,
+        more: Boolean,
+    ): SearchPage {
+        val results = if (more) {
+            fetch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
+        } else {
+            val stale = sources.filter { !cache.isFresh(query, it) }
+            stale.forEach { cache.remove(query, it) }
+            fetch(query, stale.map { it to null })
+        }
+        for (r in results) {
+            if (r.error != null) continue
+            val items = r.items.map { SourcedItem(r.source, it, r.sourceId) }
+            val e = cache.entry(query, r.key)
+            if (more && e != null) {
+                e.items += items
+                e.nextCursor = r.cursor
+            } else {
+                cache.put(query, r.key, items, r.cursor)
+            }
+        }
+        val held = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
+        val items = mergeSearch(held.map { (s, e) -> s to e.items }, if (more) cache.merged(query, sources) else emptyList())
+        cache.putMerged(query, sources, items)
+        return SearchPage(
+            items,
+            held.mapNotNull { (s, e) -> e.nextCursor?.let { s to it } }.toMap(),
+            results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
+        )
+    }
+
+    /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
+    internal fun extensionSettingsChanged(): Flow<String> = flow {
+        var previous: Map<String, Map<String, String>>? = null
+        combine(library.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
+            val byExtension = mutableMapOf<String, MutableMap<String, String>>()
+            rows.forEach { (key, value) ->
+                val ext = extensionIdFromSettingKey(key) ?: return@forEach
+                byExtension.getOrPut(ext) { mutableMapOf() }[key] = value
+            }
+            grantList.groupBy { it.extensionId }.forEach { (ext, list) ->
+                byExtension.getOrPut(ext) { mutableMapOf() }["grants"] = list.map { it.domain }.sorted().joinToString("\n")
+            }
+            byExtension.toMap()
+        }.collect { current ->
+            val prev = previous
+            previous = current
+            if (prev == null) return@collect
+            (prev.keys + current.keys).forEach { ext ->
+                if (prev[ext] != current[ext]) emit(ext)
+            }
+        }
     }
 }

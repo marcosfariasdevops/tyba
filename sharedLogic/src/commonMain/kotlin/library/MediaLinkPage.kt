@@ -1,18 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
 
 /** A media link's page (ADR 0006 "The page"): its header, a Continue per series member, the merged Recent list and each member's state. */
 public data class MediaLinkPage(
     val link: MediaLinkView,
-    /** One per series member, followed or not, that has history in its series ([SeriesRepository.seriesContinue], docs/library.md), in member order. */
+    /** One per series member, followed or not, that has history in its series ([seriesContinue], docs/library.md), in member order. */
     val continues: List<MemberContinue>,
     /** Every member's items newest first, each copy group once from its preferred copy. */
     val recent: List<RecentItem>,
@@ -78,49 +73,4 @@ private fun recent(members: List<MemberItems>, order: List<String>, preferredSou
             val key = ItemKey(i.source, i.itemId)
             RecentItem(i, owner.getValue(key), others[key].orEmpty().filter { ItemKey(it.source, it.itemId) != key }.distinctBy { ItemKey(it.source, it.itemId) })
         }
-}
-
-/** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */
-internal suspend fun Library.fetchUnfollowed(member: MediaLinkMember): Fetched = try {
-    when (member.kind) {
-        SubscriptionKind.CHANNEL -> fetchChannel(member)
-        SubscriptionKind.SERIES -> fetchSeries(member)
-    }
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // why: the failure is reported, never fatal here; CancellationException is rethrown above
-    Fetched(emptyList(), e.errorText())
-}
-
-private suspend fun Library.fetchChannel(member: MediaLinkMember): Fetched {
-    val info = channels.info(member.source, member.refId, member.name)
-    if (info.error == null) refreshMember(member, info.name, info.avatar)
-    val page = read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
-        ?: channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
-    val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
-    val now = clock()
-    return Fetched(page.items.map { it.toFeedItem(sub, now) }, null)
-}
-
-private suspend fun Library.fetchSeries(member: MediaLinkMember): Fetched {
-    val info = seriesRepository.info(member.source, member.refId)
-    val series = info.series
-    if (info.error == null) refreshMember(member, series.title, series.poster)
-    val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
-    val page = read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
-        ?.withCachedSeriesRating(series.contentRating, prefValue(MaxContentRatingPref))
-        ?: seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
-    val title = series.title.ifBlank { member.name }
-    val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
-    val now = clock()
-    val ref = EntryRef(series.id, series.title, section.id, section.number)
-    return Fetched(page.items.map { it.withEntry(ref).toFeedItem(sub, now).copy(creatorName = title) }, null)
-}
-
-// why: a blank name or a missing avatar from the source keeps what the row had, and an unchanged row is not written (it would wake the page)
-private suspend fun Library.refreshMember(member: MediaLinkMember, name: String, avatar: String?) {
-    val n = name.ifBlank { member.name }
-    val a = avatar?.takeIf { it.isNotBlank() } ?: member.avatar
-    if (n != member.name || a != member.avatar) db.mediaLinks().setMemberDetails(member.source, member.kind, member.refId, n, a)
 }
