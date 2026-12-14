@@ -37,7 +37,8 @@ NIGHTLY_FORCE=1 expect 629680ae 629680ae true sharedLogic
 # 539abeaf changes only packaging/flatpak/tyba.sh.
 NIGHTLY_TEST_JOB=flatpak-arm64 expect 539abeaf^ 539abeaf true desktopApp
 NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28^ fea53d28 false desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 expect 629680ae^ 629680ae true desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect 629680ae^ 629680ae false desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect bcc41e29^ bcc41e29 true desktopApp
 NIGHTLY_TEST_JOB=flatpak-arm64 expect "" 539abeaf true desktopApp
 NIGHTLY_TEST_JOB=flatpak-arm64 NIGHTLY_FORCE=1 expect 539abeaf 539abeaf true desktopApp
 expect 539abeaf^ 539abeaf false desktopApp

@@ -36,8 +36,12 @@ changed() {
         paths=$(git diff --no-renames --name-only "$range" -- packaging/flatpak scripts/package scripts/release \
             .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
         [ -z "$paths" ] || return 0
+        paths=$(git diff --no-renames --name-only "$range") || exit 1
+        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d')
+        outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
+    else
+        outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
     fi
-    outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
     tasks=$(printf '%s\n' "$outputs" | sed -n 's/^check=//p')
     case " $tasks " in *" check "*) return 0 ;; esac
     for m in "$@"; do
