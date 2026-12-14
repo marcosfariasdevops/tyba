@@ -30,8 +30,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -218,7 +222,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         items.take(12).forEachIndexed { i, it ->
             repeat(1 + i % 3) { k ->
                 val start = now - ((i * 13 + k * 29) % 7) * 24 * HOUR - k * HOUR
-                f.at(start + 3_000_000) { recordWatch(it.toPlayItem(), start, (10 + (i * 17 + k * 11) % 50) * 60_000L) }
+                f.at(start + 3_000_000) { history.recordWatch(it.toPlayItem(), start, (10 + (i * 17 + k * 11) % 50) * 60_000L) }
             }
         }
     }
@@ -231,7 +235,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val p = items[i].toPlayItem()
             val length = (p.durationSeconds ?: 3600L) * 1000
             val count = counts[n]
-            repeat(count) { k -> f.at(now - (8 - n) * HOUR - k) { addBookmark(p, length * (k + 1) / (count + 1), notes[(i + k * 3) % notes.size]) } }
+            repeat(count) { k -> f.at(now - (8 - n) * HOUR - k) { bookmarkRepository.add(p, length * (k + 1) / (count + 1), notes[(i + k * 3) % notes.size]) } }
         }
     }
 

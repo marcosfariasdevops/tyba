@@ -32,13 +32,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
@@ -237,37 +242,37 @@ class SyncStoreTest {
         val a = device("a")
         val b = device("b")
         val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
-        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        val id = a.library.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
         pull(b, a)
-        assertEquals(a.library.bookHighlightsOf(item).first(), b.library.bookHighlightsOf(item).first())
-        assertEquals(id, b.library.bookHighlightsOf(item).first().single().id)
+        assertEquals(a.library.bookmarkRepository.highlightsOf(item).first(), b.library.bookmarkRepository.highlightsOf(item).first())
+        assertEquals(id, b.library.bookmarkRepository.highlightsOf(item).first().single().id)
 
-        b.library.setBookHighlightColor(id, BookHighlightColor.PINK)
+        b.library.bookmarkRepository.setHighlightColor(id, BookHighlightColor.PINK)
         pull(a, b)
-        assertEquals(BookHighlightColor.PINK, a.library.bookHighlightsOf(item).first().single().color)
+        assertEquals(BookHighlightColor.PINK, a.library.bookmarkRepository.highlightsOf(item).first().single().color)
 
-        a.library.deleteBookHighlight(id)
+        a.library.bookmarkRepository.deleteHighlight(id)
         pull(b, a)
-        assertTrue(b.library.bookHighlightsOf(item).first().isEmpty())
+        assertTrue(b.library.bookmarkRepository.highlightsOf(item).first().isEmpty())
     }
 
     @Test fun bookHighlightNoteEditsAndRemovalTravelBetweenPeers() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
         val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
-        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
-        a.library.setBookHighlightNote(id, "First idea")
+        val id = a.library.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        a.library.bookmarkRepository.setHighlightNote(id, "First idea")
         pull(b, a)
-        val original = b.library.bookHighlightsOf(item).first().single()
+        val original = b.library.bookmarkRepository.highlightsOf(item).first().single()
         assertEquals("First idea", original.note)
 
-        b.library.setBookHighlightNote(id, "Edited idea")
+        b.library.bookmarkRepository.setHighlightNote(id, "Edited idea")
         pull(a, b)
-        assertEquals(original.copy(note = "Edited idea"), a.library.bookHighlightsOf(item).first().single())
+        assertEquals(original.copy(note = "Edited idea"), a.library.bookmarkRepository.highlightsOf(item).first().single())
 
-        a.library.setBookHighlightNote(id, null)
+        a.library.bookmarkRepository.setHighlightNote(id, null)
         pull(b, a)
-        assertEquals(original.copy(note = null), b.library.bookHighlightsOf(item).first().single())
+        assertEquals(original.copy(note = null), b.library.bookmarkRepository.highlightsOf(item).first().single())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {

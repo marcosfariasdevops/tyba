@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -58,7 +57,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
             ContentType.BOOK -> {
                 val library = player.library
                 val missing = item.source == LOCAL_SOURCE && withContext(library.ioDispatcher) {
-                    !bookHash.matches(item.itemId) || !library.hasLocalCopy(item.itemId)
+                    !bookHash.matches(item.itemId) || !library.localBooks.hasCopy(item.itemId)
                 }
                 if (missing) {
                     missingBook = true

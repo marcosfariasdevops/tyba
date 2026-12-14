@@ -12,7 +12,7 @@ public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
     return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir().toOkioPath(), booksDir = File(dataDir, "books").toOkioPath(), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
 }
 
-// why: the portable launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
+// why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {
     val names = listOf("wireproxy", "wireproxy.exe")
     val onPath = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotEmpty() }.flatMap { d -> names.map { File(d, it) } }

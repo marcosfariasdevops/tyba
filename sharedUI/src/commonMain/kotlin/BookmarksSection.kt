@@ -37,12 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
@@ -63,7 +60,7 @@ internal val BookmarkGroup.key get() = item.source + "\n" + item.itemId
 internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     // why: null until the first query answers, so the first frame is a skeleton and not "no bookmarks"
-    val all by remember(library) { library.bookmarks() }.collectAsState(null)
+    val all by remember(library) { library.bookmarkRepository.all() }.collectAsState(null)
     val groups = remember(all) { all?.let(::groupBookmarks) }
     val channels = remember(all) { all?.let(::groupBookmarksByChannel) }
     val scope = rememberCoroutineScope()
@@ -79,7 +76,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     val scroll = rememberBarScroll()
     val edit = { b: Bookmark -> editing = b }
     val delete = { b: Bookmark ->
-        scope.launch { library.deleteBookmark(b.id) }
+        scope.launch { library.bookmarkRepository.delete(b.id) }
         Unit
     }
 
@@ -127,7 +124,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
         }
     }
     editing?.let { b ->
-        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.setBookmarkNote(b.id, it) } }, { editing = null })
+        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.bookmarkRepository.setNote(b.id, it) } }, { editing = null })
     }
 }
 

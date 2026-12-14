@@ -64,8 +64,8 @@
 | 平台 | 安装包与说明 |
 |---|---|
 | Linux | `tyba-<版本>-linux-x64.flatpak` 或 `tyba-<版本>-linux-arm64.flatpak` — 使用 `flatpak install --user tyba-*.flatpak` 安装 |
-| Windows 10+（x64） | `.msi` 安装程序或便携版 `.zip` |
-| macOS 11+ | 包含 `Tyba.app` 的 `.tar.gz`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
+| Windows 10+（x64） | `.msi` 安装程序 |
+| macOS 11+ | 包含 `Tyba.app` 的 `.dmg`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
 
 > [!NOTE]
 > Windows 和 macOS 安装包目前尚未签名，首次打开时系统会弹出安全警告。
@@ -136,10 +136,10 @@
 ./gradlew :desktopApp:run             # 桌面应用
 ./gradlew :androidApp:assembleDebug   # APK 位于 androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
-sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 build/portable
+./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # 在 Windows 或 macOS 上：生成该系统的 MSI 或 DMG
 ```
 
-构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。构建 Windows MSI 需要 `msitools`（`wixl`）和 ImageMagick。
+构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。
 
 `./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
 

@@ -25,8 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pushProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
@@ -326,7 +324,7 @@ public class PlayerController internal constructor(
         if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
             val finished = Progress.reached(np.item.type, pos, dur)
             // why: docs/library.md, the source's answer never holds up playback
-            scope.launch { library.pushProgress(np.item, p.id, pos, finished) }
+            scope.launch { library.history.pushProgress(np.item, p.id, pos, finished) }
         }
     }
 
@@ -483,7 +481,7 @@ public class PlayerController internal constructor(
 
     // why: the engine collector runs beside play(); a session saved under the item read at its own tick keeps a new item from taking the previous item's watch time
     private suspend fun saveSession(np: NowPlaying, s: PlaybackSession) {
-        library.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
+        library.history.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
     }
 
     private suspend fun saveProgress() {
