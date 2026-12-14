@@ -174,6 +174,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

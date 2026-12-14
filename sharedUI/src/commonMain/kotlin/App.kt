@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
@@ -134,6 +135,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reas
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.LocalWatchUi

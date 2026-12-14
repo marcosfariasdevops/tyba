@@ -108,7 +108,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.categorySegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
@@ -159,8 +158,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_audiobook
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_book
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin

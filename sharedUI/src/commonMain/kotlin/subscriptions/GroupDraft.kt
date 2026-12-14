@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -8,10 +8,10 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
@@ -19,6 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
 
 /** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
 internal enum class ChannelFilter { MATCHED, ADDED, BANNED }
@@ -229,15 +233,15 @@ internal class GroupDraft(val groupId: Long?) {
     val bannedListed: List<Subscription> get() = bannedListedState
 
     /** Creates or updates the group; false with [error] set when the library refuses it. */
-    suspend fun save(library: Library): Boolean {
+    suspend fun save(groups: GroupRepository): Boolean {
         val o = checkNotNull(opened) { "save before load" }
         val saved = if (allChannels) null else rule
         try {
             if (groupId == null) {
-                library.groups.create(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
+                groups.create(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
             } else {
                 val base = model?.groups?.firstOrNull { it.id == groupId } ?: o.group
-                library.groups.update(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
+                groups.update(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
             }
             return true
         } catch (e: IllegalArgumentException) {

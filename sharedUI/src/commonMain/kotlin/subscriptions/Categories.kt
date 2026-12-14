@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -34,6 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChipSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.chipInspectable
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_activism
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_animals
@@ -54,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_tech
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_travel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_vehicles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

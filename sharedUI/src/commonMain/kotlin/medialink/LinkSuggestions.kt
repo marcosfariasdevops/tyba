@@ -94,7 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.launch

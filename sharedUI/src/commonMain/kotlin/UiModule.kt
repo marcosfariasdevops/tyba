@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
@@ -28,6 +29,6 @@ import org.koin.dsl.module
  */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance (PlayerUi) in the module's definition, and each test builds a graph
 val uiModule: Module get() = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

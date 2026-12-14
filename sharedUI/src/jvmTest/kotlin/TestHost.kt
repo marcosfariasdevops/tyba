@@ -9,6 +9,8 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
@@ -64,6 +67,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
@@ -92,6 +102,30 @@ internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixtu
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
+
+/** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
+
+/** The Groups ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testGroupsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): GroupsViewModel = GroupsViewModel(library.groups, library.prefs, handle)
+
+/** The Failed subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testFailedSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): FailedSubscriptionsViewModel = FailedSubscriptionsViewModel(library.subscriptions, library.feed, handle)
+
+/** The Channel ViewModel of [route] over [library], as Koin builds it at the destination (docs/ui.md): Navigation puts the route's arguments in the saved state. */
+internal fun testChannelViewModel(library: Library, route: ChannelRoute, handle: SavedStateHandle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))): ChannelViewModel = ChannelViewModel(library.subscriptions, library.channels, library.mediaLinkRepository, library.feed, library.prefs, handle)
+
+/** The editor of group [groupId] (a new one when null) over [library], with a draft of its own, as Groups draws it. */
+@Composable
+internal fun TestGroupEditor(library: Library, groupId: Long?, onDone: () -> Unit) = TestGroupEditor(library, remember { GroupDraft(groupId) }, onDone)
+
+/** The editor of [draft] over [library], as Groups draws it. */
+@Composable
+internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit) {
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
+    GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
+}
 
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
 internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
@@ -127,11 +161,19 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule)
     single { library }
     single<HistoryRepository> { library.history }
-    single<SeriesRepository> { library.seriesRepository }
+    single<SubscriptionRepository> { library.subscriptions }
+    single<GroupRepository> { library.groups }
+    single<FeedRepository> { library.feed }
     single<ChannelRepository> { library.channels }
+    single<MediaLinkRepository> { library.mediaLinkRepository }
+    single<BrowseRepository> { library.browse }
+    single<ExtensionRepository> { library.extensions }
+    single<UpdatesRepository> { library.updates }
+    single<BookmarkRepository> { library.bookmarkRepository }
+    single<SeriesRepository> { library.seriesRepository }
     single<PlaylistRepository> { library.playlistRepository }
     single<MediaLinkRepository> { library.mediaLinkRepository }
     single<SubscriptionRepository> { library.subscriptions }

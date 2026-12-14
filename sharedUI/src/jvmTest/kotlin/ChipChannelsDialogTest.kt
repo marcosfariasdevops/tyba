@@ -23,8 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -71,7 +74,7 @@ class ChipChannelsDialogTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Lofi", members = listOf(lofi.key))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Lofi").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Lofi").performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
@@ -85,7 +88,7 @@ class ChipChannelsDialogTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Beats").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Beats").performMouseInput { rightClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }

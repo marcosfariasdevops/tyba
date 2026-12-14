@@ -1,6 +1,6 @@
 #!/bin/sh
-# why: scripts/dev/finish.sh merges pull requests and deletes worktrees and branches, so it must merge only an approved low-risk head
-# and delete only what already is in origin/dev (#694)
+# why: scripts/dev/finish.sh merges pull requests and deletes worktrees and branches, so it must merge only a head whose review tier
+# needs no review or that its reviewer approved (#694, #998), and delete only what already is in origin/dev
 # Usage: sh scripts/dev/tests/finish-test.sh
 . "$(dirname "$0")/lib.sh"
 finish=$scripts/dev/finish.sh
@@ -22,6 +22,18 @@ answer() {
     printf "printf '%%s\\\\n' '%s'" "$1"
 }
 approve='Verdict: approve, reviewed by M (V), round 1, risk low'
+
+# diff_rule <path>: gh pr diff answers with a change to the path, which sets the review tier (scripts/dev/review-tier.sh)
+diff_rule() {
+    gh_rule 0 'pr diff 9*' "printf 'diff --git a/%s b/%s\\n' '$1' '$1'"
+}
+
+# base_has_tier: origin/dev holds review-tier.sh, since finish.sh classifies with the base's copy, not the pull request's
+base_has_tier() {
+    mkdir -p scripts/dev
+    cp "$scripts/dev/review-tier.sh" scripts/dev/
+    git add scripts && git commit -q -m "chore: review tier" && git push -q origin dev
+}
 
 # Merged: the clean worktree and the branch go, local dev catches up, the issue still open is closed
 new_repo
@@ -98,8 +110,8 @@ sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "a commit after the merge exits 1" [ "$code" = 1 ]
 expect "a branch with a commit after the merge stays" git show-ref --verify --quiet refs/heads/feat/9-x
 
-# Open: auto-merge only for a ready pull request whose latest review approves its head at low risk
-for case in "draft|true|$approve|head" "no review|false||head" "high risk|false|Verdict: approve, reviewed by M (V), round 1, risk high|head" \
+# Open: auto-merge only for a ready pull request whose latest review approves its head, unless its tier is skip
+for case in "draft|true|$approve|head" "no review|false||head" \
     "changes requested|false|Verdict: request changes, reviewed by M (V), round 1, risk low|head" "old head|false|$approve|old" \
     "another author|false|$approve|head|someone"; do
     name=${case%%|*}
@@ -113,6 +125,8 @@ for case in "draft|true|$approve|head" "no review|false||head" "high risk|false|
     case $rest in *"|"*) author=${rest#*|} ;; esac
     new_repo
     gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN "$draft" feat/9-x head "$review" "$commit" "$author")")"
+    diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+    gh_rule 0 'pr edit *' "true"
     gh_rule 0 'pr merge *' "true"
     sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
     expect "$name exits 1" [ "$code" = 1 ]
@@ -125,6 +139,68 @@ gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "an approved low-risk head exits 0" [ "$code" = 0 ]
 expect "auto-merge is tied to the reviewed head" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
+
+# Risk no longer waits for a person: a high-risk approval merges too, and the pull request is labelled risk:high
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head 'Verdict: approve, reviewed by M (V), round 1, risk high' head)")"
+diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+gh_rule 0 'pr edit *' "true"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "an approved high-risk head exits 0" [ "$code" = 0 ]
+expect "an approved high-risk head is queued for auto-merge" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
+expect "an approved high-risk head is labelled risk:high" gh_called 'pr edit 9 *--add-label risk:high*'
+
+# A skip head (docs only) needs no review
+new_repo
+base_has_tier
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head '' '')")"
+diff_rule docs/testing.md
+gh_rule 0 'pr edit *' "true"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a skip head without a review exits 0" [ "$code" = 0 ]
+expect "a skip head is queued for auto-merge" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
+
+# A skip head is still not merged as a draft
+new_repo
+base_has_tier
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN true feat/9-x head '' '')")"
+diff_rule docs/testing.md
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a skip draft exits 1" [ "$code" = 1 ]
+expect "a skip draft is not merged" ! gh_called 'pr merge*'
+
+# When the diff cannot be read, the head needs a review
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head '' '')")"
+gh_rule 1 'pr diff 9*' "echo 'HTTP 502' >&2"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "an unreadable diff without a review exits 1" [ "$code" = 1 ]
+expect "an unreadable diff without a review is not merged" ! gh_called 'pr merge*'
+
+# Without review-tier.sh in the base, a docs head still needs a review: the pull request's own copy never decides its review
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head '' '')")"
+diff_rule docs/testing.md
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a docs head without the base's review-tier.sh exits 1" [ "$code" = 1 ]
+expect "a docs head without the base's review-tier.sh is not merged" ! gh_called 'pr merge*'
+
+# An approval at a lower tier than the head's does not merge it; one at its tier does
+for case in "light|1" "deep|0"; do
+    new_repo
+    base_has_tier
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "Verdict: approve, reviewed by M (V), round 1, risk low, tier ${case%|*}" head)")"
+    diff_rule .github/workflows/ci.yml
+    gh_rule 0 'pr edit *' "true"
+    gh_rule 0 'pr merge *' "true"
+    sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+    expect "a tier ${case%|*} approval of a deep head exits ${case#*|}" [ "$code" = "${case#*|}" ]
+done
 
 # --wait: queues auto-merge, waits until GitHub merged it, then cleans up
 new_repo

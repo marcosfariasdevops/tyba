@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -49,9 +51,9 @@ class LayoutSectionsTest {
 
     @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsScreen(it, {}, 800.dp, SectionBar("Library", null)) }
 
-    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}) }
+    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(it)) }
 
-    @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onBack = {}) }
+    @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onBack = {}, viewModel = testGroupsViewModel(it)) }
 
     @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)

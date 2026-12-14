@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_kind_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import org.jetbrains.compose.resources.stringResource
 
 // why: the art pictures a record, which is black in either theme
