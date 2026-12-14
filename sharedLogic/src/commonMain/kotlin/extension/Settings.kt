@@ -34,7 +34,7 @@ public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$ext
 
 public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
 
-public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> db.settings().get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
 /** Whether [manifest] declares a `server` setting whose key is missing or blank in [settings]. */
 public fun hasUnsetServerSetting(manifest: Manifest, settings: Map<String, String>): Boolean = manifest.settings.any { it.type == SETTING_SERVER && settings[extensionSettingKey(manifest.id, it.key)].isNullOrBlank() }

@@ -66,6 +66,8 @@ public fun Library.start(
         }
     }
     scope.launch {
+        // why: first, so the plain copies are gone before anything else runs (ADR 0023)
+        attempt { sealPlainSecrets() }
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
