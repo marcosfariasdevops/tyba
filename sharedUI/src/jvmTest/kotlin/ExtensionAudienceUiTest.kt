@@ -67,7 +67,7 @@ class ExtensionAudienceUiTest {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
         onNodeWithText("Test extension").performClick()

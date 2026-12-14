@@ -37,7 +37,7 @@ class SettingsSearchFocusTest {
         val library = testLibrary()
         setContent {
             TestHost(library, shell = testShell(expanded = wide)) {
-                SettingsScreen(null, {}, null)
+                SettingsScreen(null, {}, null, lock = null, onJoinWatch = {})
                 Probe()
             }
         }

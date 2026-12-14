@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,9 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -50,14 +47,6 @@ internal class SearchSources(
     val trigger: String,
     val keys: Map<String, String>,
 )
-
-/** [rememberSearchSources] over [library]; a screen on a ViewModel takes the form with [InstalledSources] and [SearchKeys]. */
-@Composable
-internal fun rememberSearchSources(library: Library): SearchSources {
-    val trigger = rememberPref(library.prefs, SearchTriggerPref).value
-    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
-    return rememberSearchSources(InstalledSources(browseSources = rememberBrowseSources(library), sourceIcons = rememberSourceIcons(library)), SearchKeys(trigger, overrides))
-}
 
 /** What the search fields need, from [sources] (`InstalledSourcesUseCase`) and [keys] (`SearchKeysUseCase`): the searchable sources, named in the app's language. */
 @Composable

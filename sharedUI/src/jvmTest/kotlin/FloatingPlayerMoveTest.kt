@@ -10,7 +10,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,8 +19,7 @@ class FloatingPlayerMoveTest {
         val library = testLibrary()
         var moved: MiniPlayerAnchor? = null
         setContent {
-            TestHost(library) {
-                val player = LocalPlayerUi.current
+            PlayerTestHost(library) { player ->
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}

@@ -150,7 +150,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -231,6 +230,7 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
+ * an item and Play all play through [onPlay].
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -240,7 +240,6 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
     val summaries = state.playlists
     val folders = state.folders
     val scope = rememberCoroutineScope()
-    val player = LocalPlayerUi.current
     val d = state.density
     val contentsDensity = state.contentsDensity
     val layout = gridLayout(contentsDensity, width)
@@ -320,7 +319,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         }
         val play: (Boolean) -> Unit = { shuffle ->
             val all = entries.orEmpty().map { it.toPlayItem() }
-            if (all.isNotEmpty()) scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
+            if (all.isNotEmpty()) scope.launch { playAll(if (shuffle) all.shuffled() else all, viewModel.menu, onPlay) }
         }
         Column(Modifier.fillMaxSize()) {
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { viewModel.open(null) }) {

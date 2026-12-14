@@ -129,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.barInsets
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.emptyRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -642,7 +643,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         },
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
-        menuSection = languagesSection(entry, b.source, comic = true, open),
+        menuSection = languagesSection(entry, b.source, comic = true, b.items.statuses, open),
         trailing = { if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
     )
 }
@@ -671,7 +672,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
-        menuSection = languagesSection(entry, b.source, comic = false, open),
+        menuSection = languagesSection(entry, b.source, comic = false, b.items.statuses, open),
     )
 }
 
@@ -682,8 +683,8 @@ private fun entryFlags(entry: EntryTranslations): (@Composable () -> Unit)? = if
     entry.shown.language?.let { { LanguageFlag(it) } }
 }
 
-private fun languagesSection(entry: EntryTranslations, source: String, comic: Boolean, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = if (entry.translations.size > 1) {
-    { dismiss -> EntryLanguagesSection(entry, source, comic, dismiss, open) }
+private fun languagesSection(entry: EntryTranslations, source: String, comic: Boolean, statuses: ItemStatuses, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = if (entry.translations.size > 1) {
+    { dismiss -> EntryLanguagesSection(entry, source, comic, statuses, dismiss, open) }
 } else {
     null
 }

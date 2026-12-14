@@ -222,7 +222,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                             val e = r.latest
                             val ui = remember(e, state.items) { state.items["${e.source}/${e.itemId}"] ?: MediaItemUi(e.toPlayItem()) }
                             val item = ui.item
-                            val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
+                            val extras = copyExtras(e.source, e.itemId, matches, installed, icons, onPlay)
                             val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
                                 events.onRemove(if (r is HistoryRow.Run) r.entries else listOf(e))
                             }

@@ -152,7 +152,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        return Env(fixture, PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads), platform)
+        return Env(fixture, PlayerUi(fixture.library.watchTogether, fixture.controller, platform, fixture.downloads), platform)
     }
 
     /**

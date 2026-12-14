@@ -157,9 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -179,7 +177,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_live
@@ -509,20 +506,6 @@ private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarge
 @Composable
 private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
 
-/** The app's core [ItemActions], over its Library and downloads; a ViewModel takes them from Koin instead. */
-@Composable
-internal fun rememberItemActions(): ItemActions {
-    val player = LocalPlayerUi.current
-    return remember(player) { player.library.let { l -> ItemActions(l.history, l.channels, l.playlistRepository, l.queueRepository, player.downloads) } }
-}
-
-/** The menu events over [rememberItemActions], for the forms that take no [ItemMenuEvents] from a ViewModel. */
-@Composable
-internal fun rememberItemMenuEvents(): ItemMenuEvents {
-    val actions = rememberItemActions()
-    return remember(actions) { actions.menuEvents() }
-}
-
 private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
     BuiltinPlaylist.LIKED -> Res.string.playlists_liked
     BuiltinPlaylist.DISLIKED -> Res.string.playlists_disliked
@@ -637,12 +620,11 @@ internal fun rememberItemPerform(actions: ItemActions, item: PlayItem, choosePla
 /** [rememberItemPerform] over [act], the `perform` of a ViewModel's [ItemMenuEvents]. */
 @Composable
 internal fun rememberItemPerform(act: suspend (PlayItem, ItemOffer) -> ItemFeedback?, item: PlayItem, choosePlaylist: () -> Unit): (ItemOffer) -> Unit {
-    val player = LocalPlayerUi.current
     val queueFeedback = LocalQueueFeedback.current
     return rememberPerform(act, item, LocalNotices.current, rememberCoroutineScope(), choosePlaylist) { change ->
         when (change) {
-            QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(player.expanded, plusOne = true)
-            QueueChange.MOVED_NEXT -> queueFeedback.pulse(player.expanded, plusOne = false)
+            QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(plusOne = true)
+            QueueChange.MOVED_NEXT -> queueFeedback.pulse(plusOne = false)
             QueueChange.ALREADY_QUEUED, QueueChange.ALREADY_NEXT -> Unit
         }
     }
@@ -653,21 +635,8 @@ internal class CreatorAvatar(val url: String?)
 
 /**
  * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
- * then [extra] and the rest of what core [ItemActions] offers as rows.
+ * then [extra] and the rest of what [menu] (a ViewModel's `ItemActions.menuEvents`) offers as rows.
  */
-@Composable
-internal fun ItemMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    item: PlayItem,
-    extra: List<ItemAction> = emptyList(),
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
-    copies: List<FeedItem> = emptyList(),
-) = ItemMenu(expanded, onDismiss, item, rememberItemMenuEvents(), extra, queueActions, creatorLink, menuSection, copies)
-
-/** [ItemMenu] whose actions are [menu]'s: the form a screen on a ViewModel takes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemMenu(
@@ -1030,38 +999,11 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
     }
 }
 
-/** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). With [beside], a 2:3 cover sits beside the series title, one line per fact and the creator, in a card as tall as a video card. */
-@Composable
-internal fun MediaCard(
-    item: PlayItem,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    meta: String? = creatorLine(item),
-    status: String? = null,
-    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    compact: Boolean = false,
-    large: Boolean = false,
-    progress: Float? = null,
-    indeterminate: Boolean = false,
-    watched: Boolean = false,
-    downloaded: Boolean = false,
-    actions: List<ItemAction> = emptyList(),
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    badge: String? = null,
-    source: SourceBadge? = null,
-    creatorAvatar: CreatorAvatar? = null,
-    portrait: Boolean = false,
-    beside: List<CardFact>? = null,
-    pinned: ByteArray? = null,
-    copies: List<FeedItem> = emptyList(),
-    largeAvatar: Boolean = false,
-) = MediaCard(
-    MediaItemUi(item, ItemStatus(watched, progress, downloaded), pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, modifier, meta, status, statusColor, compact, large, progress, indeterminate,
-    actions, queueActions, creatorLink, badge, source, creatorAvatar, portrait, beside, copies, largeAvatar,
-)
-
-/** [MediaCard] of [ui], whose menu does what [menu] says: the form a screen on a ViewModel takes. [progress] overrides the watch progress. */
+/**
+ * Grid card of [ui]: artwork over a two-line title and one meta line, its menu doing what [menu] says. [large] is the single wide card; [compact] hides the
+ * overflow button (the menu stays on long-press and right-click); [progress] overrides the watch progress. With [beside], a 2:3 cover sits beside the series
+ * title, one line per fact and the creator, in a card as tall as a video card.
+ */
 @Composable
 internal fun MediaCard(
     ui: MediaItemUi,
@@ -1164,43 +1106,10 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
     Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
-@Composable
-internal fun MediaRow(
-    item: PlayItem,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    meta: String? = creatorLine(item),
-    metaLeading: (@Composable () -> Unit)? = null,
-    status: String? = null,
-    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    progress: Float? = null,
-    indeterminate: Boolean = false,
-    watched: Boolean = false,
-    downloaded: Boolean = false,
-    actions: List<ItemAction> = emptyList(),
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    badge: String? = null,
-    source: SourceBadge? = null,
-    thumbnail: Dp = Sizes.rowThumbnail,
-    large: Boolean = false,
-    creatorAvatar: CreatorAvatar? = null,
-    portrait: Boolean = false,
-    leading: (@Composable () -> Unit)? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
-    onSelect: (() -> Unit)? = null,
-    selected: Boolean? = null,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
-    moveActions: List<CustomAccessibilityAction> = emptyList(),
-    pinned: ByteArray? = null,
-    copies: List<FeedItem> = emptyList(),
-) = MediaRow(
-    MediaItemUi(item, ItemStatus(watched, progress, downloaded), pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, modifier, meta, metaLeading, status, statusColor, progress, indeterminate,
-    actions, queueActions, creatorLink, badge, source, thumbnail, large, creatorAvatar, portrait, leading, trailing, onSelect, selected, menuSection, moveActions, copies,
-)
-
-/** [MediaRow] of [ui], whose menu does what [menu] says: the form a screen on a ViewModel takes. [progress] overrides the watch progress. */
+/**
+ * List row of [ui]: artwork, a two-line title, a meta line and an optional [status] line, its menu doing what [menu] says; [trailing] sits before the overflow
+ * button. [large] is the card-like row of a wide list ([GridLayout.cardRows]); [progress] overrides the watch progress.
+ */
 @Composable
 // why: the row is a list item or a card, never both, and the slot keeps no state of its own
 @Suppress("ContentSlotReused")
@@ -1453,39 +1362,6 @@ internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = 
     }
 }
 
-/** [MediaEntry] that reads [item]'s status and pinned thumbnail itself; a screen on a ViewModel takes the [MediaItemUi] form. */
-@Composable
-internal fun MediaEntry(
-    item: PlayItem,
-    onClick: (() -> Unit)?,
-    layout: GridLayout,
-    meta: String? = creatorLine(item),
-    compactMeta: String? = meta,
-    status: String? = null,
-    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    progress: Float? = null,
-    indeterminate: Boolean = false,
-    actions: List<ItemAction> = emptyList(),
-    primary: ItemAction? = null,
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    badge: String? = null,
-    source: SourceBadge? = null,
-    creatorAvatar: CreatorAvatar? = null,
-    portrait: Boolean = false,
-    beside: List<CardFact>? = null,
-    copies: List<FeedItem> = emptyList(),
-) {
-    val library = LocalPlayerUi.current.library
-    val itemStatus by remember(library, item.source, item.itemId) { library.history.status(item.source, item.itemId) }
-        .collectAsState(library.history.statusNow(item.source, item.itemId))
-    val pinned by remember(library, item.source, item.itemId) { library.artwork.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
-    MediaEntry(
-        MediaItemUi(item, itemStatus, pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, layout, meta, compactMeta, status, statusColor, progress, indeterminate,
-        actions, primary, queueActions, creatorLink, badge, source, creatorAvatar, portrait, beside, copies,
-    )
-}
-
 /**
  * One item in a [GridLayout]: a [MediaRow] in a list, else a [MediaCard], drawn from [ui] (a destination's ViewModel builds it with
  * `ItemStatusUseCase`), with the item menu doing what [menu] says.
@@ -1544,15 +1420,9 @@ internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portr
 
 /**
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
- * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
+ * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is. The pick goes to
+ * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`.
  */
-@Composable
-internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
-    val scope = rememberCoroutineScope()
-    ViewAction(screen, current, width) { d -> scope.launch { library.prefs.set(screen.pref, d) } }
-}
-
-/** [ViewAction] whose pick goes to [onSet]: the form a screen on a ViewModel takes, which stores it with `prefs.set(screen.pref, density)`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {

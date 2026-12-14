@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
@@ -105,6 +106,7 @@ internal fun BrowseFrame(
     hint: String,
     where: String,
     title: String,
+    onPlay: (PlayItem) -> Unit,
     actions: @Composable RowScope.(Dp) -> Unit = {},
     header: @Composable () -> Unit = {},
     content: @Composable (ShelfEnv) -> Unit,
@@ -138,7 +140,7 @@ internal fun BrowseFrame(
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            val env = rememberShelfEnv(ui, browse.menu, width, subscribe)
+            val env = rememberShelfEnv(ui, browse.menu, width, onPlay, subscribe)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
                     AppBar(title) { actions(width) }
@@ -169,9 +171,9 @@ internal fun BrowseFrame(
     }
 }
 
-/** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. */
+/** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. A card's tap goes to [onPlay]. */
 @Composable
-internal fun BrowseScreen(session: BrowseViewModel) {
+internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsState()
     val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
@@ -200,6 +202,7 @@ internal fun BrowseScreen(session: BrowseViewModel) {
         hint,
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
         title = stringResource(Res.string.nav_browse),
+        onPlay = onPlay,
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
             if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })

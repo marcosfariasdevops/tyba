@@ -29,7 +29,7 @@ class OfficialRepoSettingsTest {
         val lib = testLibrary()
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null) } }
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithText(s(Res.string.ext_official_repo_name)).assertExists()
         onNodeWithTag("official-repo-add").assertDoesNotExist()
@@ -40,7 +40,7 @@ class OfficialRepoSettingsTest {
         val lib = testLibrary(db)
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null) } }
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithContentDescription(s(Res.string.ext_remove)).performClick()
         onNodeWithText(s(Res.string.ext_remove)).performClick()

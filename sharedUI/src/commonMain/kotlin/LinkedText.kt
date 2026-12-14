@@ -68,7 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
@@ -147,35 +146,8 @@ private const val SPINNER = "link-spinner"
 /**
  * [text] with its links tappable (ADR 0003): a link an extension claims opens in the app (a video: the item menu at the tap, with Play on top),
  * others open in the browser after a confirmation, unless their domain is trusted. With [onSeek], timestamps seek [current],
- * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim.
- */
-@Composable
-internal fun LinkedText(
-    text: String,
-    context: LinkContext,
-    modifier: Modifier = Modifier,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-    current: PlayItem? = null,
-    onSeek: ((Long) -> Unit)? = null,
-    onTextLayout: (TextLayoutResult) -> Unit = {},
-) {
-    val player = LocalPlayerUi.current
-    LinkedText(text, context, rememberLinkEvents(), rememberItemMenuEvents(), player::open, modifier, style, color, maxLines, overflow, current, onSeek, onTextLayout)
-}
-
-/** The link events over the app's link resolver and trusted domains, for the forms that take no [LinkEvents] from a ViewModel. */
-@Composable
-internal fun rememberLinkEvents(): LinkEvents {
-    val player = LocalPlayerUi.current
-    return remember(player) { LinkTrustUseCase(player.links, player.library.gatekeeper).events() }
-}
-
-/**
- * [LinkedText] whose links resolve and open through [links] (a ViewModel's `LinkTrustUseCase.events`); a claimed video's menu does what [menu]
- * says, and its Play hands it to [onPlay].
+ * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim. Links resolve and open
+ * through [links] (a ViewModel's `LinkTrustUseCase.events`); a claimed video's menu does what [menu] says, and its Play hands it to [onPlay].
  */
 @Composable
 // why: the modifier goes to the Text, so callers and tests address the text itself; the Box only anchors the link chooser menu
@@ -419,15 +391,9 @@ private fun boldDomain(url: String, domain: String?): AnnotatedString = buildAnn
 
 /**
  * A page header's description, clamped to three lines behind Show more. [startExpanded] opens it at first, for a header in the side pane
- * where there is room (#159); Show less is offered only when the text runs past three lines.
+ * where there is room (#159); Show less is offered only when the text runs past three lines. Its links go through [links], a claimed video's
+ * menu through [menu] and its Play to [onPlay], as [LinkedText]'s.
  */
-@Composable
-internal fun HeaderDescription(text: String, context: LinkContext, startExpanded: Boolean) {
-    val player = LocalPlayerUi.current
-    HeaderDescription(text, context, rememberLinkEvents(), rememberItemMenuEvents(), player::open, startExpanded)
-}
-
-/** [HeaderDescription] whose links go through [links], a claimed video's menu through [menu] and its Play to [onPlay], as [LinkedText]'s. */
 @Composable
 internal fun HeaderDescription(text: String, context: LinkContext, links: LinkEvents, menu: ItemMenuEvents, onPlay: (PlayItem) -> Unit, startExpanded: Boolean) {
     var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }

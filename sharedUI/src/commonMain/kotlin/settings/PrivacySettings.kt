@@ -26,8 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalLock
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.SecretSetup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -50,15 +50,18 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings › Privacy: its sections on one page, with WireGuard a page of its own opened from Network. [section] is the page a search result or a deep link opens. */
+/**
+ * Settings › Privacy: its sections on one page, with WireGuard a page of its own opened from Network. [section] is the page a search result or a deep link
+ * opens; [lock] is App's app lock, null where the platform has none.
+ */
 @Composable
-internal fun PrivacySettings(model: SettingsModel, shown: SettingsSection?, section: SettingsSection? = null) {
+internal fun PrivacySettings(model: SettingsModel, lock: LockUi?, shown: SettingsSection?, section: SettingsSection? = null) {
     var wireGuard by rememberSaveable(section) { mutableStateOf(section == SettingsSection.WIREGUARD) }
     if (wireGuard) {
         SubPage(stringResource(Res.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(model) }
         return
     }
-    Section(SettingsSection.APP_LOCK, shown) { LockRows(model) }
+    Section(SettingsSection.APP_LOCK, shown) { LockRows(model, lock) }
     Section(SettingsSection.SEARCH_PRIVACY, shown) { SearchPrivacyRows(model) }
     Section(SettingsSection.NETWORK, shown) { NetworkRows(model) { wireGuard = true } }
 }
@@ -98,8 +101,7 @@ private fun timeoutOptions(): List<Pair<LockTimeout, String>> = listOf(
 private enum class SetupFor { TURN_ON, CHANGE }
 
 @Composable
-private fun LockRows(model: SettingsModel) {
-    val ui = LocalLock.current
+private fun LockRows(model: SettingsModel, ui: LockUi?) {
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
     val enabled = rememberPref(model.prefs, AppLockPref).value

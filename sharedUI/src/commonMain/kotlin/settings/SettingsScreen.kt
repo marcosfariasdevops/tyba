@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.HelpButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
@@ -384,11 +385,20 @@ internal val GroupInset = Spacing.lg
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) = when (category) {
+private fun CategoryContent(
+    model: SettingsModel,
+    category: SettingsCategory,
+    section: SettingsSection?,
+    lock: LockUi?,
+    devices: DevicesUiState,
+    devicesEvents: DevicesEvents,
+    pairing: @Composable () -> PairingUiState,
+    pairingEvents: PairingEvents,
+) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(model, null)
     SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
     SettingsCategory.DEVICES -> DevicesSettings(devices, devicesEvents, pairing, pairingEvents, null)
-    SettingsCategory.PRIVACY -> PrivacySettings(model, null, section)
+    SettingsCategory.PRIVACY -> PrivacySettings(model, lock, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
     SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(model, category, section)
 }
@@ -400,6 +410,8 @@ internal fun SettingsScreen(
     section: SettingsSection?,
     onSection: (SettingsSection?) -> Unit,
     onBack: (() -> Unit)?,
+    lock: LockUi?,
+    onJoinWatch: () -> Unit,
     settingsViewModel: SettingsViewModel = koinViewModel(),
     devicesViewModel: DevicesViewModel = koinViewModel(),
     pairingViewModel: PairingViewModel = koinViewModel(),
@@ -409,7 +421,7 @@ internal fun SettingsScreen(
     val devices by devicesViewModel.uiState.collectAsState()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
     val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsState().value }
-    val devicesEvents = remember(devicesViewModel) {
+    val devicesEvents = remember(devicesViewModel, onJoinWatch) {
         DevicesEvents(
             devicesViewModel::setSyncOn,
             devicesViewModel::setPaused,
@@ -428,6 +440,7 @@ internal fun SettingsScreen(
             devicesViewModel::removeDevice,
             devicesViewModel::restore,
             devicesViewModel::discard,
+            onJoinWatch,
         )
     }
     val search = rememberBarSearch()
@@ -529,12 +542,12 @@ internal fun SettingsScreen(
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, lock, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(model, category, section, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage { CategoryContent(model, category, section, lock, devices, devicesEvents, pairing, pairingViewModel.events) }
                         }
                     }
                 },

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
@@ -15,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -114,7 +116,7 @@ class LinkedTextTest {
         stack: ListStack = ListStack(),
     ) = setContent {
         TestHost(lib, shell = testShell(stack = stack, openChannel = { opened += it })) {
-            CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, context) }
+            CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, context, remember { testLinkEvents(lib) }, remember { testItemActions(lib).menuEvents() }, {}) }
         }
     }
 

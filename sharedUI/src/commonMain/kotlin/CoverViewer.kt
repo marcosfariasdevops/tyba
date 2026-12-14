@@ -29,7 +29,6 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
@@ -64,10 +63,6 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
         }
     }
 }
-
-/** Opens the system's image picker; the image chosen becomes the cover of work [refId] on [source], or a notice says why it cannot. */
-@Composable
-internal fun rememberCoverPicker(library: Library, source: String, refId: String, scope: CoroutineScope, notices: Notices): () -> Unit = rememberCoverPicker({ bytes -> library.artwork.setCustomCover(source, refId, bytes) }, scope, notices)
 
 /**
  * Opens the system's image picker and hands the image chosen to [setCover] (a ViewModel's call to `ArtworkRepository.setCustomCover`), or a

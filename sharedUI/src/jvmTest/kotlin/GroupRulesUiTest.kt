@@ -83,7 +83,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Lofi", rule = GroupRule(name, "lofi")) to library.groups.create("Plain")
         }
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Lofi beats", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Lofi beats", useUnmergedTree = true).onFirst().performTouchInput { longClick() }
         onNodeWithText(s(Res.string.subs_groups_menu)).performClick()

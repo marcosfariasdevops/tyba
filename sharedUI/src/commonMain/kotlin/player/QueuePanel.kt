@@ -36,7 +36,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
@@ -102,9 +101,6 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
         }
     }) { content() }
 }
-
-/** Removes [entry] (shown at [index]) and offers to put it back where it was. */
-internal fun removeWithUndo(library: Library, notices: Notices, scope: CoroutineScope, entry: QueueEntry, index: Int, message: String, undo: String) = removeWithUndo(notices, scope, message, undo, { library.queueRepository.removeFromQueue(entry.id) }, { library.queueRepository.restoreToQueue(entry, index) })
 
 /**
  * Runs [remove] in [scope], then tells [message] with an [undo] button that runs [restore]: a ViewModel's removal of a queue entry

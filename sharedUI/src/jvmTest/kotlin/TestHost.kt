@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
@@ -71,7 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
@@ -98,6 +98,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -210,14 +211,17 @@ internal class TestWindowMode : WindowMode {
 /** The item actions over [library], as Koin builds them (docs/ui.md). */
 internal fun testItemActions(library: Library): ItemActions = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, fixtureOf(library).downloads)
 
+/** A menu that offers nothing, for a test of a card or row's own look and semantics. */
+internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })
+
 /** What a link does over [library], as Koin builds [LinkTrustUseCase] (ADR 0003). */
 internal fun testLinkEvents(library: Library): LinkEvents = LinkTrustUseCase(library.linkResolver, library.gatekeeper).events()
 
-private fun fixtureOf(library: Library): AppFixture = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+internal fun fixtureOf(library: Library): AppFixture = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
 
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
     val f = fixtureOf(library)
-    return PlayerUi(library, f.controller, TestPlatform(f.engine, levels), f.downloads)
+    return PlayerUi(library.watchTogether, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
@@ -309,6 +313,20 @@ internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {
     return WindowAdaptiveInfo(WindowSizeClass(minWidth.toFloat(), minHeight.toFloat()), Posture())
 }
 
+/** [TestHost] for a test that drives the player: [content] gets the [PlayerUi] the graph holds, as App hands it to the player and the readers. */
+@Composable
+internal fun PlayerTestHost(
+    library: Library,
+    accessibility: Accessibility = Accessibility(),
+    shell: Shell = testShell(),
+    desktop: Boolean = false,
+    levels: Levels = VideoDim(),
+    content: @Composable (PlayerUi) -> Unit,
+) {
+    val player = remember(library) { testPlayerUi(library, levels) }
+    TestHost(library, accessibility, shell, desktop, levels, player) { content(player) }
+}
+
 @Composable
 internal fun TestHost(
     library: Library,
@@ -316,14 +334,15 @@ internal fun TestHost(
     shell: Shell = testShell(),
     desktop: Boolean = false,
     levels: Levels = VideoDim(),
+    player: PlayerUi? = null,
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
-    val player = remember(library) { testPlayerUi(library, levels) }
+    // why: a test that drives the player makes its own [PlayerUi] (testPlayerUi) and hands it here, so App's graph holds the same one
+    val ui = remember(library, player) { player ?: testPlayerUi(library, levels) }
     // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
-    val koin = remember(library, player) { koinApplication { modules(testAppModule(library, player)) } }
+    val koin = remember(library, ui) { koinApplication { modules(testAppModule(library, ui)) } }
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
-            LocalPlayerUi provides player,
             LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
             LocalDesktop provides desktop,
             LocalShell provides shell,

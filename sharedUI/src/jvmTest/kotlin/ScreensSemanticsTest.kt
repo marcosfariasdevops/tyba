@@ -55,7 +55,7 @@ class ScreensSemanticsTest {
                     db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
                     library.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
                 }
-                setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+                setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
                 assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
@@ -66,7 +66,7 @@ class ScreensSemanticsTest {
     @Test
     fun settingsPageHasHeading() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
     }
 

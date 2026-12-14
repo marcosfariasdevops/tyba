@@ -35,7 +35,7 @@ class SubscriptionsLinkFilterTest {
             db.subscriptions().insertIgnore(listOf(alpha, clips, gamma))
             library.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
         }
-        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen(library, {}, {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(library)) } }
         await(1, "link-row", "link-cell")
         await(1, "channel-row", "channel-cell")
         waitUntil(timeoutMillis = WAIT) { count("subs-filter-links") == 1 }
@@ -48,7 +48,7 @@ class SubscriptionsLinkFilterTest {
 
     @Test fun withoutAMediaLinkThereIsNoChip() = runDesktopComposeUiTest(1000, 800) {
         runBlocking { db.subscriptions().insertIgnore(listOf(alpha, gamma)) }
-        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen(library, {}, {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(library)) } }
         await(2, "channel-row", "channel-cell")
         waitForIdle()
         check(count("subs-filter-links") == 0)

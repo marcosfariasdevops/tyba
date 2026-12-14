@@ -263,7 +263,7 @@ internal fun HudTopChrome(
             if (fullscreen && !narrow) PlayerActions(n, compact = true)
             if (narrow && !failed) pickers()
         }
-        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
+        WatchSessionChip(LocalPlayerActions.current.together(), Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

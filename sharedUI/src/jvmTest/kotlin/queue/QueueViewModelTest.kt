@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
@@ -44,7 +45,7 @@ class QueueViewModelTest {
 
     private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, id, "u")
 
-    private fun queueViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = QueueViewModel(library.queueRepository, handle, sectionItemActions(library), sectionContentGate(library), library.prefs).also { made += it }
+    private fun queueViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = QueueViewModel(library.queueRepository, handle, sectionItemActions(library), sectionContentGate(library), library.prefs, fixtureOf(library).controller).also { made += it }
 
     private fun TestScope.viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = queueViewModel(library, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 

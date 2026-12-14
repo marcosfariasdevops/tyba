@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
@@ -73,14 +71,6 @@ internal class TrackerLinkEvents(
     val link: suspend (work: TrackedWork, service: TrackerService, id: String) -> Unit,
     val unlink: suspend (work: TrackedWork, service: TrackerService) -> Unit,
 )
-
-/** [TrackerLinkDialog] over [library]'s trackers; a screen on a ViewModel takes the form with [TrackerLinkEvents]. */
-@Composable
-internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
-    val linked = remember(library, work) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap()).value[service]
-    val events = remember(library) { library.tracking.let { TrackerLinkEvents(it::searchTracker, it::link, it::unlink) } }
-    TrackerLinkDialog(work, service, linked, events, wide, onDismiss)
-}
 
 /** Links [work] to an entry on [service], or unlinks the one it has ([linked], the entry's id there, null for none). */
 // why: ADR 0006 and docs/library.md: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.

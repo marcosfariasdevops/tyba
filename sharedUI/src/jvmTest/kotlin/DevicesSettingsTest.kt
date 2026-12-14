@@ -52,7 +52,7 @@ class DevicesSettingsTest {
         SettingsCategory.DEVICES.sections,
     )
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test
     fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
@@ -236,7 +236,7 @@ class DevicesSettingsTest {
         }
     }
 
-    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } } }
+    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } } }
 
     @Test
     fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {

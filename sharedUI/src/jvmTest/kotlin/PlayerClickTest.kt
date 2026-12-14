@@ -14,8 +14,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,13 +29,13 @@ class PlayerClickTest {
     private fun SkikoComposeUiTest.player() {
         val library = testLibrary()
         setContent {
-            TestHost(library, desktop = true) {
-                ui = LocalPlayerUi.current
+            PlayerTestHost(library, desktop = true) { player ->
+                ui = player
                 DisposableEffect(Unit) {
                     ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}
                 }
-                ExpandedPlayer(ui, titleBar = false)
+                ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()

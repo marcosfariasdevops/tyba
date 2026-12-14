@@ -33,7 +33,7 @@ class FeedPagingTest {
                 },
             )
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         // why: a card merges its text into one content description
         fun card(i: Int) = hasContentDescription("Video $i", substring = true)
         onNode(card(FEED_PAGE)).assertDoesNotExist()

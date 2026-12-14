@@ -19,7 +19,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -56,23 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-/** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0019); it gets the ticked group ids and the new group names. */
-@Composable
-internal fun SubscribeDialog(
-    library: Library,
-    source: String,
-    creator: CreatorRef,
-    onDismiss: () -> Unit,
-    follow: (suspend (Set<Long>, List<String>) -> Unit)? = null,
-    onSubscribed: () -> Unit = {},
-) {
-    val model by remember(library) { library.groups.grouped() }.collectAsState(null)
-    SubscribeDialog(model, source, creator, onDismiss, series = follow != null) { ticked, pending ->
-        if (follow != null) follow(ticked, pending) else library.subscriptions.subscribe(source, creator, ticked, pending)
-        onSubscribed()
-    }
-}
 
 /**
  * The Subscribe dialog over [model], the user's groups (null while they load): [onConfirm] gets the ticked group ids and the new group names, then the

@@ -58,7 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
@@ -84,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
@@ -149,12 +147,16 @@ private const val START_SECTION_SETTING = "device.library.start"
 /** The section Library opens on when the app starts; picking another tab lasts until the app closes. */
 internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
 
+/**
+ * The Library destination: its sections as Material's list-detail layout, the chosen one beside the list or after it. An item plays through
+ * [onPlay], a bookmark through [onPlayFrom], and the queue's now playing opens the player through [onShowPlayer].
+ */
 // why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
-// why: App's route still passes the library; it leaves with the last Library-taking forms (#1031)
 @Composable
 internal fun LibraryScreen(
-    @Suppress("UNUSED_PARAMETER") library: Library,
     onPlay: (PlayItem) -> Unit,
+    onPlayFrom: (PlayItem, Long) -> Unit,
+    onShowPlayer: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
@@ -199,9 +201,9 @@ internal fun LibraryScreen(
                     when (shown) {
                         LibrarySection.TRACKING -> TrackingScreen(trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
                         LibrarySection.UPDATES -> UpdatesScreen(onPlay, width, bar)
-                        LibrarySection.QUEUE -> QueueScreen(width, bar)
+                        LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
-                        LibrarySection.BOOKMARKS -> BookmarksScreen(width, bar)
+                        LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
                     }
@@ -254,9 +256,6 @@ private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
 /** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
-/** [importBookFile] over [library]'s local books, for the callers that still hold the library; it goes with the other Library-taking forms (#1031). */
-internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = importBookFile(library.localBooks, bytes, fileName)
-
 /** Imports [bytes] (a file named [fileName]) into [books] and says how it went, as [rememberBookFilePicker] tells it; a ViewModel's import. */
 internal suspend fun importBookFile(books: LocalBookRepository, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
     val book = books.importBook(Buffer().write(bytes), fileName)
@@ -271,13 +270,10 @@ internal suspend fun importBookFile(books: LocalBookRepository, bytes: ByteArray
 }
 
 /**
- * Open a book file: a function that opens the file picker for an `.epub`, `.fb2`, `.md` or `.txt` file, imports the pick, tells the user how it went and calls [onOpen]
- * with the work's id and title. The file is read once and its place forgotten (docs/reader.md).
+ * Open a book file: a function that opens the file picker for an `.epub`, `.fb2`, `.md` or `.txt` file, hands the pick to [import] (a ViewModel's
+ * [importBookFile] over `LocalBookRepository`), tells the user how it went and calls [onOpen] with the work's id and title. The file is read once
+ * and its place forgotten (docs/reader.md).
  */
-@Composable
-internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit = rememberBookFilePicker({ bytes, name -> importBookFile(library, bytes, name) }, onOpen)
-
-/** [rememberBookFilePicker] whose pick goes to [import] (a ViewModel's [importBookFile] over `LocalBookRepository`). */
 @Composable
 internal fun rememberBookFilePicker(import: suspend (bytes: ByteArray, fileName: String?) -> BookFileImport, onOpen: (hash: String, title: String) -> Unit): () -> Unit {
     val notices = LocalNotices.current

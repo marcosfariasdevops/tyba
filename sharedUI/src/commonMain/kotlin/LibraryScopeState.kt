@@ -9,7 +9,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
@@ -50,14 +49,6 @@ internal class LibraryScopeState(selection: FeedFilter = FeedFilter()) {
             restore = { LibraryScopeState(feedFilterOf(it as List<Any?>)) },
         )
     }
-}
-
-/** A [LibraryScopeState] that survives recreation and follows [GroupRepository.scopeChoices]. */
-@Composable
-internal fun rememberLibraryScope(library: Library): LibraryScopeState {
-    // why: the tab keeps the last choices (#433), so a return draws the scope bar in its first frame; later ones arrive as before
-    val choices by rememberRetained("scopeChoices", library, null) { library.groups.scopeChoices() }
-    return rememberLibraryScope(choices)
 }
 
 /** A [LibraryScopeState] that survives recreation and follows [choices], a ViewModel's [GroupRepository.scopeChoices] (null until loaded). */

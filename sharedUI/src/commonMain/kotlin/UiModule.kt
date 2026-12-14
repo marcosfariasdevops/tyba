@@ -29,8 +29,8 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The UI's Koin module (ADR 0002): the player's UI state over the controller, the platform's `PlayerPlatform`, the downloads, watch together and
- * the link resolver, the app shell's module, the shared use cases ([coreUiModule]), the item dialogs ([itemDialogsModule]) and each feature's
+ * The UI's Koin module (ADR 0002): the player's UI state over watch together, the controller, the platform's `PlayerPlatform` and the downloads,
+ * the app shell's module, the shared use cases ([coreUiModule]), the item dialogs ([itemDialogsModule]) and each feature's
  * module with its ViewModels (docs/ui.md).
  */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance (PlayerUi) in the module's definition, and each test builds a graph

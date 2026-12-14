@@ -92,7 +92,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
@@ -155,7 +154,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
@@ -224,18 +222,16 @@ import kotlin.time.Clock
 @Serializable
 internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
-// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
-@Suppress("UNUSED_PARAMETER")
+/** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
+internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val info = state.info
     val sub = state.subscription
     val followed = state.followed
     val settings = state.settings
     val extensions = settings.sources.installed.orEmpty()
-    val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     val tracked = state.tracked
     val refreshing = state.refreshing
@@ -255,7 +251,6 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
     val terms = body.terms
-    val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
     val shell = LocalShell.current
     // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
@@ -271,9 +266,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(body.words.queued, n, n))
         }
     }
-    val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { downloads.downloadChapters(chapters) } }
+    val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { viewModel.downloadChapters(chapters) } }
     val downloadVolume: (Volume) -> Unit = { v ->
-        body.shelf?.let { shelf -> queue { downloads.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
+        body.shelf?.let { shelf -> queue { viewModel.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
     }
     val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> viewModel.deleteVolume(v.id) }
 
@@ -382,7 +377,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     resume -> stringResource(Res.string.series_continue, label)
                                     else -> stringResource(if (comic) Res.string.series_read_first else Res.string.series_play_first, label)
                                 },
-                                { player.open(t) },
+                                { onPlay(t) },
                                 HeaderButtonStyle.PRIMARY,
                             )
                         }
@@ -390,7 +385,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { viewModel.show(SeriesDialog.DOWNLOAD) }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
-                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, { p -> player.open(p) }, startExpanded = beside) }
+                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -400,7 +395,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, { viewModel.refresh() }) {
                     if (volumePanes) {
-                        ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
+                        ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
@@ -416,7 +411,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     )
                                 }
                             } else {
-                                seriesBody(body, layout, volumeActions) { player.open(it) }
+                                seriesBody(body, layout, volumeActions, onPlay)
                             }
                         }
                     }
@@ -434,7 +429,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             onReset = if (customCover != null) viewModel::resetCover else null,
         ) { viewModel.hide(SeriesDialog.COVER) }
     }
-    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
+    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
     if (state.shows(SeriesDialog.LINK)) {
         val s = series
         val member = NewMember(
@@ -690,19 +685,18 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 }
 
 /**
- * The entry picker of a shelved series (#150, docs/library.md): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
- * the ones already downloaded; [onDownload] queues the pick.
+ * The entry picker of a shelved series (#150, docs/library.md): which chapters or episodes (unread, read or all) and how many, over every entry of the series
+ * ([loadChapters]), skipping the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
-    val downloads = LocalPlayerUi.current.downloads
+private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapters: suspend () -> List<SeriesChapter>, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
     // why: 0 is "all"; a primitive state avoids boxing a nullable Int
     var limit by rememberSaveable { mutableIntStateOf(10) }
-    val loaded by produceState<Result<List<SeriesChapter>>?>(null, source, seriesId) {
+    val loaded by produceState<Result<List<SeriesChapter>>?>(null, seriesId) {
         value = try {
-            Result.success(downloads.seriesChapters(source, seriesId, seriesTitle))
+            Result.success(loadChapters())
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

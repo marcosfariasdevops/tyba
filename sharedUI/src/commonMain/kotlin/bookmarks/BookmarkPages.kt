@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
@@ -70,10 +71,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRow
@@ -127,11 +128,15 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
 /**
  * One channel's bookmarked items, each a card with a timeline of its bookmarks, as Material's list-detail layout (docs/ui.md): the items are the list pane and
  * the picked item's own page, with every bookmark, is the detail pane. The pane being open is the [selected] item's key, which the ViewModel holds.
+ * An item plays through [onPlay], from a bookmark through [onPlayFrom]; Play all queues the rest with [menu]'s Play next.
  */
 @Composable
 internal fun BookmarkChannelPage(
     c: BookmarkChannel,
     selected: String?,
+    menu: ItemMenuEvents,
+    onPlay: (PlayItem) -> Unit,
+    onPlayFrom: (PlayItem, Long) -> Unit,
     onSelect: (String?) -> Unit,
     onBack: () -> Unit,
     onEdit: (Bookmark) -> Unit,
@@ -145,13 +150,13 @@ internal fun BookmarkChannelPage(
         anchors = ItemsPaneAnchors,
         // why: on two panes Back means the list with nothing picked, not the item opened before
         backOnTwoPanes = true,
-        list = { pane -> BookmarkItemsList(c, pane.width, selected, onBack) { g -> onSelect(g.key) } },
+        list = { pane -> BookmarkItemsList(c, pane.width, selected, menu, onPlay, onPlayFrom, onBack) { g -> onSelect(g.key) } },
         detail = { key, pane ->
             val shown = c.items.firstOrNull { it.key == key }
             if (shown == null) {
                 EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_pick), Modifier.testTag("bookmark-item-empty"))
             } else {
-                BookmarkItemPage(shown, pane.back, onEdit, onDelete)
+                BookmarkItemPage(shown, pane.back, onPlay, onPlayFrom, onEdit, onDelete)
             }
         },
     )
@@ -167,8 +172,16 @@ private val ItemsPaneAnchors = listOf(
 )
 
 @Composable
-private fun BookmarkItemsList(c: BookmarkChannel, width: Dp, selected: String?, onBack: () -> Unit, onOpen: (BookmarkGroup) -> Unit) {
-    val player = LocalPlayerUi.current
+private fun BookmarkItemsList(
+    c: BookmarkChannel,
+    width: Dp,
+    selected: String?,
+    menu: ItemMenuEvents,
+    onPlay: (PlayItem) -> Unit,
+    onPlayFrom: (PlayItem, Long) -> Unit,
+    onBack: () -> Unit,
+    onOpen: (BookmarkGroup) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val name = channelName(c)
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
@@ -176,7 +189,7 @@ private fun BookmarkItemsList(c: BookmarkChannel, width: Dp, selected: String?, 
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val play = { shuffle: Boolean ->
         val items = c.items.map { it.item }
-        scope.launch { playAll(player, if (shuffle) items.shuffled() else items) }
+        scope.launch { playAll(if (shuffle) items.shuffled() else items, menu, onPlay) }
         Unit
     }
     val scroll = rememberBarScroll(BarKind.Medium)
@@ -198,7 +211,7 @@ private fun BookmarkItemsList(c: BookmarkChannel, width: Dp, selected: String?, 
                 }
             }
             items(c.items, key = { "${it.item.source}/${it.item.itemId}" }, contentType = { "item" }) { g ->
-                BookmarkItemCard(g, g.key == selected, { onOpen(g) }) { b -> player.open(g.item, b.positionMillis) }
+                BookmarkItemCard(g, g.key == selected, { onOpen(g) }) { b -> onPlayFrom(g.item, b.positionMillis) }
             }
         }
     }
@@ -257,12 +270,14 @@ internal fun BookmarkTimeline(g: BookmarkGroup, onGo: (Bookmark) -> Unit, modifi
     }
 }
 
-/** One item's bookmarks: its header, a large timeline and every bookmark with its note, edit and delete. [onBack] is null where the items list is beside it. */
+/**
+ * One item's bookmarks: its header, a large timeline and every bookmark with its note, edit and delete. [onBack] is null where the items list is beside it.
+ * Play goes to [onPlay], a bookmark's mark to [onPlayFrom].
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit) {
-    val player = LocalPlayerUi.current
-    val go = { b: Bookmark -> player.open(g.item, b.positionMillis) }
+internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, onEdit: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit) {
+    val go = { b: Bookmark -> onPlayFrom(g.item, b.positionMillis) }
     val link = creatorLink(g.item)
     val scroll = rememberBarScroll(BarKind.Medium)
     Column(Modifier.fillMaxSize().barScroll(scroll).testTag("bookmark-item-page")) {
@@ -275,7 +290,7 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
                         rememberThumbnailCandidates(g.item),
                         g.item.type,
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-                            .clickable(onClickLabel = stringResource(Res.string.player_play), role = Role.Button) { player.open(g.item) },
+                            .clickable(onClickLabel = stringResource(Res.string.player_play), role = Role.Button) { onPlay(g.item) },
                         g.item.durationSeconds,
                         itemSource = g.item.source,
                     )
@@ -286,7 +301,7 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.player_play), { player.open(g.item) }, HeaderButtonStyle.PRIMARY)
+                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.player_play), { onPlay(g.item) }, HeaderButtonStyle.PRIMARY)
                         if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)
                     }
                     BookmarkTimeline(g, go, Modifier.fillMaxWidth().padding(top = Spacing.lg), large = true)

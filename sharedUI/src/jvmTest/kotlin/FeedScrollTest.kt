@@ -56,7 +56,7 @@ class FeedScrollTest {
     private fun card(title: String) = hasContentDescription(title, substring = true)
 
     private fun ComposeUiTest.showFeed() {
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
     }
 
     private fun addFresh() = runBlocking {
@@ -91,7 +91,7 @@ class FeedScrollTest {
 
     @Test fun searchFiltersTheFeedAndHandsAMissToTheSources() = runComposeUiTest {
         val sent = mutableListOf<String>()
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
         onAllNodes(field).onLast().performTextInput("video 7")
         onNode(card("Video 7")).assertExists()

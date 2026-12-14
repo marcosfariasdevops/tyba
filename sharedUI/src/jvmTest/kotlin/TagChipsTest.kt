@@ -40,14 +40,14 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
 
     @Test fun aSourceThatListsTagsMakesTheirChipsOpenable() = runDesktopComposeUiTest(420, 900) {
         val lib = library(tagged)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("t.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Works tagged Action"), 5_000)
         onNodeWithContentDescription("Works tagged Action").assertHasClickAction()
     }
 
     @Test fun plainGenresAreChipsThatOpenNothing() = runDesktopComposeUiTest(420, 900) {
         val lib = library(plain)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("t.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasText("Drama"), 5_000)
         onNodeWithText("Drama").assertHasNoClickAction()
     }
@@ -57,7 +57,7 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
         setContent {
             TestHost(lib, shell = testShell()) {
                 val route = TagRoute("t.ext", "t1", "Action")
-                TagScreen(lib, route, onBack = {}, viewModel = remember { testTagViewModel(lib, route) })
+                TagScreen(route, {}, onBack = {}, viewModel = remember { testTagViewModel(lib, route) })
             }
         }
         waitUntilAtLeastOneExists(hasContentDescription("First work", substring = true), 5_000)

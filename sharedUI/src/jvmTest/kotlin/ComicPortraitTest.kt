@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -51,7 +52,7 @@ class ComicPortraitTest {
         setContent {
             TestHost(testLibrary()) {
                 SkeletonRow(portrait = true)
-                MediaRow(comic, {}, portrait = true)
+                MediaRow(MediaItemUi(comic), NoMenu, {}, portrait = true)
             }
         }
         val s = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()

@@ -98,7 +98,7 @@ globalThis.extension = {
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         runBlocking { lib.prefs.set(ReadingLanguagesPref, "pt") }
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("language-flag-BR"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         waitUntilAtLeastOneExists(hasContentDescription("Scans BR", substring = true), 5_000)
     }

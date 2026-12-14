@@ -38,7 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
@@ -56,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
@@ -109,19 +108,17 @@ private class TagEvents(
     val menu: ItemMenuEvents,
 )
 
-// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
-@Suppress("UNUSED_PARAMETER")
+/** The tag page (docs/library.md): the works [route]'s source lists under the tag, from [viewModel]; a card's tap goes to [onPlay]. */
 @Composable
-internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
+internal fun TagScreen(route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = remember(viewModel) { TagEvents(viewModel::refresh, viewModel::loadMore, viewModel::setDensity, viewModel::sfwOff, viewModel.menu) }
-    TagContent(state, events, route, onBack)
+    TagContent(state, events, route, onPlay, onBack)
 }
 
 @Composable
-private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, onBack: () -> Unit) {
+private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val density = state.density
-    val player = LocalPlayerUi.current
     val items = state.items
     val cursor = state.cursor
     // why: onMore is a lambda parameter; the footer's effect calls the latest one
@@ -156,7 +153,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                         }
 
                         else -> items(list, key = { it.item.itemId }, contentType = { "item" }) { ui ->
-                            MediaEntry(ui, events.menu, { player.open(ui.item) }, layout, portrait = ui.item.type.portraitArt)
+                            MediaEntry(ui, events.menu, { onPlay(ui.item) }, layout, portrait = ui.item.type.portraitArt)
                         }
                     }
                     cursor?.let { more ->

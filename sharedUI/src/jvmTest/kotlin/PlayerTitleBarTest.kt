@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -37,14 +37,13 @@ class PlayerTitleBarTest {
     private fun SkikoComposeUiTest.player() {
         val library = testLibrary()
         setContent {
-            TestHost(library, desktop = true) {
-                val ui = LocalPlayerUi.current
+            PlayerTestHost(library, desktop = true) { ui ->
                 CompositionLocalProvider(LocalWindowControls provides Controls) {
                     DisposableEffect(Unit) {
                         ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                         onDispose {}
                     }
-                    ExpandedPlayer(ui, titleBar = true)
+                    ExpandedPlayer(ui, titleBar = true, together = WatchControls.None)
                 }
             }
         }

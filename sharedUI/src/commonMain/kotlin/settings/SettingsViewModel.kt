@@ -61,7 +61,7 @@ import okio.Path
 internal interface SettingsModel {
     val prefs: PrefStore
 
-    // why: the pages get these helpers from the graph (networkModule, lockModule) and the model builds the tunnel providers, so none of them reads Library
+    // why: the pages get these helpers from the graph (networkModule, lockModule, and settingsModule, which builds the tunnel providers), so none of them reads Library
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets
@@ -285,11 +285,11 @@ internal class SettingsViewModel(
     override suspend fun channelUpdates(source: String): List<ChannelUpdate> = feed.channelUpdates(source)
 }
 
-/** The installed extensions, null until first loaded; kept by the tab (#433), as rememberInstalled keeps them for a Library. */
+/** The installed extensions, null until first loaded; kept by the tab (#433), so a return draws them in its first frame. */
 @Composable
 internal fun rememberInstalledExtensions(model: SettingsModel): List<InstalledExtension>? = rememberRetained("installed", model, null) { model.installedExtensions() }.value
 
-/** Icon bytes of every installed extension that has a valid one, by extension id, as rememberExtensionIcons reads them. */
+/** Icon bytes of every installed extension that has a valid one, by extension id. */
 @Composable
 internal fun rememberInstalledIcons(model: SettingsModel): Map<String, ByteArray> = rememberRetained("extensionIcons", model, emptyMap()) {
     model.installedExtensions().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }

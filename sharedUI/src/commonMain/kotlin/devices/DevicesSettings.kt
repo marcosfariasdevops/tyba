@@ -193,6 +193,8 @@ internal class DevicesEvents(
     val onRemove: (String) -> Unit,
     val onRestore: (List<RowKey>) -> Unit,
     val onDiscard: (List<RowKey>) -> Unit,
+    /** Opens Watch together's link entry, from App. */
+    val onJoinWatch: () -> Unit,
 )
 
 /**
@@ -231,7 +233,7 @@ internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairi
     }
     Section(SettingsSection.CONNECTION, shown) {
         ConnectionRows(state)
-        WatchJoinRow()
+        WatchJoinRow(events.onJoinWatch)
     }
 }
 

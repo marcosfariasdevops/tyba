@@ -59,7 +59,7 @@ globalThis.extension = {
 
     @Test fun theSeasonsAreAShelfAndPickingOneListsItsEpisodes() = runDesktopComposeUiTest(420, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
         onNodeWithTag("volume-s1").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("Season 2"), 5_000)
@@ -73,7 +73,7 @@ globalThis.extension = {
         val lib = library()
         watched(2, 1, finished = true)
         watched(2, 2, finished = false)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
@@ -81,7 +81,7 @@ globalThis.extension = {
 
     @Test fun theOnlySeasonIsStillAShelf() = runDesktopComposeUiTest(420, 900) {
         val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasTestTag("volume-volume:1"), 5_000)
         onNodeWithTag("volume-volume:1").assertIsSelected()
@@ -89,13 +89,13 @@ globalThis.extension = {
 
     @Test fun oneSeasonOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
         val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasText("Seasons"), 5_000)
     }

@@ -30,7 +30,7 @@ import kotlin.test.assertEquals
 class AniSkipSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ANISKIP, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ANISKIP, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test fun theSwitchWritesTheSetting() = runComposeUiTest {
         val library = testLibrary()

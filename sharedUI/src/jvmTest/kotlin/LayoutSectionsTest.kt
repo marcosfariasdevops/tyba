@@ -51,9 +51,9 @@ class LayoutSectionsTest {
 
     @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) }
 
-    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(it)) }
+    @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(it)) }
 
-    @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(it, onBack = {}, viewModel = testGroupsViewModel(it)) }
+    @Test fun groups() = check(LayoutScreen.GROUPS, "group-card", "group-row") { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(it)) }
 
     @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)

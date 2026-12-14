@@ -51,13 +51,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
@@ -79,12 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSearchSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -173,30 +166,6 @@ internal fun MediaLinkRepository.pickerEvents(): LinkPickerEvents = LinkPickerEv
 
 /** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
 private suspend fun MediaLinkRepository.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
-
-/** The pickers' state over [library], for [AddToMediaLinkPicker]'s form that still takes it (Channel, Subscriptions, Browse and search until #1031). */
-@Composable
-private fun rememberPickerState(library: Library): LinkPickerState {
-    val links by remember(library) { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
-    val subs by remember(library) { library.subscriptions.all() }.collectAsState(null)
-    val trigger = rememberPref(library.prefs, SearchTriggerPref).value
-    val overrides by remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap())
-    return LinkPickerState(links, subs, InstalledSources(browseSources = rememberBrowseSources(library), sourceIcons = rememberSourceIcons(library), installed = rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)), SearchKeys(trigger, overrides))
-}
-
-/** [AddToMediaLinkPicker] over [library]; a screen opens [AddToMediaLinkScreen] instead. */
-@Composable
-internal fun AddToMediaLinkPicker(
-    library: Library,
-    member: NewMember,
-    other: NewMember? = null,
-    wide: Boolean = dialogFits(),
-    onLinked: () -> Unit = {},
-    onDismiss: () -> Unit,
-) {
-    val events = remember(library) { library.mediaLinkRepository.pickerEvents() }
-    AddToMediaLinkPicker(rememberPickerState(library), library.browse::searchSession, events, member, other, wide, onLinked, onDismiss)
-}
 
 /**
  * Add to media link… (ADR 0006 "Making one"): the media links [member] can join, filtered, and New media link, which picks the other member

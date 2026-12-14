@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedChannelStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.StripChannel
@@ -89,7 +90,7 @@ class FeedChannelStripTest {
         setContent {
             TestHost(lib, shell = testShell()) {
                 CompositionLocalProvider(LocalCompactWindow provides true) {
-                    FeedScreen(lib, onOpenSubscriptions = {})
+                    FeedScreen({}, onOpenSubscriptions = {})
                 }
             }
         }
@@ -121,7 +122,7 @@ class FeedChannelStripTest {
         var singleColumn by mutableStateOf(true)
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
-                MediaCard(item, onClick = {}, creatorAvatar = CreatorAvatar(null), largeAvatar = singleColumn)
+                MediaCard(MediaItemUi(item), NoMenu, {}, creatorAvatar = CreatorAvatar(null), largeAvatar = singleColumn)
             }
         }
         onNodeWithTag("card-avatar", useUnmergedTree = true).assertWidthIsEqualTo(Sizes.avatar)
