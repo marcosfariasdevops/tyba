@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
@@ -17,6 +17,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSetti
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseCatalog
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS_PER_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -551,7 +561,7 @@ class BrowseCatalogTest {
         assertEquals("foo.ext", extensionIdFromSettingKey("device.ext.foo.ext.secret.token"))
         assertNull(extensionIdFromSettingKey("browse.shelves"))
 
-        val lib = testLibrary()
+        val lib = testGraph()
         (lib.browse as RoomBrowseRepository).extensionSettingsChanged().test {
             expectNoEvents()
             lib.prefs.set(extensionSettingPref("a", "server"), "https://nas.local")

@@ -1,5 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

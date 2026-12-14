@@ -1,8 +1,16 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_CACHE_TTL_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceResult
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -25,7 +33,7 @@ private class SearchFx(val scope: TestScope) {
     var t = 0L
     val calls = mutableListOf<Pair<String, Targets>>()
     var answer: suspend (String, Targets) -> List<SourceResult> = { q, targets -> targets.map { okResult(it.first, "$q-${it.first}${it.second ?: ""}") } }
-    private val lib = testLibrary()
+    private val lib = testGraph()
     val distractions = MutableStateFlow(Distractions())
     var busy: Set<String> = emptySet()
     val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->

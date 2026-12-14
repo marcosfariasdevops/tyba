@@ -1,8 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_CACHE_ENTRIES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_CACHE_TTL_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -24,9 +31,9 @@ private val VIDEO = """globalThis.extension = { async search(q, cursor) { return
 private val MUSIC = """globalThis.extension = { async search(q, cursor) { return { items: [{ id: "s", type: "music", title: "s", url: "https://m/s" }] }; } };"""
 
 class SearchCacheTest {
-    private suspend fun library(vararg exts: Pair<String, String>, idSpace: String? = null): Library {
+    private suspend fun graph(vararg exts: Pair<String, String>, idSpace: String? = null): TestGraph {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         for ((id, bundle) in exts) {
             val mb = lenientJson.encodeToString(manifest().copy(id = id, idSpace = idSpace))
@@ -38,7 +45,7 @@ class SearchCacheTest {
     }
 
     @Test fun servesFromCacheUntilTtl() = runBlocking<Unit> {
-        val l = library("a.ext" to A, "b.ext" to B)
+        val l = graph("a.ext" to A, "b.ext" to B)
         var t = 0L
         val cache = SearchCache({ t })
         val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
@@ -52,7 +59,7 @@ class SearchCacheTest {
     }
 
     @Test fun fetchesOnlyNewSources() = runBlocking<Unit> {
-        val l = library("a.ext" to A, "b.ext" to B, "c.ext" to C)
+        val l = graph("a.ext" to A, "b.ext" to B, "c.ext" to C)
         val cache = SearchCache({ 0L })
         l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         l.extensions.uninstall("a.ext")
@@ -63,7 +70,7 @@ class SearchCacheTest {
     }
 
     @Test fun moreAppendsAndKeepsOthers() = runBlocking<Unit> {
-        val l = library("a.ext" to A, "b.ext" to B)
+        val l = graph("a.ext" to A, "b.ext" to B)
         val cache = SearchCache({ 0L })
         val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(mapOf("a.ext" to "p2"), first.cursors)
@@ -73,7 +80,7 @@ class SearchCacheTest {
     }
 
     @Test fun moreKeepsTheShownOrderWhenSourcesPageUnevenly() = runBlocking<Unit> {
-        val l = library("a.ext" to SHORT_FIRST, "b.ext" to LONG_FIRST)
+        val l = graph("a.ext" to SHORT_FIRST, "b.ext" to LONG_FIRST)
         val cache = SearchCache({ 0L })
         val first = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"))
         assertEquals(listOf("a0", "b0", "b1"), first.items.map { it.item.id })
@@ -82,7 +89,7 @@ class SearchCacheTest {
     }
 
     @Test fun sharedIdSpaceDedupesPreferringMusic() = runBlocking<Unit> {
-        val l = library("yt.ext" to VIDEO, "ytm.ext" to MUSIC, idSpace = "youtube")
+        val l = graph("yt.ext" to VIDEO, "ytm.ext" to MUSIC, idSpace = "youtube")
         val page = l.browse.searchScoped(SearchCache({ 0L }), "q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("ytm.ext"), page.items.map { it.source })
     }

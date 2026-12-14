@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalCoroutinesApi::class)
 
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -9,9 +9,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +64,8 @@ class RefreshTest {
         clock: () -> Long = { START },
         pacers: Pacers = Pacers(),
         status: suspend () -> Int,
-    ): Library {
-        val l = Library(testDatabase(), extensionHttp = HttpFetcher { HttpResponse(it.url, status(), mapOf("retry-after" to "120"), "") }, scope = scope, clock = clock, pacers = pacers)
+    ): TestGraph {
+        val l = TestGraph(testDatabase(), extensionHttp = HttpFetcher { HttpResponse(it.url, status(), mapOf("retry-after" to "120"), "") }, scope = scope, clock = clock, pacers = pacers)
         val mb = lenientJson.encodeToString(manifest())
         runBlocking {
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
@@ -64,9 +76,9 @@ class RefreshTest {
         return l
     }
 
-    private suspend fun Library.sub(id: String): Subscription = db.subscriptions().list().first { it.creatorId == id }
+    private suspend fun TestGraph.sub(id: String): Subscription = db.subscriptions().list().first { it.creatorId == id }
 
-    private suspend fun leaseLibrary(syncOn: Boolean): Library {
+    private suspend fun leaseGraph(syncOn: Boolean): TestGraph {
         val l = sourceLibrary { 200 }
         l.prefs.set(SyncOnPref, syncOn)
         l.prefs.set(SyncType.FEED.onPref, true)
@@ -75,7 +87,7 @@ class RefreshTest {
     }
 
     @Test fun aBackgroundRoundLeavesTheFeedToTheDeviceHoldingTheLease() = runBlocking<Unit> {
-        val l = leaseLibrary(syncOn = true)
+        val l = leaseGraph(syncOn = true)
         l.db.refreshLease().put(RefreshLease(0, "other", START, START + 10 * 60_000))
         val left = l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND)
         assertTrue(left.leftToPeer)
@@ -87,7 +99,7 @@ class RefreshTest {
     }
 
     @Test fun twoRoundsStartedTogetherOnADeviceHoldingNoLeaseBothLeaveTheFeedToThePeer() = runBlocking<Unit> {
-        val l = leaseLibrary(syncOn = true)
+        val l = leaseGraph(syncOn = true)
         val peer = RefreshLease(0, "other", START, START + 10 * 60_000)
         l.db.refreshLease().put(peer)
         val results = listOf(async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
@@ -97,14 +109,14 @@ class RefreshTest {
     }
 
     @Test fun twoRoundsStartedTogetherOnAFreeLeaseLeaveItHeldByThisDevice() = runBlocking<Unit> {
-        val l = leaseLibrary(syncOn = true)
+        val l = leaseGraph(syncOn = true)
         listOf(async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.feed.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
         assertEquals(l.deviceSync.identity().id, l.db.refreshLease().get()?.deviceId)
         l.scope.cancel()
     }
 
     @Test fun aRoundWritesTheLeaseAndStampsItsEnd() = runBlocking<Unit> {
-        val l = leaseLibrary(syncOn = true)
+        val l = leaseGraph(syncOn = true)
         l.feed.refresh(RefreshMode.ALL)
         val lease = assertNotNull(l.db.refreshLease().get())
         assertEquals(l.deviceSync.identity().id, lease.deviceId)
@@ -114,19 +126,19 @@ class RefreshTest {
     }
 
     @Test fun withSyncOffNoLeaseIsWritten() = runBlocking<Unit> {
-        val l = leaseLibrary(syncOn = false)
+        val l = leaseGraph(syncOn = false)
         l.feed.refresh(RefreshMode.ALL)
         assertNull(l.db.refreshLease().get())
         l.scope.cancel()
     }
 
     @Test fun aSubscriptionRemovedBeforeTheFlushNeverPoisonsTheBuffer() = runBlocking<Unit> {
-        val lib = testLibrary()
+        val lib = testGraph()
         val a = Subscription(SOURCE, "a", "A")
         val b = Subscription(SOURCE, "b", "B")
         lib.db.subscriptions().upsert(a)
         lib.db.subscriptions().upsert(b)
-        val w = RefreshWrites(lib.testGraph().get())
+        val w = RefreshWrites(lib.koin.get())
         w.add(a, listOf(FeedItem(SOURCE, "ia", "a", "A", ContentType.VIDEO, "ta", "u")), null)
         w.add(b, listOf(FeedItem(SOURCE, "ib", "b", "B", ContentType.VIDEO, "tb", "u")), null)
         lib.db.subscriptions().delete(b.source, b.creatorId)

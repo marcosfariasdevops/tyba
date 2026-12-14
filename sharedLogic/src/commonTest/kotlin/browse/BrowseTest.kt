@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
@@ -16,9 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.interleave
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newestFirst
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -50,9 +50,9 @@ private val SRC_BUNDLE = """globalThis.extension = {
   async feed(cursor, section, src) { return { items: [{ id: "f", type: "video", title: "feed@" + src, url: "https://e/f" }] }; } };"""
 
 class BrowseTest {
-    private suspend fun library(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE), idSpace: String? = null): Library {
+    private suspend fun graph(vararg exts: Pair<String, String> = arrayOf("test.ext" to BUNDLE), idSpace: String? = null): TestGraph {
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         for ((id, bundle) in exts) {
             val mb = lenientJson.encodeToString(manifest().copy(id = id, idSpace = idSpace))
@@ -76,7 +76,7 @@ class BrowseTest {
     }
 
     @Test fun searchAllMergesPagesAndFailures() = runBlocking<Unit> {
-        val l = library("a.ext" to A_BUNDLE, "b.ext" to B_BUNDLE, "c.ext" to C_BUNDLE)
+        val l = graph("a.ext" to A_BUNDLE, "b.ext" to B_BUNDLE, "c.ext" to C_BUNDLE)
         val sources = listOf("a.ext", "b.ext", "c.ext")
         val page = l.browse.searchAll("q", sources)
         assertEquals(listOf("a0", "b0", "a1", "a2"), page.items.map { it.item.id })
@@ -92,23 +92,23 @@ class BrowseTest {
     }
 
     @Test fun searchAllDeduplicates() = runBlocking<Unit> {
-        val l = library("d.ext" to DUP_BUNDLE)
+        val l = graph("d.ext" to DUP_BUNDLE)
         assertEquals(listOf("x"), l.browse.searchAll("q", listOf("d.ext")).items.map { it.item.id })
     }
 
     @Test fun searchAllMergesSharedIdSpacePreferringMusic() = runBlocking<Unit> {
-        val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE, idSpace = "youtube")
+        val l = graph("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE, idSpace = "youtube")
         val page = l.browse.searchAll("q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("s" to "ytm.ext", "v" to "yt.ext", "m" to "ytm.ext"), page.items.map { it.item.id to it.source })
     }
 
     @Test fun searchAllKeepsSameIdFromSeparateIdSpaces() = runBlocking<Unit> {
-        val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE)
+        val l = graph("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE)
         assertEquals(listOf("s", "s", "v", "m"), l.browse.searchAll("q", listOf("yt.ext", "ytm.ext")).items.map { it.item.id })
     }
 
     @Test fun searchPagesAndMapsToPlayItem() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         val page = l.browse.search("test.ext", "cats")
         assertEquals("p2", page.nextCursor)
         assertNull(l.browse.search("test.ext", "cats", page.nextCursor).nextCursor)
@@ -118,7 +118,7 @@ class BrowseTest {
     }
 
     @Test fun subscribeFillsFeedAndKeepsExistingSettings() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subscriptions.subscribe("test.ext", CreatorRef("ch1", "Chan"), emptySet())
         assertEquals(listOf("u1"), l.db.feed().observe().first().map { it.itemId })
         assertNull(l.db.subscriptions().get("test.ext", "ch1")!!.lastError)
@@ -134,7 +134,7 @@ class BrowseTest {
     @Test fun searchAllCallsEachSourceWithItsId() = runBlocking<Unit> {
         val m = manifest().copy(id = "x", sources = listOf(SourceSpec("videos", "V"), SourceSpec("live", "L")))
         val keys = Keys()
-        val l = testLibrary()
+        val l = testGraph()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(m)
         l.db.extensions().upsertInstalled(InstalledExtension("x", "https://repo.test/index.json", "X", "1.0.0", mb, SRC_BUNDLE, keys.sign(mb.encodeToByteArray(), SRC_BUNDLE.encodeToByteArray())))

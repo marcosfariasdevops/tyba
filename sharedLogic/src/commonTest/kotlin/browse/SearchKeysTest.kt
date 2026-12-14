@@ -1,5 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -10,7 +15,7 @@ import kotlin.test.assertTrue
 
 class SearchKeysTest {
     @Test fun overridesRoundTrip() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(searchKeyPref("x#live"), normalizeSearchKey(" ZZ "))
         l.prefs.set(searchKeyPref("yt.ext"), "a")
         assertEquals(mapOf("x#live" to "zz", "yt.ext" to "a"), l.browse.searchKeyOverrides().first())

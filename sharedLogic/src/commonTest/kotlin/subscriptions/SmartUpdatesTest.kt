@@ -1,6 +1,25 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelSignals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_UNCHECKED_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.planRound
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadCadence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchTiers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

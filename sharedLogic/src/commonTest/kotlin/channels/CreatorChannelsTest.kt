@@ -1,8 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

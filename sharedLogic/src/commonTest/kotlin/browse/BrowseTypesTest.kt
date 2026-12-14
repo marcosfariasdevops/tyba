@@ -1,8 +1,25 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.defaultPins
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.movePin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.togglePin
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -83,7 +100,7 @@ class BrowseTypesTest {
     }
 
     @Test fun shelvesPrefRoundTripsAndNullIsNeverSet() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertNull(lib.prefs.pref(BrowseShelvesPref).first())
         val pins = listOf(ShelfPin("a#b", "trending"), ShelfPin("c", ""))
         lib.prefs.set(BrowseShelvesPref, pins)
@@ -96,7 +113,7 @@ class BrowseTypesTest {
     }
 
     @Test fun typePrefRoundTrips() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertNull(lib.prefs.pref(BrowseTypePref).first())
         lib.prefs.set(BrowseTypePref, ContentType.PODCAST)
         assertEquals(ContentType.PODCAST, lib.prefs.pref(BrowseTypePref).first())
@@ -106,7 +123,7 @@ class BrowseTypesTest {
     }
 
     @Test fun shelfLabelsPrefRoundTrips() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(emptyList(), lib.prefs.pref(BrowseShelfLabelsPref).first())
         val labels = listOf(ShelfLabel(ShelfPin("a#b", "x"), "Hot", ContentType.MUSIC), ShelfLabel(ShelfPin("c", ""), "New"))
         lib.prefs.set(BrowseShelfLabelsPref, labels)

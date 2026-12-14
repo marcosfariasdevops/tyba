@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -6,6 +6,21 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CACHE_KEEP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.lruMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import okio.Path.Companion.toOkioPath
@@ -24,7 +39,7 @@ private val SECTIONS = listOf(FeedSection("a", "A"))
 class SourceCacheTest {
     @Test fun aFreshRowStandsInForTheSourceAndAStaleOneIsFetchedAgain() = runBlocking<Unit> {
         var now = 1_000_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         l.prefs.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
         var calls = 0
         suspend fun get() = l.sourceCalls.cachedOrFetch(ENTRY) {
@@ -41,7 +56,7 @@ class SourceCacheTest {
 
     @Test fun aRowFromAClockAheadOfOursIsNotFresh() = runBlocking<Unit> {
         var now = 1_000_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         l.sourceCalls.write(ENTRY, SECTIONS)
         now -= 10
         assertFalse(l.sourceCalls.read(ENTRY)!!.fresh)
@@ -49,7 +64,7 @@ class SourceCacheTest {
     }
 
     @Test fun aFailedFetchStoresNothing() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         runCatching { l.sourceCalls.cachedOrFetch(ENTRY) { error("down") } }
         assertNull(l.db.channelCache().get("s", "", "explore:sections"))
     }
@@ -58,7 +73,7 @@ class SourceCacheTest {
         val dir = Files.createTempDirectory("tyba-cache-test").toFile()
         try {
             var now = CACHE_KEEP_MILLIS * 2
-            val l = Library(testDatabase(), clock = { now }, cacheDir = dir.toOkioPath())
+            val l = TestGraph(testDatabase(), clock = { now }, cacheDir = dir.toOkioPath())
             l.sourceCalls.write(CacheEntry.channelHeader("s", "old"), Creator("old", "O", "u"))
             val subs = File(dir, SUBTITLES_DIR).apply { mkdirs() }
             val oldFile = File(subs, "old.vtt").apply {
@@ -93,7 +108,7 @@ class SourceCacheTest {
     }
 
     @Test fun reuseOffAlwaysAsksTheSource() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(ReuseHeadersPref, ReuseHeaders.OFF)
         l.sourceCalls.write(ENTRY, SECTIONS)
         assertFalse(l.sourceCalls.read(ENTRY)!!.fresh)
@@ -106,7 +121,7 @@ class SourceCacheTest {
     }
 
     @Test fun entriesKeepTheStoredKeys() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.sourceCalls.write(CacheEntry.channelHeader("src", "c1"), Creator("c1", "C", "u"))
         assertNotNull(l.db.channelCache().get("src", "c1", "creator"))
         for (t in CreatorTab.entries) {
@@ -120,7 +135,7 @@ class SourceCacheTest {
     }
 
     @Test fun aRowStoredBeforeIsFound() = runBlocking<Unit> {
-        val l = testLibrary(clock = { 5_000 })
+        val l = testGraph(clock = { 5_000 })
         l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", lenientJson.encodeToString(Creator("c1", "C", "u")), 5_000))
         val got = l.sourceCalls.read(CacheEntry.channelHeader("src", "c1"))!!
         assertEquals("C", got.value.name)
@@ -128,14 +143,14 @@ class SourceCacheTest {
     }
 
     @Test fun aRowThatNoLongerDecodesIsAbsent() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", "{not json", 0))
         assertNull(l.sourceCalls.read(CacheEntry.channelHeader("src", "c1")))
     }
 
     @Test fun headersAndPagesUseTheirOwnWindow() = runBlocking<Unit> {
         var now = 1_000_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         l.prefs.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
         l.prefs.set(ReusePagesPref, ReusePages.MIN_15)
         l.sourceCalls.write(CacheEntry.channelHeader("src", "c1"), Creator("c1", "C", "u"))

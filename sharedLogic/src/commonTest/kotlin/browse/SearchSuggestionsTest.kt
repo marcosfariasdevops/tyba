@@ -1,5 +1,18 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HISTORY_SHOWN_EMPTY
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_HISTORY_MAX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUGGEST_DEBOUNCE_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUGGEST_TIMEOUT_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryListPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionsSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyMatches
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mergeSuggestions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withSearch
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -37,7 +50,7 @@ class SearchSuggestionsTest {
     }
 
     @Test fun recordingFollowsThePrivacySwitch() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.browse.recordSearch("  cats ")
         lib.browse.recordSearch("dogs")
         assertEquals(listOf("dogs", "cats"), lib.browse.searchHistory().first())

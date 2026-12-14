@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -10,6 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -43,9 +53,9 @@ private const val SEARCH_BUNDLE = """globalThis.extension = { async search(q) { 
 private const val REPO = "https://repo.test/index.json"
 
 class ChannelTest {
-    private suspend fun library(clock: () -> Long = { 1_000_000L }): Library {
+    private suspend fun graph(clock: () -> Long = { 1_000_000L }): TestGraph {
         val keys = Keys()
-        val l = testLibrary(clock = clock)
+        val l = testGraph(clock = clock)
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
         suspend fun install(id: String, caps: Set<Capability>, code: String) {
             val mb = lenientJson.encodeToString(Manifest(id, id, "1.0.0", "2.0.0", listOf("example.org"), caps, audience = Audience.GENERAL))
@@ -60,7 +70,7 @@ class ChannelTest {
     private fun feedItem(source: String, creatorId: String, id: String) = FeedItem(source, id, creatorId, creatorId, ContentType.VIDEO, id, "https://e/$id")
 
     @Test fun creatorChannel() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertTrue(l.channels.supportsCreator("c.ext"))
         assertEquals(
             ChannelInfo("c.ext", "ch1", "Chan", "https://e/c", "a", "b", "d", 1200, hasUploads = true, tabs = listOf(CreatorTab.VIDEOS)),
@@ -76,14 +86,14 @@ class ChannelTest {
     }
 
     @Test fun creatorFails() = runBlocking<Unit> {
-        val info = library().channels.info("c.ext", "dead", "Fallback")
+        val info = graph().channels.info("c.ext", "dead", "Fallback")
         assertEquals("Fallback", info.name)
         assertTrue(info.hasUploads)
         assertNotNull(info.error)
     }
 
     @Test fun noCreatorCapability() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription("s.ext", "ch1", "Row", url = "https://e/row", avatar = "ra"))
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod", avatar = "pa"))
         assertFalse(l.channels.supportsCreator("s.ext"))
@@ -98,7 +108,7 @@ class ChannelTest {
     }
 
     @Test fun localItemsAndUnsubscribe() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription("s.ext", "a", "A"))
         l.db.subscriptions().upsert(Subscription("s.ext", "b", "B"))
         l.db.feed().upsertAll(listOf(feedItem("s.ext", "a", "a1"), feedItem("s.ext", "b", "b1")))
@@ -112,7 +122,7 @@ class ChannelTest {
     }
 
     @Test fun tabsFromCreator() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         assertEquals(
             listOf(CreatorTab.VIDEOS, CreatorTab.SHORTS, CreatorTab.LIVE, CreatorTab.PLAYLISTS, CreatorTab.COMMUNITY),
@@ -123,7 +133,7 @@ class ChannelTest {
     }
 
     @Test fun channelTabRoutes() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         assertEquals(listOf("m1"), l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS).items.map { it.id })
         assertEquals("p2", l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS).nextCursor)
         assertEquals(listOf("shorts1"), l.channels.tab("t.ext", "tabs", CreatorTab.SHORTS).items.map { it.id })
@@ -141,7 +151,7 @@ class ChannelTest {
 
     @Test fun cacheStaleWhileRevalidate() = runBlocking<Unit> {
         var now = 1_000_000L
-        val l = library { now }
+        val l = graph { now }
         assertNull(l.channels.cachedInfo("t.ext", "tabs"))
         assertNull(l.channels.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
         val info = l.channels.info("t.ext", "tabs")
@@ -162,7 +172,7 @@ class ChannelTest {
     }
 
     @Test fun membersOnlyMapping() = runBlocking<Unit> {
-        val l = library()
+        val l = graph()
         l.subscriptions.subscribe("t.ext", CreatorRef("tabs", "T"), emptySet())
         assertTrue(l.db.feed().observeByCreator("t.ext", "tabs").first().single().membersOnly)
         assertTrue(Item("i", ContentType.VIDEO, "t", "https://e/i", membersOnly = true).toPlayItem("s").membersOnly)
