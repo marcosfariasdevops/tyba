@@ -14,10 +14,10 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -56,21 +56,21 @@ globalThis.extension = {
     { id: "v2", title: "Volume 2", number: 2, entryCount: 3 } ] }; },
   async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
 
-    private fun library(code: String): Library {
-        val lib = testLibrary(db)
+    private fun seededGraph(code: String): TestGraph {
+        val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }
 
-    private fun ComposeUiTest.open(lib: Library) {
+    private fun ComposeUiTest.open(lib: TestGraph) {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
     private fun ComposeUiTest.hasNo(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isEmpty()
-    private fun grouping(lib: Library) = runBlocking { lib.seriesRepository.grouping(SRC, "m").first() }
+    private fun grouping(lib: TestGraph) = runBlocking { lib.seriesRepository.grouping(SRC, "m").first() }
 
     private fun ComposeUiTest.openOrganize() {
         waitFor(hasContentDescription("More options"))
@@ -85,7 +85,7 @@ globalThis.extension = {
     }
 
     @Test fun aWorksSizeReplacesTheGlobalOneAndDefaultGivesItBack() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library(pagedCode)
+        val lib = seededGraph(pagedCode)
         open(lib)
         waitFor(hasTestTag("volume-block:3"))
         openOrganize()
@@ -107,7 +107,7 @@ globalThis.extension = {
     }
 
     @Test fun forcingBlocksReplacesTheSourcesVolumes() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library(sectionsCode)
+        val lib = seededGraph(sectionsCode)
         open(lib)
         waitFor(hasTestTag("volume-v1"))
         openOrganize()
@@ -121,7 +121,7 @@ globalThis.extension = {
     }
 
     @Test fun theDialogLinksToNewVolume() = runDesktopComposeUiTest(420, 2000) {
-        open(library(pagedCode))
+        open(seededGraph(pagedCode))
         waitFor(hasTestTag("volume-block:3"))
         openOrganize()
         onNodeWithTag("organize-new").performClick()
@@ -129,7 +129,7 @@ globalThis.extension = {
     }
 
     @Test fun withOwnVolumesTheDialogSaysTheyShowInsteadAndOffersRestore() = runDesktopComposeUiTest(420, 2000) {
-        val lib = library(pagedCode)
+        val lib = seededGraph(pagedCode)
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         openOrganize()
@@ -139,7 +139,7 @@ globalThis.extension = {
     }
 
     @Test fun withoutOwnVolumesThereIsNoNoteOrRestore() = runDesktopComposeUiTest(420, 2000) {
-        open(library(pagedCode))
+        open(seededGraph(pagedCode))
         waitFor(hasTestTag("volume-block:3"))
         openOrganize()
         assertTrue(hasNo(hasText("Your own volumes are shown instead", substring = true)))

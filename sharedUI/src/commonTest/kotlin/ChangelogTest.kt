@@ -1,5 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChangeEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChangeType
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChangelogRelease
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Inline
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.changeType
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.inlineRuns
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.parseChangelog
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.parseEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

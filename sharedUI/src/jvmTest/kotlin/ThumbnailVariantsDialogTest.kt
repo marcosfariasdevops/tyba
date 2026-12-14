@@ -15,11 +15,14 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -48,14 +51,14 @@ class ThumbnailVariantsDialogTest {
 
     // why: the chooser's own ViewModel over the test library, with a fake fetcher instead of the network
     @Composable
-    private fun Chooser(lib: Library, item: PlayItem, deArrowThumbnail: String?, fetch: ThumbnailFetcher) {
+    private fun Chooser(lib: TestGraph, item: PlayItem, deArrowThumbnail: String?, fetch: ThumbnailFetcher) {
         val vm = remember(item) { ThumbnailVariantsViewModel(item, lib.artwork, lib.prefs, fetch) }
         val state by vm.uiState.collectAsState()
         ThumbnailVariantsDialog(item, state, vm.events, deArrowThumbnail, onDismiss = {})
     }
 
     @Test fun listsTheOwnImageAndEachVariant() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = sampleItem()
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
@@ -68,7 +71,7 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun includesDeArrowVariantWhenProvided() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = sampleItem()
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
@@ -80,7 +83,7 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun tappingAVariantPinsItAndResetClearsThePin() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = sampleItem()
         val payload = byteArrayOf(1, 2, 3)
         setContent {
@@ -99,7 +102,7 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun saveVariantsStoresAndShowsDroppedVariantsOffline() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.prefs.set(SaveThumbnailVariantsPref, true) }
         val bytesByUrl = mapOf(
             "https://e/primary.jpg" to byteArrayOf(10),
@@ -128,7 +131,7 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun manualDownloadsSectionRendersAndTogglesSaveVariantsPref() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
                 Column { ManualDownloadsSection(testSettingsModel(lib), SettingsSection.MANUAL) }

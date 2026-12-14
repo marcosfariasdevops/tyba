@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastLarge
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -62,15 +62,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
@@ -226,7 +226,7 @@ class Journey {
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
             threads.scope(),
-            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
+            newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         val showcase = Showcase(Thumbs(File(work, "thumbs")))
         if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
@@ -242,8 +242,8 @@ class Journey {
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
-        fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        val ui = PlayerUi(fixture.library.watchTogether, fixture.controller, platform, fixture.downloads)
+        fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        val ui = PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
         val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
@@ -255,7 +255,7 @@ class Journey {
                         override val lifecycle: Lifecycle get() = reg
                     }
                     val start = System.nanoTime()
-                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null) } }
                     waitForIdle()
                     startup = (System.nanoTime() - start) / NANOS_PER_MICRO
                     log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")

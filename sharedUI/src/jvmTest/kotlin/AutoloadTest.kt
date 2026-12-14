@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +21,7 @@ class AutoloadTest {
         lateinit var check: ComposeCheck
         runComposeUiTest {
             setContent {
-                TestHost(testLibrary()) {
+                TestHost(testGraph()) {
                     val scope = rememberCoroutineScope()
                     val list = remember { PagePuller(scope, flowOf(auto), { busy }) { calls++ }.also { it.update(hasMore = true, loading = false, loaded = 0) } }
                     LazyVerticalGrid(GridCells.Fixed(1)) { pagedFooter(list) }

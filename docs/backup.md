@@ -42,7 +42,7 @@ How a picked file reaches `BackupRepository.restore`: which step asks the user, 
 
 ```mermaid
 flowchart TD
-    A["Library.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
+    A["BackupRepository.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
     B -->|"yes"| M["ImportOutcome.Mihon: see Importing a Mihon backup"]
     B -->|"no"| C{"isEncryptedBackup(bytes)?"}
     C -->|"yes"| L["ImportOutcome.Locked: ask for the password"]

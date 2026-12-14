@@ -4,6 +4,8 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.decodeQr
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.decodeQrImage
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO

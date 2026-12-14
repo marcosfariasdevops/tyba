@@ -32,7 +32,7 @@ class OfficialRepoSettingsTest {
     private fun ComposeUiTest.waitForRepoRow() = waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithContentDescription(s(Res.string.ext_remove)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun theSeededRepoShowsByNameAndTheOfferIsHidden() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
@@ -43,7 +43,7 @@ class OfficialRepoSettingsTest {
 
     @Test fun removingThenAddingBringsItBack() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }

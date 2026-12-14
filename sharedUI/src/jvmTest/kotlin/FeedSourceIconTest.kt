@@ -21,7 +21,7 @@ class FeedSourceIconTest {
     @Test
     fun aFeedItemShowsItsSourceBadge() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)

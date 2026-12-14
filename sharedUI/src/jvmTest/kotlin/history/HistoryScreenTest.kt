@@ -17,10 +17,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FakeHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
@@ -38,9 +38,9 @@ class HistoryScreenTest {
 
     @Test fun typingFiltersTheListThroughTheViewModel() = runComposeUiTest {
         val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1), row("b", "Rust compiler tour", 2)))
-        val library = testLibrary()
-        val vm = sectionHistoryViewModel(library, history = repo, paused = { paused })
-        setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), vm) } }
+        val graph = testGraph()
+        val vm = sectionHistoryViewModel(graph, history = repo, paused = { paused })
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), vm) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasSetTextAction()).onLast().performTextInput("rust")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isEmpty() }
@@ -52,8 +52,8 @@ class HistoryScreenTest {
             listOf(row("a", "Watched here", 1, device = "a"), row("b", "Watched on the laptop", 2, device = "b")),
             listOf(DeviceChoice(DeviceFilter.On("a"), null, thisDevice = true), DeviceChoice(DeviceFilter.On("b"), "Laptop")),
         )
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(library, history = repo, paused = { paused })) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = repo, paused = { paused })) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Laptop")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasText("Laptop")).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Watched here")).fetchSemanticsNodes().isEmpty() }
@@ -62,8 +62,8 @@ class HistoryScreenTest {
 
     @Test fun clearAsksFirstThenEmptiesTheRepository() = runComposeUiTest {
         val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1)))
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(library, history = repo, paused = { paused })) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = repo, paused = { paused })) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasContentDescription("More options")).performClick()
         onNode(hasText("Clear history")).performClick()

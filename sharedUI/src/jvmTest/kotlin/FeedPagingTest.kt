@@ -22,7 +22,7 @@ class FeedPagingTest {
     @Test fun scrollingNearTheEndLoadsTheNextPage() = runComposeUiTest {
         val n = FEED_PAGE * 2 + 20
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)

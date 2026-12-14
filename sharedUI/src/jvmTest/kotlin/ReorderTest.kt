@@ -24,6 +24,12 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberLazyReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,7 +41,7 @@ class ReorderTest {
 
     private fun ComposeUiTest.list() {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 val state = rememberLazyListState()
                 val reorder = rememberLazyReorder(state::slots) { from, onto -> drops += from to onto }
                 LazyColumn(Modifier.fillMaxWidth(), state) {

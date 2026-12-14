@@ -16,7 +16,7 @@ class BrowseSessionTest {
 
     @AfterTest fun reset() = Dispatchers.resetMain()
 
-    private fun session() = testBrowseViewModel(testLibrary()).field
+    private fun session() = testBrowseViewModel(testGraph()).field
 
     @Test fun enteringAnotherPlaceDropsTheSearchOfTheFirst() {
         val s = session()

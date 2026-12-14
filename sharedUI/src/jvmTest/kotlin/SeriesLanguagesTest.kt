@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,8 +42,8 @@ globalThis.extension = {
 
     private val db = testDatabase()
 
-    private fun library(languages: String): Library {
-        val lib = testLibrary(db)
+    private fun seededGraph(languages: String): TestGraph {
+        val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking {
             lib.prefs.set(ReadingLanguagesPref, "en")
@@ -53,7 +53,7 @@ globalThis.extension = {
     }
 
     @Test fun pickingALanguageSavesItForTheWorkAndReloadsTheChapters() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja","en","pt-br"]""")
+        val lib = seededGraph("""["ja","en","pt-br"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
@@ -66,14 +66,14 @@ globalThis.extension = {
     }
 
     @Test fun aWorkWithOneLanguageHasNoButton() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja"]""")
+        val lib = seededGraph("""["ja"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onAllNodesWithContentDescription("Languages").assertCountEquals(0)
     }
 
     @Test fun movingALanguageUpReordersThePick() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja","en","pt-br"]""")
+        val lib = seededGraph("""["ja","en","pt-br"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
@@ -92,7 +92,7 @@ globalThis.extension = {
             "el", "he", "hu", "id", "ro", "th", "uk", "vi", "bg", "hr", "sk", "sl", "sr", "lt", "lv", "et", "ms", "fa", "bn", "ta", "te", "ur", "ca", "eu", "gl",
         )
         assertEquals(45, tags.size)
-        val lib = library(tags.joinToString(",", "[", "]") { "\"$it\"" })
+        val lib = seededGraph(tags.joinToString(",", "[", "]") { "\"$it\"" })
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()

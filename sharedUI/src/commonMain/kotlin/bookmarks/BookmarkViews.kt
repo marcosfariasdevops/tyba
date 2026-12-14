@@ -40,8 +40,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPercent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent

@@ -5,12 +5,12 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testReaderViewModel
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,8 +64,8 @@ globalThis.extension = {
 
     private val noPages = """globalThis.extension = { async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [] }; } };"""
 
-    private fun library(code: String = comic): Library {
-        val lib = testLibrary()
+    private fun seededGraph(code: String = comic): TestGraph {
+        val lib = testGraph()
         val mb = """{"id":"$SRC","name":"R","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["r.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("r.test")) }
         return lib
@@ -75,18 +75,18 @@ globalThis.extension = {
 
     private val loose = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://r.test/c1")
 
-    private fun TestScope.viewModel(lib: Library, item: PlayItem, startPage: Int? = null): ReaderViewModel = testReaderViewModel(lib, item, startPage).also { vm ->
+    private fun TestScope.viewModel(lib: TestGraph, item: PlayItem, startPage: Int? = null): ReaderViewModel = testReaderViewModel(lib, item, startPage).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
 
     // why: history is written on the database's own threads, so the test waits for it in real time
-    private suspend fun Library.waitForResumePage(item: PlayItem, page: Int, dispatcher: CoroutineDispatcher = Dispatchers.Default) = withContext(dispatcher) {
+    private suspend fun TestGraph.waitForResumePage(item: PlayItem, page: Int, dispatcher: CoroutineDispatcher = Dispatchers.Default) = withContext(dispatcher) {
         withTimeout(WAIT_MILLIS) { while (history.resumePage(item) != page) delay(POLL_MILLIS) }
     }
 
     @Test fun theChapterOpensWhereHistoryLeftIt() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         lib.history.recordPageProgress(chapter(1), 1, 5)
         val ready = assertIs<ChapterLoad.Ready>(viewModel(lib, chapter(1)).uiState.first { it.load !is ChapterLoad.Loading }.load)
         assertEquals(5, ready.pages.images.size)
@@ -94,34 +94,34 @@ globalThis.extension = {
     }
 
     @Test fun aStartPageWinsOverHistory() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         lib.history.recordPageProgress(chapter(1), 1, 5)
         val ready = assertIs<ChapterLoad.Ready>(viewModel(lib, chapter(1), startPage = 2).uiState.first { it.load !is ChapterLoad.Loading }.load)
         assertEquals(2, ready.start)
     }
 
     @Test fun aSourceWithoutPagesCannotOpenTheChapter() = runTest {
-        val vm = viewModel(library(noPages), chapter(1))
+        val vm = viewModel(seededGraph(noPages), chapter(1))
         assertEquals(ChapterLoad.Unsupported, vm.uiState.first { it.load !is ChapterLoad.Loading }.load)
     }
 
     @Test fun aFailedLoadIsShownAndRetried() = runTest {
         // why: no extension is installed for this source, so the call is rejected
-        val vm = viewModel(testLibrary(), chapter(1))
+        val vm = viewModel(testGraph(), chapter(1))
         assertIs<ChapterLoad.Failed>(vm.uiState.first { it.load !is ChapterLoad.Loading }.load)
         vm.retry()
         assertIs<ChapterLoad.Failed>(vm.uiState.first { it.load !is ChapterLoad.Loading }.load)
     }
 
     @Test fun theWorkAndTheChaptersAroundItAreLookedUp() = runTest {
-        val state = viewModel(library(), chapter(2)).uiState.first { it.around.known && it.series != null && it.mode != null }
+        val state = viewModel(seededGraph(), chapter(2)).uiState.first { it.around.known && it.series != null && it.mode != null }
         assertEquals("Work", state.series?.title)
         assertEquals("c1", state.around.previous?.itemId)
         assertEquals("c3", state.around.next?.itemId)
     }
 
     @Test fun aChapterOutsideAWorkNeedsNoLookups() = runTest {
-        val state = viewModel(library(), loose).uiState.first { it.mode != null }
+        val state = viewModel(seededGraph(), loose).uiState.first { it.mode != null }
         assertTrue(state.around.known)
         assertNull(state.around.previous)
         assertNull(state.around.next)
@@ -129,7 +129,7 @@ globalThis.extension = {
     }
 
     @Test fun thePageIsWrittenOnceItHasStayed() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         val vm = viewModel(lib, chapter(1))
         vm.uiState.first { it.load is ChapterLoad.Ready }
         vm.seen(1)
@@ -139,7 +139,7 @@ globalThis.extension = {
     }
 
     @Test fun leavingWritesThePageAtOnce() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         val vm = viewModel(lib, chapter(1))
         vm.uiState.first { it.load is ChapterLoad.Ready }
         vm.leave(1)
@@ -147,7 +147,7 @@ globalThis.extension = {
     }
 
     @Test fun aBookmarkIsToggledOnThePage() = runTest {
-        val vm = viewModel(library(), chapter(1))
+        val vm = viewModel(seededGraph(), chapter(1))
         vm.toggleBookmark(2)
         assertEquals(listOf(2L), vm.uiState.first { it.marks.isNotEmpty() }.marks.map { it.positionMillis })
         vm.toggleBookmark(2)
@@ -155,7 +155,7 @@ globalThis.extension = {
     }
 
     @Test fun useDefaultsDropsTheWorksOwnSettings() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         val vm = viewModel(lib, chapter(1))
         lib.prefs.set(workReaderPref(SkipReadPref, SRC, "w"), true)
         vm.uiState.first { it.overridden }
@@ -165,7 +165,7 @@ globalThis.extension = {
     }
 
     @Test fun theReadingFlagFollowsTheReader() = runTest {
-        val lib = library()
+        val lib = seededGraph()
         val vm = viewModel(lib, chapter(1))
         vm.setReading(true)
         assertTrue(lib.device.reading.value)
@@ -174,8 +174,8 @@ globalThis.extension = {
     }
 
     @Test fun theNextChaptersPagesCanBeFetchedAhead() = runTest {
-        assertNotNull(viewModel(library(), chapter(1)).pagesOf(chapter(2)))
-        assertNull(viewModel(library(noPages), chapter(1)).pagesOf(chapter(2)))
+        assertNotNull(viewModel(seededGraph(), chapter(1)).pagesOf(chapter(2)))
+        assertNull(viewModel(seededGraph(noPages), chapter(1)).pagesOf(chapter(2)))
     }
 
     private companion object {

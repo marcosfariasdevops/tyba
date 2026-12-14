@@ -9,6 +9,12 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Size
 import coil3.toBitmap
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AnimatedSkiaImage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ImageFormat
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefuseFormats
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.frameMillis
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.narrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.unsupportedFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope

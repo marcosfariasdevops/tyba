@@ -52,17 +52,17 @@ class BookmarkPanesTest {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openChannel(wide: Boolean) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.prefs.set(StartSectionPref, LibrarySection.BOOKMARKS)
+            graph.prefs.set(StartSectionPref, LibrarySection.BOOKMARKS)
             listOf("Alpha video", "Beta video").forEachIndexed { i, t ->
                 val item = PlayItem("test", "id$i", ContentType.VIDEO, t, "https://x/$i", creatorId = "c1", creatorName = "Chan", durationSeconds = 600, thumbnails = listOf(SizedImage("https://x/$i.jpg", 320, 180)))
-                library.bookmarkRepository.add(item, 30_000L, "note $t")
-                library.bookmarkRepository.add(item, 90_000L)
+                graph.bookmarkRepository.add(item, 30_000L, "note $t")
+                graph.bookmarkRepository.add(item, 90_000L)
             }
         }
         val card = hasContentDescription("Chan, ", substring = true)
-        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
+        setContent { TestHost(graph, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
         waitUntilAtLeastOneExists(card)
         onAllNodes(card)[0].performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))

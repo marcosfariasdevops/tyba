@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 private const val MAX_ENTRIES = 500
 
-/** In-memory mosaic thumbnails of remote playlists, by (source, playlist id); lives as long as the Library. */
+/** In-memory mosaic thumbnails of remote playlists, by (source, playlist id); lives as long as the playlist repository that holds it. */
 public class PlaylistThumbnailCache internal constructor() {
     private val map = object : LinkedHashMap<Pair<String, String>, List<String?>>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, String>, List<String?>>) = size > MAX_ENTRIES

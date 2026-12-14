@@ -27,9 +27,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextRange
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.selectedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_blue

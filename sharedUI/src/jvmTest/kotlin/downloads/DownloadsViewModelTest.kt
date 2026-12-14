@@ -16,7 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -49,7 +49,7 @@ class DownloadsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library = testLibrary()
+    private val graph = testGraph()
 
     private fun chapter(id: String, number: Double, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
         "s", id, ContentType.COMIC, "Chapter $id", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1, entry = EntryRef("A", "Series A", "v1", 1, number),
@@ -61,11 +61,11 @@ class DownloadsViewModelTest {
         repo,
         { cap },
         handle,
-        library.prefs,
-        sectionItemStatus(library),
-        sectionDensity(library),
-        sectionContentGate(library),
-        sectionItemActions(library),
+        graph.prefs,
+        sectionItemStatus(graph),
+        sectionDensity(graph),
+        sectionContentGate(graph),
+        sectionItemActions(graph),
     ).also { made += it }
 
     private fun TestScope.viewModel(repo: FakeDownloads, handle: SavedStateHandle = SavedStateHandle()): DownloadsViewModel = downloadsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
@@ -168,6 +168,6 @@ class DownloadsViewModelTest {
         val vm = viewModel(FakeDownloads(listOf(chapter("1", 1.0))))
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
-        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == true })
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == true })
     }
 }

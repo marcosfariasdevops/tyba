@@ -21,7 +21,7 @@ class FeedFrequencyFilterTest {
     // why: a row wide enough for every type chip and the frequencies, so none of them goes behind "+N"
     @Test fun rarelyChipKeepsOnlyRareChannels() = runDesktopComposeUiTest(1600, 900) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         val day = 24 * 60 * 60 * 1000L
         runBlocking {

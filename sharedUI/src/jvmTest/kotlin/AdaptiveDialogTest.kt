@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DialogMaxHeight
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -26,7 +28,7 @@ class AdaptiveDialogTest {
 
     @Test fun aWideDialogStopsAtTheCapAndScrollsInsideWithTheButtonsPinned() = runDesktopComposeUiTest(1200, 1400) {
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
+            TestHost(testGraph(), shell = testShell(expanded = true)) {
                 AdaptiveDialog("Long list", {}, confirmButton = { TextButton({}) { Text("Done") } }) {
                     LazyColumn(Modifier.testTag("rows")) { items(rows) { Text(it) } }
                 }
@@ -43,7 +45,7 @@ class AdaptiveDialogTest {
 
     @Test fun aCompactWindowTakesASheetWithTheTitleAndTheButtons() = runDesktopComposeUiTest(400, 800) {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 AdaptiveDialog("Short list", {}, confirmButton = { TextButton({}) { Text("Done") } }, dismissButton = { TextButton({}) { Text("Cancel") } }) {
                     LazyColumn { items(rows.take(3)) { Text(it) } }
                 }
@@ -58,7 +60,7 @@ class AdaptiveDialogTest {
 
     @Test fun aCustomContentDialogStopsAtTheCap() = runDesktopComposeUiTest(1200, 1400) {
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
+            TestHost(testGraph(), shell = testShell(expanded = true)) {
                 AdaptiveDialog({}) { padding ->
                     Text("Custom", padding)
                     LazyColumn(Modifier.weight(1f, fill = false)) { items(rows) { Text(it) } }
@@ -74,7 +76,7 @@ class AdaptiveDialogTest {
     @Test fun theLanguageChoiceOnDesktopIsNoTallerThanTheCap() = runDesktopComposeUiTest(1200, 1400) {
         val options = (1..60).map { it to "Option $it" }
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true), desktop = true) {
+            TestHost(testGraph(), shell = testShell(expanded = true), desktop = true) {
                 ChoiceRow("Pick one", null, options, 30) {}
             }
         }

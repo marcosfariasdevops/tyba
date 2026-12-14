@@ -10,8 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_high

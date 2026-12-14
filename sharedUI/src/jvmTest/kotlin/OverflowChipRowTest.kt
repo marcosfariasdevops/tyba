@@ -19,6 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSlot
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.hiddenChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowWidth
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chips_more_filters
 import kotlinx.coroutines.runBlocking
@@ -56,7 +63,7 @@ class OverflowChipRowTest {
         var picked by mutableStateOf(setOf<String>())
         val names = (1..12).map { "Category $it" }
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
+            TestHost(testGraph(), shell = testShell(expanded = true)) {
                 Box(Modifier.width(360.dp)) {
                     OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
                 }
@@ -85,7 +92,7 @@ class OverflowChipRowTest {
         var picked by mutableStateOf(setOf<String>())
         val names = (1..12).map { "Category $it" }
         setContent {
-            TestHost(testLibrary(), shell = testShell()) {
+            TestHost(testGraph(), shell = testShell()) {
                 Box(Modifier.width(360.dp)) {
                     OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
                 }
@@ -101,7 +108,7 @@ class OverflowChipRowTest {
 
     @Test fun noMoreChipWhenEverythingFits() = runComposeUiTest {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Box(Modifier.width(1200.dp)) {
                     OverflowChipRow(listOf(ChipSegment(listOf("A", "B").map { n -> RowChip(n, false) { FilterChip(false, {}, { Text(n) }) } }, 0)))
                 }

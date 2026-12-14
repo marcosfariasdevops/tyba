@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseKwinrc
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseRegQuery
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppOffered
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

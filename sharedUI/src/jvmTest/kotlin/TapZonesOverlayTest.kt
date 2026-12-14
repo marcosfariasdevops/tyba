@@ -21,27 +21,27 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class TapZonesOverlayTest {
     @Test fun theFirstReaderOnADeviceShowsTheZonesOnceAndATapClosesThem() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library) {
-                val hint = rememberTapZonesHint(library.prefs, TapZones.EDGES)
+            TestHost(graph) {
+                val hint = rememberTapZonesHint(graph.prefs, TapZones.EDGES)
                 TapZonesOverlay(hint, TapZones.EDGES, ReadingMode.PAGED_LTR)
             }
         }
         onNodeWithText("Previous page").assertExists()
         onNodeWithText("Next page").assertExists()
         onNodeWithText("Show the bars").assertExists()
-        waitUntil { runBlocking { library.prefs.pref(TapZonesSeenPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(TapZonesSeenPref).first() } }
         onNodeWithTag("tap-zones-overlay").performClick()
         waitUntil { onAllNodesWithTag("tap-zones-overlay").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun aDeviceThatHasSeenThemShowsNothingUntilAsked() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(TapZonesSeenPref, true) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
         setContent {
-            TestHost(library) {
-                val hint = rememberTapZonesHint(library.prefs, TapZones.KINDLE)
+            TestHost(graph) {
+                val hint = rememberTapZonesHint(graph.prefs, TapZones.KINDLE)
                 TapZonesOverlay(hint, TapZones.KINDLE, ReadingMode.PAGED_RTL)
                 Button(hint::show) { Text("again") }
             }
@@ -53,13 +53,13 @@ class TapZonesOverlayTest {
     }
 
     @Test fun offHasNothingToShowOnTheFirstOpenAndStaysUnseen() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library) {
-                TapZonesOverlay(rememberTapZonesHint(library.prefs, TapZones.OFF), TapZones.OFF, ReadingMode.PAGED_LTR)
+            TestHost(graph) {
+                TapZonesOverlay(rememberTapZonesHint(graph.prefs, TapZones.OFF), TapZones.OFF, ReadingMode.PAGED_LTR)
             }
         }
         onNodeWithTag("tap-zones-overlay").assertDoesNotExist()
-        assertEquals(false, runBlocking { library.prefs.pref(TapZonesSeenPref).first() })
+        assertEquals(false, runBlocking { graph.prefs.pref(TapZonesSeenPref).first() })
     }
 }

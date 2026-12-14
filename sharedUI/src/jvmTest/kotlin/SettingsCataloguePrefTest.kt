@@ -7,6 +7,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,15 +34,15 @@ class SettingsCataloguePrefTest {
 
     @Test
     fun theGenericSwitchShowsTheStoredValueOnItsFirstFrameAndToggleWritesIt() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.prefs.set(SkipSilencePref, true)
-            library.prefs.prefState(SkipSilencePref).first { it }
+            graph.prefs.set(SkipSilencePref, true)
+            graph.prefs.prefState(SkipSilencePref).first { it }
         }
-        setContent { TestHost(library) { SwitchRow(Setting.playbackSkipSilence, library.prefs) } }
+        setContent { TestHost(graph) { SwitchRow(Setting.playbackSkipSilence, graph.prefs) } }
         onNode(isToggleable()).assertIsOn()
         onNode(isToggleable()).performClick()
-        waitUntil { !runBlocking { library.prefs.pref(SkipSilencePref).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(SkipSilencePref).first() } }
         onNode(isToggleable()).assertIsOff()
     }
 }

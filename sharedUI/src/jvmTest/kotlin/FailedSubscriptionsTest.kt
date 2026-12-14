@@ -14,6 +14,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
@@ -30,7 +31,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FailedSubscriptionsTest {
-    private fun seeded(db: TybaDatabase) = testLibrary(db).also {
+    private fun seeded(db: TybaDatabase) = testGraph(db).also {
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "https://h/a", "Alpha", lastError = "boom"))
             db.subscriptions().upsert(Subscription("rss", "https://h/b", "Beta"))
@@ -40,8 +41,8 @@ class FailedSubscriptionsTest {
     @Test
     fun listsAndUnsubscribes() = runComposeUiTest {
         val db = testDatabase()
-        val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(library)) } }
+        val graph = seeded(db)
+        setContent { TestHost(graph) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithText("Alpha", useUnmergedTree = true).assertExists()
         onNodeWithText("boom", substring = true, useUnmergedTree = true).assertExists()
@@ -55,8 +56,8 @@ class FailedSubscriptionsTest {
     @Test
     fun rightClickOnARowOpensItsMenu() = runComposeUiTest {
         val db = testDatabase()
-        val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(library)) } }
+        val graph = seeded(db)
+        setContent { TestHost(graph) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("failed-row").performMouseInput { rightClick() }
         onNodeWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).performClick()
@@ -66,16 +67,16 @@ class FailedSubscriptionsTest {
 
     @Test
     fun subscriptionsShowBadge() = runComposeUiTest {
-        val library = seeded(testDatabase())
-        setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        val graph = seeded(testDatabase())
+        setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithTag("failed-badge", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
     }
 
     @Test
     fun settingsEntryOpensPage() = runComposeUiTest {
-        val library = seeded(testDatabase())
+        val graph = seeded(testDatabase())
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
     }

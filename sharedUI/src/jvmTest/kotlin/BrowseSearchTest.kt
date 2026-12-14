@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSearchBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,12 +47,12 @@ class BrowseSearchTest {
     private val submitted = mutableStateListOf<String>()
 
     private fun ComposeUiTest.browse(shell: Shell): SearchField {
-        val library = testLibrary()
-        runBlocking { library.browse.recordSearch("cats") }
+        val graph = testGraph()
+        runBlocking { graph.browse.recordSearch("cats") }
         lateinit var session: SearchField
         setContent {
-            TestHost(library, shell = shell) {
-                session = remember { testBrowseViewModel(library).field }
+            TestHost(graph, shell = shell) {
+                session = remember { testBrowseViewModel(graph).field }
                 val keys = listOf("a", "b")
                 Column {
                     BrowseSearchBar(

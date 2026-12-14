@@ -3,23 +3,23 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistViewModel
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
-/** A [RemotePlaylistViewModel] over [library], as Koin builds it at the destination, with the route's fields in its SavedStateHandle as the navigation graph puts them, so toRoute reads them back. */
-internal fun testRemotePlaylistViewModel(library: Library, route: RemotePlaylistRoute): RemotePlaylistViewModel = RemotePlaylistViewModel(
-    library.channels,
-    library.playlistRepository,
-    remoteItemStatus(library),
-    remoteItemActions(library),
-    LayoutDensityUseCase(library.prefs),
-    InstalledSourcesUseCase(library.extensions, library.prefs),
-    library.prefs,
+/** A [RemotePlaylistViewModel] over [graph], as Koin builds it at the destination, with the route's fields in its SavedStateHandle as the navigation graph puts them, so toRoute reads them back. */
+internal fun testRemotePlaylistViewModel(graph: TestGraph, route: RemotePlaylistRoute): RemotePlaylistViewModel = RemotePlaylistViewModel(
+    graph.channels,
+    graph.playlistRepository,
+    remoteItemStatus(graph),
+    remoteItemActions(graph),
+    LayoutDensityUseCase(graph.prefs),
+    InstalledSourcesUseCase(graph.extensions, graph.prefs),
+    graph.prefs,
     remotePlaylistHandle(route),
 )
 
@@ -37,7 +37,7 @@ internal fun remotePlaylistHandle(route: RemotePlaylistRoute): SavedStateHandle 
     },
 )
 
-private fun remoteItemStatus(library: Library) = ItemStatusUseCase(library.history, library.artwork, library.queueRepository)
+private fun remoteItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)
 
 // why: the menu's download goes to a manager of its own; no test here downloads from an item's menu
-private fun remoteItemActions(library: Library) = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+private fun remoteItemActions(graph: TestGraph) = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))

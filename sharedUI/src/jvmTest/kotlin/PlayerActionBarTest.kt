@@ -23,9 +23,9 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class PlayerActionBarTest {
     private fun SkikoComposeUiTest.player() {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library, desktop = true) { ui ->
+            PlayerTestHost(graph, desktop = true) { ui ->
                 DisposableEffect(Unit) {
                     ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
                     ui.platform.engine.pause()

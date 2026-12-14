@@ -6,10 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testTagViewModel
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -49,20 +49,20 @@ globalThis.extension = {
   async tagged(tagId, cursor) { return cursor ? { items: [{ id: "w2", type: "comic", title: "Second work", url: "https://t.test/w2", kind: "series" }] }
     : { items: [{ id: "w1", type: "comic", title: "First work", url: "https://t.test/w1", kind: "series" }], nextCursor: "p2" }; } };"""
 
-    private fun library(code: String): Library {
-        val lib = testLibrary()
+    private fun seededGraph(code: String): TestGraph {
+        val lib = testGraph()
         val mb = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test")) }
         return lib
     }
 
-    private fun TestScope.viewModel(lib: Library, source: String = "t.ext") = testTagViewModel(lib, TagRoute(source, "t1", "Action")).also { vm ->
+    private fun TestScope.viewModel(lib: TestGraph, source: String = "t.ext") = testTagViewModel(lib, TagRoute(source, "t1", "Action")).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
 
     @Test fun loadsTheFirstPageThenTheNext() = runTest {
-        val vm = viewModel(library(tagged))
+        val vm = viewModel(seededGraph(tagged))
         val first = vm.uiState.first { it.items != null && !it.busy }
         assertEquals(listOf("w1"), first.items?.map { it.item.itemId })
         assertEquals("p2", first.cursor)
@@ -73,7 +73,7 @@ globalThis.extension = {
     }
 
     @Test fun theItemsAreTheSourcesWithNothingKnownAboutThem() = runTest {
-        val first = viewModel(library(tagged)).uiState.first { it.items != null && !it.busy }
+        val first = viewModel(seededGraph(tagged)).uiState.first { it.items != null && !it.busy }
         val work = checkNotNull(first.items).single()
         assertEquals("t.ext", work.item.source)
         assertFalse(work.status.watched)
@@ -82,13 +82,13 @@ globalThis.extension = {
 
     @Test fun aFailedFirstPageLeavesAnEmptyListAndTheError() = runTest {
         // why: no extension is installed for this source, so the call is rejected
-        val failed = viewModel(testLibrary(), source = "gone.ext").uiState.first { it.items != null && !it.busy }
+        val failed = viewModel(testGraph(), source = "gone.ext").uiState.first { it.items != null && !it.busy }
         assertEquals(emptyList(), failed.items)
         assertNotNull(failed.error)
     }
 
     @Test fun theViewButtonsPickIsStoredAsBrowsesLayout() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val vm = viewModel(lib, source = "gone.ext")
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
@@ -96,7 +96,7 @@ globalThis.extension = {
     }
 
     @Test fun turningSfwModeOffStoresIt() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(SfwModePref, true)
         viewModel(lib, source = "gone.ext").sfwOff()
         assertFalse(lib.prefs.pref(SfwModePref).first { !it })

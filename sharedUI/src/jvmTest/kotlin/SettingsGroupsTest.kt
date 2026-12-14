@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CategoryGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
@@ -74,9 +75,9 @@ class SettingsGroupsTest {
 
     // why: a search hit opens its section (onSection(hit.setting.section)), so a row is reachable when opening its section shows the section or one of its rows
     private fun everySectionOpensOnItsPage(desktop: Boolean) = runDesktopComposeUiTest(1300, 2400) {
-        val library = testLibrary()
+        val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         SettingsSection.entries.filter { desktop || !it.desktopOnly }.forEach { s ->
             section = s
             waitForIdle()

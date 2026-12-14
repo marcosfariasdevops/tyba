@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -48,7 +48,7 @@ class ReaderTransitionTest {
 
     @Test fun theEndPageWaitsForReadNext() = runComposeUiTest {
         var goes = 0
-        setContent { TestHost(testLibrary()) { TransitionPage(true, "Ch. 1", Edge("Ch. 2"), onGo = { goes++ }, onClose = {}) } }
+        setContent { TestHost(testGraph()) { TransitionPage(true, "Ch. 1", Edge("Ch. 2"), onGo = { goes++ }, onClose = {}) } }
         val label = runBlocking { getString(Res.string.reader_read_next) }
         waitForIdle()
         onNodeWithText(label).assertExists()
@@ -58,7 +58,7 @@ class ReaderTransitionTest {
     }
 
     @Test fun aLoadingPageShowsItsPlaceholder() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Box(Modifier.size(300.dp)) { PagePlaceholder(PORTRAIT_RATIO) } } }
+        setContent { TestHost(testGraph()) { Box(Modifier.size(300.dp)) { PagePlaceholder(PORTRAIT_RATIO) } } }
         onNodeWithTag("reader-page-loading").assertExists()
     }
 }

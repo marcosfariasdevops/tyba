@@ -20,6 +20,9 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.delay
 import java.util.concurrent.CopyOnWriteArrayList

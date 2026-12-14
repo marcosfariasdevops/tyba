@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchScope
-import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 
 /** Where Browse's content and search are: a type's home, or one source's page (docs/library.md). */
 internal sealed interface BrowsePlace {

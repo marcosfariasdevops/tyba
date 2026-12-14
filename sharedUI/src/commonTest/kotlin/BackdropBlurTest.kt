@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.boxBlur
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

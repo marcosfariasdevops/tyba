@@ -13,7 +13,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
@@ -23,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -37,21 +37,21 @@ class ExtensionSettingFieldsTest {
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runDesktopComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest, "", "sig", 0))
-            if (server != null) library.prefs.set(extensionSettingPref("e", "server"), server)
+            if (server != null) graph.prefs.set(extensionSettingPref("e", "server"), server)
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
         // why: the extensions load on the ViewModel's scope, which runs on the real Main dispatcher and not the test's clock, so wait for the row and the page
         waitUntil { onAllNodesWithText("Ext", substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Ext", substring = true).performClick()
         waitUntil { onAllNodesWithTag("ext-setting-password").fetchSemanticsNodes().isNotEmpty() }
-        block(library)
+        block(graph)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.type(tag: String, text: String) {
@@ -60,28 +60,28 @@ class ExtensionSettingFieldsTest {
         waitForIdle()
     }
 
-    @Test fun aServerAddressIsNormalisedOnSave() = page { library ->
+    @Test fun aServerAddressIsNormalisedOnSave() = page { graph ->
         type("ext-setting-server", "HTTP://NAS:8096/")
-        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) } == "http://nas:8096" }
+        waitUntil { runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "server")) } == "http://nas:8096" }
     }
 
-    @Test fun aBadServerAddressShowsTheHintAndSavesNothing() = page { library ->
+    @Test fun aBadServerAddressShowsTheHintAndSavesNothing() = page { graph ->
         type("ext-setting-server", "nas:8096")
         onNodeWithText(s(Res.string.ext_server_invalid)).assertIsDisplayed()
-        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) })
+        assertNull(runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "server")) })
     }
 
-    @Test fun textSavesAndClears() = page { library ->
+    @Test fun textSavesAndClears() = page { graph ->
         type("ext-setting-user", "alice")
-        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) } == "alice" }
+        waitUntil { runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "user")) } == "alice" }
         onNodeWithTag("ext-setting-user-clear").performScrollTo().performClick()
-        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) } == null }
+        waitUntil { runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "user")) } == null }
     }
 
-    @Test fun aSecretIsStoredOnTheDeviceAndNeverShown() = page { library ->
+    @Test fun aSecretIsStoredOnTheDeviceAndNeverShown() = page { graph ->
         type("ext-setting-password", "hunter2")
-        waitUntil { runBlocking { library.prefs.prefValue(extensionSecretPref("e", "password")) } == "hunter2" }
-        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "password")) })
+        waitUntil { runBlocking { graph.prefs.prefValue(extensionSecretPref("e", "password")) } == "hunter2" }
+        assertNull(runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "password")) })
         onNodeWithText("hunter2", substring = true).assertDoesNotExist()
         waitUntil { onAllNodesWithText(s(Res.string.ext_secret_saved)).fetchSemanticsNodes().isNotEmpty() }
     }

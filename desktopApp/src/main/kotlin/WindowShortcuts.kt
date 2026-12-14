@@ -3,8 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.ui.input.key.KeyEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
-import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
-import io.gitlab.marcosfariasdev.tyba.sharedui.appShortcut
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.appShortcut
 
 /** The shortcuts only the window can act on; the rest are the app's, in `App`. Plain keys are not handled here, so text fields keep them. */
 internal fun windowShortcut(e: KeyEvent, keymap: Keymap, quit: () -> Unit, close: () -> Unit, refresh: () -> Unit, togglePip: () -> Unit): Boolean {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
 import org.jetbrains.compose.resources.getString
@@ -19,9 +20,9 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class FloatingPlayerScrimTest {
     @Test fun scrimAndCloseShowOverThePicture() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}

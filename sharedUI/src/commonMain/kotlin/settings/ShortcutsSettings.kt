@@ -61,16 +61,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
-import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.caps
-import io.gitlab.marcosfariasdev.tyba.sharedui.group
-import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.caps
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_add
@@ -84,8 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_replace
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken_fixed
-import io.gitlab.marcosfariasdev.tyba.sharedui.text
-import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

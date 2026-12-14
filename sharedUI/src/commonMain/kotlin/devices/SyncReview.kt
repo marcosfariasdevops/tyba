@@ -33,10 +33,10 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ReviewRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RowKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_body

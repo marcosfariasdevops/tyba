@@ -11,7 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -20,53 +20,53 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The shared use cases of core (docs/ui.md) over the in-memory repositories of testLibrary(). */
+/** The shared use cases of core (docs/ui.md) over the in-memory repositories of testGraph(). */
 class CoreUseCasesTest {
     private fun source(key: String, audience: Audience = Audience.GENERAL) = BrowseSource(key, null, key, null, emptySet(), audience)
 
     @Test fun aLinkDomainOpensWithoutAskingOnceTrusted() = runTest {
-        val library = testLibrary()
-        val links = LinkTrustUseCase(library.linkResolver, library.gatekeeper).events()
+        val graph = testGraph()
+        val links = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()
         assertFalse(links.isTrusted("https://example.com/watch"))
         links.trust("example.com")
         assertTrue(links.isTrusted("https://example.com/watch"))
     }
 
     @Test fun theSfwSwitchIsOfferedAboveSuggestiveAndFollowsSfwMode() = runTest {
-        val library = testLibrary()
-        val gate = ContentGateUseCase(library.prefs, library.gatekeeper)
-        library.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        val graph = testGraph()
+        val gate = ContentGateUseCase(graph.prefs, graph.gatekeeper)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertFalse(gate.sfw().first().offered)
-        library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
-        library.prefs.set(SfwModePref, true)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        graph.prefs.set(SfwModePref, true)
         assertEquals(SfwToggle(offered = true, on = true), gate.sfw().first { it.offered })
     }
 
     @Test fun anEmptyStoredListIsNotHiddenByTheGate() = runTest {
-        val library = testLibrary()
-        assertNull(ContentGateUseCase(library.prefs, library.gatekeeper).hiddenBy(StoredList.History).first())
+        val graph = testGraph()
+        assertNull(ContentGateUseCase(graph.prefs, graph.gatekeeper).hiddenBy(StoredList.History).first())
     }
 
     @Test fun aScreensLayoutIsStoredForThatScreen() = runTest {
-        val library = testLibrary()
-        library.prefs.set(LayoutScreen.FEED.pref, FeedDensity(list = true))
-        assertTrue(LayoutDensityUseCase(library.prefs).density(LayoutScreen.FEED).first { it.list }.list)
+        val graph = testGraph()
+        graph.prefs.set(LayoutScreen.FEED.pref, FeedDensity(list = true))
+        assertTrue(LayoutDensityUseCase(graph.prefs).density(LayoutScreen.FEED).first { it.list }.list)
     }
 
     @Test fun searchKeysFollowTheTriggerAndTheKeysTheUserSet() = runTest {
-        val library = testLibrary()
-        library.prefs.set(searchKeyPref("ext"), "yt")
-        library.prefs.set(SearchTriggerPref, "!")
-        assertEquals(SearchKeys("!", mapOf("ext" to "yt")), SearchKeysUseCase(library.prefs, library.browse).keys().first { it.trigger == "!" && it.overrides.isNotEmpty() })
+        val graph = testGraph()
+        graph.prefs.set(searchKeyPref("ext"), "yt")
+        graph.prefs.set(SearchTriggerPref, "!")
+        assertEquals(SearchKeys("!", mapOf("ext" to "yt")), SearchKeysUseCase(graph.prefs, graph.browse).keys().first { it.trigger == "!" && it.overrides.isNotEmpty() })
     }
 
     @Test fun upNextIsEmptyWithoutRelatedItems() = runTest {
-        val library = testLibrary()
-        assertTrue(AutoloadUseCase(library.channels).upNext(null, "s").first().items.isEmpty())
+        val graph = testGraph()
+        assertTrue(AutoloadUseCase(graph.channels).upNext(null, "s").first().items.isEmpty())
     }
 
     @Test fun theTitlesLanguageCountStartsAtNoChange() = runTest {
-        assertEquals(0, TitlesChangesUseCase(testLibrary().titles).changes("s").first())
+        assertEquals(0, TitlesChangesUseCase(testGraph().titles).changes("s").first())
     }
 
     @Test fun anAdultSourceShowsOnlyWhereAdultContentDoes() {

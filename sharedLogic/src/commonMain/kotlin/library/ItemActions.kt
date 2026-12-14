@@ -92,7 +92,7 @@ public sealed interface ItemFeedback {
 /** What an add-to-queue or play-next did, as told to the user. */
 public enum class QueueChange { ADDED, PLAYING_NEXT, MOVED_NEXT, ALREADY_QUEUED, ALREADY_NEXT }
 
-/** What the Library knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
+/** What the app knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
 internal data class ItemState(
     val builtins: Set<BuiltinPlaylist> = emptySet(),
     val download: DownloadEntry? = null,

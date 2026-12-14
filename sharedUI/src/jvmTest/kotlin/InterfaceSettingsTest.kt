@@ -17,12 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness_hel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -60,7 +61,7 @@ class InterfaceSettingsTest {
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
 
     private class SystemLevels : Levels {
         var asked = 0
@@ -75,32 +76,32 @@ class InterfaceSettingsTest {
 
     @Test
     fun interfaceRowWritesTheSetting() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.LAYOUT)
+        val graph = testGraph()
+        show(graph, SettingsSection.LAYOUT)
         onNodeWithTag("ui-layout").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
-        waitUntil { runBlocking { library.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
+        waitUntil { runBlocking { graph.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
 
     @Test
     fun gestureSwitches() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.GESTURES)
+        val graph = testGraph()
+        show(graph, SettingsSection.GESTURES)
         Gesture.entries.forEach { onNodeWithTag("gesture-${it.name}").assertExists() }
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-DRAG_VOLUME")), useUnmergedTree = true).performScrollTo().performClick()
-        waitUntil { runBlocking { !library.prefs.gestures().first().on(Gesture.DRAG_VOLUME) } }
-        assertTrue(runBlocking { library.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+        waitUntil { runBlocking { !graph.prefs.gestures().first().on(Gesture.DRAG_VOLUME) } }
+        assertTrue(runBlocking { graph.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-all")), useUnmergedTree = true).performScrollTo().performClick()
-        waitUntil { runBlocking { !library.prefs.gestures().first().enabled } }
+        waitUntil { runBlocking { !graph.prefs.gestures().first().enabled } }
         waitForIdle()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-SWIPE_UP_FULLSCREEN")), useUnmergedTree = true).assertIsNotEnabled()
-        assertFalse(runBlocking { library.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+        assertFalse(runBlocking { graph.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
     }
 
     @Test
     fun desktopHidesTheSystemTogglesAndExplainsBrightness() = runComposeUiTest {
-        show(testLibrary(), SettingsSection.GESTURES, desktop = true)
+        show(testGraph(), SettingsSection.GESTURES, desktop = true)
         onNodeWithTag("gestures-volume-scope").assertDoesNotExist()
         onNodeWithTag("gestures-brightness-scope").assertDoesNotExist()
         onNode(hasTestTag("help") and hasAnyAncestor(hasTestTag("gesture-DRAG_BRIGHTNESS")), useUnmergedTree = true).performScrollTo().performClick()
@@ -109,14 +110,14 @@ class InterfaceSettingsTest {
 
     @Test
     fun systemBrightnessAsksForThePermission() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val levels = SystemLevels()
-        show(library, SettingsSection.GESTURES, levels = levels)
+        show(graph, SettingsSection.GESTURES, levels = levels)
         onNodeWithTag("gestures-volume-scope").assertExists()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
         onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SystemBrightnessPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(SystemBrightnessPref).first() } }
         assertEquals(1, levels.asked)
-        assertFalse(runBlocking { library.prefs.pref(SystemVolumePref).first() })
+        assertFalse(runBlocking { graph.prefs.pref(SystemVolumePref).first() })
     }
 }

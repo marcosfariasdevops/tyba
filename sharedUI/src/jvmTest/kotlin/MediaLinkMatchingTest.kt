@@ -57,7 +57,7 @@ class MediaLinkMatchingTest {
 
     @Test
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "youtube")) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SOURCE_ORDER, {}, null, lock = null, onJoinWatch = {}) } }
         // why: the order loads through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
@@ -72,7 +72,7 @@ class MediaLinkMatchingTest {
     @Test
     fun subscriptionsSuggestsAPairAndDismissRemembersIt() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
@@ -90,7 +90,7 @@ class MediaLinkMatchingTest {
     @Test
     fun theFeedShowsOneCopyWithTheOtherSourceBeside() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(yt)

@@ -44,8 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberRetained
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberRetained
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +61,7 @@ import okio.Path
 internal interface SettingsModel {
     val prefs: PrefStore
 
-    // why: the pages get these helpers from the graph (networkModule, lockModule, and settingsModule, which builds the tunnel providers), so none of them reads Library
+    // why: the pages get these helpers from the graph (networkModule, lockModule, and settingsModule, which builds the tunnel providers)
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets

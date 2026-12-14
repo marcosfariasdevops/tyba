@@ -23,9 +23,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import kotlinx.coroutines.flow.first
@@ -46,7 +50,7 @@ class ChipChannelsDialogTest {
     @Test fun chipInspectableFiresOnLongPress() = runDesktopComposeUiTest(1000, 800) {
         var fired = 0
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Text("chip", Modifier.size(80.dp).chipInspectable("k", "Inspect") { fired++ })
             }
         }
@@ -58,7 +62,7 @@ class ChipChannelsDialogTest {
     @Test fun chipInspectableFiresOnSecondaryClick() = runDesktopComposeUiTest(1000, 800) {
         var fired = 0
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Text("chip", Modifier.size(80.dp).chipInspectable("k", "Inspect") { fired++ })
             }
         }
@@ -69,12 +73,12 @@ class ChipChannelsDialogTest {
 
     @Test fun manualGroupChipLongPressOpensTheDialog() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.groups.create("Lofi", members = listOf(lofi.key))
+            graph.groups.create("Lofi", members = listOf(lofi.key))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithText("Lofi").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Lofi").performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
@@ -83,12 +87,12 @@ class ChipChannelsDialogTest {
 
     @Test fun ruleGroupChipRightClickOpensTheDialog() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.groups.create("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
+            graph.groups.create("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithText("Beats").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Beats").performMouseInput { rightClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
@@ -98,7 +102,7 @@ class ChipChannelsDialogTest {
     @Test fun autoCategoryChipLongPressFiresInspect() = runDesktopComposeUiTest(1000, 800) {
         var inspected: String? = null
         val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { chip.content() } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { chip.content() } }
         onNodeWithText("Xyzzy").performTouchInput { longClick() }
         waitForIdle()
         assertEquals("Xyzzy", inspected)
@@ -107,7 +111,7 @@ class ChipChannelsDialogTest {
     @Test fun autoCategoryChipRightClickFiresInspect() = runDesktopComposeUiTest(1000, 800) {
         var inspected: String? = null
         val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { chip.content() } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { chip.content() } }
         onNodeWithText("Xyzzy").performMouseInput { rightClick() }
         waitForIdle()
         assertEquals("Xyzzy", inspected)
@@ -115,16 +119,16 @@ class ChipChannelsDialogTest {
 
     @Test fun userGroupDialogListsItsChannelsAndManageFocusesTheGroup() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val group = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            val id = library.groups.create("Lofi", members = listOf(lofi.key))
-            library.groups.grouped().first().groups.first { it.id == id }
+            val id = graph.groups.create("Lofi", members = listOf(lofi.key))
+            graph.groups.grouped().first().groups.first { it.id == id }
         }
-        val grouped = runBlocking { library.groups.grouped().first() }
+        val grouped = runBlocking { graph.groups.grouped().first() }
         var managed: GroupsFocus? = null
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = {}, onManage = { managed = it })
             }
         }
@@ -136,17 +140,17 @@ class ChipChannelsDialogTest {
 
     @Test fun categoryDialogListsTheCategorysChannels() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val group = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             val id = db.groups().insert(Group(name = "Gaming", position = 9, autoCategory = "gaming"))
             db.groups().addMembers(listOf(GroupMember(id, lofi.source, lofi.creatorId)))
-            library.groups.grouped().first().groups.first { it.id == id }
+            graph.groups.grouped().first().groups.first { it.id == id }
         }
-        val grouped = runBlocking { library.groups.grouped().first() }
-        val categoriesOf = runBlocking { library.groups.channelCategories().first() }
+        val grouped = runBlocking { graph.groups.grouped().first() }
+        val categoriesOf = runBlocking { graph.groups.channelCategories().first() }
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChipChannelsDialog(grouped, categoriesOf, ChipInspect.AutoCategory(group.autoCategory!!), onDismiss = {}, onManage = {})
             }
         }
@@ -157,16 +161,16 @@ class ChipChannelsDialogTest {
 
     @Test fun tappingAChannelOpensIt() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val group = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi))
-            val id = library.groups.create("Lofi", members = listOf(lofi.key))
-            library.groups.grouped().first().groups.first { it.id == id }
+            val id = graph.groups.create("Lofi", members = listOf(lofi.key))
+            graph.groups.grouped().first().groups.first { it.id == id }
         }
-        val grouped = runBlocking { library.groups.grouped().first() }
+        val grouped = runBlocking { graph.groups.grouped().first() }
         val opened = mutableListOf<ChannelRoute>()
         setContent {
-            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
                 ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = {}, onManage = {})
             }
         }

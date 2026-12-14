@@ -31,7 +31,7 @@ class AudiobookPartsTest {
     @Test fun anAudiobookShowsTheTimeLeftInTheWholeBookAndMarksChaptersHeard() = runDesktopComposeUiTest(1300, 900) {
         val heard = mutableListOf<Pair<Int, Boolean>>()
         val progress = mapOf("c1" to PartProgress("s", "b", "c1", 600_000, 600_000, true, 1))
-        setContent { TestHost(testLibrary()) { PartsList(np(ContentType.AUDIOBOOK), progress, {}, positionMillis = 300_000, onHeard = { i, h -> heard += i to h }) } }
+        setContent { TestHost(testGraph()) { PartsList(np(ContentType.AUDIOBOOK), progress, {}, positionMillis = 300_000, onHeard = { i, h -> heard += i to h }) } }
         waitForIdle()
         onNodeWithTag("book-progress").assertExists()
         onNodeWithText("20:00 left in the book").assertExists()
@@ -44,7 +44,7 @@ class AudiobookPartsTest {
     }
 
     @Test fun otherPartsKeepTheirPlainList() = runDesktopComposeUiTest(1300, 900) {
-        setContent { TestHost(testLibrary()) { PartsList(np(ContentType.VIDEO), emptyMap(), {}) } }
+        setContent { TestHost(testGraph()) { PartsList(np(ContentType.VIDEO), emptyMap(), {}) } }
         waitForIdle()
         onNodeWithTag("book-progress").assertDoesNotExist()
         onAllNodesWithTag("chapter-heard").fetchSemanticsNodes().let { assertEquals(0, it.size) }

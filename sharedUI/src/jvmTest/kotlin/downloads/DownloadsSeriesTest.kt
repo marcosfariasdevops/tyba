@@ -24,7 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -41,7 +41,7 @@ class DownloadsSeriesTest {
     @Test fun aSelectedTileIsSelectedForAssistiveTech() = runComposeUiTest {
         val series = seriesDownloads(listOf(row("1"))).single()
         var picked by mutableStateOf(false)
-        setContent { TestHost(testLibrary()) { SeriesTile(series, picked, Modifier) { picked = true } } }
+        setContent { TestHost(testGraph()) { SeriesTile(series, picked, Modifier) { picked = true } } }
         onNodeWithTag("downloads-series-tile").assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         onNodeWithTag("downloads-series-tile").performClick()
         onNodeWithTag("downloads-series-tile").assertIsSelected()

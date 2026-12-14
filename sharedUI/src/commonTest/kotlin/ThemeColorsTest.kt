@@ -4,6 +4,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SystemTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastRatio
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.seedScheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.themeColors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

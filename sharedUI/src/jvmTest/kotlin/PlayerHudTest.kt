@@ -58,11 +58,11 @@ class PlayerHudTest {
         withFrames: Boolean = false,
         block: SkikoComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(widthDp, heightDp) {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library, desktop = true) { base ->
+            PlayerTestHost(graph, desktop = true) { base ->
                 val hostUi = if (withFrames) {
-                    PlayerUi(library.watchTogether, base.controller, PreviewPlatform(base.platform), base.downloads)
+                    PlayerUi(graph.watchTogether, base.controller, PreviewPlatform(base.platform), base.downloads)
                 } else {
                     base
                 }

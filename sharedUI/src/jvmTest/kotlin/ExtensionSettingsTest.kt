@@ -30,7 +30,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun theEntryPageHoldsOneTilePerPageAndNothingOfThem() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         listOf(Res.string.ext_installed_title, Res.string.source_order_title, Res.string.ext_repos_title, Res.string.ext_add_title, Res.string.search_keys_title)
             .forEach { onNodeWithText(s(it)).assertExists() }
@@ -40,7 +40,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun aTileOpensItsPageAndBackReturns() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         onNodeWithText(s(Res.string.ext_repos_title)).performClick()
         // why: the open page lives in ExtensionsViewModel's state, whose scope runs on the real Main dispatcher and not the test's clock
@@ -52,7 +52,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun aSearchResultsSectionOpensItsPage() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen(SettingsSection.AVAILABLE) } } }
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(s(Res.string.ext_manual_section)).fetchSemanticsNodes().isNotEmpty() }
     }

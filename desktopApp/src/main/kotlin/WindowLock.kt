@@ -9,7 +9,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import java.awt.Window
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener

@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -32,7 +32,7 @@ class BrowseViewModelTest {
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = testBrowseViewModel(testLibrary(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = testBrowseViewModel(testGraph(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun theQueryAndItsScopeAreRestoredFromTheSavedState() = runTest {
         val handle = SavedStateHandle()

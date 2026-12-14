@@ -8,12 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,11 +53,11 @@ class BookReaderViewModelTest {
 
     private val book = PlayItem(LOCAL_SOURCE, "h1", ContentType.BOOK, "Book", "u")
 
-    private fun Library.withBook(): Library = also {
+    private fun TestGraph.withBook(): TestGraph = also {
         localBooks.file(book.itemId).toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<p>First chapter</p>", "c2.xhtml" to "<p>Second chapter</p>")))
     }
 
-    private fun TestScope.viewModel(library: Library, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(library, item).also { vm ->
+    private fun TestScope.viewModel(graph: TestGraph, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(graph, item).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -68,26 +68,26 @@ class BookReaderViewModelTest {
     }
 
     @Test fun opensWhereHistoryLeftTheBook() = runTest {
-        val library = testLibrary().withBook()
-        library.history.recordBookProgress(book, 12, 40, atEnd = false)
-        val load = assertIs<BookReaderLoad.Ready>(viewModel(library).open(start = null, watchStart = null))
+        val graph = testGraph().withBook()
+        graph.history.recordBookProgress(book, 12, 40, atEnd = false)
+        val load = assertIs<BookReaderLoad.Ready>(viewModel(graph).open(start = null, watchStart = null))
         assertEquals(12, load.startOffset)
         load.book.close()
     }
 
     @Test fun aSessionPlaceWinsOverTheStartAndHistory() = runTest {
-        val library = testLibrary().withBook()
-        val load = assertIs<BookReaderLoad.Ready>(viewModel(library).open(start = 3, watchStart = ReaderPosition(1, 2)))
+        val graph = testGraph().withBook()
+        val load = assertIs<BookReaderLoad.Ready>(viewModel(graph).open(start = 3, watchStart = ReaderPosition(1, 2)))
         assertTrue(load.startOffset > 3, "the second chapter's place, not the start")
         load.book.close()
     }
 
     @Test fun aBookNotOnThisDeviceSaysSo() = runTest {
-        assertIs<BookReaderLoad.NotOnDevice>(viewModel(testLibrary()).open(start = null, watchStart = null))
+        assertIs<BookReaderLoad.NotOnDevice>(viewModel(testGraph()).open(start = null, watchStart = null))
     }
 
     @Test fun aBookmarkTogglesOnAndOff() = runTest {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         vm.toggleBookmark(10, 100)
         assertEquals(1, vm.uiState.first { it.bookmarks.isNotEmpty() }.bookmarks.size)
         vm.toggleBookmark(10, 100)
@@ -95,7 +95,7 @@ class BookReaderViewModelTest {
     }
 
     @Test fun aHighlightIsAddedNotedRecolouredAndDeleted() = runTest {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         vm.addHighlight(0, 5, "First", BookHighlightColor.YELLOW)
         val id = vm.uiState.first { it.highlights.isNotEmpty() }.highlights.single().id
         vm.setHighlightNote(id, "A note")
@@ -107,29 +107,29 @@ class BookReaderViewModelTest {
     }
 
     @Test fun thePlaceKeptOnLeavingLandsInHistory() = runTest {
-        val library = testLibrary()
-        viewModel(library).keepProgress(20, 40, atEnd = false)
-        eventually { library.history.resumeOffset(book) == 20 }
+        val graph = testGraph()
+        viewModel(graph).keepProgress(20, 40, atEnd = false)
+        eventually { graph.history.resumeOffset(book) == 20 }
     }
 
     @Test fun readingKeepsTheScreenOn() = runTest {
-        val library = testLibrary()
-        val vm = viewModel(library)
+        val graph = testGraph()
+        val vm = viewModel(graph)
         vm.setReading(true)
-        assertTrue(library.device.reading.value)
+        assertTrue(graph.device.reading.value)
         vm.setReading(false)
-        assertFalse(library.device.reading.value)
+        assertFalse(graph.device.reading.value)
     }
 
     @Test fun useDefaultsDropsTheWorksOwnSettings() = runTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val inWork = PlayItem("s", "e1", ContentType.BOOK, "Entry 1", "u", entry = EntryRef("w", "Work"))
-        val vm = viewModel(library, inWork)
-        library.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 20)
+        val vm = viewModel(graph, inWork)
+        graph.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 20)
         vm.uiState.first { it.overridden }
         vm.useDefaults()
         vm.uiState.first { !it.overridden }
-        assertNull(library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first())
+        assertNull(graph.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first())
     }
 
     private companion object {

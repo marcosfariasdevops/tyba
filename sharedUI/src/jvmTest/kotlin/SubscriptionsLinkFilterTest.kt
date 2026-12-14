@@ -6,12 +6,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -24,7 +24,7 @@ class SubscriptionsLinkFilterTest {
     private val clips = Subscription("other", "clips", "Alpha clips")
     private val gamma = Subscription("third", "g", "Gamma")
     private val db = testDatabase()
-    private val library: Library = testLibrary(db)
+    private val graph: TestGraph = testGraph(db)
 
     // why: the grid or the list density decides which of the two tags a row carries
     private fun ComposeUiTest.count(vararg tags: String) = tags.sumOf { onAllNodesWithTag(it).fetchSemanticsNodes().size }
@@ -33,9 +33,9 @@ class SubscriptionsLinkFilterTest {
     @Test fun theChipHidesTheStandaloneRowsAndShowsThemAgain() = runDesktopComposeUiTest(1000, 800) {
         runBlocking {
             db.subscriptions().insertIgnore(listOf(alpha, clips, gamma))
-            library.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
+            graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
         }
-        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(graph, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } }
         await(1, "link-row", "link-cell")
         await(1, "channel-row", "channel-cell")
         waitUntil(timeoutMillis = WAIT) { count("subs-filter-links") == 1 }
@@ -48,7 +48,7 @@ class SubscriptionsLinkFilterTest {
 
     @Test fun withoutAMediaLinkThereIsNoChip() = runDesktopComposeUiTest(1000, 800) {
         runBlocking { db.subscriptions().insertIgnore(listOf(alpha, gamma)) }
-        setContent { TestHost(library, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(graph, shell = testShell()) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } }
         await(2, "channel-row", "channel-cell")
         waitForIdle()
         check(count("subs-filter-links") == 0)

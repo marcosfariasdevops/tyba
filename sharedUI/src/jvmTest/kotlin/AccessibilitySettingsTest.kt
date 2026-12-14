@@ -20,8 +20,8 @@ class AccessibilitySettingsTest {
 
     @Test
     fun settingsSection() = runComposeUiTest {
-        val library = testLibrary()
-        setContent { TestHost(library) { AccessibilitySettings(testSettingsModel(library), null) } }
+        val graph = testGraph()
+        setContent { TestHost(graph) { AccessibilitySettings(testSettingsModel(graph), null) } }
         onNodeWithText(s(Res.string.a11y_high_contrast)).assertExists()
         onNodeWithText(s(Res.string.a11y_animations)).assertExists()
         assertEquals(SettingsCategory.APPEARANCE, SettingsSection.ACCESSIBILITY.category)

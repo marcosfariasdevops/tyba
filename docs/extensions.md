@@ -148,12 +148,12 @@ Settings has a **Third-party integrations** page. Every integration is off by de
 - **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 
-How the two YouTube-keyed integrations are reached. Both are built-in clients on `Library.http` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
+How the two YouTube-keyed integrations are reached. Both are built-in clients on the app's `HttpClient` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
 
 ```mermaid
 sequenceDiagram
     participant P as fetchSegments
-    participant L as Library
+    participant L as StreamRepository
     participant S as SponsorBlock server
     P->>L: sponsorBlockSegments with the PlayItem
     L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
@@ -164,12 +164,12 @@ sequenceDiagram
     L-->>P: Segment list, empty on any failure
 ```
 
-Return YouTube Dislike runs from the `produceState` in `PlayerActions.kt` (sharedUI) for the open item:
+Return YouTube Dislike runs from `PlayerViewModel` (sharedUI) for the open item:
 
 ```mermaid
 sequenceDiagram
-    participant U as PlayerActions
-    participant L as Library
+    participant U as PlayerViewModel
+    participant L as StreamRepository
     participant S as RYD server
     U->>L: dislikeVotes with the PlayItem
     L->>L: IntegrationSwitch.RYD off returns null with no request

@@ -49,15 +49,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQueueFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.queue.LocalQueueFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_chapter_go
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
@@ -71,7 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.titleRes
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
