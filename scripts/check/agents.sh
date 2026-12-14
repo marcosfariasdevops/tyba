@@ -6,9 +6,12 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
+# - every role also has its Codex agent in .codex/agents/<name>.toml, generated from it, and nothing else is there
+# - every nested AGENTS.md has an Antigravity glob rule in .agents/rules that includes it, generated, and nothing else is there
 # - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
-# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore) and .claude/agents
+# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore), .claude/agents,
+# .codex/agents and .agents/rules
 # (rebuilt from .agents/roles).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -45,10 +48,44 @@ claude_agent() {
     ' "$1"
 }
 
+# why: Codex reads its custom agents from .codex/agents as TOML; it takes the role's prompt and effort, and keeps the person's own
+# model, since a role's model names a Claude model
+codex_agent() {
+    awk '
+        NR == 1 && $0 == "---" { infront = 1; next }
+        infront && $0 == "---" { infront = 0; body = 1
+            print "# Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file."
+            print "name = \"" name "\""; print "description = \"" description "\""
+            if (effort != "") print "model_reasoning_effort = \"" effort "\""
+            print "developer_instructions = \x27\x27\x27"; next }
+        infront && /^name:/ { sub(/^name: */, ""); name = $0 }
+        infront && /^description:/ { sub(/^description: */, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); description = $0 }
+        infront && /^effort:/ { sub(/^effort: */, ""); effort = $0 }
+        body { print }
+        END { print "\x27\x27\x27" }
+    ' "$1"
+}
+
+# why: Antigravity reads no rules below the workspace folder, so each nested AGENTS.md reaches it as a glob rule that includes the file
+nested_agents() { git ls-files '*/AGENTS.md' | grep -v '^\.agents/'; }
+rule_name() { printf '%s' "${1%/AGENTS.md}" | sed 's|^\.||; s|/|-|g'; }
+antigravity_rule() {
+    dir=${1%/AGENTS.md}
+    printf -- '---\ntrigger: glob\nglobs: "%s/**"\n---\n' "$dir"
+    printf '<!-- Generated from %s by scripts/check/agents.sh --write: edit that file, not this one. -->\n' "$1"
+    printf '@[%s](../../%s)\n' "$1" "$1"
+}
+
 if [ "${1:-}" = "--write" ]; then
     for role in .agents/roles/*.md; do
         agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
         claude_agent "$role" > ".claude/agents/$agent.md"
+        mkdir -p .codex/agents
+        codex_agent "$role" > ".codex/agents/$agent.toml"
+    done
+    mkdir -p .agents/rules
+    for file in $(nested_agents); do
+        antigravity_rule "$file" > ".agents/rules/$(rule_name "$file").md"
     done
     deny=$(expected_deny | jq -R . | jq -s .)
     tmp=$(mktemp)
@@ -91,6 +128,24 @@ for role in .agents/roles/*.md; do
     [ -n "$agent" ] && grep -q '^guard: ' "$role" || { miss "$role: the front matter needs name: and guard: (read-only, reviewer, test-writer or implementer)."; continue; }
     claude_agent "$role" | cmp -s - ".claude/agents/$agent.md" ||
         miss ".claude/agents/$agent.md: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
+done
+for role in .agents/roles/*.md; do
+    agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
+    codex_agent "$role" | cmp -s - ".codex/agents/$agent.toml" ||
+        miss ".codex/agents/$agent.toml: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
+done
+for agent in .codex/agents/*.toml; do
+    [ -e "$agent" ] || continue
+    grep -qx "name: $(basename "$agent" .toml)" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
+done
+for file in $(nested_agents); do
+    antigravity_rule "$file" | cmp -s - ".agents/rules/$(rule_name "$file").md" ||
+        miss ".agents/rules/$(rule_name "$file").md: missing or out of step with $file. Run: sh scripts/check/agents.sh --write"
+done
+for rule in .agents/rules/*.md; do
+    [ -e "$rule" ] || continue
+    nested_agents | grep -q . && for file in $(nested_agents); do [ "$rule" = ".agents/rules/$(rule_name "$file").md" ] && continue 2; done
+    miss "$rule: no nested AGENTS.md generates it. Delete it, or put the rule in the directory's AGENTS.md."
 done
 for agent in .claude/agents/*.md; do
     [ -e "$agent" ] || continue
