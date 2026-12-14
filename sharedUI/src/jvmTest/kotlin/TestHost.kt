@@ -93,6 +93,7 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     includes(historyModule)
     single { library }
     single<HistoryRepository> { library.history }
+    single { library.prefs }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }
 }
