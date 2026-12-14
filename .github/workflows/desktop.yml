@@ -11,7 +11,9 @@ on:
         description: Attach the packages to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
   pull_request:
+    branches-ignore: ['milestone/**']
     paths:
       - 'desktopApp/**'
       - 'build-logic/**'
