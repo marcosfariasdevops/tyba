@@ -505,7 +505,7 @@ public class BrowseCatalog internal constructor(
 /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
 internal fun Library.extensionSettingsChanged(): Flow<String> = flow {
     var previous: Map<String, Map<String, String>>? = null
-    combine(prefRows.filterNotNull(), grants()) { rows, grantList ->
+    combine(prefRows.filterNotNull(), extensions.grants()) { rows, grantList ->
         val byExtension = mutableMapOf<String, MutableMap<String, String>>()
         rows.forEach { (key, value) ->
             val ext = extensionIdFromSettingKey(key) ?: return@forEach

@@ -60,12 +60,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -772,7 +770,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Main part")
         }
         shot("player-tabs-empty-queue") { e ->
-            runBlocking { e.library.clearQueue() }
+            runBlocking { e.library.queueRepository.clearQueue() }
             fcPlayerAtTwo(e)
             click("Up next")
             expectCard("Related video 1")
@@ -783,7 +781,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Liked")
         }
         shot("player-disliked") { e ->
-            runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
+            runBlocking { e.library.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
             expectText("Disliked")

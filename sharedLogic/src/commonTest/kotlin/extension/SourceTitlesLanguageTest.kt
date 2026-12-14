@@ -14,11 +14,11 @@ class SourceTitlesLanguageTest {
 
     @Test fun eachSourceRunsWithItsOwnPickOrTheGlobalOne() = runBlocking<Unit> {
         val lib = testLibrary()
-        listOf("a.ext", "b.ext").forEach { lib.installUnsigned(parseUnsignedExtension(manifest(it).encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org")) }
+        listOf("a.ext", "b.ext").forEach { lib.extensions.installUnsigned(parseUnsignedExtension(manifest(it).encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org")) }
         lib.set(TitlesLanguagePref, "en")
         lib.set(sourceTitlesLanguagePref("a.ext"), ORIGINAL_TEXT)
         lib.set(sourceTitlesLanguagePref("b.ext"), "ja-ro")
-        suspend fun seen(id: String) = lib.openRuntime(id)!!.use { it.search("q").items.single().id }
+        suspend fun seen(id: String) = lib.extensions.openRuntime(id)!!.use { it.search("q").items.single().id }
         assertEquals("original", seen("a.ext"))
         assertEquals("ja-ro", seen("b.ext"))
         lib.set(sourceTitlesLanguagePref("a.ext"), "")

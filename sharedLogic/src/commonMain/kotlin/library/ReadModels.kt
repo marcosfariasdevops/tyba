@@ -130,7 +130,3 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }
 
-public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
-
-public fun Library.extensionRepos(): Flow<List<Repo>> = db.extensions().observeRepos()
-public fun Library.grants(): Flow<List<Grant>> = db.extensions().observeGrants()

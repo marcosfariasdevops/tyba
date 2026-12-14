@@ -19,8 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resolvePlaylistLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_add
@@ -39,11 +37,11 @@ internal fun ImportPlaylistDialog(library: Library, onAdded: (Long) -> Unit, onD
     val add: () -> Unit = {
         if (link.isNotBlank()) {
             adding.runIfIdle {
-                val found = library.resolvePlaylistLink(link)
+                val found = library.playlistRepository.resolvePlaylistLink(link)
                 if (found == null) {
                     adding.error = getString(Res.string.playlists_import_unknown)
                 } else {
-                    onAdded(library.addSyncedPlaylist(found.first, found.second))
+                    onAdded(library.playlistRepository.addSyncedPlaylist(found.first, found.second))
                     onDismiss()
                 }
             }

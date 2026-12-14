@@ -62,7 +62,7 @@ class MihonImportTest {
         return l
     }
 
-    private suspend fun Library.hosts() = fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
+    private suspend fun Library.hosts() = extensions.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
 
     private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) = MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
 
@@ -91,7 +91,7 @@ class MihonImportTest {
         val h = l.hosts()
         assertEquals("https://www.mangasite.test", h.baseUrls[1001L])
         assertTrue(h.failed.isEmpty())
-        val two = l.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "A"), MihonRepo("https://gone.example.test", "B")))
+        val two = l.extensions.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "A"), MihonRepo("https://gone.example.test", "B")))
         assertEquals(listOf("https://gone.example.test"), two.failed)
         assertEquals("https://www.mangasite.test", two.baseUrls[1001L])
     }
@@ -104,7 +104,7 @@ class MihonImportTest {
             l.matchMihonSources(p, l.hosts()),
         )
         assertEquals(SourcePick("ms.ext", SourceMatch.NAME), l.matchMihonSources(p, null)[1001L])
-        assertEquals(listOf("Manga Site", "No Resolve", "Other Site"), l.importExtensions().map { it.name })
+        assertEquals(listOf("Manga Site", "No Resolve", "Other Site"), l.extensions.importExtensions().map { it.name })
     }
 
     @Test fun importMergesWorksAndWaitsForChapters() = runTest {

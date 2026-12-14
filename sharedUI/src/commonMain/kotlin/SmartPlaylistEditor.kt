@@ -54,9 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createSmartPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
@@ -136,10 +133,10 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
                 scope.launch {
                     try {
                         val id = if (playlist == null) {
-                            library.createSmartPlaylist(name, rules())
+                            library.playlistRepository.createSmartPlaylist(name, rules())
                         } else {
-                            if (name.trim() != playlist.name) library.renamePlaylist(playlist.id, name)
-                            library.setSmartRules(playlist.id, rules())
+                            if (name.trim() != playlist.name) library.playlistRepository.renamePlaylist(playlist.id, name)
+                            library.playlistRepository.setSmartRules(playlist.id, rules())
                             playlist.id
                         }
                         onDone(id)

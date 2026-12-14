@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -99,7 +98,7 @@ class ContextMenusTest {
     private fun playlist(tag: String, density: FeedDensity) = check(
         listOf(s(Res.string.folders_pick), s(Res.string.playlists_rename), s(Res.string.playlists_delete)),
         { lib, _ ->
-            lib.createPlaylist("Road trip")
+            lib.playlistRepository.createPlaylist("Road trip")
             lib.setDensity(LayoutScreen.PLAYLISTS, density)
         },
         { lib, _ -> PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) },

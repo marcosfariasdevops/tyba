@@ -8,9 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.flow.first
@@ -122,16 +119,16 @@ class ReaderRoutingTest {
 
     @Test fun aComicFromTheQueueOpensTheReader() = runBlocking {
         val ui = testPlayerUi(testLibrary())
-        ui.library.enqueue(chapter)
-        val id = ui.library.queue().first().single().id
-        ui.library.playFromQueue(id)?.let { ui.open(it) }
+        ui.library.queueRepository.enqueue(chapter)
+        val id = ui.library.queueRepository.queue().first().single().id
+        ui.library.queueRepository.playFromQueue(id)?.let { ui.open(it) }
         assertEquals(chapter.itemId, ui.reading?.itemId)
         assertNull(ui.controller.nowPlaying.value)
     }
 
     @Test fun theQueueReachingAComicOpensTheReader() = runBlocking {
         val ui = testPlayerUi(testLibrary())
-        ui.library.enqueue(chapter)
+        ui.library.queueRepository.enqueue(chapter)
         ui.controller.play(video)
         ui.controller.next()
         assertEquals(chapter, ui.reading)
@@ -149,6 +146,6 @@ class ReaderRoutingTest {
         val ui = testPlayerUi(testLibrary())
         playAll(ui, listOf(chapter, video))
         assertEquals(chapter, ui.reading)
-        assertEquals(listOf("v1"), ui.library.queue().first().map { it.itemId })
+        assertEquals(listOf("v1"), ui.library.queueRepository.queue().first().map { it.itemId })
     }
 }

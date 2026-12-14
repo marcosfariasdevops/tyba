@@ -53,7 +53,11 @@ public class Library(
     internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
     @Volatile public var webView: WebViewBackend? = null,
+    /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
+    secretVault: io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault? = null,
 ) {
+    internal val secrets: SecretSettings = SecretSettings(db.settings(), secretVault)
+
     /** The WireGuard tunnel's state and route (ADR 0009). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
@@ -72,7 +76,8 @@ public class Library(
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
 
     // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
-    // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
+    // plain names are taken by Library extension functions (bookmarks(), mediaLinks()) or, for series, shadow a test fixture; playlistRepository and
+    // queueRepository keep it for consistency with the other repositories, though playlists() and queue() are now repository methods
 
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
@@ -120,8 +125,6 @@ public class Library(
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
-    public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
-
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing
@@ -136,7 +139,7 @@ public class Library(
 
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
-        db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
+        secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
 
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start

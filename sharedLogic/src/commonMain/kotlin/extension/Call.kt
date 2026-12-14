@@ -20,7 +20,7 @@ public suspend inline fun <T> Library.callSource(source: String, sourceId: Strin
     val watch = sourceRelay.watch(source)
     while (true) {
         try {
-            return (openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { sourceRelay.succeeded(watch) }
+            return (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { sourceRelay.succeeded(watch) }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -35,7 +35,7 @@ public suspend inline fun <T> Library.callSourceOrNull(source: String, sourceId:
     val watch = sourceRelay.watch(source)
     while (true) {
         try {
-            return openRuntime(source, sourceId)?.use(block).also { sourceRelay.succeeded(watch) }
+            return extensions.openRuntime(source, sourceId)?.use(block).also { sourceRelay.succeeded(watch) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ExtensionUnloadable) {
@@ -68,7 +68,7 @@ public suspend fun <K> Library.forEachOfSource(
     each: suspend (ExtensionRuntime, K) -> Unit,
 ) {
     val rt = try {
-        openRuntime(source)
+        extensions.openRuntime(source)
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
