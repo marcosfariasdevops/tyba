@@ -104,10 +104,10 @@ class SubscriptionsTest {
         l.subscriptions.subscribe("test.ext", chan, emptySet())
         l.subscriptions.subscribe("test.ext", CreatorRef("ch2", "Two"), emptySet())
         for (id in listOf("ch1", "ch2")) {
-            l.write(CacheEntry.channelHeader("test.ext", id), Creator(id, id, "https://e/$id"))
-            l.write(CacheEntry.channelTab("test.ext", id, CreatorTab.VIDEOS), TabPage())
+            l.sourceCalls.write(CacheEntry.channelHeader("test.ext", id), Creator(id, id, "https://e/$id"))
+            l.sourceCalls.write(CacheEntry.channelTab("test.ext", id, CreatorTab.VIDEOS), TabPage())
         }
-        l.write(CacheEntry.exploreSections("test.ext"), listOf(FeedSection("s", "S")))
+        l.sourceCalls.write(CacheEntry.exploreSections("test.ext"), listOf(FeedSection("s", "S")))
         l.subscriptions.remove("test.ext", "ch1")
         assertNull(l.db.channelCache().get("test.ext", "ch1", "creator"))
         assertNull(l.db.channelCache().get("test.ext", "ch1", "tab:videos"))

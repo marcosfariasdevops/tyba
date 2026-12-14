@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -59,7 +58,7 @@ class SourceRelayTest {
         return l
     }
 
-    private suspend fun Library.uploads(id: String) = callSource(EXT) { it.uploads(id) }
+    private suspend fun Library.uploads(id: String) = sourceCalls.callSource(EXT) { it.uploads(id) }
 
     @Test fun `a blocked source retries once through a relaying peer and stays there`() = runBlocking<Unit> {
         val peers = FakePeers()

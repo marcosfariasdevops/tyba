@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_compare
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_connecting
@@ -11,6 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchMessage
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.parseWatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchJoinMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

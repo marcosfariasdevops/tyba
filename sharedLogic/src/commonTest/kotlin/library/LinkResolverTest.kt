@@ -163,12 +163,12 @@ class LinkResolverTest {
         assertEquals("example.com", linkDomain("https://www.Example.com:8080/a?b#c"))
         assertEquals("docs.example.com", linkDomain("http://user@docs.example.com/"))
         assertNull(linkDomain("not a url"))
-        assertFalse(lib.isTrustedLink("https://example.com/x"))
-        lib.setLinkDomainTrusted("example.com", true)
-        lib.setLinkDomainTrusted("b.test", true)
-        assertTrue(lib.isTrustedLink("https://www.example.com/x"))
-        assertFalse(lib.isTrustedLink("https://docs.example.com/x"))
-        lib.setLinkDomainTrusted("example.com", false)
+        assertFalse(lib.gatekeeper.isTrustedLink("https://example.com/x"))
+        lib.gatekeeper.setLinkDomainTrusted("example.com", true)
+        lib.gatekeeper.setLinkDomainTrusted("b.test", true)
+        assertTrue(lib.gatekeeper.isTrustedLink("https://www.example.com/x"))
+        assertFalse(lib.gatekeeper.isTrustedLink("https://docs.example.com/x"))
+        lib.gatekeeper.setLinkDomainTrusted("example.com", false)
         assertEquals(setOf("b.test"), lib.prefs.pref(TrustedLinkDomains).first())
     }
 }

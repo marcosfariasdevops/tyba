@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesPage
 import org.jetbrains.compose.resources.stringResource
 
@@ -141,9 +142,10 @@ internal fun SectionContent(library: Library, section: SettingsSection, shown: S
         // why: these categories share state across their sections and draw themselves (CategoryContent)
         SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> ReaderDefaultsSettings(library, shown ?: section)
 
-        SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtensionSettings(library, section)
+        SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtensionSettingsScreen(section)
 
-        SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION -> DevicesSettings(library, shown ?: section)
+        // why: the Devices category keeps its state in a ViewModel, so SettingsScreen's CategoryContent draws it and its sections never come through here
+        SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION -> error("$section is drawn by SettingsScreen")
 
         SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD -> PrivacySettings(library, shown ?: section, section)
 

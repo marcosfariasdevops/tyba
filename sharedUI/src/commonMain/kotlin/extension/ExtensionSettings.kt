@@ -1,0 +1,444 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.extension
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.OfficialRepoOffer
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchKeysSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.SourceOrderSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.availableHint
+import io.gitlab.marcosfariasdev.tyba.sharedui.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.repoTitle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_key_mismatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rejected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.shownName
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.webUrl
+import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+internal data class Available(val repoUrl: String, val entry: IndexEntry)
+
+internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
+    previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+
+internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<Available> = if (adultShown) offers else offers.filterNot { it.entry.audience == Audience.ADULT }
+
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
+
+// why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
+internal val requestedExtensionPage = mutableStateOf<String?>(null)
+
+private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
+    SettingsSection.INSTALLED -> ExtPage.INSTALLED
+    SettingsSection.SOURCE_ORDER -> ExtPage.SOURCE_ORDER
+    SettingsSection.REPOS -> ExtPage.REPOS
+    SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtPage.ADD
+    else -> null
+}
+
+/** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
+@Composable
+internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    // why: the source order and search keys sections below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
+    val repos = state.repos.filter { !it.isLocal }
+    val installedList = state.installed
+    val installed = installedList.orEmpty()
+    val grants = state.grants
+    val r = rememberActionRunner()
+    var offered by remember { mutableStateOf<List<Available>?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var mismatched by remember { mutableStateOf<List<String>>(emptyList()) }
+    var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
+    var message by remember { mutableStateOf<StringResource?>(null) }
+    var input by remember { mutableStateOf("") }
+    val page = state.page
+    val openId = state.openId
+    // why: a search result or a deep link opens its page; a page the user has moved to since stays
+    DisposableEffect(section) {
+        pageOf(section)?.let(viewModel::openPage)
+        onDispose {}
+    }
+    var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
+    var removeRepoUrl by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(repos, reload) {
+        offered = null
+        mismatched = emptyList()
+        r.error = null
+        loadError = null
+        val previews = repos.mapNotNull { repo ->
+            try {
+                viewModel.previewRepo(repo.url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                loadError = e.errorText()
+                null
+            }
+        }
+        val (offers, bad) = offersFrom(previews)
+        offered = offers
+        mismatched = bad
+    }
+
+    // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
+    DisposableEffect(requestedExtensionPage.value) {
+        requestedExtensionPage.value?.let {
+            viewModel.openPage(ExtPage.INSTALLED)
+            viewModel.openExtension(it)
+            requestedExtensionPage.value = null
+        }
+        onDispose {}
+    }
+    val open = installed.firstOrNull { it.id == openId }
+    // why: the extension was uninstalled while its page was open; wait until the installed list has loaded before clearing
+    DisposableEffect(installedList, open) {
+        if (installedList != null && openId != null && open == null) viewModel.openExtension(null)
+        onDispose {}
+    }
+
+    fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
+        when (val res = viewModel.install(repoUrl, entry, approved)) {
+            InstallResult.Installed -> approval = null
+            is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
+        }
+    }
+
+    val loaded = offered != null || repos.isEmpty()
+    val updates = installed.count { updateFor(it, offered) != null }
+    val status: @Composable () -> Unit = {
+        if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
+        if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
+        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
+    }
+
+    if (open != null) {
+        ExtensionPage(open, grants.filter { it.extensionId == open.id }, onBack = { viewModel.openExtension(null) }, onAddGrant = { viewModel.addGrant(open.id, it) }, onRemoveGrant = { viewModel.removeGrant(open.id, it) }, onUninstall = { viewModel.uninstall(open.id) })
+    } else {
+        when (page) {
+            null -> {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
+                    NavRow(
+                        stringResource(Res.string.ext_installed_title),
+                        if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
+                        Icons.Default.Extension,
+                        { viewModel.openPage(ExtPage.INSTALLED) },
+                    )
+                    NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
+                    NavRow(
+                        stringResource(Res.string.ext_repos_title),
+                        if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
+                        Icons.Default.Storage,
+                        { viewModel.openPage(ExtPage.REPOS) },
+                    )
+                    NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
+                }
+                SearchKeysSection(library, null)
+            }
+
+            ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { viewModel.openPage(null) }) {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+                    installed.forEach { ext ->
+                        val update = if (ext.isLocal) null else updateFor(ext, offered)
+                        val rejected = remember(ext.manifest) { ext.loadRejection() }
+                        val meta = installedExtensionMeta(ext)
+                        NavRow(
+                            ext.name,
+                            rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
+                            { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
+                            { viewModel.openExtension(ext.id) },
+                        ) {
+                            if (update != null) {
+                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
+                                    Text(stringResource(Res.string.ext_update))
+                                }
+                            }
+                        }
+                    }
+                    if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
+                }
+            }
+
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
+
+            ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { viewModel.openPage(null) }) {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
+                        message = null
+                        r.run {
+                            val p = viewModel.previewRepo(input)
+                            when (p.key) {
+                                is KeyCheck.FirstUse -> firstUse = p
+                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) viewModel.trustRepo(p) else message = Res.string.ext_already_added
+                                KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+                            }
+                        }
+                    }
+                    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    status()
+                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } }
+                    if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+                    repos.forEach { repo ->
+                        SettingRow(repoTitle(repo.url), stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
+                            IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { viewModel.openPage(null) }) {
+                Section(SettingsSection.AVAILABLE, null) {
+                    val gate = LocalContentGate.current
+                    val available = remember(offered, installed, gate) {
+                        visibleOffers(offered.orEmpty(), adultSourcesShown(gate.max, gate.sfwMode)).filter { a -> installed.none { it.id == a.entry.id } }
+                    }
+                    status()
+                    available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
+                    if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    if (loaded && available.isEmpty()) {
+                        SettingNote(
+                            stringResource(
+                                when {
+                                    repos.isEmpty() -> Res.string.ext_no_repos
+                                    installed.isEmpty() -> Res.string.ext_none_offered
+                                    else -> Res.string.ext_none_available
+                                },
+                            ),
+                        )
+                    }
+                }
+                ManualInstallSection(null) { ext, approved -> viewModel.installUnsigned(ext, approved) }
+            }
+        }
+    }
+
+    approval?.let { (url, entry, domains) ->
+        AlertDialog(
+            onDismissRequest = { approval = null },
+            title = { Text(stringResource(Res.string.ext_approve_title)) },
+            text = {
+                Column {
+                    Text(stringResource(Res.string.ext_approve_text))
+                    domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
+                }
+            },
+            confirmButton = {
+                ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, {
+                    approval = null
+                    doInstall(url, entry, domains)
+                })
+            },
+            dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+
+    firstUse?.let { p ->
+        AlertDialog(
+            onDismissRequest = { firstUse = null },
+            title = { Text(stringResource(Res.string.ext_trust_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(p.url)
+                    Text((p.key as KeyCheck.FirstUse).fingerprint, fontFamily = FontFamily.Monospace)
+                    Text(stringResource(Res.string.ext_trust_warning))
+                }
+            },
+            confirmButton = {
+                ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
+                    firstUse = null
+                    input = ""
+                    r.run { viewModel.trustRepo(p) }
+                })
+            },
+            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+    removeRepoUrl?.let { url ->
+        ConfirmDialog(
+            title = stringResource(Res.string.ext_remove_repo_title),
+            text = stringResource(Res.string.ext_remove_repo_warning),
+            confirmLabel = stringResource(Res.string.ext_remove),
+            destructive = true,
+            onConfirm = { r.run { viewModel.removeRepo(url) } },
+            onDismiss = { removeRepoUrl = null },
+        )
+    }
+}
+
+@Composable
+internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
+    Row(
+        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(value, onValue, Modifier.weight(1f), label = { Text(label) }, singleLine = true)
+        // why: the field's label sits on its top border, so the button is centred on the field's box rather than on the row
+        FilledTonalButton(onAction, Modifier.padding(top = Spacing.sm), enabled = enabled && value.isNotBlank()) { Text(action) }
+    }
+}
+
+internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
+
+@Composable
+internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
+
+@Composable
+internal fun installedExtensionMeta(ext: InstalledExtension): String {
+    val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
+    val audience = remember(ext.manifest) { runCatching { ext.parsedManifest().widestAudience() }.getOrNull() }
+    return audienceMeta(meta, audience)
+}
+
+@Composable
+private fun audienceMeta(meta: String, audience: Audience?): String {
+    val label = when (audience) {
+        Audience.ADULT -> Res.string.ext_audience_adult
+        Audience.MIXED -> Res.string.ext_audience_mixed
+        Audience.GENERAL, null -> return meta
+    }
+    return "$meta · ${stringResource(label)}"
+}
+
+/** One extension a repo offers with its version, host, optional origin and audience, and Install. */
+@Composable
+internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
+    val uri = LocalUriHandler.current
+    val name = a.entry.origin.shownName()
+    val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
+    val url = a.entry.origin.webUrl()
+    val meta = stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))
+    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name) }) {
+        if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
+    }
+}

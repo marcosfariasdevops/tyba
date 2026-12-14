@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlaybackProblem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.errorDetails
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playbackProblem

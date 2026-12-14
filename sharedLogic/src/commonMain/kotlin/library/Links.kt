@@ -3,8 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
@@ -55,10 +53,10 @@ public class LinkResolver(private val library: Library, private val limitMillis:
     }
 
     /** The item [claim] points at, from its source's detail; throws when the source call fails. */
-    public suspend fun item(claim: LinkClaim): PlayItem = library.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
+    public suspend fun item(claim: LinkClaim): PlayItem = library.sourceCalls.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
 
     /** The playlist [url] as [claim]'s source describes it; null when the source has none, fails, or names another playlist than [claim]'s. */
-    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
+    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { library.sourceCalls.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
 
     // why: one timeout-and-cache path for URLs and @handles alike; a failure is a network blip, so only definite answers are cached
     private suspend fun resolveCached(key: String, context: LinkContext, cache: MutableMap<Pair<String, LinkContext>, LinkResolution>, lookup: suspend () -> LinkResolution): LinkResolution {
@@ -82,7 +80,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
         // why: a bundle that never names resolveHandle cannot implement it; skipping it saves starting its runtime on every tap
         if ("resolveHandle" !in ext.code) return LinkResolution.Unclaimed
         return try {
-            library.callSourceOrNull(ext.id, context.sourceId) { rt ->
+            library.sourceCalls.callSourceOrNull(ext.id, context.sourceId) { rt ->
                 rt.resolveHandle(handle)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
             } ?: LinkResolution.Unclaimed
         } catch (e: CancellationException) {
@@ -110,7 +108,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
             if ("resolveUrl" !in ext.code) continue
             try {
                 val sourceId = context.sourceId.takeIf { ext.id == context.source }
-                library.callSourceOrNull(ext.id, sourceId) { rt ->
+                library.sourceCalls.callSourceOrNull(ext.id, sourceId) { rt ->
                     rt.resolveUrl(url)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { return LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
                 }
             } catch (e: CancellationException) {
@@ -134,10 +132,3 @@ public fun linkDomain(url: String): String? {
 /** Domains whose links open without asking; synced and backed up. */
 public val TrustedLinkDomains: Pref<Set<String>> =
     Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
-
-public suspend fun Library.isTrustedLink(url: String): Boolean = linkDomain(url)?.let { it in prefs.prefValue(TrustedLinkDomains) } == true
-
-public suspend fun Library.setLinkDomainTrusted(domain: String, trusted: Boolean) {
-    val now = prefs.prefValue(TrustedLinkDomains)
-    prefs.set(TrustedLinkDomains, if (trusted) now + domain else now - domain)
-}

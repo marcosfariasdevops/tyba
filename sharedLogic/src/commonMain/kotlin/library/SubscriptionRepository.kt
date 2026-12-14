@@ -4,7 +4,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -82,7 +81,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
         val sub = db.subscriptions().get(source, creator.id) ?: return
         val details = library.channels.supportsCreator(source)
         val error = try {
-            library.callSource(source) { rt ->
+            library.sourceCalls.callSource(source) { rt ->
                 library.feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
                 if (details) fetchDetails(rt, source, creator.id)
             }

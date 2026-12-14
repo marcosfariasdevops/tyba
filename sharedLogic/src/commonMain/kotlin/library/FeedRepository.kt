@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -104,7 +103,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     override val updates: StateFlow<UpdatesState> get() = refreshing.state
 
-    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = library.gated(library.feedReads.beforeGate(filter, limit, text))
+    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = library.gatekeeper.gated(library.feedReads.beforeGate(filter, limit, text))
 
     override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, library.channels.autoload(AutoloadList.FEED), limit)
 
@@ -189,7 +188,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
                         continue
                     }
                     try {
-                        library.callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
+                        library.sourceCalls.callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (ignored: Exception) {
@@ -215,7 +214,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
             async {
                 // runtimes are per worker: QuickJS is not shared between coroutines
                 try {
-                    library.callSourceOrNull(source) { rt ->
+                    library.sourceCalls.callSourceOrNull(source) { rt ->
                         var saved = 0
                         for (sub in queue) {
                             if (gate.withPermit { fetchAvatar(rt, sub) }) saved++

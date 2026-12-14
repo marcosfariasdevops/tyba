@@ -5,7 +5,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -406,7 +405,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
                 val items = if (videos) db.feed().uncategorized(source, library.clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
                 if (pending.isEmpty() && items.isEmpty()) continue
                 try {
-                    library.callSourceOrNull(source) { rt ->
+                    library.sourceCalls.callSourceOrNull(source) { rt ->
                         var failures = 0
                         for (sub in pending) {
                             val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)

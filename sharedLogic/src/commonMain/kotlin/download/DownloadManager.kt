@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -29,11 +28,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
@@ -103,7 +100,7 @@ public class DownloadManager(
     private var moving = false
     private val _busy = MutableStateFlow(false)
 
-    public fun downloads(): Flow<List<DownloadEntry>> = library.gated(dao.observe())
+    public fun downloads(): Flow<List<DownloadEntry>> = library.gatekeeper.gated(dao.observe())
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 
@@ -468,7 +465,7 @@ public class DownloadManager(
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
     private suspend fun processAudiobook(e: DownloadEntry, dir: Path, base: String) {
-        val detail = library.callSource(e.source) { it.detail(e.itemId) }
+        val detail = library.sourceCalls.callSource(e.source) { it.detail(e.itemId) }
         val parts = detail.parts
         if (parts.isEmpty()) {
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
@@ -486,7 +483,7 @@ public class DownloadManager(
         val relay = library.sourceRelay.proxyFor(e.source)
         val names = parts.mapIndexed { i, part ->
             finishedChapterFile(temp, i, count)?.name ?: run {
-                val streams = library.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
+                val streams = library.sourceCalls.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
                 val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.prefs.playbackPrefs(library.device.metered.value).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
@@ -565,7 +562,7 @@ public class DownloadManager(
 
     // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)
     private suspend fun followReading() {
-        library.db.history().observeLatestOf(library.thisDevice().first)
+        library.db.history().observeLatestOf(library.thisDevice.idAndName().first)
             .filterNotNull()
             .filter { it.type.paged && it.entry != null }
             .distinctUntilChangedBy { downloadKey(it.source, it.itemId) }

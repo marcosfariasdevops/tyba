@@ -69,8 +69,6 @@ public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
     { lenientJson.encodeToString(SourceStats.serializer(), it) },
 ) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
 
-public fun Library.sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
-
 /**
  * The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load
  * (as the fetch does). Read from the settings held in memory, so a list of cards runs no query per card (#434).

@@ -60,11 +60,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isTrustedLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
@@ -224,7 +223,7 @@ internal fun LinkedText(
                 when (val r = player.links.resolve(url, context)) {
                     is LinkResolution.Claimed -> openClaim(r.claim, url)
                     is LinkResolution.Failed -> notices.show(r.error, browser) { openOutside(url) }
-                    LinkResolution.Unclaimed -> if (library.isTrustedLink(url)) openOutside(url) else confirming = url
+                    LinkResolution.Unclaimed -> if (library.gatekeeper.isTrustedLink(url)) openOutside(url) else confirming = url
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -325,7 +324,7 @@ internal fun LinkedText(
     confirming?.let { url ->
         ExternalLinkDialog(url, onDismiss = { confirming = null }, onOpen = { trust ->
             confirming = null
-            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.setLinkDomainTrusted(d, true) } }
+            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.gatekeeper.setLinkDomainTrusted(d, true) } }
             openOutside(url)
         })
     }

@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
@@ -81,11 +80,11 @@ public interface BrowseRepository {
 internal class RoomBrowseRepository(private val library: Library) : BrowseRepository {
     private val db get() = library.db
 
-    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = library.callSource(source, sourceId) { it.search(query, cursor) }
+    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.search(query, cursor) }
 
-    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = library.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = library.sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
-    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = library.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
     // shortcut: results are not streamed, so one slow source holds the page until its call timeout
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {
@@ -104,10 +103,10 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     override fun catalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
         scope,
         // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (docs/network.md)
-        { key -> library.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
+        { key -> library.sourceCalls.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
         { key, section, cursor ->
             val fetch = suspend { parseSourceKey(key).let { (e, s) -> sectionPage(e, section, cursor, s) } }
-            if (cursor != null) fetch() else library.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
+            if (cursor != null) fetch() else library.sourceCalls.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
         },
         library.channels.distractions(),
         library.channels.autoload(AutoloadList.EXPLORE),
@@ -131,7 +130,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
-        return library.callSource(ext, sid) { it.suggestions(query) }
+        return library.sourceCalls.callSource(ext, sid) { it.suggestions(query) }
     }
 
     override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.prefs.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)

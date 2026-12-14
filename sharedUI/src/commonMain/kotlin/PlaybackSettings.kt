@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
@@ -115,7 +114,7 @@ internal fun LinksSection(library: Library, shown: SettingsSection?) = Section(S
         SettingNote(stringResource(Res.string.links_trusted))
         trusted.sorted().forEach { domain ->
             SettingRow(domain) {
-                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
+                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.gatekeeper.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
             }
         }
     }
