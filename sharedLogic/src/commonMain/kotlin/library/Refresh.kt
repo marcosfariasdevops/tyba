@@ -211,7 +211,7 @@ internal class Refresh(private val lib: Library) {
 
 private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = updates.fetchFeed(sub.creatorId).items
 
-private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
+private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed.items(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()

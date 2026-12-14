@@ -156,7 +156,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
                 for (p in todo) p.restore(library, replace, run)
             }
         }
-        library.ensureBuiltins()
+        library.playlistRepository.ensureBuiltins()
         for (p in todo) p.afterCommit(library, replace, run)
         return RestoreResult(run.droppedGrants, run.extensions, run.skippedSecrets)
     }

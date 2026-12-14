@@ -125,6 +125,9 @@ public interface SeriesRepository {
     /** The tags calls for this work ask for (docs/library.md); null when the work has no pick and lists no languages, so the runtime's global list applies. [seriesLanguages]: the work's languages when the caller has the series, else read from the cached series. */
     public suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String>?
 
+    /** The languages a work's calls are ordered by (docs/library.md): its effective list ([workLanguages]), else the global one. */
+    public suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String>
+
     /** Saves [tags] as the work's pick (empty: back to the default) and drops its cached section pages, which were filtered by the old list. */
     public suspend fun pickWorkLanguages(source: String, seriesId: String, tags: List<String>)
 
@@ -179,7 +182,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         val page = library.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
         val work = series ?: library.read(CacheEntry.series(source, seriesId))?.value
         val rated = page.withCachedSeriesRating(work?.contentRating, library.prefValue(MaxContentRatingPref))
-        return rated.copy(items = rated.items.inLanguageOrder(library.languageOrder(source, seriesId, work?.languages)))
+        return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
     }
 
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
@@ -188,8 +191,8 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         val languages = workLanguages(source, seriesId, work?.languages.orEmpty())
         val page = library.callSource(source) { it.section(seriesId, sectionId, cursor, languages, seriesRating = work?.contentRating) }
         if (cursor == null) library.write(CacheEntry.section(source, seriesId, sectionId), page)
-        library.applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
-        return page.copy(items = page.items.inLanguageOrder(library.languageOrder(source, seriesId, work?.languages.orEmpty())))
+        library.seriesFeed.applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
+        return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages.orEmpty())))
     }
 
     private suspend fun localEntries(hash: String): Page<Item> = Page(if (library.localBooks.hasCopy(hash)) listOf(library.localBooks.entry(hash)) else emptyList())
@@ -205,7 +208,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         db.rememberSeriesIds(library.clock, source, series)
         val now = library.clock()
         val error = try {
-            library.callSource(source) { rt -> library.storeFeed(library.seriesFeed(rt, sub, now, series)) }
+            library.callSource(source) { rt -> library.storeFeed(library.seriesFeed.items(rt, sub, now, series)) }
             null
         } catch (e: CancellationException) {
             throw e
@@ -265,12 +268,18 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         return null
     }
 
+    /** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
+    private suspend fun chapterVisit(source: String, seriesId: String): ChapterVisit {
+        val rules = library.distractionsNow()
+        return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
+    }
+
     override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean): Item? {
-        val visit = library.chapterVisit(source, ref.seriesId)
+        val visit = chapterVisit(source, ref.seriesId)
         return if (skipRead) nextUnreadEntry(source, ref, currentId, visit) else nextEntry(source, ref, currentId, visit)
     }
 
-    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, library.chapterVisit(source, ref.seriesId))
+    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, chapterVisit(source, ref.seriesId))
 
     override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else library.streams.localPages(source, itemId)) ?: library.cachedOrFetch(CacheEntry.pages(source, itemId)) {
         library.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
@@ -333,6 +342,8 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         val global = readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
         return effectiveWorkLanguages(pick, global, listed)
     }
+
+    override suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>?): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
 
     override suspend fun pickWorkLanguages(source: String, seriesId: String, tags: List<String>) {
         library.set(workLanguagesPref(source, seriesId), tags.joinToString(","))

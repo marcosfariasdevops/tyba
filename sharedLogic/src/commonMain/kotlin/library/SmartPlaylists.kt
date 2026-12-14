@@ -76,29 +76,3 @@ internal fun flagUnmatched(rules: SmartRules?, entries: List<PlaylistEntry>): Li
     val m = rules?.matcher()
     return entries.map { PlaylistItem(it, m != null && !m.matches(it)) }
 }
-
-// why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
-private const val KNOWN_CHUNK: Int = 400
-
-/** Call inside a transaction. Appends [allItems] that match and no hidden word or members-only switch hides (docs/library.md), oldest first, skipping ones already in or removed by hand. */
-internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
-    if (allItems.isEmpty()) return
-    val d = distractionsNow()
-    val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
-    if (items.isEmpty()) return
-    val smart = only?.let(::listOf) ?: db.playlists().listSmart()
-    if (smart.isEmpty()) return
-    val oldestFirst = items.sortedWith(compareBy(nullsLast()) { it.publishedAtMillis })
-    val now = clock()
-    for (p in smart) {
-        val m = checkNotNull(p.rules).matcher()
-        val matching = oldestFirst.filter(m::matches)
-        if (matching.isEmpty()) continue
-        val skip = HashSet<Pair<String, String>>()
-        for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
-        var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
-        val add = matching.filter { skip.add(it.source to it.itemId) }
-            .map { it.toPlaylistEntry(p.id, position++, now) }
-        db.playlists().insertEntries(add)
-    }
-}
