@@ -6,12 +6,13 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
-# - every role also has its Codex agent in .codex/agents/<name>.toml, generated from it, and nothing else is there
+# - every role also has its Codex agent in .codex/agents/<name>.toml and its Antigravity subagent in .agents/agents/<name>.md,
+#   generated from it, and nothing else is there
 # - every nested AGENTS.md has an Antigravity glob rule in .agents/rules that includes it, generated, and nothing else is there
 # - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
 # --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore), .claude/agents,
-# .codex/agents and .agents/rules
+# .codex/agents, .agents/agents and .agents/rules
 # (rebuilt from .agents/roles).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -66,6 +67,27 @@ codex_agent() {
     ' "$1"
 }
 
+# why: Antigravity reads subagents from .agents/agents. Tool names are only those its subagents page documents, since an unknown one
+# can hang the subagent; a read-only role gets no edit tools, and haiku maps to its flash tier, the rest inherit the main model
+antigravity_agent() {
+    awk '
+        NR == 1 && $0 == "---" { infront = 1; next }
+        infront && $0 == "---" { infront = 0; body = 1
+            print "---"; print name; print description
+            if (model == "haiku") print "model: flash"
+            if (guard == "read-only") print "tools: [read_file, send_message]"
+            else if (guard == "reviewer") print "tools: [read_file, run_command, send_message]"
+            else print "tools: [read_file, edit_file, write_file, run_command, send_message]"
+            print "---"
+            print "<!-- Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file. -->"; next }
+        infront && /^name:/ { name = $0 }
+        infront && /^description:/ { description = $0 }
+        infront && /^model:/ { model = $2 }
+        infront && /^guard:/ { guard = $2 }
+        body { print }
+    ' "$1"
+}
+
 # why: Antigravity reads no rules below the workspace folder, so each nested AGENTS.md reaches it as a glob rule that includes the file
 nested_agents() { git ls-files '*/AGENTS.md' | grep -v '^\.agents/'; }
 rule_name() { printf '%s' "${1%/AGENTS.md}" | sed 's|^\.||; s|/|-|g'; }
@@ -82,6 +104,8 @@ if [ "${1:-}" = "--write" ]; then
         claude_agent "$role" > ".claude/agents/$agent.md"
         mkdir -p .codex/agents
         codex_agent "$role" > ".codex/agents/$agent.toml"
+        mkdir -p .agents/agents
+        antigravity_agent "$role" > ".agents/agents/$agent.md"
     done
     mkdir -p .agents/rules
     for file in $(nested_agents); do
@@ -133,6 +157,15 @@ for role in .agents/roles/*.md; do
     agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
     codex_agent "$role" | cmp -s - ".codex/agents/$agent.toml" ||
         miss ".codex/agents/$agent.toml: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
+done
+for role in .agents/roles/*.md; do
+    agent=$(sed -n 's/^name: *//p' "$role" | head -n 1)
+    antigravity_agent "$role" | cmp -s - ".agents/agents/$agent.md" ||
+        miss ".agents/agents/$agent.md: out of step with $role (edit the role, never the agent file). Run: sh scripts/check/agents.sh --write"
+done
+for agent in .agents/agents/*.md; do
+    [ -e "$agent" ] || continue
+    grep -qx "name: $(basename "$agent" .md)" .agents/roles/*.md || miss "$agent: no role in .agents/roles has this name. Delete $agent, or add the role and run: sh scripts/check/agents.sh --write"
 done
 for agent in .codex/agents/*.toml; do
     [ -e "$agent" ] || continue
