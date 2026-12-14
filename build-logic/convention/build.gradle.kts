@@ -93,6 +93,10 @@ gradlePlugin {
             id = "tyba.android.test"
             implementationClass = "AndroidTestPlugin"
         }
+        register("coverageRatchet") {
+            id = "tyba.coverage.ratchet"
+            implementationClass = "CoverageRatchetPlugin"
+        }
         register("pitest") {
             id = "tyba.pitest"
             implementationClass = "PitestPlugin"

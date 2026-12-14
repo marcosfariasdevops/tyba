@@ -159,24 +159,13 @@ aboutLibraries {
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
 val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
-val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
+val releaseNotes = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
-val aboutFiles = tasks.register("aboutFiles") {
-    val version = project.version.toString()
-    val license = layout.settingsDirectory.file("LICENSE").asFile
-    val out = aboutDir.asFile
-    // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
-    val changelog = changelog
-    inputs.property("version", version)
-    inputs.property("changelog", changelog)
-    inputs.file(license)
-    outputs.files(listOf("CHANGELOG.md", "LICENSE", "version.txt").map(out::resolve))
-    doLast {
-        out.mkdirs()
-        out.resolve("CHANGELOG.md").writeText(changelog.get())
-        license.copyTo(out.resolve("LICENSE"), overwrite = true)
-        out.resolve("version.txt").writeText(version)
-    }
+val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
+    version.set(project.version.toString())
+    changelog.set(releaseNotes)
+    license.set(layout.settingsDirectory.file("LICENSE"))
+    outputDir.set(aboutDir)
 }
 
 // why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
