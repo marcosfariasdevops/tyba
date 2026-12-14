@@ -36,8 +36,6 @@ public fun PrefStore.meteredImageQuality(): Flow<Map<ImageKind, ImageQuality>> =
     ImageKind.entries.zip(qs).mapNotNull { (k, q) -> q?.let { k to it } }.toMap()
 }
 
-public fun Library.networkImagesBlocked(): Flow<Boolean> = combine(metered, prefs.pref(MeteredImagesOffPref)) { m, off -> m && off }
-
 public suspend fun PrefStore.playbackQuality(metered: Boolean): Quality = (if (metered) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
 
 public suspend fun PrefStore.playbackAudioQuality(metered: Boolean): AudioQuality = (if (metered) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)

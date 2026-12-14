@@ -7,7 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
@@ -15,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -33,7 +34,6 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import okio.Path
 import org.koin.core.Koin
 
@@ -62,14 +62,15 @@ public class Library(
     internal val defaultDispatcher: CoroutineDispatcher,
     /** The settings; the same [PrefStore] Koin hands out, while the screens still reach it through the library (#724). */
     public val prefs: PrefStore,
+    /** The platform's state; the same [DeviceState] Koin hands out, while the screens still reach it through the library (#724). */
+    public val device: DeviceState,
+    networkPolicy: Lazy<NetworkPolicy>,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
-    /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
-    @Volatile public var webView: WebViewBackend? = null,
 ) {
     // why: newLibrary sets it, so the repositories Koin builds from their own dependencies (#724) are the ones this library hands out; a library a
     // test builds by hand has no graph and builds them over its own members
@@ -181,17 +182,9 @@ public class Library(
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
-    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
-    public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
-    public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    // why: Android sets it from the battery; the desktop counts as plugged in
-    public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    /** The platform posts these; set once at start. See [NewUploadsPref]. */
-    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+    // why: lazy, since Koin builds the policy over this library's sync host; the same [NetworkPolicy] Koin hands out, while the screens and the
+    // repositories built here still reach it through the library (#724)
+    public val networkPolicy: NetworkPolicy by networkPolicy
 
     /** Device sync (ADR 0007). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
@@ -225,6 +218,8 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     ioDispatcher = get(IoDispatcher),
     defaultDispatcher = get(DefaultDispatcher),
     prefs = get(),
+    device = get(),
+    networkPolicy = inject(),
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork().also { it.graph = this }
