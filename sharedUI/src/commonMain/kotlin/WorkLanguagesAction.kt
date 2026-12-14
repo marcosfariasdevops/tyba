@@ -30,8 +30,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun WorkLanguagesAction(library: Library, source: String, series: Series, onChanged: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    val pick = rememberPref(library, workLanguagesPref(source, series.id))
-    val global = readingLanguagesFor(rememberPref(library, ReadingLanguagesPref).value, Locale.current.toLanguageTag())
+    val pick = rememberPref(library.prefs, workLanguagesPref(source, series.id))
+    val global = readingLanguagesFor(rememberPref(library.prefs, ReadingLanguagesPref).value, Locale.current.toLanguageTag())
     val checked = effectiveWorkLanguages(pick.value, global, series.languages)
     val scope = rememberCoroutineScope()
     fun save(tags: List<String>) {

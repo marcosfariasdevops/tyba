@@ -48,7 +48,7 @@ internal class FeedWrites(private val library: Library) {
      */
     suspend fun collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
         if (allItems.isEmpty()) return
-        val d = library.distractionsNow()
+        val d = library.prefs.distractionsNow()
         val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
         if (items.isEmpty()) return
         val smart = only?.let(::listOf) ?: db.playlists().listSmart()

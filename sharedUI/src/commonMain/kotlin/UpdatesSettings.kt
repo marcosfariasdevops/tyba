@@ -137,9 +137,9 @@ private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpoch
 
 @Composable
 private fun NotificationRows(library: Library) {
-    val on = rememberPref(library, NewUploadsPref)
-    val minimizes = rememberPref(library, CloseMinimizesPref)
-    val notifyFor = rememberPref(library, NotifyForPref)
+    val on = rememberPref(library.prefs, NewUploadsPref)
+    val minimizes = rememberPref(library.prefs, CloseMinimizesPref)
+    val notifyFor = rememberPref(library.prefs, NotifyForPref)
     val frequent by remember { library.feed.hasFrequentChannels() }.collectAsState(true)
     SwitchRow(Setting.notifyUploads, library)
     if (!on.value) return

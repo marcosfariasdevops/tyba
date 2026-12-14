@@ -95,9 +95,9 @@ class MatchesTest {
         assertNull(lib.db.history().get(yt.source, "yb"))
         lib.history.markWatched(ptA.toPlayItem())
         assertEquals(true, lib.db.history().get(yt.source, "ya")?.finished)
-        lib.set(HideWatchedPref, true)
+        lib.prefs.set(HideWatchedPref, true)
         assertEquals(setOf("yb"), lib.feedKeys())
-        lib.set(HideWatchedPref, false)
+        lib.prefs.set(HideWatchedPref, false)
         lib.history.markUnwatched(yt.source, "ya")
         assertNull(lib.db.history().get(pt.source, "pa"))
         assertNull(lib.db.history().get(yt.source, "ya"))
@@ -122,7 +122,7 @@ class MatchesTest {
         assertEquals(3, (s.evidence as SuggestionEvidence.SameVideos).matches.size)
         lib.mediaLinkRepository.dismissLinkSuggestion(s)
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
-        lib.set(DismissedLinksPref, emptySet())
+        lib.prefs.set(DismissedLinksPref, emptySet())
         lib.mediaLinkRepository.newMediaLink(s.a.asMember(), s.b.asMember())
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
     }
@@ -148,7 +148,7 @@ class MatchesTest {
         val other = testLibrary()
         other.backup.restore(bytes)
         assertEquals("peertube", other.mediaLinkRepository.mediaLinks().first().links.single().link.preferredSource)
-        assertEquals(listOf(YOUTUBE_SOURCE, "peertube"), other.prefValue(SourceOrderPref))
+        assertEquals(listOf(YOUTUBE_SOURCE, "peertube"), other.prefs.prefValue(SourceOrderPref))
     }
 
     @Test fun membersOnTheSameSourceNeverMatch() = runTest {

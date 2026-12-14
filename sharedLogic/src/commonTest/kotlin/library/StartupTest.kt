@@ -75,10 +75,10 @@ class StartupTest {
 
     @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
         val l = testLibrary()
-        l.set(OfficialRepoRemovedPref, true)
+        l.prefs.set(OfficialRepoRemovedPref, true)
         l.startup.start(scope, backupFolder = MemoryBackupFolder())
         // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
-        withTimeout(10_000) { l.pref(TrackingSeededPref).first { it } }
+        withTimeout(10_000) { l.prefs.pref(TrackingSeededPref).first { it } }
         assertEquals(emptyList(), l.db.extensions().listRepos())
     }
 
@@ -106,7 +106,7 @@ class StartupTest {
     @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
         val l = testLibrary(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
-        l.set(AutoBackupFolderPref, "f")
+        l.prefs.set(AutoBackupFolderPref, "f")
         val written = mutableListOf<String>()
         val folder = RecordingFolder(written)
         l.startup.start(backgroundScope, backupFolder = folder)
@@ -124,7 +124,7 @@ class StartupTest {
         runCurrent()
         advanceTimeBy(300)
         assertTrue(written.isEmpty())
-        l.set(AutoBackupFolderPref, "f")
+        l.prefs.set(AutoBackupFolderPref, "f")
         advanceTimeBy(20)
         runCurrent()
         assertEquals(1, written.size)

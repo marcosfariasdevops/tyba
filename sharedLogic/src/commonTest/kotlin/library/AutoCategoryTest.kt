@@ -154,7 +154,7 @@ class AutoCategoryTest {
         l.groups.clearCategories()
         assertEquals(emptyList(), l.db.groups().list())
         assertNull(l.db.subscriptions().get("test.ext", "a")!!.category)
-        assertEquals(emptySet(), l.pref(HiddenCategoriesPref).first())
+        assertEquals(emptySet(), l.prefs.pref(HiddenCategoriesPref).first())
     }
 
     @Test fun copyMakesAnIndependentUserGroupWithAFreeName() = runBlocking<Unit> {
@@ -233,8 +233,8 @@ class AutoCategoryTest {
     @Test fun choosingAModeSetsExactlyOneSwitch() = runBlocking<Unit> {
         val l = library(on = false)
         l.groups.setCategoryMode(CategoryMode.VIDEO)
-        assertEquals(false, l.pref(AutoCategoryPref).first())
-        assertEquals(true, l.pref(VideoCategoriesPref).first())
+        assertEquals(false, l.prefs.pref(AutoCategoryPref).first())
+        assertEquals(true, l.prefs.pref(VideoCategoriesPref).first())
         l.groups.setCategoryMode(CategoryMode.OFF)
         assertEquals(CategoryMode.OFF, l.groups.categoryMode().first())
     }

@@ -135,9 +135,9 @@ public fun linkDomain(url: String): String? {
 public val TrustedLinkDomains: Pref<Set<String>> =
     Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
 
-public suspend fun Library.isTrustedLink(url: String): Boolean = linkDomain(url)?.let { it in prefValue(TrustedLinkDomains) } == true
+public suspend fun Library.isTrustedLink(url: String): Boolean = linkDomain(url)?.let { it in prefs.prefValue(TrustedLinkDomains) } == true
 
 public suspend fun Library.setLinkDomainTrusted(domain: String, trusted: Boolean) {
-    val now = prefValue(TrustedLinkDomains)
-    set(TrustedLinkDomains, if (trusted) now + domain else now - domain)
+    val now = prefs.prefValue(TrustedLinkDomains)
+    prefs.set(TrustedLinkDomains, if (trusted) now + domain else now - domain)
 }

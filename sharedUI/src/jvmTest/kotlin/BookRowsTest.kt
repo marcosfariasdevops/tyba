@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import kotlinx.coroutines.runBlocking
@@ -24,7 +23,7 @@ class BookRowsTest {
         val lib = testLibrary(db)
         runBlocking {
             db.history().upsert(entry)
-            lib.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
+            lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen(lib, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

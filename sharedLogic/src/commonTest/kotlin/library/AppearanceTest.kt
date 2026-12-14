@@ -7,24 +7,24 @@ import kotlin.test.assertEquals
 
 class AppearanceTest {
     @Test fun defaultsWhenNothingIsSet() = runTest {
-        assertEquals(Appearance(), testLibrary().appearance().first())
+        assertEquals(Appearance(), testLibrary().prefs.appearance().first())
     }
 
     @Test fun reflectsEachPrefChange() = runTest {
         val lib = testLibrary()
-        lib.set(HighContrastPref, true)
-        lib.set(AnimationsPref, Animations.OFF)
-        lib.set(ColorCorrectionPref, CorrectionType.DEUTERANOPIA)
-        lib.set(ColorCorrectionIntensityPref, CorrectionIntensity.STRONG)
-        lib.set(ColorCorrectionScopePref, CorrectionScope.WHOLE_APP)
-        lib.set(ThemePalettePref, ThemePalette.TYBA)
-        lib.set(ThemeModePref, ThemeMode.DARK)
-        lib.set(UiLayoutPref, UiLayout.TABLET)
+        lib.prefs.set(HighContrastPref, true)
+        lib.prefs.set(AnimationsPref, Animations.OFF)
+        lib.prefs.set(ColorCorrectionPref, CorrectionType.DEUTERANOPIA)
+        lib.prefs.set(ColorCorrectionIntensityPref, CorrectionIntensity.STRONG)
+        lib.prefs.set(ColorCorrectionScopePref, CorrectionScope.WHOLE_APP)
+        lib.prefs.set(ThemePalettePref, ThemePalette.TYBA)
+        lib.prefs.set(ThemeModePref, ThemeMode.DARK)
+        lib.prefs.set(UiLayoutPref, UiLayout.TABLET)
         assertEquals(
             Appearance(true, Animations.OFF, CorrectionType.DEUTERANOPIA, CorrectionIntensity.STRONG, CorrectionScope.WHOLE_APP, ThemePalette.TYBA, ThemeMode.DARK, UiLayout.TABLET),
-            lib.appearance().first(),
+            lib.prefs.appearance().first(),
         )
-        lib.set(ThemeModePref, ThemeMode.LIGHT)
-        assertEquals(ThemeMode.LIGHT, lib.appearance().first().mode)
+        lib.prefs.set(ThemeModePref, ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, lib.prefs.appearance().first().mode)
     }
 }

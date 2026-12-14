@@ -28,4 +28,4 @@ public fun effectiveRetention(global: Retention, perSource: Retention?): Retenti
 /** Rows last watched before this are due for deletion; null when [retention] keeps them forever. */
 public fun retentionCutoff(retention: Retention, nowMillis: Long): Long? = retention.days?.let { nowMillis - it * DAY_MILLIS }
 
-internal suspend fun Library.recordsHistory(source: String): Boolean = !prefValue(HistoryPausedPref) && prefValue(historyRecordPref(source))
+internal suspend fun Library.recordsHistory(source: String): Boolean = !prefs.prefValue(HistoryPausedPref) && prefs.prefValue(historyRecordPref(source))

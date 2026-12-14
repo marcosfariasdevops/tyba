@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -107,7 +106,7 @@ class PlayerDetailsTest {
 
     @Test fun withAutoloadOffALoadCommentsButtonHoldsTheirPlace() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        runBlocking { library.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
         show(library) { Page(listOf(comment)) }
         onNodeWithText("Load comments").assertExists()
         onNodeWithText("first comment").assertDoesNotExist()

@@ -14,11 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefsLoaded
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sealPlainSecrets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -64,11 +62,12 @@ public fun RefreshResult.notices(): List<StartupNotice> = listOfNotNull(
 
 /**
  * The app's start-up, which the entry points run through `App` ([start]), and the notices it and later refresh rounds leave for the user
- * ([notices]). [library] serves the settings, the device sync's network verdict, the secret sealing and the cache pruning until they move
+ * ([notices]). [library] serves the device sync's network verdict, the platform's sync host, the tracker push and the cache pruning until they move
  * off it (#724).
  */
 public class AppStartup internal constructor(
     private val library: Library,
+    private val prefs: PrefStore,
     private val history: HistoryRepository,
     private val extensions: ExtensionRepository,
     private val groups: GroupRepository,
@@ -98,7 +97,7 @@ public class AppStartup internal constructor(
         backupFolder: AutoBackupFolder,
     ) {
         if (!started.compareAndSet(false, true)) return
-        library.prefsLoaded
+        prefs.prefsLoaded
         scope.launch {
             while (true) {
                 attempt { history.prune(library.clock()) }
@@ -108,7 +107,7 @@ public class AppStartup internal constructor(
         }
         scope.launch {
             // why: first, so the plain copies are gone before anything else runs (ADR 0023)
-            attempt { library.sealPlainSecrets() }
+            attempt { prefs.sealPlainSecrets() }
             // ADR 0004: pre-added on first run and on upgrade unless the user removed it
             attempt { extensions.seedOfficialRepo() }
             if (attempt { groups.splitCategoriesOnce() } == true) channel.send(StartupNotice.CategoriesSplit)
@@ -117,7 +116,7 @@ public class AppStartup internal constructor(
             // why: disk work off the start path, so sync and the first refresh do not wait on it
             launch { attempt { localBooks.prune() } }
             // why: started before the first refresh, which then waits for what the other devices have
-            if (attempt { library.prefValue(SyncOnPref) == true && library.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
+            if (attempt { prefs.prefValue(SyncOnPref) == true && library.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
             launch { runDeviceSync() }
             // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
             launch { attempt { titles.watchLanguage() } }
@@ -137,7 +136,7 @@ public class AppStartup internal constructor(
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
         launch { library.syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
-        val shouldRun = combine(library.pref(SyncOnPref), library.syncHost.deviceSyncAllowed, library.pref(SyncReachablePref), ::syncShouldRun)
+        val shouldRun = combine(prefs.pref(SyncOnPref), library.syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
         combine(shouldRun, library.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
             attempt {
                 if (v == NetworkVerdict.NONE) {

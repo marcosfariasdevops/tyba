@@ -20,8 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
@@ -62,7 +60,7 @@ class MediaLinkMatchingTest {
         val up = s(Res.string.source_order_up, "youtube")
         val actions = onNodeWithTag("source-order-youtube").performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label == up }.action() }
-        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
     }
 
     @Test
@@ -79,7 +77,7 @@ class MediaLinkMatchingTest {
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
         onNodeWithText(s(Res.string.match_dismiss)).performClick()
-        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(DismissedLinksPref) }.size == 1 }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(DismissedLinksPref) }.size == 1 }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -88,7 +86,7 @@ class MediaLinkMatchingTest {
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
-            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)

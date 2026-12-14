@@ -5,10 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,11 +69,11 @@ public class TunnelControl internal constructor(private val library: Library, pr
 
     internal fun start() {
         library.scope.launch {
-            if (library.prefValue(TunnelRotateStartPref) && library.prefValue(TunnelOnPref)) pickRandomAtStart()
+            if (library.prefs.prefValue(TunnelRotateStartPref) && library.prefs.prefValue(TunnelOnPref)) pickRandomAtStart()
             run()
         }
         library.scope.launch {
-            combine(library.pref(TunnelOnPref), library.pref(TunnelRotateMinutesPref)) { on, m -> if (on) m else 0 }
+            combine(library.prefs.pref(TunnelOnPref), library.prefs.pref(TunnelRotateMinutesPref)) { on, m -> if (on) m else 0 }
                 .distinctUntilChanged()
                 .collectLatest { m ->
                     if (m <= 0) return@collectLatest
@@ -90,12 +87,12 @@ public class TunnelControl internal constructor(private val library: Library, pr
     }
 
     private suspend fun pickRandomAtStart() {
-        if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
-            val current = library.prefValue(TunnelProviderCurrentPref)
-            providerCandidates().randomOther(current, random)?.let { library.set(TunnelProviderCurrentPref, it.hostname) }
+        if (library.prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+            val current = library.prefs.prefValue(TunnelProviderCurrentPref)
+            providerCandidates().randomOther(current, random)?.let { library.prefs.set(TunnelProviderCurrentPref, it.hostname) }
         } else {
-            val size = library.prefValue(TunnelServersPref).size
-            if (size > 0) library.set(TunnelCurrentPref, random.nextInt(size))
+            val size = library.prefs.prefValue(TunnelServersPref).size
+            if (size > 0) library.prefs.set(TunnelCurrentPref, random.nextInt(size))
         }
     }
 
@@ -107,7 +104,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
 
     private suspend fun run() {
         // why: one snapshot of the rows per emission, so a write to two prefs (relays, then current) is never seen half applied; separate per-pref flows could show the new relay order with the old current and restart the tunnel to another server and back
-        library.prefRows.filterNotNull().map { rows ->
+        library.prefs.prefRows.filterNotNull().map { rows ->
             if (!rows.read(TunnelOnPref)) {
                 null
             } else if (rows.read(TunnelSourcePref) == TunnelSource.FILES) {
@@ -161,7 +158,7 @@ public class TunnelControl internal constructor(private val library: Library, pr
             }
             val route = t.start(config)
             // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
-            if (target is Target.Provider && library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
+            if (target is Target.Provider && library.prefs.prefValue(TunnelProviderCurrentPref).isEmpty()) library.prefs.set(TunnelProviderCurrentPref, name)
             _route.value = route
             _state.value = TunnelState.Up(name)
             // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
@@ -190,15 +187,15 @@ public class TunnelControl internal constructor(private val library: Library, pr
     }
 
     internal suspend fun providerCandidates(): List<ProviderServer> {
-        if (library.prefValue(TunnelSourcePref) != TunnelSource.PROVIDER) return emptyList()
-        val account = library.prefValue(TunnelProviderPref) ?: return emptyList()
-        return library.prefValue(TunnelRelaysPref).candidates(account, library.prefValue(TunnelFilterPref), library.prefValue(TunnelFreeOnlyPref))
+        if (library.prefs.prefValue(TunnelSourcePref) != TunnelSource.PROVIDER) return emptyList()
+        val account = library.prefs.prefValue(TunnelProviderPref) ?: return emptyList()
+        return library.prefs.prefValue(TunnelRelaysPref).candidates(account, library.prefs.prefValue(TunnelFilterPref), library.prefs.prefValue(TunnelFreeOnlyPref))
     }
 
     /** True when there is another server to move to and the tunnel is up. */
     internal val canSwitch: Boolean
         get() = _state.value is TunnelState.Up && runBlocking {
-            if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else library.prefValue(TunnelServersPref).size >= 2
+            if (library.prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else library.prefs.prefValue(TunnelServersPref).size >= 2
         }
 
     // why: shared by the block switch and rotation: set the pref through choose, then wait up to 20 s for the new name to settle
@@ -214,16 +211,16 @@ public class TunnelControl internal constructor(private val library: Library, pr
         runBlocking {
             switching.withLock {
                 moveTo {
-                    if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
-                        val next = providerCandidates().let { c -> c.next(c.current(library.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
+                    if (library.prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+                        val next = providerCandidates().let { c -> c.next(c.current(library.prefs.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
                             ?: return@moveTo null
-                        library.set(TunnelProviderCurrentPref, next.hostname)
+                        library.prefs.set(TunnelProviderCurrentPref, next.hostname)
                         next.hostname
                     } else {
-                        val servers = library.prefValue(TunnelServersPref)
+                        val servers = library.prefs.prefValue(TunnelServersPref)
                         if (servers.size < 2) return@moveTo null
-                        val next = (library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
-                        library.set(TunnelCurrentPref, next)
+                        val next = (library.prefs.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
+                        library.prefs.set(TunnelCurrentPref, next)
                         servers[next].name
                     }
                 }
@@ -244,18 +241,18 @@ public class TunnelControl internal constructor(private val library: Library, pr
     private suspend fun rotateLocked(): Boolean {
         if (_state.value !is TunnelState.Up) return false
         val settled = moveTo {
-            if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+            if (library.prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
                 val candidates = providerCandidates()
                 if (candidates.size < 2) return@moveTo null
-                val next = candidates.randomOther(library.prefValue(TunnelProviderCurrentPref).ifEmpty { candidates.first().hostname }, random) ?: return@moveTo null
-                library.set(TunnelProviderCurrentPref, next.hostname)
+                val next = candidates.randomOther(library.prefs.prefValue(TunnelProviderCurrentPref).ifEmpty { candidates.first().hostname }, random) ?: return@moveTo null
+                library.prefs.set(TunnelProviderCurrentPref, next.hostname)
                 next.hostname
             } else {
-                val servers = library.prefValue(TunnelServersPref)
+                val servers = library.prefs.prefValue(TunnelServersPref)
                 if (servers.size < 2) return@moveTo null
-                val current = library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
+                val current = library.prefs.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
                 val next = (0 until servers.size).filter { it != current }.random(random)
-                library.set(TunnelCurrentPref, next)
+                library.prefs.set(TunnelCurrentPref, next)
                 servers[next].name
             }
         }
@@ -264,29 +261,29 @@ public class TunnelControl internal constructor(private val library: Library, pr
 
     /** Called by the player before a new item's stream is resolved; moves to a random other server when "rotate on each video" is on. */
     public suspend fun beforeNewVideo() {
-        if (!library.prefValue(TunnelOnPref) || !library.prefValue(TunnelRotateVideoPref)) return
+        if (!library.prefs.prefValue(TunnelOnPref) || !library.prefs.prefValue(TunnelRotateVideoPref)) return
         rotate()
     }
 
     /** Parses [text] and appends it as a server named after [fileName]. */
     public suspend fun importServer(fileName: String, text: String): TunnelImport {
-        val servers = library.prefValue(TunnelServersPref)
+        val servers = library.prefs.prefValue(TunnelServersPref)
         val name = serverName(fileName, servers.map { it.name })
         try {
             parseWireGuardConfig(name, text)
         } catch (e: WireGuardConfigException) {
             return TunnelImport.Invalid(e.problem)
         }
-        library.set(TunnelServersPref, servers + TunnelServer(name, text))
+        library.prefs.set(TunnelServersPref, servers + TunnelServer(name, text))
         return TunnelImport.Added(name)
     }
 
     /** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
     public suspend fun removeServer(name: String) {
-        val servers = library.prefValue(TunnelServersPref)
+        val servers = library.prefs.prefValue(TunnelServersPref)
         val index = servers.indexOfFirst { it.name == name }
         if (index < 0) return
-        val current = library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
+        val current = library.prefs.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
         val left = servers - servers[index]
         // why: the chosen server stays chosen when an earlier one goes; when the chosen one goes the first takes over
         val next = when {
@@ -294,9 +291,9 @@ public class TunnelControl internal constructor(private val library: Library, pr
             index < current -> current - 1
             else -> current
         }
-        if (left.isEmpty() && library.prefValue(TunnelSourcePref) == TunnelSource.FILES) library.set(TunnelOnPref, false)
-        library.set(TunnelCurrentPref, next)
-        library.set(TunnelServersPref, left)
+        if (left.isEmpty() && library.prefs.prefValue(TunnelSourcePref) == TunnelSource.FILES) library.prefs.set(TunnelOnPref, false)
+        library.prefs.set(TunnelCurrentPref, next)
+        library.prefs.set(TunnelServersPref, left)
     }
 }
 

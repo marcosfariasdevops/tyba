@@ -59,7 +59,7 @@ internal val LanguagePref = optionalStringPref(LANGUAGE_SETTING, PrefScope.DEVIC
 
 @Composable
 internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
-    val tag = rememberPref(library, LanguagePref).value
+    val tag = rememberPref(library.prefs, LanguagePref).value
     val manifests by remember(library) {
         library.extensions.installed().map { list -> list.mapNotNull { e -> runCatching { e.id to e.parsedManifest() }.getOrNull() }.toMap() }
     }.collectAsState(emptyMap())
@@ -75,7 +75,7 @@ internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
 /** Appearance & accessibility › App language. */
 @Composable
 internal fun AppLanguageSection(library: Library, shown: SettingsSection?) {
-    val language = rememberPref(library, LanguagePref)
+    val language = rememberPref(library.prefs, LanguagePref)
     val tag = language.value
     Section(SettingsSection.LANGUAGE, shown) {
         // why: the native name beside each one, so someone stuck in a language they cannot read still finds their own
@@ -97,7 +97,7 @@ internal fun AppLanguageSection(library: Library, shown: SettingsSection?) {
 /** Watching & listening › Audio language. */
 @Composable
 internal fun AudioLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.AUDIO, shown) {
-    val audio = rememberPref(library, AudioLanguagePref)
+    val audio = rememberPref(library.prefs, AudioLanguagePref)
     // why: the player saves the track's full tag (en-US); one the list lacks shows as its primary language
     val current = audio.value.let { v -> if (v == ORIGINAL_AUDIO || CONTENT_LANGUAGES.any { it.equals(v, ignoreCase = true) }) v else v.substringBefore('-').substringBefore('_').lowercase() }
     val extras = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original))
@@ -107,7 +107,7 @@ internal fun AudioLanguageSection(library: Library, shown: SettingsSection?) = S
 /** Watching & listening › Subtitles. */
 @Composable
 internal fun CaptionsLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.CAPTIONS, shown) {
-    val captions = rememberPref(library, CaptionsLanguagePref)
+    val captions = rememberPref(library.prefs, CaptionsLanguagePref)
     val app = Locale.current.language
     val extras = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
     LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
@@ -116,7 +116,7 @@ internal fun CaptionsLanguageSection(library: Library, shown: SettingsSection?) 
 /** Content & filters › Titles and descriptions. */
 @Composable
 internal fun TitlesLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.TITLES, shown) {
-    val titles = rememberPref(library, TitlesLanguagePref)
+    val titles = rememberPref(library.prefs, TitlesLanguagePref)
     val app = Locale.current.language
     val extras = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original))
     LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras = extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
@@ -125,7 +125,7 @@ internal fun TitlesLanguageSection(library: Library, shown: SettingsSection?) = 
 /** Content & filters › Reading languages. */
 @Composable
 internal fun ReadingLanguagesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.READING, shown) {
-    val reading = rememberPref(library, ReadingLanguagesPref)
+    val reading = rememberPref(library.prefs, ReadingLanguagesPref)
     val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
     LanguagesRow(Setting.readingLanguages, CONTENT_LANGUAGES, picked, Modifier.testTag("reading-languages")) { reading.set(it.joinToString(",")) }
 }

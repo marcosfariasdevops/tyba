@@ -16,7 +16,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun AniSkipSettings(library: Library, shown: SettingsSection?) {
-    val enabled = rememberPref(library, IntegrationSwitch.ANISKIP.pref)
+    val enabled = rememberPref(library.prefs, IntegrationSwitch.ANISKIP.pref)
     val server = remember { library.streams.integrationServer(IntegrationServer.ANISKIP) }.collectAsState(IntegrationServer.ANISKIP.default).value
 
     SettingNote(stringResource(Res.string.aniskip_privacy))

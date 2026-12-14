@@ -84,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
@@ -195,7 +194,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
         AppLanguage(library) {
             DataSaverImageLoader(library, player.downloads)
-            val look by remember(library) { library.appearance() }.collectAsState(Appearance())
+            val look by remember(library) { library.prefs.appearance() }.collectAsState(Appearance())
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
             val uiLayout = look.layout
             val colors = themeColors(look.palette, look.mode, systemTheme())
@@ -223,7 +222,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
                 val overlays = remember(player) { Overlays(player) }
-                val readerTuck = rememberPref(library, ReaderPlayerTuckPref)
+                val readerTuck = rememberPref(library.prefs, ReaderPlayerTuckPref)
                 val navigator = rememberSaveable(
                     nav,
                     overlays,
@@ -319,7 +318,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val inSettings = navigator.inSettings
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
-                val keymap = rememberPref(library, ShortcutsPref).value
+                val keymap = rememberPref(library.prefs, ShortcutsPref).value
                 val gate = rememberContentGate(library)
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
@@ -377,7 +376,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
                             AppShortcut.ShowShortcuts -> showHelp = true
 
-                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.set(SfwModePref, !gate.sfwMode) }
+                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.prefs.set(SfwModePref, !gate.sfwMode) }
 
                             else -> return@onPreviewKeyEvent false
                         }

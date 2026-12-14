@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -45,7 +43,7 @@ class TrackerLoginTest {
         val state = Url(url).parameters["state"]
         val r = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&token_type=Bearer&expires_in=31536000&state=$state")
         assertEquals(TrackerLoginResult.SignedIn(TrackerService.ANILIST, "Ann"), r)
-        val a = lib.prefValue(trackerAccountPref(TrackerService.ANILIST))!!
+        val a = lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST))!!
         assertEquals("tok", a.token)
         assertEquals("Ann", a.userName)
         assertEquals("id", a.clientId)
@@ -59,7 +57,7 @@ class TrackerLoginTest {
             val r = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5$tail")
             assertEquals(TrackerLoginResult.Failed(TrackerService.ANILIST, "wrong state"), r)
         }
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.ANILIST)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST)))
         // why: a refused redirect leaves the sign-in waiting for the real one
         val ok = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5&state=$state")
         assertIs<TrackerLoginResult.SignedIn>(ok)
@@ -71,7 +69,7 @@ class TrackerLoginTest {
         val r = lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=${params["state"]}")
         assertEquals(TrackerLoginResult.SignedIn(TrackerService.MAL, "Mia"), r)
         assertEquals(params["code_challenge"], parseQueryString(bodies.first())["code_verifier"])
-        val a = lib.prefValue(trackerAccountPref(TrackerService.MAL))!!
+        val a = lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL))!!
         assertEquals("a", a.token)
         assertEquals("r", a.refreshToken)
         assertEquals(1_000_000L + 3_600_000L, a.expiresAtMillis)
@@ -82,28 +80,28 @@ class TrackerLoginTest {
         val lib = library()
         lib.trackerLogin.begin(TrackerService.MAL, desktop)
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=other"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.MAL)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL)))
     }
 
     @Test fun aRedirectWithoutBeginIsRefused() = runBlocking {
         val lib = library()
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5"))
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=s"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.ANILIST)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST)))
     }
 
     @Test fun anErrorRedirectIsRefused() = runBlocking {
         val lib = library()
         lib.trackerLogin.begin(TrackerService.MAL, desktop)
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?error=access_denied"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.MAL)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL)))
     }
 
     @Test fun disconnectForgetsTheAccount() = runBlocking {
         val lib = library()
         val pref = trackerAccountPref(TrackerService.MAL)
-        lib.set(pref, TrackerAccount("t", "r", 9, "Mia", "id"))
-        lib.set(pref, null)
-        assertNull(lib.prefValue(pref))
+        lib.prefs.set(pref, TrackerAccount("t", "r", 9, "Mia", "id"))
+        lib.prefs.set(pref, null)
+        assertNull(lib.prefs.prefValue(pref))
     }
 }

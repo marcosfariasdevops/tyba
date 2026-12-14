@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -24,8 +23,8 @@ private val ROMANIZABLE = listOf("ja", "ko", "zh")
 /** The extension page's "Titles language" row (docs/library.md): the source's own pick, or the global default. [sourceLanguages] are the tags the source publishes in. */
 @Composable
 internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLanguages: List<String>) {
-    val own = rememberPref(library, sourceTitlesLanguagePref(extensionId))
-    val global = rememberPref(library, TitlesLanguagePref)
+    val own = rememberPref(library.prefs, sourceTitlesLanguagePref(extensionId))
+    val global = rememberPref(library.prefs, TitlesLanguagePref)
     val appLabel = stringResource(Res.string.playback_captions_app, displayLanguage(Locale.current.language))
     val originalLabel = stringResource(Res.string.lang_titles_original)
     val tags = (sourceLanguages + CONTENT_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }

@@ -45,7 +45,7 @@ internal class FeedReads(private val library: Library) {
             }
         }
         val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else library.groups.categoryMode()
-        return combine(scope, mode, library.channels.distractions(), library.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
+        return combine(scope, mode, library.channels.distractions(), library.prefs.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
             .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> query(filter, text, g, m, d, w, n) } else query(filter, text, g, m, d, w, limit) }
     }
 

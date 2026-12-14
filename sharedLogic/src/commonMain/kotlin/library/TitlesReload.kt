@@ -130,7 +130,7 @@ public class TitlesReload internal constructor(private val library: Library) {
     public val changed: SharedFlow<String> get() = changes.asSharedFlow()
 
     /** The `contentLanguage` each installed source runs with now, by extension id, as [ExtensionRuntime][io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime] gets it. */
-    private fun languages(): Flow<Map<String, String>> = combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
+    private fun languages(): Flow<Map<String, String>> = combine(library.extensions.installed(), library.prefs.prefRows.filterNotNull()) { exts, rows ->
         val appTag = java.util.Locale.getDefault().toLanguageTag()
         exts.associate { e -> e.id to contentLanguageFor(titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), rows.read(TitlesLanguagePref)), appTag) }
     }.distinctUntilChanged()
@@ -147,11 +147,11 @@ public class TitlesReload internal constructor(private val library: Library) {
      * with it as far as this device knows.
      */
     internal suspend fun noteLanguage(source: String, language: String) {
-        val seen = library.prefValue(titlesSeenLanguagePref(source))
+        val seen = library.prefs.prefValue(titlesSeenLanguagePref(source))
         if (seen == language) return
-        library.set(titlesSeenLanguagePref(source), language)
+        library.prefs.set(titlesSeenLanguagePref(source), language)
         if (seen.isEmpty()) return
-        library.set(titlesStaleBeforePref(source), library.clock())
+        library.prefs.set(titlesStaleBeforePref(source), library.clock())
         changes.tryEmit(source)
         queueStale(source)
     }
@@ -159,7 +159,7 @@ public class TitlesReload internal constructor(private val library: Library) {
     /** Queues the subscriptions (of [source], or of every source) last refreshed before their source's titles language changed. */
     private suspend fun queueStale(source: String? = null) {
         val subs = library.db.subscriptions().list().filter { source == null || it.source == source }
-        val before = subs.map { it.source }.distinct().associateWith { library.prefValue(titlesStaleBeforePref(it)) }
+        val before = subs.map { it.source }.distinct().associateWith { library.prefs.prefValue(titlesStaleBeforePref(it)) }
         queue.stale(subs.filter { it.titlesStale(before.getValue(it.source)) }.map { it.key })
     }
 
@@ -171,13 +171,13 @@ public class TitlesReload internal constructor(private val library: Library) {
     /** Whether a cache row of [sourceKey] written at [writtenAtMillis] is from before its titles language changed. */
     internal suspend fun stale(sourceKey: String, writtenAtMillis: Long): Boolean {
         if (sourceKey.isEmpty()) return false
-        return writtenAtMillis < library.prefValue(titlesStaleBeforePref(parseSourceKey(sourceKey).first))
+        return writtenAtMillis < library.prefs.prefValue(titlesStaleBeforePref(parseSourceKey(sourceKey).first))
     }
 
     /** One work of the reload: its uploads or latest section again, and a channel's header; a work refreshed since the change is skipped. */
     internal suspend fun reload(key: SubKey) {
         val sub = library.db.subscriptions().get(key.source, key.creatorId) ?: return
-        if (!sub.titlesStale(library.prefValue(titlesStaleBeforePref(sub.source)))) return
+        if (!sub.titlesStale(library.prefs.prefValue(titlesStaleBeforePref(sub.source)))) return
         library.feed.refreshSubscription(sub.source, sub.creatorId)
         if (sub.kind == SubscriptionKind.CHANNEL && library.channels.supportsCreator(sub.source)) {
             val c = library.callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return

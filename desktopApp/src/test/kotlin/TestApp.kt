@@ -23,6 +23,7 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
                     includes(historyModule)
                     single { library }
                     single<HistoryRepository> { library.history }
+                    single { library.prefs }
                     single { player }
                     single { library.startup }
                     single { TrackerConfig(null, null, loopback = false) }

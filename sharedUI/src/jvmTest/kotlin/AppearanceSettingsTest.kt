@@ -28,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode
@@ -81,14 +80,14 @@ class AppearanceSettingsTest {
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("close-minimizes")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.pref(CloseMinimizesPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(CloseMinimizesPref).first() } }
     }
 
     @Test
     fun pickersWriteTheDensity() = runComposeUiTest {
         val library = testLibrary()
         show(library)
-        fun stored(s: LayoutScreen) = runBlocking { library.density(s).first() }
+        fun stored(s: LayoutScreen) = runBlocking { library.prefs.density(s).first() }
         click("layout-mode-PLAYLISTS")
         click("layout-mode-PLAYLISTS-list")
         waitUntil { stored(LayoutScreen.PLAYLISTS) == FeedDensity.LIST }
@@ -103,7 +102,7 @@ class AppearanceSettingsTest {
     @Test
     fun channelShowsBrowseFallback() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
+        runBlocking { library.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
         show(library)
         val list = runBlocking { getString(Res.string.layout_list) }
         onNodeWithTag("layout-mode-CHANNEL").performScrollTo()
@@ -130,11 +129,11 @@ class AppearanceSettingsTest {
         onNodeWithTag("theme-palette").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
-        waitUntil { runBlocking { library.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
+        waitUntil { runBlocking { library.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
-        waitUntil { runBlocking { library.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
+        waitUntil { runBlocking { library.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
     @Test
@@ -147,7 +146,7 @@ class AppearanceSettingsTest {
     @Test
     fun highContrastNoteShows() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(HighContrastPref, true) }
+        runBlocking { library.prefs.set(HighContrastPref, true) }
         showTheme(library)
         waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
     }

@@ -70,6 +70,19 @@ expect "--new exits 0" [ "$code" = 0 ]
 expect "--new files the issue" gh_called "issue create --title chore(dev): a new script --body-file $tmp/body.md"
 expect "--new works on the new issue" [ "$out" = "$tmp/repo.worktrees/chore-16-new-script" ]
 
+# An issue whose milestone has an integration branch starts from it (ADR 0024); milestone 1 does not take milestone/10's
+new_repo
+git push -q origin dev:milestone/10-kmp-conventions
+git commit -q --allow-empty -m "chore: on dev only" && git push -q origin dev
+gh_rule 0 'issue view 21 *' "echo '{\"title\":\"feat: in the milestone\",\"state\":\"OPEN\",\"milestone\":{\"number\":10}}'"
+gh_rule 0 'issue view 22 *' "echo '{\"title\":\"feat: in milestone one\",\"state\":\"OPEN\",\"milestone\":{\"number\":1}}'"
+gh_rule 0 'pr list *' "echo '[]'"
+out=$(sh "$start" 21 2> /dev/null) && code=0 || code=$?
+expect "a milestone's issue exits 0" [ "$code" = 0 ]
+expect "a milestone's issue starts at its integration branch" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/milestone/10-kmp-conventions)" ]
+out=$(sh "$start" 22 2> /dev/null) && code=0 || code=$?
+expect "a milestone with no branch of its own starts at origin/dev" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/dev)" ]
+
 # A closed issue, or a title that is not Conventional Commits, starts nothing
 new_repo
 gh_rule 0 'issue view 17 *' "echo '{\"title\":\"fix: done\",\"state\":\"CLOSED\"}'"

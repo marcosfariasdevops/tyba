@@ -213,8 +213,8 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val downloads = LocalPlayerUi.current.downloads
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing downloaded"
     val loaded by remember { downloads.downloads() }.collectAsState(null)
-    val d = rememberDensity(library, LayoutScreen.DOWNLOADS)
-    val cap = rememberPref(library, ArchiveCapPref).value
+    val d = rememberDensity(library.prefs, LayoutScreen.DOWNLOADS)
+    val cap = rememberPref(library.prefs, ArchiveCapPref).value
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     var filter by rememberSaveable { mutableStateOf(DownloadFilter.ALL) }

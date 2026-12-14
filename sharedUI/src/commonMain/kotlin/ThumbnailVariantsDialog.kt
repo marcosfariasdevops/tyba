@@ -136,7 +136,7 @@ internal fun ThumbnailVariantsDialog(
     val choices = remember(item, deArrowThumbnail, deArrowLabel, savedLabel, stored, pinned) {
         buildThumbnailChoices(item, deArrowThumbnail, deArrowLabel, savedLabel, stored, pinned)
     }
-    val saveAll = rememberPref(library, SaveThumbnailVariantsPref).value
+    val saveAll = rememberPref(library.prefs, SaveThumbnailVariantsPref).value
     var pinningKey by remember { mutableStateOf<String?>(null) }
 
     // why: the opt-in setting keeps every variant's image on disk once the user opens the chooser, so a losing variant stays after the source drops it
