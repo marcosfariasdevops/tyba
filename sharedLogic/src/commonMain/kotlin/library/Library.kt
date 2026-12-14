@@ -120,8 +120,6 @@ public class Library(
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
-    public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
-
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing

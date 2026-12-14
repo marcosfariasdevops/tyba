@@ -53,11 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistsContaining
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
@@ -89,8 +84,8 @@ internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), 
 private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modifier: Modifier) {
     val library = LocalPlayerUi.current.library
     val scope = rememberCoroutineScope()
-    val all by remember(library) { library.playlists() }.collectAsState(null)
-    val containing by remember(library, item) { library.playlistsContaining(item) }.collectAsState(emptySet())
+    val all by remember(library) { library.playlistRepository.playlists() }.collectAsState(null)
+    val containing by remember(library, item) { library.playlistRepository.playlistsContaining(item) }.collectAsState(emptySet())
     var query by remember { mutableStateOf("") }
     var naming by remember { mutableStateOf(false) }
     val mine = all?.let(::pickerPlaylists)
@@ -118,7 +113,7 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
             } else {
                 items(shown, key = { it.playlist.id }) { s ->
                     val on = s.playlist.id in containing
-                    PickerCard(s, on) { scope.launch { library.setInPlaylist(s.playlist.id, item, !on) } }
+                    PickerCard(s, on) { scope.launch { library.playlistRepository.setInPlaylist(s.playlist.id, item, !on) } }
                 }
                 if (mine.isNullOrEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_first)) }
@@ -134,8 +129,8 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
     if (naming) {
         PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = { name ->
             scope.launch {
-                val id = library.createPlaylist(name)
-                library.addToPlaylist(id, item)
+                val id = library.playlistRepository.createPlaylist(name)
+                library.playlistRepository.addToPlaylist(id, item)
             }
             query = ""
         }, onDismiss = { naming = false })

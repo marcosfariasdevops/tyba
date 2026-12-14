@@ -81,7 +81,7 @@ public fun Library.start(
         launch { attempt { watchTitlesLanguage() } }
         attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         feed.fetchMissingAvatarsLater()
-        launch { runPlaylistSync() }
+        launch { playlistRepository.runPlaylistSync() }
         launch { runTrackerPush() }
         launch {
             while (true) {

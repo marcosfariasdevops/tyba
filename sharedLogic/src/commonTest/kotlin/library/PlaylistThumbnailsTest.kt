@@ -32,22 +32,22 @@ class PlaylistThumbnailsTest {
     private fun ref(vararg t: String) = PlaylistRef("p", "P", "https://e/p", thumbnails = t.toList())
 
     @Test fun refThumbnailsWinWithoutACall() = runBlocking<Unit> {
-        assertEquals(listOf("a", "b", "c"), library().playlistThumbnails("missing", ref("a", "b", "c")))
+        assertEquals(listOf("a", "b", "c"), library().playlistRepository.playlistThumbnails("missing", ref("a", "b", "c")))
     }
 
     @Test fun fetchesOnceAndCaches() = runBlocking<Unit> {
         val l = library()
-        assertNull(l.playlistThumbs.peek("ok.ext", "p"))
-        assertEquals(listOf("t1", "t2", "t3"), l.playlistThumbnails("ok.ext", ref()))
-        assertEquals(listOf("t1", "t2", "t3"), l.playlistThumbs.peek("ok.ext", "p"))
+        assertNull(l.playlistRepository.thumbnailCache.peek("ok.ext", "p"))
+        assertEquals(listOf("t1", "t2", "t3"), l.playlistRepository.playlistThumbnails("ok.ext", ref()))
+        assertEquals(listOf("t1", "t2", "t3"), l.playlistRepository.thumbnailCache.peek("ok.ext", "p"))
         l.db.extensions().deleteInstalled("ok.ext")
-        assertEquals(listOf("t1", "t2", "t3"), l.playlistThumbnails("ok.ext", ref()))
+        assertEquals(listOf("t1", "t2", "t3"), l.playlistRepository.playlistThumbnails("ok.ext", ref()))
     }
 
     @Test fun failureCachesEmpty() = runBlocking<Unit> {
         val l = library()
-        assertEquals(emptyList(), l.playlistThumbnails("bad.ext", ref()))
-        assertEquals(emptyList(), l.playlistThumbs.peek("bad.ext", "p"))
+        assertEquals(emptyList(), l.playlistRepository.playlistThumbnails("bad.ext", ref()))
+        assertEquals(emptyList(), l.playlistRepository.thumbnailCache.peek("bad.ext", "p"))
     }
 
     @Test fun jsonDefault() {

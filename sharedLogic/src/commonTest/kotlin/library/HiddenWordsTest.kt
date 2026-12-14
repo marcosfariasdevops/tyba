@@ -109,7 +109,7 @@ class HiddenWordsTest {
     @Test fun smartPlaylistsDoNotCollectHiddenItems() = runBlocking {
         val l = feedLibrary()
         l.addHiddenWord(HiddenWord("spoiler"))
-        val id = l.createSmartPlaylist("All", SmartRules())
+        val id = l.playlistRepository.createSmartPlaylist("All", SmartRules())
         l.collectSmart(items)
         assertEquals(20, l.db.playlists().listEntries().count { it.playlistId == id })
     }
