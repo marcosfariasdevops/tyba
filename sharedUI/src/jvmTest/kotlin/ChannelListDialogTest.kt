@@ -42,7 +42,7 @@ class ChannelListDialogTest {
         val opened = mutableListOf<ChannelRoute>()
         setContent {
             TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
-                ChannelListDialog(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
+                ChannelListScreen(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
@@ -56,7 +56,7 @@ class ChannelListDialogTest {
         val library = testLibrary(testDatabase())
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                ChannelListDialog(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
+                ChannelListScreen(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
@@ -78,7 +78,7 @@ class ChannelListDialogTest {
         val rssLabel = s(Res.string.source_rss)
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                ChannelListDialog(
+                ChannelListScreen(
                     listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("peertube", CreatorRef("b", "Beta"))),
                     onDismiss = {},
                 )
@@ -94,7 +94,7 @@ class ChannelListDialogTest {
         val rssLabel = s(Res.string.source_rss)
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                ChannelListDialog(
+                ChannelListScreen(
                     listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))),
                     onDismiss = {},
                 )

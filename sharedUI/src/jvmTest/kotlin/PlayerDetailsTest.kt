@@ -37,10 +37,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
@@ -66,13 +69,15 @@ class PlayerDetailsTest {
         val scope = rememberCoroutineScope()
         val threads = fetch?.let { f -> remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
-        val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
+        val actions = remember { testItemActions(library) }
+        val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(library) }, actions::player)
         // why: the channel row's state and its subscribe and unsubscribe, as PlayerViewModel hands them to the player, over the test's library
         val subscriptions by remember { library.subscriptions.all() }.collectAsState(null)
         val groups by remember { library.groups.grouped() }.collectAsState(null)
         var subscribing by remember { mutableStateOf<ChannelTarget?>(null) }
         val channel = PlayerChannel(
             subscriptions,
+            channelTargets(now.item.source, now.item.creatorChannels()),
             subscribing,
             groups,
             onSubscribing = { subscribing = it },

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
@@ -19,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalTrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
@@ -38,8 +38,8 @@ class TrackerSettingsTest {
 
     private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalTrackerConfig provides config, LocalUriHandler provides opened) {
-                SettingsScreen(SettingsSection.TRACKERS, {}, null)
+            CompositionLocalProvider(LocalUriHandler provides opened) {
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, settingsViewModel = remember { testSettingsViewModel(library, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
             }
         }
     }

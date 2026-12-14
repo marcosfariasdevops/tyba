@@ -16,7 +16,7 @@ class CustomFontRefreshTest {
         val library = testLibrary()
         setContent {
             TestHost(library) {
-                val state = rememberCustomFont(library, "custom:$hash")
+                val state = rememberCustomFont("custom:$hash", library.localBooks::fontFile)
                 Text(if (state is CustomFont.Ready) "ready" else "missing")
             }
         }

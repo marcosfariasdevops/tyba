@@ -64,7 +64,7 @@ class AppLockScreenTest {
 
     private fun locked(library: Library) = AppLock(CoroutineScope(UnconfinedTestDispatcher()), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
 
-    private fun ComposeUiTest.showLock(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent { TestHost(library) { LockScreen(library, LockUi(lock, auth)) } }
+    private fun ComposeUiTest.showLock(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent { TestHost(library) { LockScreen(library.lockSecrets, library.clock, LockUi(lock, auth)) } }
 
     private fun ComposeUiTest.settings(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {

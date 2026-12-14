@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -32,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -57,6 +59,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
@@ -139,7 +143,7 @@ internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookRead
 )
 
 /** Settings' ViewModel over [library], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(library: Library): SettingsViewModel = SettingsViewModel(
+internal fun testSettingsViewModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsViewModel = SettingsViewModel(
     prefs = library.prefs,
     feed = library.feed,
     streams = library.streams,
@@ -157,13 +161,17 @@ internal fun testSettingsViewModel(library: Library): SettingsViewModel = Settin
     networkPreferences = library.networkPreferences,
     tunnelProviders = TunnelProviders(library.prefs, library.http, library.clock),
     lockSecrets = library.lockSecrets,
+    trackers = trackers,
+    downloads = fixtureOf(library).downloads,
+    books = library.localBooks,
+    platform = TestPlatform(fixtureOf(library).engine, levels),
     background = library.scope,
     clock = library.clock,
     ioDispatcher = library.ioDispatcher,
 )
 
 /** The pages' [SettingsModel] over [library]. */
-internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
+internal fun testSettingsModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(library, levels, trackers).model
 
 /** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
@@ -230,14 +238,22 @@ internal class TestWindowMode : WindowMode {
     }
 }
 
+/** The item actions over [library], as Koin builds them (docs/ui.md). */
+internal fun testItemActions(library: Library): ItemActions = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, fixtureOf(library).downloads)
+
+/** What a link does over [library], as Koin builds [LinkTrustUseCase] (ADR 0003). */
+internal fun testLinkEvents(library: Library): LinkEvents = LinkTrustUseCase(library.linkResolver, library.gatekeeper).events()
+
+private fun fixtureOf(library: Library): AppFixture = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
-    val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+    val f = fixtureOf(library)
     return PlayerUi(library, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single { library }
     single<StreamRepository> { library.streams }
     single<HistoryRepository> { library.history }
@@ -278,7 +294,10 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<CoroutineDispatcher>(IoDispatcher) { library.ioDispatcher }
     single<CoroutineScope>(BackgroundScope) { library.scope }
     single { library.networkPolicy }
+    single(CacheDir) { library.cacheDir }
+    single { library.branding }
     single { player }
+    single { player.platform }
     single { player.controller }
     single(Clock) { library.clock }
     single { player.downloads }
