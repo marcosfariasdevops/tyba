@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ class DevicesViewModelTest {
 
     @AfterTest fun reset() = Dispatchers.resetMain()
 
-    private fun viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = DevicesViewModel(library.deviceSync, library.syncHost, library.prefs, handle)
+    private fun viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = DevicesViewModel(library.deviceSync, library.syncHost, library.networkPolicy, library.prefs, handle)
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -52,6 +53,16 @@ class DevicesViewModelTest {
         assertFalse(state.syncOn)
         assertEquals(library.syncHost.deviceName, state.name)
         assertNull(state.open)
+    }
+
+    @Test fun syncStoredOnShowsOnBeforeTheStateIsCollected() {
+        val library = testLibrary()
+        runBlocking {
+            library.prefs.set(SyncOnPref, true)
+            // why: prefState holds the stored rows once they have loaded, which a running app has done long before Settings opens
+            withTimeout(15_000) { library.prefs.prefState(SyncOnPref).first { it } }
+        }
+        assertTrue(viewModel(library).uiState.value.syncOn)
     }
 
     @Test fun turningSyncOnAndPausingShowInTheState() {

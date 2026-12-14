@@ -96,6 +96,9 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single { library }
     single<HistoryRepository> { library.history }
     single { library.prefs }
+    // why: coreModule's, which this graph leaves out
+    single { library.syncHost }
+    single { library.networkPolicy }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }
 }
