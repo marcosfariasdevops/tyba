@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -122,11 +124,18 @@ class MediaLinkViewModelTest {
     }
 
     @Test fun aChannelWhoseSourceListsNoUploadsShowsItsStoredItems() = runTest {
-        val vm = viewModel(link())
+        val id = link()
+        db.feed().upsertAll(
+            listOf(
+                FeedItem(alpha.source, "a1", alpha.creatorId, alpha.name, ContentType.VIDEO, "Alpha upload", "https://h/a1", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem(clips.source, "c1", clips.creatorId, clips.name, ContentType.VIDEO, "Clips upload", "https://h/c1", publishedAtMillis = 1, fetchedAtMillis = 1),
+            ),
+        )
+        val vm = viewModel(id)
         vm.selectTab("rss/CHANNEL/https://h/alpha")
-        // why: no extension is installed for rss here, so the channel has no uploads of its own and its page is what the feed stored
-        val member = vm.items.first { it.member?.local != null }.member
-        assertEquals(emptyList(), member?.local)
+        // why: no extension is installed for rss here, so the channel has no uploads of its own and its page is what the feed stored for it alone
+        val member = vm.items.first { !it.member?.local.isNullOrEmpty() }.member
+        assertEquals(listOf("a1"), member?.local?.map { it.play.itemId })
         assertNull(member?.hiddenBy)
     }
 
