@@ -163,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
