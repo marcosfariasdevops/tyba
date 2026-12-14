@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +37,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelBubble
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.HideSubscribedInSearchPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
@@ -46,6 +66,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
+import io.gitlab.marcosfariasdev.tyba.sharedui.searchChannels
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.span
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutSubscribed
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -56,7 +81,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun SearchResults(
-    session: BrowseSession,
+    session: BrowseViewModel,
     st: SearchState,
     view: BrowseView,
     keys: List<String>,

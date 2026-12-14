@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -80,11 +80,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days

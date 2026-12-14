@@ -23,6 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.rememberShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
