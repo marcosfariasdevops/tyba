@@ -82,9 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -472,7 +470,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                     val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkPolicy.networkImagesBlocked().first() || (s != null && library.networkPolicy.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +73,7 @@ public fun Library.start(
         // why: disk work off the start path, so sync and the first refresh do not wait on it
         launch { attempt { localBooks.prune() } }
         // why: started before the first refresh, which then waits for what the other devices have
-        if (attempt { prefs.prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
+        if (attempt { prefs.prefValue(SyncOnPref) == true && networkPolicy.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
         launch { attempt { titles.watchLanguage() } }
@@ -95,7 +94,7 @@ public fun Library.start(
 internal suspend fun Library.runDeviceSync() = coroutineScope {
     launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
     val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
-    combine(shouldRun, syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+    combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
         attempt {
             if (v == NetworkVerdict.NONE) {
                 deviceSync.stop()
