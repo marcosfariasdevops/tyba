@@ -164,7 +164,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         return library.subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
     }
 
-    override suspend fun exportOpml(): String = library.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(): String = library.db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = try {
         when {
