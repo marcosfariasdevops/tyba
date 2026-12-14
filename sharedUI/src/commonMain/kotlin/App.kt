@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut

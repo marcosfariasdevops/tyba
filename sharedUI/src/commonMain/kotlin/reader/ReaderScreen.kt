@@ -130,7 +130,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
