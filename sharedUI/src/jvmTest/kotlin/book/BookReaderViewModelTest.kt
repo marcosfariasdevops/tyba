@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
@@ -12,8 +14,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,7 +43,13 @@ class BookReaderViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     private val book = PlayItem(LOCAL_SOURCE, "h1", ContentType.BOOK, "Book", "u")
 
@@ -47,10 +57,13 @@ class BookReaderViewModelTest {
         localBooks.file(book.itemId).toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<p>First chapter</p>", "c2.xhtml" to "<p>Second chapter</p>")))
     }
 
-    private fun TestScope.viewModel(library: Library, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(library, item).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(library: Library, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(library, item).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     // why: the background scope and the database write on threads of their own, so the test waits in real time for what they leave
-    private suspend fun eventually(check: suspend () -> Boolean) = withContext(Dispatchers.Default) {
+    private suspend fun eventually(dispatcher: CoroutineDispatcher = Dispatchers.Default, check: suspend () -> Boolean) = withContext(dispatcher) {
         withTimeout(WAIT_MILLIS) { while (!check()) delay(POLL_MILLIS) }
     }
 

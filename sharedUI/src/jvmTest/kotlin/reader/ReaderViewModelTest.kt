@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -9,8 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testReaderViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,7 +45,13 @@ class ReaderViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     // why: one volume of three chapters with five pages each, so no page a test writes is the last one, which would finish the chapter; noPages has no pages() at all
     private val comic = """
@@ -65,10 +75,13 @@ globalThis.extension = {
 
     private val loose = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://r.test/c1")
 
-    private fun TestScope.viewModel(lib: Library, item: PlayItem, startPage: Int? = null): ReaderViewModel = testReaderViewModel(lib, item, startPage).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(lib: Library, item: PlayItem, startPage: Int? = null): ReaderViewModel = testReaderViewModel(lib, item, startPage).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     // why: history is written on the database's own threads, so the test waits for it in real time
-    private suspend fun Library.waitForResumePage(item: PlayItem, page: Int) = withContext(Dispatchers.Default) {
+    private suspend fun Library.waitForResumePage(item: PlayItem, page: Int, dispatcher: CoroutineDispatcher = Dispatchers.Default) = withContext(dispatcher) {
         withTimeout(WAIT_MILLIS) { while (history.resumePage(item) != page) delay(POLL_MILLIS) }
     }
 

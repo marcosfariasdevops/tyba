@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.engine.HttpClientEngine
@@ -88,8 +89,8 @@ class KoinModulesTest {
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
             // at the destination, from the NavBackStackEntry; Library takes the graph itself
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir)
-            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class, Path::class),
+            // pass to Koin, like ReaderOpen the comic reader's; a Path is a directory the platform module names (CacheDir, BooksDir)
+            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class, ReaderOpen::class, Path::class),
         )
     }
 

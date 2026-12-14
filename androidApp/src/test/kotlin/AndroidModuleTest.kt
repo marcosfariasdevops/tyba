@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.Koin
@@ -26,8 +27,8 @@ class AndroidModuleTest {
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin
-            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class, SmartEditorStart::class, PlayItem::class),
+            // pass to Koin, like ReaderOpen the comic reader's
+            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class, SmartEditorStart::class, PlayItem::class, ReaderOpen::class),
         )
     }
 }
