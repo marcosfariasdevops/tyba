@@ -7,6 +7,3 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 
 /** [library]'s network settings. */
 public fun NetworkPreferences(library: Library): NetworkPreferences = library.networkPreferences
-
-/** The tunnel providers over [library]'s settings and client. */
-public fun TunnelProviders(library: Library): TunnelProviders = TunnelProviders(library.prefs, library.http, library.clock)
