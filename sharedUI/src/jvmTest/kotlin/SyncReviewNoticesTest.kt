@@ -11,6 +11,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ReviewRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RowKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.SyncReviewNotices
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

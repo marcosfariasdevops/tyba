@@ -4,6 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.RoomArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.RoomLocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.RoomBookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
@@ -16,21 +23,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -42,13 +43,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.RoomQueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RoomUpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). The extension, browse, stream
- * and history repositories are built here from their dependencies; the others live on the platform's `Library` while the split from it
- * goes on. Either way a repository taken from Koin and one reached through `Library` are the same.
+ * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). Koin builds the ones that
+ * left `Library` from their own dependencies, and `Library` returns those instances; the others still live on the platform's `Library`
+ * while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
  */
 public val repositoryModule: Module = module {
     single<HistoryRepository> {
@@ -99,13 +106,16 @@ public val repositoryModule: Module = module {
     }
     single<ChannelRepository> { get<Library>().channels }
     single<SeriesRepository> { get<Library>().seriesRepository }
-    single<BookmarkRepository> { get<Library>().bookmarkRepository }
-    single<LocalBookRepository> { get<Library>().localBooks }
+    single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
+    single<LocalBookRepository> {
+        // why: SourceRelay has no definition of its own until #946 lands; this is the one SourceCalls routes through, to replace with get() then
+        RoomLocalBookRepository(get(), get(), get(), get<SourceCalls>().relay, get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock))
+    }
     single<PlaylistRepository> { get<Library>().playlistRepository }
-    single<QueueRepository> { get<Library>().queueRepository }
+    single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<MediaLinkRepository> { get<Library>().mediaLinkRepository }
-    single<TrackingRepository> { get<Library>().tracking }
-    single<UpdatesRepository> { get<Library>().updates }
+    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
+    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
     single<BackupRepository> { get<Library>().backup }
     single<StreamRepository> {
         RoomStreamRepository(
@@ -125,7 +135,7 @@ public val repositoryModule: Module = module {
             clock = get(Clock),
         )
     }
-    single<ArtworkRepository> { get<Library>().artwork }
+    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
     single<SourceCalls> { get<Library>().sourceCalls }
     single<ContentGatekeeper> { get<Library>().gatekeeper }
     single<ThisDevice> { get<Library>().thisDevice }

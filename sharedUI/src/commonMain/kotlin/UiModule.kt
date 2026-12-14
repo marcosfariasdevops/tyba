@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -10,6 +12,6 @@ import org.koin.dsl.module
  * module with its ViewModels (docs/ui.md).
  */
 val uiModule: Module = module {
-    includes(historyModule)
+    includes(historyModule, devicesModule, watchModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

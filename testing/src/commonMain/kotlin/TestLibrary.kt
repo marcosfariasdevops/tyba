@@ -2,27 +2,30 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -33,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
@@ -64,32 +69,31 @@ public fun Library(
 ): Library {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
-    val storeWrites = lazy { StoreWrites(scope, ioDispatcher) }
-    val networkPolicy = lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) }
-    // why: the repositories Koin builds in the app are built here from the same dependencies; they reach the services the library still
-    // holds through it, so they are made lazily, after it
     lateinit var library: Library
-    val extensions = lazy {
-        RoomExtensionRepository(
-            db, http, extensionHttp, prefs, device, networkPolicy.value, library.sourceRelay, storeWrites.value, pacers, chatConnector, cacheDir, clock,
+    // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts. It is never
+    // closed: it holds only singles over these parts, which the test that made the library owns and closes
+    val graph = koinApplication {
+        modules(
+            coreModule(ioDispatcher, defaultDispatcher),
+            repositoryModule,
+            syncModule,
+            titlesModule,
+            module {
+                single<TybaDatabase> { db }
+                single<HttpClient> { http }
+                single<HttpFetcher> { extensionHttp }
+                single<CoroutineScope>(BackgroundScope) { scope }
+                single<() -> Long>(Clock) { clock }
+                single<ChatConnector> { chatConnector }
+                single { pacers }
+                single { prefs }
+                single(CacheDir) { cacheDir }
+                single(BooksDir) { booksDir }
+                single { device }
+                single { library }
+            },
         )
-    }
-    val history = lazy {
-        RoomHistoryRepository(
-            db, prefs, library.thisDevice, library.deviceSync, library.tracking, library.mediaLinkRepository, library.gatekeeper, library.sourceCalls, scope, clock,
-        )
-    }
-    val browse = lazy {
-        RoomBrowseRepository(
-            db.settings(), db.extensions(), prefs, library.sourceCalls, library.channels, library.mediaLinkRepository, extensions.value, library.titles, clock,
-        )
-    }
-    val streams = lazy {
-        RoomStreamRepository(
-            db.feed(), db.extensions(), db.mediaLinks(), db.downloads(), prefs, library.sourceCalls, history.value, library.tracking, library.channels,
-            extensions.value, http, ioDispatcher, cacheDir, clock,
-        )
-    }
+    }.koin
     library = Library(
         db,
         http,
@@ -105,14 +109,11 @@ public fun Library(
         defaultDispatcher,
         prefs,
         device,
-        networkPolicy,
-        extensions = extensions,
-        browse = browse,
-        streams = streams,
-        history = history,
-        relayPeers = relayPeers,
-        syncHost = syncHost,
-        tunnel = tunnel,
+        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
+        graph,
+        relayPeers,
+        syncHost,
+        tunnel,
     )
     return library
 }

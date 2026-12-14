@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -22,12 +25,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.withNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -63,12 +69,8 @@ public class Library(
     /** The platform's state; the same [DeviceState] Koin hands out, while the screens still reach it through the library (#724). */
     public val device: DeviceState,
     networkPolicy: Lazy<NetworkPolicy>,
-    // why: lazy, since Koin builds these repositories over services this library still holds (the source relay, the source calls); the same
-    // instances Koin hands out, for the screens not yet on ViewModels (#716); these parameters go once those services leave Library (#951)
-    extensions: Lazy<ExtensionRepository>,
-    browse: Lazy<BrowseRepository>,
-    streams: Lazy<StreamRepository>,
-    history: Lazy<HistoryRepository>,
+    /** The Koin graph that builds the repositories which no longer live here; [artwork], [tracking] and the others below return its instances. */
+    private val graph: Koin,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
@@ -90,11 +92,11 @@ public class Library(
     /** The content gate, the lists it empties and the trusted link domains; Koin hands the same instance to whoever asks for [ContentGatekeeper]. */
     public val gatekeeper: ContentGatekeeper by lazy { ContentGatekeeper(db, prefs, lazy { feedReads }) }
 
-    /** Browse and search: the [BrowseRepository] Koin builds. */
-    public val browse: BrowseRepository by browse
+    /** Browse and search: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val browse: BrowseRepository by lazy { graph.get<BrowseRepository>() }
 
-    /** Extensions, their repos and trust: the [ExtensionRepository] Koin builds. */
-    public val extensions: ExtensionRepository by extensions
+    /** Extensions, their repos and trust: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val extensions: ExtensionRepository by lazy { graph.get<ExtensionRepository>() }
 
     // why: lazy, as before Koin built it, since the queue starts its loop on [scope] when it is made
     internal val storeWrites: StoreWrites by storeWrites
@@ -112,35 +114,35 @@ public class Library(
     /** The feed read of a followed series and the imported progress it settles; the feed refresh and [seriesRepository] share it. */
     internal val seriesFeed: SeriesFeed by lazy { SeriesFeed(this) }
 
-    /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */
-    public val bookmarkRepository: BookmarkRepository by lazy { RoomBookmarkRepository(this) }
+    /** Bookmarks: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val bookmarkRepository: BookmarkRepository by lazy { graph.get<BookmarkRepository>() }
 
-    /** Books opened from this device; Koin hands the same instance to whoever asks for a [LocalBookRepository]. */
-    public val localBooks: LocalBookRepository by lazy { RoomLocalBookRepository(this) }
+    /** Books opened from this device: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val localBooks: LocalBookRepository by lazy { graph.get<LocalBookRepository>() }
 
     /** Playlists; Koin hands the same instance to whoever asks for a [PlaylistRepository]. */
     public val playlistRepository: PlaylistRepository by lazy { RoomPlaylistRepository(this) }
 
-    /** The play queue; Koin hands the same instance to whoever asks for a [QueueRepository]. */
-    public val queueRepository: QueueRepository by lazy { RoomQueueRepository(this) }
+    /** The play queue: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val queueRepository: QueueRepository by lazy { graph.get<QueueRepository>() }
 
     /** Media links; Koin hands the same instance to whoever asks for a [MediaLinkRepository]. */
     public val mediaLinkRepository: MediaLinkRepository by lazy { RoomMediaLinkRepository(this) }
 
-    /** Tracking statuses, scores and tags; Koin hands the same instance to whoever asks for a [TrackingRepository]. */
-    public val tracking: TrackingRepository by lazy { RoomTrackingRepository(this) }
+    /** Tracking statuses, scores and tags: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val tracking: TrackingRepository by lazy { graph.get<TrackingRepository>() }
 
     /** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005). */
-    internal val trackerPush: TrackerPush by lazy { TrackerPush(this) }
+    internal val trackerPush: TrackerPush by lazy { TrackerPush(db, prefs, http, clock, tracking) }
 
-    /** The Updates tab; Koin hands the same instance to whoever asks for an [UpdatesRepository]. */
-    public val updates: UpdatesRepository by lazy { RoomUpdatesRepository(this) }
+    /** The Updates tab: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val updates: UpdatesRepository by lazy { graph.get<UpdatesRepository>() }
 
     /** Backup and restore; Koin hands the same instance to whoever asks for a [BackupRepository]. */
     public val backup: BackupRepository by lazy { RoomBackupRepository(this) }
 
-    /** Resolving what an item plays: the [StreamRepository] Koin builds. */
-    public val streams: StreamRepository by streams
+    /** Resolving what an item plays: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val streams: StreamRepository by lazy { graph.get<StreamRepository>() }
 
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
@@ -160,14 +162,14 @@ public class Library(
     /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md); Koin hands the same instance to whoever asks for a [TitlesReload]. */
     public val titles: TitlesReload by lazy { TitlesReload(this) }
 
-    /** History and resume points: the [HistoryRepository] Koin builds. */
-    public val history: HistoryRepository by history
+    /** History and resume points: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val history: HistoryRepository by lazy { graph.get<HistoryRepository>() }
 
     /** Groups and categories; Koin hands the same instance to whoever asks for a [GroupRepository]. */
     public val groups: GroupRepository by lazy { RoomGroupRepository(this) }
 
-    /** Custom covers, pinned thumbnails and stored thumbnail variants; Koin hands the same instance to whoever asks for an [ArtworkRepository]. */
-    public val artwork: ArtworkRepository by lazy { RoomArtworkRepository(this) }
+    /** Custom covers, pinned thumbnails and stored thumbnail variants: the instance Koin builds, for the screens not yet on ViewModels (#716). */
+    public val artwork: ArtworkRepository by lazy { graph.get<ArtworkRepository>() }
 
     /** DeArrow's titles and thumbnails, looked up once per video; Koin hands the same instance to whoever asks for a [BrandingCache]. */
     public val branding: BrandingCache by lazy { BrandingCache(this) }
@@ -218,10 +220,7 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     prefs = get(),
     device = get(),
     networkPolicy = inject(),
-    extensions = inject(),
-    browse = inject(),
-    streams = inject(),
-    history = inject(),
+    graph = this,
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork()

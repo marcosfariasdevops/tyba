@@ -11,6 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchMessage
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.parseWatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchJoinMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

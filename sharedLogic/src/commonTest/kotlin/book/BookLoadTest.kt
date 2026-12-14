@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RoomLocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

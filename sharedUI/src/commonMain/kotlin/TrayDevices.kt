@@ -7,6 +7,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.peerPresence
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.peerProblem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_connected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_paused
