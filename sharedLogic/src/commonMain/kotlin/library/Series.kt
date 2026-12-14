@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -32,44 +34,97 @@ internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: Cont
 }
 
 /**
- * The feed items of a followed series: the first page of its last section (in [Series.sections] order), or none when it has no sections.
- * [known]: the series when the caller has just read it, saving the call. Every item carries an [EntryRef], filled from the section when the source left it out.
+ * The feed read of a followed series and the imported progress its entries settle (docs/library.md, docs/backup.md). The feed refresh and
+ * [SeriesRepository] share it, so it is an internal collaborator held by [Library.seriesFeed] rather than a repository member.
  */
-internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
-    val series = known ?: rt.series(sub.creatorId, seriesRepository.workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
-    val section = series.sections.lastOrNull() ?: return emptyList()
-    // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-    val page = rt.section(series.id, section.id, languages = seriesRepository.workLanguages(sub.source, series.id, series.languages), seriesRating = series.contentRating)
-    applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
-    return page.items.filter { it.unavailable == null }.map {
-        it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
+internal class SeriesFeed(private val library: Library) {
+    /**
+     * The feed items of a followed series: the first page of its last section (in [Series.sections] order), or none when it has no sections.
+     * [known]: the series when the caller has just read it, saving the call. Every item carries an [EntryRef], filled from the section when the source left it out.
+     */
+    suspend fun items(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
+        val series = known ?: rt.series(sub.creatorId, library.seriesRepository.workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
+        val section = series.sections.lastOrNull() ?: return emptyList()
+        // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
+        val page = rt.section(series.id, section.id, languages = library.seriesRepository.workLanguages(sub.source, series.id, series.languages), seriesRating = series.contentRating)
+        applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
+        return page.items.filter { it.unavailable == null }.map {
+            it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
+        }
     }
-}
 
-// why: a failure of the import's leftovers must never fail the page that happens to load the chapters
-internal suspend fun Library.applyPendingSafely(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
-    try {
-        applyPendingProgress(source, seriesId, ref, items)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
+    // why: a failure of the import's leftovers must never fail the page that happens to load the chapters
+    suspend fun applyPendingSafely(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
+        try {
+            applyPendingProgress(source, seriesId, ref, items)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
+        }
     }
-}
 
-/** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
-private suspend fun Library.keepSeriesDetails(sub: Subscription, series: Series) {
-    write(CacheEntry.series(sub.source, sub.creatorId), series)
-    rememberSeriesIds(sub.source, series, sub.creatorId)
-    val next = sub.copy(
-        name = series.title.ifBlank { sub.name },
-        avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
-        url = series.url.ifBlank { null } ?: sub.url,
-        description = series.description?.takeIf { it.isNotBlank() } ?: sub.description,
-        tags = if (series.genres.isEmpty()) sub.tags else tagsText(series.genres),
-    )
-    if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
+    /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
+    private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
+        library.write(CacheEntry.series(sub.source, sub.creatorId), series)
+        library.rememberSeriesIds(sub.source, series, sub.creatorId)
+        val next = sub.copy(
+            name = series.title.ifBlank { sub.name },
+            avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
+            url = series.url.ifBlank { null } ?: sub.url,
+            description = series.description?.takeIf { it.isNotBlank() } ?: sub.description,
+            tags = if (series.genres.isEmpty()) sub.tags else tagsText(series.genres),
+        )
+        if (next != sub) library.db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
+    }
+
+    /**
+     * Turns the pending marks of a work that [items] name into history (docs/backup.md) and drops them. A chapter already finished stays as it is, and
+     * a part read one keeps its own page.
+     */
+    private suspend fun applyPendingProgress(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
+        val db = library.db
+        if (!db.pendingProgress().hasAny(source, seriesId)) return
+        val matches = matchPending(db.pendingProgress().forWork(source, seriesId), items)
+        if (matches.isEmpty()) return
+        val (deviceId, deviceName) = library.thisDevice()
+        val written = mutableListOf<HistoryEntry>()
+        // why: applying ignores recordsHistory(source), as markWatched does: the user asked for these marks
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                for ((p, item) in matches) {
+                    val row = db.history().get(source, item.id)
+                    val comic = item.type.paged
+                    val base = row ?: HistoryEntry(
+                        source, item.id, item.type, item.title, item.url, item.creator?.id, item.creator?.name, item.thumbnail,
+                        lastWatchedAtMillis = p.addedAtMillis, entry = item.entry ?: ref, thumbnails = item.thumbnails, contentRating = item.contentRating,
+                    )
+                    val next = when {
+                        p.finished && row?.finished != true -> {
+                            // why: a comic's duration column is its page count (docs/reader.md), never a length in seconds, and its position is the last page
+                            val duration = base.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
+                            val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
+                            base.copy(positionMillis = position, durationMillis = duration, finished = true, lastWatchedAtMillis = p.addedAtMillis, deviceId = deviceId, deviceName = deviceName)
+                        }
+
+                        !p.finished && p.page > 0 && row == null ->
+                            base.copy(positionMillis = p.page.toLong(), durationMillis = null, finished = false, deviceId = deviceId, deviceName = deviceName)
+
+                        else -> null
+                    }
+                    if (next != null) {
+                        db.history().upsert(next)
+                        written += next
+                    }
+                }
+                db.pendingProgress().delete(matches.map { it.first })
+            }
+        }
+        written.forEach { library.shareWithCopies(it) }
+        // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
+        library.recountTracked(source, seriesId)
+    }
 }
 
 /** What a series page's Continue plays (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. */

@@ -146,7 +146,7 @@ public class SeriesShelf internal constructor(
 
     init {
         scope.launch {
-            combine(library.pref(workLanguagesPref(source, series.id)), library.pref(ReadingLanguagesPref)) { _, _ -> library.languageOrder(source, series.id, series.languages) }
+            combine(library.pref(workLanguagesPref(source, series.id)), library.pref(ReadingLanguagesPref)) { _, _ -> library.seriesRepository.languageOrder(source, series.id, series.languages) }
                 .distinctUntilChanged()
                 .collect { o -> raw.update { it.copy(languages = o) } }
         }
