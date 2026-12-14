@@ -8,11 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.show

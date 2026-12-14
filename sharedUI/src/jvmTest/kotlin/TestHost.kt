@@ -18,22 +18,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -100,6 +105,9 @@ internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> 
     GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
 }
 
+/** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
+internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
+
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
         Box(modifier.background(Color(0xFF101014)))
@@ -131,7 +139,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, subscriptionsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, subscriptionsModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }
@@ -139,6 +147,8 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<FeedRepository> { library.feed }
     single<ChannelRepository> { library.channels }
     single<MediaLinkRepository> { library.mediaLinkRepository }
+    single<BrowseRepository> { library.browse }
+    single<ExtensionRepository> { library.extensions }
     single { library.prefs }
     single { player }
     single { TrackerConfig(null, null, loopback = false) }

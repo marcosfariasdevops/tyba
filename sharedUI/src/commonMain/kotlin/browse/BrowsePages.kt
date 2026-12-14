@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,6 +34,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
@@ -45,23 +72,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** One source's page over Browse (docs/library.md): its pinned sections as shelves, the rest as chips. [source] is the source key. */
-@Serializable
-internal data class BrowseSourceRoute(val source: String) : PushedRoute
-
-/** One section's page over Browse: its paged grid, with a pin action. */
-@Serializable
-internal data class BrowseSectionRoute(val source: String, val section: String) : PushedRoute
-
-/** "See all N" of a search: the full results of [query] in one source. */
-@Serializable
-internal data class BrowseResultsRoute(val source: String, val query: String) : PushedRoute
 
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog. */
 @Composable
@@ -106,10 +123,12 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 
 /** A source's page: a search field that asks only this source, its header, then the pinned sections as shelves and the rest as chips. */
 @Composable
-internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route: BrowseSourceRoute, onBack: () -> Unit) {
+internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onBack: () -> Unit) {
+    // why: the shared helpers below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
     val browse = rememberBrowseSources(library).orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
-    val view = rememberCatalogView(library, session, browse.feedable())
+    val view = rememberCatalogView(session, browse.feedable())
     val icons = rememberSourceIcons(library)
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
@@ -143,9 +162,11 @@ internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route:
 
 /** A section's page: its feed as a paged grid, with a pin action in the bar. */
 @Composable
-internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route: BrowseSectionRoute, onBack: () -> Unit) {
+internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onBack: () -> Unit) {
+    // why: the shared helpers below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
     val browse = rememberBrowseSources(library).orEmpty()
-    val view = rememberCatalogView(library, session, browse.feedable())
+    val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
     val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
     val st by feed.state.collectAsState()
@@ -201,7 +222,9 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
 
 /** "See all N": every result of a search in one source, paged. */
 @Composable
-internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route: BrowseResultsRoute, onBack: () -> Unit) {
+internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onBack: () -> Unit) {
+    // why: the shared helpers below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {

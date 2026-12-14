@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +85,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChipSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderableItems
+import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.RowReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
@@ -117,6 +146,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -136,14 +169,15 @@ internal class CatalogView(
 
 // why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
 @Composable
-internal fun rememberCatalogView(library: Library, session: BrowseSession, feedable: List<BrowseSource>): CatalogView {
+internal fun rememberCatalogView(session: BrowseViewModel, feedable: List<BrowseSource>): CatalogView {
     DisposableEffect(feedable) {
         session.catalog.show(feedable)
         onDispose {}
     }
-    val pins = rememberPref(library.prefs, BrowseShelvesPref).value
-    val labelList = rememberPref(library.prefs, BrowseShelfLabelsPref).value
-    val hidden = rememberPref(library.prefs, HideExploreFeedsPref).value
+    val ui = session.uiState.collectAsState().value
+    val pins = ui.pins
+    val labelList = ui.labels
+    val hidden = ui.hideFeeds
     val labels = remember(labelList) { labelList.associateBy { it.pin } }
     val state = session.catalog.state.collectAsState().value
     return remember(state, feedable, pins, labelList, hidden) {
