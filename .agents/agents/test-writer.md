@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: TDD red step. Writes failing tests for a behaviour without seeing the implementation. Give it the behaviour to test, the public interface (signatures, types, errors) the tests may call, where tests go and the draft pull request number; it reports the test files and the failing CI run.
+description: "TDD red step. Writes failing tests for a behaviour without seeing the implementation. Give it the behaviour to test, the public interface (signatures, types, errors) the tests may call, where tests go and the draft pull request number; it reports the test files and the failing CI run."
 tools: [read_file, edit_file, write_file, run_command, send_message]
 ---
 <!-- Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file. -->

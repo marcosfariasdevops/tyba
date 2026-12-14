@@ -68,20 +68,20 @@ codex_agent() {
 }
 
 # why: Antigravity reads subagents from .agents/agents. Tool names are only those its subagents page documents, since an unknown one
-# can hang the subagent; a read-only role gets no edit tools, and haiku maps to its flash tier, the rest inherit the main model
+# can hang the subagent; a read-only role gets no edit tools, the reviewer only write_file for its review body, and haiku maps to its flash tier, the rest inherit the main model
 antigravity_agent() {
     awk '
         NR == 1 && $0 == "---" { infront = 1; next }
         infront && $0 == "---" { infront = 0; body = 1
-            print "---"; print name; print description
+            print "---"; print name; print "description: \"" description "\""
             if (model == "haiku") print "model: flash"
             if (guard == "read-only") print "tools: [read_file, send_message]"
-            else if (guard == "reviewer") print "tools: [read_file, run_command, send_message]"
+            else if (guard == "reviewer") print "tools: [read_file, write_file, run_command, send_message]"
             else print "tools: [read_file, edit_file, write_file, run_command, send_message]"
             print "---"
             print "<!-- Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file. -->"; next }
         infront && /^name:/ { name = $0 }
-        infront && /^description:/ { description = $0 }
+        infront && /^description:/ { sub(/^description: */, ""); gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); description = $0 }
         infront && /^model:/ { model = $2 }
         infront && /^guard:/ { guard = $2 }
         body { print }
@@ -89,6 +89,7 @@ antigravity_agent() {
 }
 
 # why: Antigravity reads no rules below the workspace folder, so each nested AGENTS.md reaches it as a glob rule that includes the file
+# why: tracked files only, so build outputs and worktrees never count; git add a new nested AGENTS.md before --write
 nested_agents() { git ls-files '*/AGENTS.md' | grep -v '^\.agents/'; }
 rule_name() { printf '%s' "${1%/AGENTS.md}" | sed 's|^\.||; s|/|-|g'; }
 antigravity_rule() {

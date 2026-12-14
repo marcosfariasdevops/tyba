@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: TDD green step. Makes failing tests pass without seeing them. Give it the behaviour, the interface to implement and the draft pull request number; it reads the failing CI run, writes the code and reports the green run.
+description: "TDD green step. Makes failing tests pass without seeing them. Give it the behaviour, the interface to implement and the draft pull request number; it reads the failing CI run, writes the code and reports the green run."
 tools: [read_file, edit_file, write_file, run_command, send_message]
 ---
 <!-- Generated from .agents/roles by scripts/check/agents.sh --write: edit the role, not this file. -->
