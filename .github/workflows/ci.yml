@@ -264,10 +264,11 @@ jobs:
         uses: ./.github/actions/gradle-save
 
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
-  # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to dev and master, without
-  # a cache, and off the critical path (the check job does not wait for it)
+  # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to master (#803: a dev push
+  # resolves every configuration of every project from Maven Central for a graph only the release branch needs), without a cache, and off
+  # the critical path (the check job does not wait for it)
   dependency-submission:
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
