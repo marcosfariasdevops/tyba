@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -50,8 +49,6 @@ public val repositoryModule: Module = module {
     single<BackupRepository> { get<Library>().backup }
     single<StreamRepository> { get<Library>().streams }
     single<ArtworkRepository> { get<Library>().artwork }
-    // why: the platform builds its sync host with the library (`newLibrary`), so the graph takes that one
-    single<SyncHost> { get<Library>().syncHost }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
