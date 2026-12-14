@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
@@ -768,7 +767,7 @@ class SyncSessionTest {
         // why: the playlist's entry now comes after its items and its folder membership, so children arrive before their parent
         a.library.renamePlaylist(old, "Old one")
         a.library.db.playlists().insertExclusions(listOf(SmartExclusion(fresh, "yt", "x")))
-        a.library.addBookmark(video("bm"), 5_000)
+        a.library.bookmarkRepository.add(video("bm"), 5_000)
         stripLog(a, "playlist_items", "bookmarks")
 
         val pipe = Pipe()

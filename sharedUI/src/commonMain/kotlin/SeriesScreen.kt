@@ -82,8 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -199,7 +197,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     val isLocal = route.source == LOCAL_SOURCE
     var copyChanges by remember(route) { mutableIntStateOf(0) }
-    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }
+    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.localBooks.hasCopy(route.seriesId) } }
     var confirmRemoveCopy by remember { mutableStateOf(false) }
     val nav = LocalShell.current.nav
     val openBookFile = rememberBookFilePicker(library) { hash, title ->
@@ -470,7 +468,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.removeLocalCopy(route.seriesId)
+                    library.localBooks.removeCopy(route.seriesId)
                     copyChanges++
                     reload++
                 }

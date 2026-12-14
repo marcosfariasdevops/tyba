@@ -56,7 +56,7 @@ class HistoryRetentionTest {
         lib.set(historyRecordPref("a"), false)
         lib.history.recordProgress(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
         lib.history.recordProgress(PlayItem("b", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
-        lib.recordWatch(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 1, 60_000)
+        lib.history.recordWatch(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 1, 60_000)
         assertNull(lib.db.history().get("a", "v"))
         assertNotNull(lib.db.history().get("b", "v"))
         assertEquals(0, lib.db.watchSessions().list().count { it.source == "a" })

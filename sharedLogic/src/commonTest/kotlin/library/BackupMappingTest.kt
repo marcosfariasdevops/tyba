@@ -43,7 +43,7 @@ class BackupMappingTest {
         )
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
         src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
-        src.addBookmark(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
+        src.bookmarkRepository.add(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
         src.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
         src.db.updates().insertIgnore(listOf(UpdateEntry("rss", "up", "uc", "un", ContentType.MUSIC, "U", "http://u", "ut", 7, 8, 9, thumbnails = SIZES)))
         src.ensureBuiltins()

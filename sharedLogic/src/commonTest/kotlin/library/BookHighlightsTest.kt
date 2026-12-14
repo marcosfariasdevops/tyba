@@ -13,41 +13,41 @@ class BookHighlightsTest {
 
     @Test fun highlightsKeepTheirIdentityAndTextWhenRecolored() = runTest {
         val lib = testLibrary()
-        val id = lib.addBookHighlight(item, 5, 9, "café", BookHighlightColor.YELLOW)
-        lib.setBookHighlightColor(id, BookHighlightColor.GREEN)
+        val id = lib.bookmarkRepository.addHighlight(item, 5, 9, "café", BookHighlightColor.YELLOW)
+        lib.bookmarkRepository.setHighlightColor(id, BookHighlightColor.GREEN)
         assertEquals(
             BookHighlight(id, item.source, item.itemId, 5, 9, "café", BookHighlightColor.GREEN),
-            lib.bookHighlightsOf(item).first().single(),
+            lib.bookmarkRepository.highlightsOf(item).first().single(),
         )
     }
 
     @Test fun highlightsAreScopedBySourceAndItemAndOrderedByOffset() = runTest {
         val lib = testLibrary()
-        val later = lib.addBookHighlight(item, 12, 16, "late", BookHighlightColor.PINK)
-        val earlier = lib.addBookHighlight(item, 0, 5, "early", BookHighlightColor.BLUE)
-        lib.addBookHighlight(item.copy(source = "other"), 0, 5, "other", BookHighlightColor.GREEN)
-        lib.addBookHighlight(item.copy(itemId = "other"), 0, 5, "other", BookHighlightColor.YELLOW)
-        assertEquals(listOf(earlier, later), lib.bookHighlightsOf(item).first().map { it.id })
+        val later = lib.bookmarkRepository.addHighlight(item, 12, 16, "late", BookHighlightColor.PINK)
+        val earlier = lib.bookmarkRepository.addHighlight(item, 0, 5, "early", BookHighlightColor.BLUE)
+        lib.bookmarkRepository.addHighlight(item.copy(source = "other"), 0, 5, "other", BookHighlightColor.GREEN)
+        lib.bookmarkRepository.addHighlight(item.copy(itemId = "other"), 0, 5, "other", BookHighlightColor.YELLOW)
+        assertEquals(listOf(earlier, later), lib.bookmarkRepository.highlightsOf(item).first().map { it.id })
     }
 
     @Test fun deletingOneHighlightKeepsAnotherAtTheSameRange() = runTest {
         val lib = testLibrary()
-        val first = lib.addBookHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
-        val second = lib.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        val first = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
+        val second = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
         assertNotEquals(first, second)
-        lib.deleteBookHighlight(first)
-        assertEquals(second, lib.bookHighlightsOf(item).first().single().id)
+        lib.bookmarkRepository.deleteHighlight(first)
+        assertEquals(second, lib.bookmarkRepository.highlightsOf(item).first().single().id)
     }
 
     @Test fun repeatedBackupMergeKeepsLocalColorAndDoesNotDuplicateTheHighlight() = runTest {
         val source = testLibrary()
         val target = testLibrary()
-        val id = source.addBookHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
+        val id = source.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         val backup = source.exportBackup(setOf(BackupSection.PLAYLISTS))
         target.restoreBackup(backup, RestoreMode.MERGE)
-        target.setBookHighlightColor(id, BookHighlightColor.PINK)
+        target.bookmarkRepository.setHighlightColor(id, BookHighlightColor.PINK)
         target.restoreBackup(backup, RestoreMode.MERGE)
-        val row = target.bookHighlightsOf(item).first().single()
+        val row = target.bookmarkRepository.highlightsOf(item).first().single()
         assertEquals(id, row.id)
         assertEquals(BookHighlightColor.PINK, row.color)
         assertTrue(id.isNotBlank())

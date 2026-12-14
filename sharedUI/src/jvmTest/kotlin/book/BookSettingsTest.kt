@@ -31,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
@@ -112,7 +111,7 @@ class BookSettingsTest {
 
     @Test fun aTapInTheContentsOpensThatChapter() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        library.localBookFile("t1").toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<h1>First</h1><p>Opening words</p>", "c2.xhtml" to "<h1>Second</h1><p>Later words</p>")))
+        library.localBooks.file("t1").toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<h1>First</h1><p>Opening words</p>", "c2.xhtml" to "<h1>Second</h1><p>Later words</p>")))
         mountReader(library, PlayItem(LOCAL_SOURCE, "t1", ContentType.BOOK, "Book", "u"))
         // why: the book opens on the IO dispatcher, so the text arrives on a real thread, not on the test clock
         waitUntil(timeoutMillis = 20_000) { onAllNodesWithText("Opening words").fetchSemanticsNodes().isNotEmpty() }

@@ -129,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
@@ -140,7 +139,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -421,7 +419,7 @@ private fun Pages(
         if (sizes.getOrNull(i) == null) sizes[i] = scan.original
         cropped[i] = scan.cropped
     }
-    val marks by remember(chapter.source, chapter.itemId) { library.bookmarksOf(chapter) }.collectAsState(emptyList())
+    val marks by remember(chapter.source, chapter.itemId) { library.bookmarkRepository.of(chapter) }.collectAsState(emptyList())
     val snack = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf<PageMenuTarget?>(null) }
     val pageActions = remember(actions) { actions.available() }
@@ -666,7 +664,7 @@ private fun Pages(
                 chapterLabel,
                 onClose,
                 bookmarked = marks.any { it.positionMillis == page.toLong() },
-                onBookmark = { scope.launch { library.toggleChapterBookmark(chapter, page) } },
+                onBookmark = { scope.launch { library.bookmarkRepository.toggleChapter(chapter, page) } },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
                 onWatch = rememberWatchStart(chapter, reader = { ReaderPosition(page, 0L) }),
