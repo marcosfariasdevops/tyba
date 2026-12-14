@@ -6,11 +6,11 @@ The rest of this file applies to Claude Code only. `AGENTS.md`, imported above, 
 
 ## Delegation
 
-The main session plans, coordinates and checks results. It delegates work that would fill its context with file dumps or logs, and work that can run in parallel. The table is the instruction for which agent, model and reasoning effort each kind of work gets: pass `model` and `effort` on the Agent call as listed, without asking.
+Delegate when it pays: output that would fill the session (file dumps, logs, web pages), units that can run in parallel, or a role that must not see something (TDD, review); fact-finding the session would repeat stays in the session. The table gives the default agent, model and effort; pass `model` and `effort` without asking.
 
 | Work | Agent | Model | Effort |
 |---|---|---|---|
-| Find where something lives across many files; map a feature before changing it | `Explore` | its own (haiku) | its own (low) |
+| Sweep many files when only the conclusion matters (where something lives, every caller of an API) | `Explore` | its own (haiku) | its own (low) |
 | Read a web page or external docs | `web-fetch`; Claude Code questions: `claude-code-guide` | default | default |
 | Mechanical change from an exact spec: rename, move files to a feature package, update docs, fix a lint finding | `general-purpose` | haiku | low |
 | Bounded change in one area with a known interface: a screen on an existing ViewModel, a repository over a DAO, a script fix | `general-purpose` | sonnet | medium |
@@ -20,11 +20,12 @@ The main session plans, coordinates and checks results. It delegates work that w
 | Plan a feature or an ADR before writing code | `Plan` | opus | high |
 | Two or more issues at once | the `parallel-issues` skill | per unit, from this table | per unit |
 
-- Do not delegate a lookup whose file you already know, a change of a few tool calls, or an edit whose context is already in the session.
+- Keep in the session a lookup whose file you know, code you are about to change yourself, and a change of a few tool calls.
 - A subagent knows only its prompt and these files. Give it the issue number, the worktree path, the files or directories in scope, what is already ruled out, how to check the result (the draft pull request's CI, `sh scripts/dev/ci.sh <n>`) and what to report back.
 - An agent that writes files works in its own worktree (`sh scripts/dev/start.sh <n>`), never in a checkout another agent uses.
 - Independent agents start in one message, so they run in parallel. Keep CI in mind: every push runs it, so batch a unit's fixes into one push.
-- When an agent fails the same task twice, run it again one row up (sonnet to opus, effort one level higher) instead of a third try at the same level.
+- When an agent fails the same task twice, or its work looks shallow, run it again one row up (sonnet to opus, effort one level higher) instead of adding instructions or a third try at the same level.
+- Tell an agent whether to finish fast or take the time it needs, and any real limit (a CI slot, a deadline).
 - A multi-agent Workflow runs only when the person asks for one.
 
 ## Long jobs
@@ -40,6 +41,6 @@ A job that takes more than about two minutes (the Flatpak build, a `tyba-gradle`
 
 These enforce rules instead of relying on this file. A denial is the rule working: change the approach, never work around it.
 
-- `.claude/hooks/gradle-guard.sh`: denies a local Gradle run of `build`, tests, `check`, spotless, detekt, lint or coverage (CI is the only gate). Compile tasks through `tyba-gradle` pass.
+- `.claude/hooks/gradle-guard.sh`: denies the local Gradle runs `AGENTS.md` forbids; compile tasks through `tyba-gradle` pass.
 - `.claude/hooks/agent-guard.sh`: holds the `Explore`, `reviewer` (each tier), `test-writer` and `implementer` agents to their roles.
 - `.claude/hooks/session-start.sh`: lists merged branches and worktrees left on disk at the start of a session.
