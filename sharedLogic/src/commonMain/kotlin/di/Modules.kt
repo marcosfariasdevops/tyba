@@ -66,6 +66,8 @@ public val repositoryModule: Module = module {
     single<ThisDevice> { get<Library>().thisDevice }
     single<Copies> { get<Library>().copies }
     single { RefreshState() }
+    // why: Refresh still takes Library (device sync, updates, media links and series are other slices) and newLibrary takes the five repositories
+    // below lazily, so the graph builds Library and these without either waiting on the other
     single { Refresh(get(), get()) }
     single { FeedWrites(get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get()) }

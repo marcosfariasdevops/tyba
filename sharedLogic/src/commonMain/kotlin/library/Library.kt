@@ -157,7 +157,7 @@ public class Library(
 
     /** The feed, its refresh and the avatar sweep: Koin's [FeedRepository]. */
     public val feed: FeedRepository by koinFeed ?: lazy {
-        RoomFeedRepository(db, Refresh(this, ownRefreshState), feedReads, gatekeeper, channels, extensions, prefs, pacers, networkPolicy, sourceCalls, scope, clock)
+        RoomFeedRepository(db, Refresh(this, ownRefreshState), feedReads, gatekeeper, channels, extensions, prefs, pacers, this.networkPolicy, sourceCalls, scope, clock)
     }
 
     // why: the one write path for fetched feed items, stateless, so the copy the graph builds for its repositories and this one, for the refresh,
@@ -182,7 +182,7 @@ public class Library(
     public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
 
     /** Groups and categories: Koin's [GroupRepository]. */
-    public val groups: GroupRepository by koinGroups ?: lazy { RoomGroupRepository(db, prefs, sourceCalls, networkPolicy, ownRefreshState, scope, clock) }
+    public val groups: GroupRepository by koinGroups ?: lazy { RoomGroupRepository(db, prefs, sourceCalls, this.networkPolicy, ownRefreshState, scope, clock) }
 
     /** Custom covers, pinned thumbnails and stored thumbnail variants; Koin hands the same instance to whoever asks for an [ArtworkRepository]. */
     public val artwork: ArtworkRepository by lazy { RoomArtworkRepository(this) }
