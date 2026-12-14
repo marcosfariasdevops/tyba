@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RoomLocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -200,7 +201,7 @@ class BookLoadTest {
     @Test fun anEpubOverTheCapIsRefusedAndLeavesNothingBehind() = runBlocking<Unit> {
         val t = LoadEnv()
         val target = File(t.dir, "big.epub")
-        val e = assertFailsWith<BookRejected> { t.lib.fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
+        val e = assertFailsWith<BookRejected> { (t.lib.localBooks as RoomLocalBookRepository).fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
         assertEquals(BookRejection.TOO_LARGE, e.reason)
         assertFalse(target.exists())
         assertEquals(emptyList(), t.dir.listFiles().orEmpty().toList())
