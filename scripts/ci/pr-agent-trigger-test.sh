@@ -1,7 +1,7 @@
 #!/bin/sh
 # Exercise the command parser against comments without invoking the model provider.
 set -eu
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/../.."
 workflow=.github/workflows/pr-agent.yml
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

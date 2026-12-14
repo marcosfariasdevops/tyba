@@ -85,6 +85,8 @@ jobs:
           else
             sh scripts/ci/affected-test.sh
           fi
+      - name: pr-agent-trigger-test
+        run: sh scripts/ci/pr-agent-trigger-test.sh
       - name: desktop-paths-test
         run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test
@@ -100,7 +102,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/pr-agent.yml; then
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/dev scripts/check .claude/hooks .claude/settings.json; then
             echo "scripts/dev/tests: nothing they read changed, skipped"
           else
             for t in scripts/dev/tests/*-test.sh; do sh "$t"; done
