@@ -141,7 +141,14 @@ if [ "$state" = OPEN ]; then
             fi
             ;;
         "Verdict: request changes"*) echo "finish.sh: #$pr has findings to fix first: $verdict" >&2; exit 1 ;;
-        "") [ "$tier" = skip ] || { echo "finish.sh: #$pr has no review of its head; run the reviewer its tier names (sh scripts/dev/review-tier.sh --pr $pr)" >&2; exit 1; } ;;
+        "")
+            if [ "$tier" != skip ]; then
+                agent=reviewer-$tier
+                [ "$tier" != standard ] || agent=reviewer
+                echo "finish.sh: #$pr has no review of its head, whose tier is $tier (the base's review-tier.sh); run $agent" >&2
+                exit 1
+            fi
+            ;;
         *) echo "finish.sh: #$pr has a review whose first line is not a verdict: $verdict" >&2; exit 1 ;;
     esac
     # why: risk no longer holds the merge for a person, since one person makes every change; the label shows it in the list

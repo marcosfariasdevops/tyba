@@ -31,6 +31,7 @@ zh=sharedUI/src/commonMain/composeResources/values-zh/strings.xml
 is "a new string without a placeholder" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+    <string name="b">B</string>\n' "$zh" "$zh" "$zh" "$zh")" skip
 is "a new string with a placeholder" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+    <string name="b">%%1$s</string>\n' "$zh" "$zh" "$zh" "$zh")" standard
 is "a topic string file" "$(change sharedUI/src/commonMain/composeResources/values-pt/strings_about.xml '    <string name="a">Velho</string>' '    <string name="a">Novo</string>')" skip
+is "a strings file below a values directory" "$(change sharedUI/src/commonMain/composeResources/values/x/strings.xml)" standard
 is "a topic string file whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings_about.xml '    <string name="a">%1$s</string>' '    <string name="a">%2$s</string>')" standard
 is "a string whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">%1$s</string>' '    <string name="a">%1$d</string>')" standard
 is "a string that lost a placeholder" "$(change androidApp/src/main/res/values-zh/strings.xml '    <string name="a">%1$s %2$s</string>' '    <string name="a">%1$s</string>')" standard

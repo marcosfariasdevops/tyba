@@ -96,7 +96,9 @@ tier_of() {
         scripts/dev/finish.sh | scripts/dev/pr.sh | scripts/dev/review-tier.sh) echo "3 deep the review and merge scripts" ;;
         .claude/hooks/* | .claude/settings.json | .codex/hooks.json | .agents/roles/*) echo "3 deep the agent guards and roles" ;;
         packaging/* | */AndroidManifest.xml) echo "3 deep the sandbox and permissions" ;;
-        */values*/strings*.xml) echo "0 skip a string resource" ;;
+        */values*/strings*.xml)
+            # why: the same match as the awk above, so only a file whose placeholders it checked can skip
+            if printf '%s' "$1" | grep -Eq '/values[^/]*/strings[^/]*\.xml$'; then echo "0 skip a string resource"; else echo "2 standard code"; fi ;;
         AGENTS.md | */AGENTS.md | CLAUDE.md) echo "1 light agent rules" ;;
         .agents/* | .claude/* | .codex/* | .agent-scopes.toml | skills-lock.json | .serena/*) echo "1 light agent setup" ;;
         scripts/dev/*) echo "1 light a dev machine script" ;;
