@@ -16,8 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -58,7 +58,7 @@ private class BookEnv {
     var offline = false
     var progress = ""
     var parts = """["c1","c2","c3"]"""
-    val lib = testLibrary(
+    val lib = testGraph(
         extensionHttp = HttpFetcher {
             if (offline) throw IOException("offline")
             HttpResponse(it.url, 200, emptyMap(), if (it.url.endsWith("/parts")) parts else progress)
@@ -206,11 +206,11 @@ class AudiobookDownloadTest {
         val t = BookEnv()
         val r = t.downloaded()
         val bytes = t.lib.backup.export()
-        val here = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val here = testGraph().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(3 to 3, here.pagesDone to here.pageCount)
         File(r.path!!).deleteRecursively()
-        val gone = testLibrary().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
+        val gone = testGraph().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.MISSING, gone.status)
     }
 

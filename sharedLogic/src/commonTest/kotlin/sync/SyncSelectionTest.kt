@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicLong
@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 private class Switches(members: List<String> = listOf("peer")) {
     val now = AtomicLong(1_000_000)
-    val library: Library = testLibrary(clock = { now.get() })
+    val library: TestGraph = testGraph(clock = { now.get() })
     val store = SyncStore(library.db)
     val selection = SyncSelection(library.prefs, library.clock, store) { members }
     suspend fun of(peer: String = "peer") = selection.exchange(peer).selection
@@ -262,7 +262,7 @@ class SyncSelectionTest {
 
     @Test fun theFullPullDropsOnlyWhatThePeerWroteAndDidNotSend() = runTest {
         val sw = started()
-        val peer = testLibrary()
+        val peer = testGraph()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
         val p1 = peer.playlistRepository.createPlaylist("P1")
         val p2 = peer.playlistRepository.createPlaylist("P2")
@@ -304,7 +304,7 @@ class SyncSelectionTest {
 
     @Test fun aThirdDevicesRowIsKeptForReview() = runTest {
         val sw = started()
-        val third = testLibrary()
+        val third = testGraph()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
         val p = third.playlistRepository.createPlaylist("Theirs")
         sw.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
@@ -320,7 +320,7 @@ class SyncSelectionTest {
 
     @Test fun aLaterPeerKeepsTheRowsUnderReviewThatItSendsBack() = runTest {
         val sw = Switches(members = listOf("peer", "other")).also { it.store.start("me") }
-        val other = testLibrary()
+        val other = testGraph()
         val otherStore = SyncStore(other.db).also { it.start("other") }
         val p = other.playlistRepository.createPlaylist("FromOther")
         val sent = otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }

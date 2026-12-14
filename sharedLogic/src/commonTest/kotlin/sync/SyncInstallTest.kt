@@ -5,13 +5,13 @@ import androidx.room.execSQL
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -52,7 +52,7 @@ private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id"
 private fun itemPk(playlist: Long, id: String) = """[$playlist,"yt","$id"]"""
 
 private class Installed {
-    val library: Library = testLibrary()
+    val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
 }
 

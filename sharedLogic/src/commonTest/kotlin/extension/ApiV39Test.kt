@@ -8,7 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import kotlin.io.path.createTempDirectory
@@ -202,7 +203,7 @@ class ApiV39Test {
             )
             val seenByExt = mutableMapOf<String, Map<String, String>>()
             val db = testDatabase()
-            val lib = testLibrary(
+            val lib = testGraph(
                 db = db,
                 extensionHttp = HttpFetcher { req ->
                     seenByExt[req.url] = req.headers
@@ -210,7 +211,7 @@ class ApiV39Test {
                 },
                 webView = fake,
             ).let {
-                io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library(
+                TestGraph(
                     db = db,
                     extensionHttp = it.extensionHttp,
                     scope = it.scope,

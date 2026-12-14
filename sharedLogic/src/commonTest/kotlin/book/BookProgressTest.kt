@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +21,7 @@ class BookProgressTest {
     private fun book(id: String = "b1", series: String = "bk") = PlayItem("a", id, ContentType.BOOK, "Chapter $id", "u", entry = EntryRef(series, "Book", null, 1, 1.0))
 
     @Test fun offsetAndLengthAreStored() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book(), 400, 1000, atEnd = false)
         val row = l.db.history().get("a", "b1")!!
         assertEquals(400, row.textOffset)
@@ -30,25 +30,25 @@ class BookProgressTest {
     }
 
     @Test fun anOffsetPastTheLengthIsClamped() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book(), 5000, 1000, atEnd = false)
         assertEquals(999, l.db.history().get("a", "b1")!!.textOffset)
     }
 
     @Test fun atEndFinishes() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book(), 10, 1000, atEnd = true)
         assertTrue(l.db.history().get("a", "b1")!!.finished)
     }
 
     @Test fun ninetyFivePercentFinishes() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book(), 950, 1000, atEnd = false)
         assertTrue(l.db.history().get("a", "b1")!!.progress.finished)
     }
 
     @Test fun resumeOffsetIsTheOffsetThenZeroOnceFinished() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         assertEquals(0, l.history.resumeOffset(book()))
         l.history.recordBookProgress(book(), 400, 1000, atEnd = false)
         assertEquals(400, l.history.resumeOffset(book()))
@@ -57,14 +57,14 @@ class BookProgressTest {
     }
 
     @Test fun pausedHistoryRecordsNothing() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(HistoryPausedPref, true)
         l.history.recordBookProgress(book(), 400, 1000, atEnd = false)
         assertNull(l.db.history().get("a", "b1"))
     }
 
     @Test fun aFinishedEntryOfATrackedWorkBumpsItsProgress() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book("b1"), 10, 1000, atEnd = true)
         assertEquals(1, l.db.tracked().get("a", "bk")!!.progress)
         l.history.recordBookProgress(book("b2"), 10, 1000, atEnd = true)
@@ -72,7 +72,7 @@ class BookProgressTest {
     }
 
     @Test fun markWatchedGivesAFinishedRowAtTheLastCharacter() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.history.recordBookProgress(book(), 100, 1000, atEnd = false)
         l.history.markWatched(book())
         val row = l.db.history().get("a", "b1")!!

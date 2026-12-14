@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -43,7 +43,7 @@ class BookPrefsTest {
     }
 
     @Test fun aWorkOverridesOnlyItself() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
         l.prefs.set(workReaderPref(BookFontPref, "s", "w"), BookFont.LITERATA)
         l.prefs.set(workReaderPref(BookPagesPerScreenPref, "s", "w"), PagesPerScreen.TWO)
@@ -56,7 +56,7 @@ class BookPrefsTest {
     }
 
     @Test fun overriddenThenResetFollowsTheDefault() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         assertFalse(l.workReader.overridden("s", "w").first())
         l.prefs.set(workReaderPref(BookTextSizePref, "s", "w"), 24)
         assertTrue(l.workReader.overridden("s", "w").first())
@@ -66,7 +66,7 @@ class BookPrefsTest {
     }
 
     @Test fun aWorkCanDisableTheDefaultCustomFontAndResetToIt() = runBlocking {
-        val library = testLibrary()
+        val library = testGraph()
         val defaultFont = customFontRef("a".repeat(64))
         val otherFont = customFontRef("b".repeat(64))
         val workFont = workReaderPref(BookCustomFontPref, "s", "w")
@@ -86,7 +86,7 @@ class BookPrefsTest {
     }
 
     @Test fun aWorkCanDisableHyphenationAndResetToTheDefault() = runBlocking {
-        val library = testLibrary()
+        val library = testGraph()
         val workHyphenation = workReaderPref(BookHyphenationPref, "s", "w")
 
         library.prefs.set(workHyphenation, false)

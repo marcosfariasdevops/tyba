@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -18,7 +18,7 @@ class BookHighlightsTest {
     private val item = PlayItem("books", "a", ContentType.BOOK, "Book", "https://example.org/book")
 
     @Test fun highlightsKeepTheirIdentityAndTextWhenRecolored() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.bookmarkRepository.addHighlight(item, 5, 9, "café", BookHighlightColor.YELLOW)
         lib.bookmarkRepository.setHighlightColor(id, BookHighlightColor.GREEN)
         assertEquals(
@@ -28,7 +28,7 @@ class BookHighlightsTest {
     }
 
     @Test fun highlightsAreScopedBySourceAndItemAndOrderedByOffset() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val later = lib.bookmarkRepository.addHighlight(item, 12, 16, "late", BookHighlightColor.PINK)
         val earlier = lib.bookmarkRepository.addHighlight(item, 0, 5, "early", BookHighlightColor.BLUE)
         lib.bookmarkRepository.addHighlight(item.copy(source = "other"), 0, 5, "other", BookHighlightColor.GREEN)
@@ -37,7 +37,7 @@ class BookHighlightsTest {
     }
 
     @Test fun deletingOneHighlightKeepsAnotherAtTheSameRange() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val first = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         val second = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
         assertNotEquals(first, second)
@@ -46,8 +46,8 @@ class BookHighlightsTest {
     }
 
     @Test fun repeatedBackupMergeKeepsLocalColorAndDoesNotDuplicateTheHighlight() = runTest {
-        val source = testLibrary()
-        val target = testLibrary()
+        val source = testGraph()
+        val target = testGraph()
         val id = source.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         val backup = source.backup.export(setOf(BackupSection.PLAYLISTS))
         target.backup.restore(backup, RestoreMode.MERGE)

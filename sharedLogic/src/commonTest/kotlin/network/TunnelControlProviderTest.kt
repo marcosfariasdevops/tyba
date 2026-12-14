@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -30,9 +30,9 @@ class TunnelControlProviderTest {
         AppNetwork.tunnelHooks = null
     }
 
-    private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false): Library {
+    private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false): TestGraph {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
-        val lib = Library(testDatabase(), http = http, tunnel = tunnel)
+        val lib = TestGraph(testDatabase(), http = http, tunnel = tunnel)
         lib.prefs.set(TunnelProviderPref, account)
         lib.prefs.set(TunnelRelaysPref, relays)
         lib.prefs.set(TunnelSourcePref, if (files) TunnelSource.FILES else TunnelSource.PROVIDER)
