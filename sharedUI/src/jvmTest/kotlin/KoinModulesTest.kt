@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.lifecycle.SavedStateHandle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
@@ -37,10 +38,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim

@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.RoomArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.RoomLocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.RoomBookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
@@ -35,6 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.RoomQueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
@@ -42,13 +44,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.RoomQueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RoomUpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
