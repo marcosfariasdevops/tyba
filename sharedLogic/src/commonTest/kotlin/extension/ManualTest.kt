@@ -4,7 +4,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
@@ -167,7 +166,7 @@ class ManualTest {
         assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
         l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
         assertEquals(InstallResult.Installed, l.installUnsigned(ext))
-        assertFalse(LOCAL_REPO in l.exportBackup().decodeToString())
+        assertFalse(LOCAL_REPO in l.backup.export().decodeToString())
         l.uninstall("test.ext")
         assertEquals(null, l.openRuntime("test.ext"))
     }

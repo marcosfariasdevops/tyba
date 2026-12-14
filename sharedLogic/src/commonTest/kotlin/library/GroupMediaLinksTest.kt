@@ -125,7 +125,7 @@ class GroupMediaLinksTest {
         lib.subscriptions.remove(yt.source, yt.creatorId)
         val g = lib.groups.create("Mine", members = listOf(rss.key))
         lib.groups.setMediaLinks(g, setOf(link))
-        val folder = parseOpml(lib.exportOpml()).folders.single { it.first == "Mine" }
+        val folder = parseOpml(lib.backup.exportOpml()).folders.single { it.first == "Mine" }
         assertEquals(2, folder.second.size)
         assertEquals(setOf(rss.creatorId, rss2.creatorId), folder.second.toSet())
     }
@@ -138,7 +138,7 @@ class GroupMediaLinksTest {
         src.groups.create("Empty")
         src.groups.setMediaLinks(g, setOf(link))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val groups = dst.groupedSubscriptions().first()
         val restored = groups.userGroups.single { it.name == "G" }
         assertEquals(setOf(yt.key, pt.key), groups.membersOf(restored.id).map { it.key }.toSet())

@@ -429,9 +429,9 @@ class VolumesTest {
     @Test fun ownVolumesTravelInTheTitlesSectionAndMergeByKeyOnRestore() = runTest {
         val src = testLibrary()
         val a = src.addCustomVolume(SRC, "sr", "From backup", fromNumber = 1.0, toNumber = 3.0, itemIds = listOf("x"))
-        val bytes = src.exportBackup(setOf(BackupSection.TITLES))
+        val bytes = src.backup.export(setOf(BackupSection.TITLES))
         val dst = testLibrary()
-        dst.restoreBackup(dst.previewRestore(bytes))
+        dst.backup.restore(dst.backup.previewRestore(bytes))
         val got = dst.customVolumes(SRC, "sr").first().single()
         assertEquals(a.id, got.id)
         assertEquals("From backup", got.title)
@@ -439,7 +439,7 @@ class VolumesTest {
         assertEquals(3.0, got.toNumber)
         assertEquals(listOf("x"), got.itemIds)
         // why: restoring the same file again merges by (source, seriesId, id), so it adds no copy
-        dst.restoreBackup(dst.previewRestore(bytes))
+        dst.backup.restore(dst.backup.previewRestore(bytes))
         assertEquals(1, dst.customVolumes(SRC, "sr").first().size)
     }
 
@@ -448,7 +448,7 @@ class VolumesTest {
         src.addCustomVolume(SRC, "sr", "Remote")
         val dst = testLibrary()
         dst.addCustomVolume(SRC, "sr", "Local")
-        dst.restoreBackup(dst.previewRestore(src.exportBackup(setOf(BackupSection.TITLES))))
+        dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.TITLES))))
         assertEquals(setOf("Remote", "Local"), dst.customVolumes(SRC, "sr").first().map { it.title }.toSet())
     }
 
@@ -456,7 +456,7 @@ class VolumesTest {
         val src = testLibrary()
         src.addCustomVolume(SRC, "sr", "One")
         val dst = testLibrary()
-        dst.restoreBackup(dst.previewRestore(src.exportBackup(setOf(BackupSection.HISTORY))))
+        dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.HISTORY))))
         assertEquals(emptyList(), dst.customVolumes(SRC, "sr").first())
     }
 

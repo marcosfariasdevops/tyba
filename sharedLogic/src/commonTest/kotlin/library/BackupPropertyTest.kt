@@ -24,7 +24,7 @@ class BackupPropertyTest {
             val subs = names.mapIndexed { i, n -> Subscription(RSS_SOURCE, "https://h$i.example/rss", n, url = n, addedAtMillis = added + i, description = n, tags = n) }
             src.db.subscriptions().insertIgnore(subs)
             val dst = testLibrary()
-            dst.restoreBackup(dst.previewRestore(src.exportBackup()))
+            dst.backup.restore(dst.backup.previewRestore(src.backup.export()))
             assertEquals(subs.sortedBy { it.creatorId }, dst.db.subscriptions().list().sortedBy { it.creatorId })
         }
     }

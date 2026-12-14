@@ -98,7 +98,7 @@ class GroupExclusionsTest {
         val studyGroup = src.groups.create("Study", members = listOf(study.key))
         src.groups.create("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(studyGroup))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         val ids = dst.db.groups().list().associate { it.name to it.id }
         assertEquals(listOf(GroupExclusion(ids.getValue("Chill"), ids.getValue("Study"))), dst.db.groups().listExclusions())
         assertEquals(setOf(lofi.key), dst.members(ids.getValue("Chill")))

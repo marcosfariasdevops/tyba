@@ -144,9 +144,9 @@ class MatchesTest {
     @Test fun backupKeepsThePreferredSource() = runTest {
         val (lib, id) = linked()
         lib.setPreferredSource(id, "peertube")
-        val bytes = lib.exportBackup()
+        val bytes = lib.backup.export()
         val other = testLibrary()
-        other.restoreBackup(bytes)
+        other.backup.restore(bytes)
         assertEquals("peertube", other.mediaLinks().first().links.single().link.preferredSource)
         assertEquals(listOf(YOUTUBE_SOURCE, "peertube"), other.prefValue(SourceOrderPref))
     }

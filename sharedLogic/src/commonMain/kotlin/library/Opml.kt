@@ -37,19 +37,7 @@ public fun youtubeChannelFromFeedUrl(xmlUrl: String): String? {
         .firstOrNull { it[0] == "channel_id" && it.size == 2 && it[1].isNotEmpty() }?.get(1)
 }
 
-private fun keyOf(xmlUrl: String) = youtubeChannelFromFeedUrl(xmlUrl)?.let { SubKey(YOUTUBE_SOURCE, it) } ?: SubKey(RSS_SOURCE, xmlUrl)
-
-public suspend fun Library.importOpml(xml: String): ImportResult {
-    val opml = parseOpml(xml)
-    val urls = opml.feeds.map { it.xmlUrl }.toSet().mapNotNull { u -> runCatching { normalizeFeedUrl(u) }.getOrNull()?.let { u to it } }.toMap()
-    val valid = opml.feeds.filter { it.xmlUrl in urls }
-    val subs = valid.map { f ->
-        val k = keyOf(urls.getValue(f.xmlUrl))
-        Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
-    }
-    val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::keyOf) }
-    return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
-}
+internal fun opmlKeyOf(xmlUrl: String): SubKey = youtubeChannelFromFeedUrl(xmlUrl)?.let { SubKey(YOUTUBE_SOURCE, it) } ?: SubKey(RSS_SOURCE, xmlUrl)
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
@@ -80,5 +68,3 @@ public fun writeOpml(subs: List<Subscription>, groups: List<Group>, membersOf: (
     subs.filter { it.key !in grouped }.mapNotNull { line(it, "  ") }.forEach { out.append(it).append('\n') }
     return out.append("</body>\n</opml>\n").toString()
 }
-
-public suspend fun Library.exportOpml(): String = groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }

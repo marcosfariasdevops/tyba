@@ -33,7 +33,7 @@ class BookMarginNotesTest {
         val annotated = source.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         source.bookmarkRepository.setHighlightNote(annotated, "First line\nSecond line")
         source.bookmarkRepository.addHighlight(item, 10, 14, "more", BookHighlightColor.PINK)
-        target.restoreBackup(source.exportBackup(setOf(BackupSection.PLAYLISTS)), RestoreMode.MERGE)
+        target.backup.restore(source.backup.export(setOf(BackupSection.PLAYLISTS)), RestoreMode.MERGE)
         val rows = target.bookmarkRepository.highlightsOf(item).first()
         assertEquals("First line\nSecond line", rows.first().note)
         assertNull(rows.last().note)

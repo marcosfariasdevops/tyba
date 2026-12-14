@@ -90,12 +90,12 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
         assertEquals(p.default, a.prefValue(any), p.key)
     }
     for (p in prefs) a.set(p.any(), samplePref(p))
-    val bytes = a.exportBackup()
+    val bytes = a.backup.export()
     val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
     val b = testLibrary()
-    b.restoreBackup(bytes)
+    b.backup.restore(bytes)
     for (p in prefs) {
-        // why: a plain exportBackup() holds no Secrets, so a key routed there is not in this file
+        // why: a plain backup.export() holds no Secrets, so a key routed there is not in this file
         val travels = backupSectionOf(p.key).let { it != null && it != BackupSection.SECRETS }
         assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
         assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
