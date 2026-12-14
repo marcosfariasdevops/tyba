@@ -78,7 +78,7 @@ Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. 
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
-- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is plain text in the local table; the field is masked.
+- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is sealed at rest where the platform has a secret store ([Secrets at rest](#secrets-at-rest)); the field is masked.
 - Fails closed: an unreachable proxy fails the request, a 407 or rejected SOCKS5 login raises a `ProxyAuthException`. There is no direct fallback and no retry without credentials.
 
 ## DNS-over-HTTPS
@@ -242,6 +242,39 @@ flowchart TD
     STORE --> SHOW["Replace the drawn page in place"]
 ```
 
+## Secrets at rest
+
+Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `pref`, `prefState`, `prefValue` and `set` read and write them as before.
+
+- Secret keys (`isSecretKey`, the one list): `device.net.tunnel.servers`, `device.net.tunnel.provider`, `device.net.proxy.user`, `device.net.proxy.password`, `device.trackers.<service>.account`, `device.ext.<id>.secret.<key>` and `device.sync.identity`. `SecretKeysTest` fails a setting whose key has a credential word in it (password, secret, token, account, identity, user, provider...) unless it is on the list or exempted there with a reason; the lock's PBKDF2 hash is exempt.
+- `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. The app hands its vault to `Library(secretVault = ...)`; none is wired yet, so every platform runs on plain text.
+- A sealed row is `sealed:1:` and the Base64 of what the vault sealed; the number is the format's version. `SecretSettings` seals on write and opens on read, and keeps opened values in memory by key and sealed text, so `prefRows` does not call the store again on every settings change.
+- Start-up (`sealPlainSecrets`, first in `Library.start`) seals the plain secret rows in one write transaction, then runs `PRAGMA wal_checkpoint(TRUNCATE)`, `VACUUM` and the checkpoint again, so neither `tyba.db` nor its `-wal` keeps a plain copy. Without a vault it does nothing.
+- A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.
+- `Library.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal, or sealed rows exist and this device has no store), and `unreadable`, the keys whose sealed value does not open.
+- A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. Setting the default still deletes the row.
+
+How a secret setting is read and written:
+
+```mermaid
+flowchart TD
+    W["set(pref, value)"] --> K{"isSecretKey?"}
+    K -->|"no"| P["plain row"]
+    K -->|"yes"| V{"vault?"}
+    V -->|"yes"| S["vault.seal(value, key)"]
+    S -->|"sealed"| R["row sealed:1:..."]
+    S -->|"throws"| E["SecretVaultException, nothing written"]
+    V -->|"no"| O{"row already sealed?"}
+    O -->|"yes"| E
+    O -->|"no"| P
+    G["prefValue, pref, prefRows"] --> Q{"row starts with sealed:1:?"}
+    Q -->|"no"| A["the stored text"]
+    Q -->|"yes"| B{"opens with the vault?"}
+    B -->|"yes"| C["the opened value"]
+    B -->|"no, or no vault"| U["unset: the default"]
+```
+
 ## Decisions
 
 - [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
+- [0023: Secret settings are sealed at rest with a key from the platform's secret store](adr/0023-secrets-sealed-at-rest.md)
