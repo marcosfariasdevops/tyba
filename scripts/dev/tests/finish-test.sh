@@ -28,6 +28,13 @@ diff_rule() {
     gh_rule 0 'pr diff 9*' "printf 'diff --git a/%s b/%s\\n' '$1' '$1'"
 }
 
+# base_has_tier: origin/dev holds review-tier.sh, since finish.sh classifies with the base's copy, not the pull request's
+base_has_tier() {
+    mkdir -p scripts/dev
+    cp "$scripts/dev/review-tier.sh" scripts/dev/
+    git add scripts && git commit -q -m "chore: review tier" && git push -q origin dev
+}
+
 # Merged: the clean worktree and the branch go, local dev catches up, the issue still open is closed
 new_repo
 merged_branch feat/9-x "$tmp/wt"
@@ -146,6 +153,7 @@ expect "an approved high-risk head is labelled risk:high" gh_called 'pr edit 9 *
 
 # A skip head (docs only) needs no review
 new_repo
+base_has_tier
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head '' '')")"
 diff_rule docs/testing.md
 gh_rule 0 'pr edit *' "true"
@@ -156,6 +164,7 @@ expect "a skip head is queued for auto-merge" gh_called 'pr merge 9 --auto --mer
 
 # A skip head is still not merged as a draft
 new_repo
+base_has_tier
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN true feat/9-x head '' '')")"
 diff_rule docs/testing.md
 gh_rule 0 'pr merge *' "true"
@@ -171,6 +180,27 @@ gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "an unreadable diff without a review exits 1" [ "$code" = 1 ]
 expect "an unreadable diff without a review is not merged" ! gh_called 'pr merge*'
+
+# Without review-tier.sh in the base, a docs head still needs a review: the pull request's own copy never decides its review
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head '' '')")"
+diff_rule docs/testing.md
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a docs head without the base's review-tier.sh exits 1" [ "$code" = 1 ]
+expect "a docs head without the base's review-tier.sh is not merged" ! gh_called 'pr merge*'
+
+# An approval at a lower tier than the head's does not merge it; one at its tier does
+for case in "light|1" "deep|0"; do
+    new_repo
+    base_has_tier
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "Verdict: approve, reviewed by M (V), round 1, risk low, tier ${case%|*}" head)")"
+    diff_rule .github/workflows/ci.yml
+    gh_rule 0 'pr edit *' "true"
+    gh_rule 0 'pr merge *' "true"
+    sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+    expect "a tier ${case%|*} approval of a deep head exits ${case#*|}" [ "$code" = "${case#*|}" ]
+done
 
 # --wait: queues auto-merge, waits until GitHub merged it, then cleans up
 new_repo
