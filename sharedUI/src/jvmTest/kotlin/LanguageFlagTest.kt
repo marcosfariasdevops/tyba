@@ -11,7 +11,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -95,7 +94,7 @@ globalThis.extension = {
   async section(seriesId, sectionId) { return { items: [ { id: "c1-1", type: "comic", title: "Ch 1-1", url: "https://c.test/1/1", language: "pt-BR", group: "Scans BR",
     entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: 1 } } ] }; } };"""
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         runBlocking { lib.set(ReadingLanguagesPref, "pt") }
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("language-flag-BR"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

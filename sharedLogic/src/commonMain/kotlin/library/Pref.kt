@@ -40,7 +40,7 @@ public class Pref<T>(
 }
 
 /** Unset or undecodable reads as the default. */
-public fun <T> Library.pref(p: Pref<T>): Flow<T> = db.settings().observe(p.key).map { v -> v?.let(p.decode) ?: p.default }
+public fun <T> Library.pref(p: Pref<T>): Flow<T> = secrets.observe(p.key).map { v -> v?.let(p.decode) ?: p.default }
 
 /**
  * The setting as state whose first value is the stored one, so a screen's first frame shows it with no default flash.
@@ -57,7 +57,7 @@ internal fun <T> Map<String, String>?.read(p: Pref<T>): T = this?.get(p.key)?.le
 /** Whether [prefState] reads the stored values; the first call starts loading them. */
 internal val Library.prefsLoaded: Boolean get() = prefRows.value != null
 
-public suspend fun <T> Library.prefValue(p: Pref<T>): T = db.settings().get(p.key)?.let(p.decode) ?: p.default
+public suspend fun <T> Library.prefValue(p: Pref<T>): T = secrets.get(p.key)?.let(p.decode) ?: p.default
 
 /** Writes [value] only while [p] still holds [expected], in one write transaction; false when it changed meanwhile. */
 public suspend fun <T> Library.setIf(p: Pref<T>, expected: T, value: T): Boolean = db.useWriterConnection { tx ->
@@ -71,9 +71,9 @@ public suspend fun <T> Library.setIf(p: Pref<T>, expected: T, value: T): Boolean
     }
 }
 
-/** The default deletes the key. */
+/** The default deletes the key. A secret key is sealed ([SecretSettings]), and throws a SecretVaultException rather than go in plain text where it was sealed. */
 public suspend fun <T> Library.set(p: Pref<T>, value: T) {
-    if (value == p.default) db.settings().delete(p.key) else db.settings().put(Setting(p.key, p.encode(value)))
+    if (value == p.default) db.settings().delete(p.key) else secrets.put(p.key, p.encode(value))
 }
 
 public fun boolPref(key: String, scope: PrefScope, default: Boolean): Pref<Boolean> = Pref(key, scope, default, Boolean::toString) { it.toBooleanStrictOrNull() }

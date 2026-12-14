@@ -107,7 +107,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable

@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -39,6 +38,6 @@ public suspend fun Library.playbackQuality(): Quality = (if (metered.value) pref
 public suspend fun Library.playbackAudioQuality(): AudioQuality = (if (metered.value) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
 
 public suspend fun Library.currentImagePrefs(): ImagePrefs {
-    val base = imagePrefs().first()
+    val base = extensions.imagePrefs().first()
     return if (metered.value) ImagePrefs(base.quality + meteredImageQuality().first()) else base
 }

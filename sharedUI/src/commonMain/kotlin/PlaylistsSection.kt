@@ -104,22 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_ON_OPEN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clonePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistFolders
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistItems
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeUnmatched
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.syncPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -202,7 +187,7 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
 internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     var open by rememberSaveable { mutableStateOf<Long?>(null) }
     // why: null until the first query answers, so the first frame is a skeleton
-    val summaries by remember { library.playlists() }.collectAsState(null)
+    val summaries by remember { library.playlistRepository.playlists() }.collectAsState(null)
     val scope = rememberCoroutineScope()
     val player = LocalPlayerUi.current
     var creating by remember { mutableStateOf(false) }
@@ -217,7 +202,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     var creatingFolder by remember { mutableStateOf(false) }
     var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
-    val folders by remember { library.playlistFolders() }.collectAsState(emptyList())
+    val folders by remember { library.playlistRepository.playlistFolders() }.collectAsState(emptyList())
     DisposableEffect(folders, folder) {
         if (folder != null && folders.none { it.folder.id == folder }) folder = null
         onDispose {}
@@ -287,12 +272,12 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             onDispose {}
         }
         BackHandler { open = null }
-        val items by remember(id) { library.playlistItems(id) }.collectAsState(null)
+        val items by remember(id) { library.playlistRepository.playlistItems(id) }.collectAsState(null)
         val entries = remember(items) { items?.map { it.entry } }
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
         val syncer = rememberActionRunner(id)
-        val sync: () -> Unit = { syncer.runIfIdle { library.syncPlaylist(id) } }
+        val sync: () -> Unit = { syncer.runIfIdle { library.playlistRepository.syncPlaylist(id) } }
         val synced = playlist?.synced == true
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         DisposableEffect(id, synced) {
@@ -339,7 +324,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                     }
                     if (unmatchedCount > 0) {
                         item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
-                            UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
+                            UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.playlistRepository.removeUnmatched(id) } }
                         }
                     }
                     syncer.error?.let { msg ->
@@ -373,7 +358,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                                         } else {
                                             listOf(
                                                 ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
-                                                    scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
+                                                    scope.launch { library.playlistRepository.removeFromPlaylist(id, e.source, e.itemId) }
                                                 },
                                             )
                                         },
@@ -394,7 +379,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             stringResource(Res.string.playlists_clone_name, playlistLabel(p)),
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { open = library.clonePlaylist(p.id, name) } },
+            { name -> scope.launch { open = library.playlistRepository.clonePlaylist(p.id, name) } },
             { cloning = null },
         )
     }
@@ -405,7 +390,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             "",
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { library.createPlaylist(name) } },
+            { name -> scope.launch { library.playlistRepository.createPlaylist(name) } },
             { creating = false },
         )
     }
@@ -415,18 +400,18 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             p.name,
             stringResource(Res.string.playlists_save),
             Icons.Default.Check,
-            { name -> scope.launch { library.renamePlaylist(p.id, name) } },
+            { name -> scope.launch { library.playlistRepository.renamePlaylist(p.id, name) } },
             { renaming = null },
         )
     }
-    foldersFor?.let { p -> FoldersDialog(p, folders, { f, on -> scope.launch { library.setInFolder(f, p.id, on) } }, { name -> scope.launch { library.setInFolder(library.createFolder(name), p.id, true) } }, { foldersFor = null }) }
+    foldersFor?.let { p -> FoldersDialog(p, folders, { f, on -> scope.launch { library.playlistRepository.setInFolder(f, p.id, on) } }, { name -> scope.launch { library.playlistRepository.setInFolder(library.playlistRepository.createFolder(name), p.id, true) } }, { foldersFor = null }) }
     if (creatingFolder) {
         PlaylistNameDialog(
             stringResource(Res.string.folders_new),
             "",
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { folder = library.createFolder(name) } },
+            { name -> scope.launch { folder = library.playlistRepository.createFolder(name) } },
             { creatingFolder = false },
         )
     }
@@ -436,7 +421,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             f.name,
             stringResource(Res.string.playlists_save),
             Icons.Default.Check,
-            { name -> scope.launch { library.renameFolder(f.id, name) } },
+            { name -> scope.launch { library.playlistRepository.renameFolder(f.id, name) } },
             { renamingFolder = null },
         )
     }
@@ -446,7 +431,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             text = stringResource(Res.string.folders_delete_body),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = { scope.launch { library.deleteFolder(f.id) } },
+            onConfirm = { scope.launch { library.playlistRepository.deleteFolder(f.id) } },
             onDismiss = { deletingFolder = null },
         )
     }
@@ -456,7 +441,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             text = stringResource(Res.string.playlists_delete_body),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = { scope.launch { library.deletePlaylist(p.id) } },
+            onConfirm = { scope.launch { library.playlistRepository.deletePlaylist(p.id) } },
             onDismiss = { deleting = null },
         )
     }

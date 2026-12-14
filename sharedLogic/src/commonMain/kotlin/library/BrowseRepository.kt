@@ -104,13 +104,13 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         library.channels.distractions(),
         library.channels.autoload(AutoloadList.EXPLORE),
         library.channels::sourceBusy,
-        library.sourceOrder(),
+        library.mediaLinkRepository.sourceOrder(),
         library.pref(BrowseShelvesPref),
         { library.set(BrowseShelvesPref, it) },
         library.pref(BrowseShelfLabelsPref),
         { library.set(BrowseShelfLabelsPref, it) },
         library.titlesChanged,
-        combine(library.installedExtensions(), library.prefRows.filterNotNull()) { exts, rows ->
+        combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }

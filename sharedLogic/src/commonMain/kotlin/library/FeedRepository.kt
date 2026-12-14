@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,7 +134,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
                 ofSource.size,
                 ofSource.groupingBy { (signals[it.key]?.watch ?: UNWATCHED).tier }.eachCount(),
                 stats.last24h(now),
-                if (rss) RateLimit.Off else library.rateLimitOf(source),
+                if (rss) RateLimit.Off else library.extensions.rateLimitOf(source),
                 if (rss) 0 else library.pacers.autoGap(source),
                 heavyNow(source, { stats }, { ofSource.size }),
                 stats,

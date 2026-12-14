@@ -149,9 +149,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -949,7 +947,7 @@ private fun Controls(
                         if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
                         controller.seekTo(ms)
                     },
-                    onPlayQueue = { scope.launch { library.playFromQueue(it.id)?.let(player::open) } },
+                    onPlayQueue = { scope.launch { library.queueRepository.playFromQueue(it.id)?.let(player::open) } },
                 )
             }
             if (!failed) {

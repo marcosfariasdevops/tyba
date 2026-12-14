@@ -283,12 +283,12 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     override fun watchStats(period: StatsPeriod, zone: TimeZone, device: DeviceFilter): Flow<WatchStats> {
         val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-        return combine(db.watchSessions().observeSince(since), library.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
     }
 
     override fun mediaLinkTotals(id: Long, period: StatsPeriod, zone: TimeZone): Flow<MediaLinkTotals> {
         val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-        return combine(db.watchSessions().observeSince(since), library.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
+        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
     }
 
     override suspend fun markPartHeard(item: PlayItem, part: Part, heard: Boolean) {
