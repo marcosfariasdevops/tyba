@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -500,7 +501,7 @@ private fun secrets() = backupTable(
     afterCommit = { value, replace, _ -> db.restoreStore(value.extensionStore, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
-        val settings = secrets.list()
+        val settings = prefs.secrets.list()
         val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }.toSet()
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
@@ -512,10 +513,10 @@ private fun secrets() = backupTable(
     },
 ) { s, _, run ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
-        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) secrets.putRestored(k, v, run)
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) prefs.secrets.putRestored(k, v, run)
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
-    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) secrets.putRestored(k, v, run)
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) prefs.secrets.putRestored(k, v, run)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)

@@ -50,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeDomain
@@ -194,12 +193,12 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
                 dao.deleteRepo(OLD_OFFICIAL_REPO_URL)
             }
         }
-        if (library.prefValue(OfficialRepoRemovedPref)) return
+        if (library.prefs.prefValue(OfficialRepoRemovedPref)) return
         db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, library.clock())))
     }
 
     override suspend fun addOfficialRepo() {
-        library.set(OfficialRepoRemovedPref, false)
+        library.prefs.set(OfficialRepoRemovedPref, false)
         seedOfficialRepo()
     }
 
@@ -234,7 +233,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
                 ids
             }
         }
-        if (url == OFFICIAL_REPO_URL) library.set(OfficialRepoRemovedPref, true)
+        if (url == OFFICIAL_REPO_URL) library.prefs.set(OfficialRepoRemovedPref, true)
         for (id in removedIds) {
             val dir = webViewStorageDir(id)
             library.device.webView?.clearStorage(id, dir)
@@ -323,8 +322,8 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
             DbWebViewSessionStore(
                 extensionId,
-                library.prefValue(webViewCookiesPref(extensionId)),
-                library.prefValue(webViewUserAgentPref(extensionId)),
+                library.prefs.prefValue(webViewCookiesPref(extensionId)),
+                library.prefs.prefValue(webViewUserAgentPref(extensionId)),
                 library,
             )
         } else {
@@ -337,12 +336,12 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
             sourceId = sourceId,
-            images = library.currentImagePrefs().let { if (library.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
-            contentLanguage = contentLanguageFor(titlesLanguagePick(library.prefValue(sourceTitlesLanguagePref(extensionId)), library.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
+            images = library.prefs.currentImagePrefs(library.device.metered.value).let { if (library.networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
+            contentLanguage = contentLanguageFor(titlesLanguagePick(library.prefs.prefValue(sourceTitlesLanguagePref(extensionId)), library.prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
             filter = ContentFilter(
-                maxRating = library.prefValue(MaxContentRatingPref),
+                maxRating = library.prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
-                readingLanguages = readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
+                readingLanguages = readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
             ),
             webView = library.device.webView,
             webViewSession = webViewSession,
@@ -351,9 +350,9 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         )
     }
 
-    override suspend fun rateLimitOf(extensionId: String): RateLimit = library.prefValue(rateLimitPref(extensionId))
+    override suspend fun rateLimitOf(extensionId: String): RateLimit = library.prefs.prefValue(rateLimitPref(extensionId))
 
-    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> library.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+    override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> library.prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
     override suspend fun hasChat(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
@@ -368,14 +367,14 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, library.chatConnector)) }
     }
 
-    override fun imagePrefs(): Flow<ImagePrefs> = combine(ImageKind.entries.map { k -> library.pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
+    override fun imagePrefs(): Flow<ImagePrefs> = library.prefs.imagePrefs()
 
     // why: under the cache dir on purpose; the saved cookie jar and User-Agent live in prefs, so the OS clearing it only drops engine caches
     override fun webViewStorageDir(extensionId: String): Path = library.cacheDir / "webview" / sanitizedExtensionStorageName(extensionId)
 
     override fun observeWebViewSession(extensionId: String): Flow<WebViewSessionSummary> = combine(
-        library.pref(webViewCookiesPref(extensionId)),
-        library.pref(webViewUserAgentPref(extensionId)),
+        library.prefs.pref(webViewCookiesPref(extensionId)),
+        library.prefs.pref(webViewUserAgentPref(extensionId)),
     ) { cookies, ua ->
         WebViewSessionSummary(cookieCount = cookies.size, hasUserAgent = !ua.isNullOrBlank())
     }
@@ -394,23 +393,23 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
-        val existingCookies = library.prefValue(cookiesPref).filter(policy::isCookieAllowed)
+        val existingCookies = library.prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
         val snapshot = WebViewProxy(policy).use { proxy ->
             backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
         }
         if (!snapshot.cancelled) {
             // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
             val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-            library.set(cookiesPref, filtered)
-            library.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+            library.prefs.set(cookiesPref, filtered)
+            library.prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
         }
         return snapshot
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
         library.storeWrites.await()
-        library.set(webViewCookiesPref(extensionId), emptyList())
-        library.set(webViewUserAgentPref(extensionId), null)
+        library.prefs.set(webViewCookiesPref(extensionId), emptyList())
+        library.prefs.set(webViewUserAgentPref(extensionId), null)
         val storageDir = webViewStorageDir(extensionId)
         library.device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()

@@ -82,10 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sparesImages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -195,7 +192,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
         AppLanguage(library) {
             DataSaverImageLoader(library, player.downloads)
-            val look by remember(library) { library.appearance() }.collectAsState(Appearance())
+            val look by remember(library) { library.prefs.appearance() }.collectAsState(Appearance())
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
             val uiLayout = look.layout
             val colors = themeColors(look.palette, look.mode, systemTheme())
@@ -223,7 +220,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
                 val overlays = remember(player) { Overlays(player) }
-                val readerTuck = rememberPref(library, ReaderPlayerTuckPref)
+                val readerTuck = rememberPref(library.prefs, ReaderPlayerTuckPref)
                 val navigator = rememberSaveable(
                     nav,
                     overlays,
@@ -319,7 +316,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val inSettings = navigator.inSettings
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
-                val keymap = rememberPref(library, ShortcutsPref).value
+                val keymap = rememberPref(library.prefs, ShortcutsPref).value
                 val gate = rememberContentGate(library)
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
@@ -377,7 +374,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
                             AppShortcut.ShowShortcuts -> showHelp = true
 
-                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.set(SfwModePref, !gate.sfwMode) }
+                            AppShortcut.ToggleSfw -> if (sfwModeOffered(gate.max)) scope.launch { library.prefs.set(SfwModePref, !gate.sfwMode) }
 
                             else -> return@onPreviewKeyEvent false
                         }
@@ -465,7 +462,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                     val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkPolicy.networkImagesBlocked().first() || (s != null && library.networkPolicy.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

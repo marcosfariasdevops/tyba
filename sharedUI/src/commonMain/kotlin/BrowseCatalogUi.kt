@@ -141,9 +141,9 @@ internal fun rememberCatalogView(library: Library, session: BrowseSession, feeda
         session.catalog.show(feedable)
         onDispose {}
     }
-    val pins = rememberPref(library, BrowseShelvesPref).value
-    val labelList = rememberPref(library, BrowseShelfLabelsPref).value
-    val hidden = rememberPref(library, HideExploreFeedsPref).value
+    val pins = rememberPref(library.prefs, BrowseShelvesPref).value
+    val labelList = rememberPref(library.prefs, BrowseShelfLabelsPref).value
+    val hidden = rememberPref(library.prefs, HideExploreFeedsPref).value
     val labels = remember(labelList) { labelList.associateBy { it.pin } }
     val state = session.catalog.state.collectAsState().value
     return remember(state, feedable, pins, labelList, hidden) {

@@ -11,10 +11,10 @@ import kotlin.test.assertTrue
 class SearchKeysTest {
     @Test fun overridesRoundTrip() = runBlocking<Unit> {
         val l = testLibrary()
-        l.set(searchKeyPref("x#live"), normalizeSearchKey(" ZZ "))
-        l.set(searchKeyPref("yt.ext"), "a")
+        l.prefs.set(searchKeyPref("x#live"), normalizeSearchKey(" ZZ "))
+        l.prefs.set(searchKeyPref("yt.ext"), "a")
         assertEquals(mapOf("x#live" to "zz", "yt.ext" to "a"), l.browse.searchKeyOverrides().first())
-        l.set(searchKeyPref("yt.ext"), normalizeSearchKey(" "))
+        l.prefs.set(searchKeyPref("yt.ext"), normalizeSearchKey(" "))
         assertEquals(mapOf("x#live" to "zz"), l.browse.searchKeyOverrides().first())
     }
 

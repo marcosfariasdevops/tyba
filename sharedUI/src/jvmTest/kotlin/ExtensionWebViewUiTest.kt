@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapsh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
@@ -42,7 +41,7 @@ class ExtensionWebViewUiTest {
 
     private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val library = testLibrary(db, webView = webView)
+        val library = testLibrary(db).apply { device.webView = webView }
         runBlocking {
             db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
@@ -79,19 +78,19 @@ class ExtensionWebViewUiTest {
             onNodeWithText(s(Res.string.ext_webview_hint)).performScrollTo().assertIsDisplayed()
             onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
             // why: openInteractiveWebView binds a loopback proxy socket and persists cookies through Room before updating UI state
-            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 && runBlocking { library.prefValue(webViewCookiesPref("wv")).size } == 1 }
+            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 && runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size } == 1 }
             waitForIdle()
 
             assertEquals(1, fake.interactiveCalls.size)
-            assertEquals(1, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(1, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
             onNodeWithText(p(Res.plurals.ext_webview_saved, 1)).performScrollTo().assertIsDisplayed()
 
             onNodeWithTag("ext-webview-clear").performScrollTo().performClick()
             // why: clearWebViewSession awaits storeWrites and calls clearStorage before removing the row
-            waitUntil(timeoutMillis = 5_000) { fake.clearedIds.isNotEmpty() && runBlocking { library.prefValue(webViewCookiesPref("wv")).isEmpty() } }
+            waitUntil(timeoutMillis = 5_000) { fake.clearedIds.isNotEmpty() && runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).isEmpty() } }
             waitForIdle()
 
-            assertEquals(0, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(0, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
             assertEquals(listOf("wv"), fake.clearedIds)
             onNodeWithTag("ext-webview-clear").assertDoesNotExist()
         }
@@ -105,7 +104,7 @@ class ExtensionWebViewUiTest {
             onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
             waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 }
             waitForIdle()
-            assertEquals(0, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(0, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
             onNodeWithTag("ext-webview-clear").assertDoesNotExist()
         }
     }

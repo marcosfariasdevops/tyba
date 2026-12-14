@@ -82,7 +82,7 @@ internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = 
 
 @Composable
 internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
-    val density = rememberDensity(library, LayoutScreen.BROWSE)
+    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     val player = LocalPlayerUi.current
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
     var cursor by remember(route) { mutableStateOf<String?>(null) }

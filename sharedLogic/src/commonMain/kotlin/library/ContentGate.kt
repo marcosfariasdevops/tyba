@@ -14,9 +14,9 @@ import kotlinx.coroutines.flow.map
 
 /** The age limit, SFW mode and its style now, with the keys of installed adult and mixed sources (docs/library.md). */
 public fun Library.contentGate(): Flow<ContentGate> = combine(
-    pref(MaxContentRatingPref),
-    pref(SfwModePref),
-    pref(SfwStylePref),
+    prefs.pref(MaxContentRatingPref),
+    prefs.pref(SfwModePref),
+    prefs.pref(SfwStylePref),
     db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
 ) { max, sfw, style, sources -> contentGateOf(max, sfw, style, sources) }.distinctUntilChanged()
 

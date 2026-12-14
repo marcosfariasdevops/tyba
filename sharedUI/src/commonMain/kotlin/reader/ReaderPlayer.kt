@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun BoxScope.ReaderPlayer(player: PlayerUi, chrome: Boolean) {
     val np = player.controller.nowPlaying.collectAsState().value ?: return
-    val tuckPref = rememberPref(player.library, ReaderPlayerTuckPref)
+    val tuckPref = rememberPref(player.library.prefs, ReaderPlayerTuckPref)
     val tuck = tuckPref.value
     val branded = rememberBranded(np.item)
     val label = stringResource(Res.string.reader_player_toolbar, listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))

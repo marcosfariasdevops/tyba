@@ -11,8 +11,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackgroundReach
@@ -30,7 +28,7 @@ object Reachable {
     fun attach(context: Context, lib: Library) {
         val app = context.applicationContext
         MainScope().launch {
-            combine(lib.pref(SyncOnPref), lib.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
+            combine(lib.prefs.pref(SyncOnPref), lib.prefs.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
                 if (run) SyncKeepAliveService.start(app) else SyncKeepAliveService.stop(app)
             }
         }
@@ -87,7 +85,7 @@ class BootReceiver :
         MainScope().launch {
             try {
                 val lib = get<Library>()
-                if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
+                if (lib.prefs.prefValue(SyncOnPref) && lib.prefs.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
             } finally {
                 pending.finish()
             }

@@ -13,7 +13,7 @@ class MarkWatchedTest {
 
     @Test fun markingWatchedFinishesTheItemEvenWithHistoryPaused() = runBlocking {
         val l = testLibrary()
-        l.set(HistoryPausedPref, true)
+        l.prefs.set(HistoryPausedPref, true)
         l.history.markWatched(video)
         val row = l.db.history().get("a", "v1")!!
         assertTrue(row.finished)
@@ -52,7 +52,7 @@ class MarkWatchedTest {
         l.history.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)
         suspend fun ids() = l.feed.items(FeedFilter()).first().map { it.itemId }
         assertEquals(listOf("v1", "v2"), ids())
-        l.set(HideWatchedPref, true)
+        l.prefs.set(HideWatchedPref, true)
         assertEquals(listOf("v2"), ids())
     }
 }

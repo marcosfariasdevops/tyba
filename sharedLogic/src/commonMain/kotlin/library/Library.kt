@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -14,15 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import okio.Path
 import org.koin.core.Koin
 
@@ -49,19 +48,18 @@ public class Library(
     public val ioDispatcher: CoroutineDispatcher,
     /** [DefaultDispatcher]. */
     internal val defaultDispatcher: CoroutineDispatcher,
+    /** The settings; the same [PrefStore] Koin hands out, while the screens still reach it through the library (#724). */
+    public val prefs: PrefStore,
     /** The platform's state; the same [DeviceState] Koin hands out, while the screens still reach it through the library (#724). */
     public val device: DeviceState,
+    networkPolicy: Lazy<NetworkPolicy>,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
-    /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
-    secretVault: io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault? = null,
 ) {
-    internal val secrets: SecretSettings = SecretSettings(db.settings(), secretVault)
-
     /** The WireGuard tunnel's state and route (ADR 0009). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
@@ -153,10 +151,9 @@ public class Library(
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
-    // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
-    internal val prefRows: StateFlow<Map<String, String>?> by lazy {
-        secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
-    }
+    // why: lazy, since Koin builds the policy over this library's sync host; the same [NetworkPolicy] Koin hands out, while the screens and the
+    // repositories built here still reach it through the library (#724)
+    public val networkPolicy: NetworkPolicy by networkPolicy
 
     /** Device sync (ADR 0007). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
@@ -186,7 +183,9 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     booksDir = get(BooksDir),
     ioDispatcher = get(IoDispatcher),
     defaultDispatcher = get(DefaultDispatcher),
+    prefs = get(),
     device = get(),
+    networkPolicy = inject(),
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork()

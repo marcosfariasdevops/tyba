@@ -43,7 +43,7 @@ class UpdatesTest {
     @Test fun anAnnouncedUploadIsRecordedWithItsRoundTime() = runBlocking {
         val f = UpdatesFx()
         f.setUp()
-        f.lib.set(NewUploadsPref, true)
+        f.lib.prefs.set(NewUploadsPref, true)
         f.entries += "a" to START - HOUR
         f.round()
         assertEquals(listOf("a"), f.posted.map { it.substringAfter('#') })
@@ -59,7 +59,7 @@ class UpdatesTest {
         f.round()
         assertEquals(emptyList(), f.posted)
         assertEquals(listOf("a"), f.titles())
-        f.lib.set(NewUploadsPref, true)
+        f.lib.prefs.set(NewUploadsPref, true)
         f.lib.device.onNewUploads = null
         f.entries += "b" to START - HOUR
         f.round()
@@ -73,7 +73,7 @@ class UpdatesTest {
         f.lib.subscriptions.setNotify(sub(), NotifyMode.NEVER)
         f.entries += "never" to START - HOUR
         f.round()
-        f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
+        f.lib.prefs.set(NotifyForPref, NotifyFor.CHOSEN)
         f.lib.subscriptions.setNotify(sub(), NotifyMode.DEFAULT)
         f.entries += "chosen" to START - HOUR
         f.round()

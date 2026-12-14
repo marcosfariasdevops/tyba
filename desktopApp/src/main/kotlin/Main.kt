@@ -41,10 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -127,9 +123,9 @@ fun main() {
     val visibility = WindowVisibility(
         nativeTray,
         awtTray,
-        library.pref(CloseMinimizesPref).stateIn(scope, SharingStarted.Eagerly, false),
-        announced = { library.prefValue(TrayAnnouncedPref) },
-        markAnnounced = { library.set(TrayAnnouncedPref, true) },
+        library.prefs.pref(CloseMinimizesPref).stateIn(scope, SharingStarted.Eagerly, false),
+        announced = { library.prefs.prefValue(TrayAnnouncedPref) },
+        markAnnounced = { library.prefs.set(TrayAnnouncedPref, true) },
         notice = { inTrayNotice() },
     )
     val iconSvg = checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }
@@ -186,7 +182,7 @@ fun main() {
                 mode.enterPictureInPicture()
             }
         }
-        val keymap by remember(library) { library.prefState(ShortcutsPref) }.collectAsState()
+        val keymap by remember(library) { library.prefs.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
         val devices = trayDevices(library)
         val show = {

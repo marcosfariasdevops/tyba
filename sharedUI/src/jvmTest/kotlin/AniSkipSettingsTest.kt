@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_bad_url
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_save
@@ -36,12 +34,12 @@ class AniSkipSettingsTest {
         val library = testLibrary()
         show(library)
         onNode(isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.pref(IntegrationSwitch.ANISKIP.pref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(IntegrationSwitch.ANISKIP.pref).first() } }
     }
 
     @Test fun theServerFieldRejectsANonUrl() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(IntegrationSwitch.ANISKIP.pref, true) }
+        runBlocking { library.prefs.set(IntegrationSwitch.ANISKIP.pref, true) }
         show(library)
         onNode(hasSetTextAction() and hasText(IntegrationServer.ANISKIP.default)).performTextReplacement("not a url")
         onNodeWithText(str(Res.string.integrations_save)).performClick()

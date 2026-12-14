@@ -316,26 +316,26 @@ class BackupTest {
         val lib = autoLib { now }
         val folder = MemoryBackupFolder()
         assertFalse(lib.backup.autoBackupIfDue(folder))
-        lib.set(AutoBackupFolderPref, "f")
+        lib.prefs.set(AutoBackupFolderPref, "f")
         assertTrue(lib.backup.autoBackupIfDue(folder))
         now += AutoBackupInterval.HOURS_24.millis - 1
         assertFalse(lib.backup.autoBackupIfDue(folder))
         now += 1
         assertTrue(lib.backup.autoBackupIfDue(folder))
         assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}Z\\.json\\.gz")) })
-        lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
+        lib.prefs.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
         now += AutoBackupInterval.HOURS_6.millis
         assertTrue(lib.backup.autoBackupIfDue(folder))
         now += AutoBackupInterval.WEEK.millis
-        val last = lib.prefValue(AutoBackupLastPref)
+        val last = lib.prefs.prefValue(AutoBackupLastPref)
         folder.failWrite = true
         assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
-        assertEquals(last, lib.prefValue(AutoBackupLastPref))
+        assertEquals(last, lib.prefs.prefValue(AutoBackupLastPref))
     }
 
     @Test fun autoBackupKeepsTheNewestCopies() = runTest {
         val lib = autoLib { 1_800_000_000_000L }
-        lib.set(AutoBackupFolderPref, "f")
+        lib.prefs.set(AutoBackupFolderPref, "f")
         val others = listOf("notes.txt", "tyba-backup-old.json.gz", "my-tyba-backup-2026-01-01-0000.json.gz")
         val folder = MemoryBackupFolder((oldCopies() + others.associateWith { byteArrayOf(2) }).toMutableMap())
         assertTrue(lib.backup.autoBackupIfDue(folder))
@@ -350,10 +350,10 @@ class BackupTest {
     @Test fun aFailedAutoBackupWaitsOneInterval() = runTest {
         var now = 1_000_000L
         val lib = autoLib { now }
-        lib.set(AutoBackupFolderPref, "f")
+        lib.prefs.set(AutoBackupFolderPref, "f")
         val folder = MemoryBackupFolder(failWrite = true)
         assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
-        assertNull(lib.prefValue(AutoBackupLastPref))
+        assertNull(lib.prefs.prefValue(AutoBackupLastPref))
         folder.failWrite = false
         now += AutoBackupInterval.HOURS_24.millis - 1
         assertFalse(lib.backup.autoBackupIfDue(folder))
@@ -364,7 +364,7 @@ class BackupTest {
 
     @Test fun aFailedWritePrunesNothing() = runTest {
         val lib = autoLib { 1_000_000L }
-        lib.set(AutoBackupFolderPref, "f")
+        lib.prefs.set(AutoBackupFolderPref, "f")
         val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failWrite = true)
         assertFailsWith<IllegalStateException> { lib.backup.autoBackupIfDue(folder) }
         assertEquals(12, folder.files.size)
@@ -373,18 +373,18 @@ class BackupTest {
     @Test fun aFailedPruneStillCountsAsABackup() = runTest {
         for (mode in listOf("delete", "list")) {
             val lib = autoLib { 1_000_000L }
-            lib.set(AutoBackupFolderPref, "f")
+            lib.prefs.set(AutoBackupFolderPref, "f")
             val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failDelete = mode == "delete", failList = mode == "list")
             assertTrue(lib.backup.autoBackupIfDue(folder))
             assertTrue(backupFileName(1_000_000L) in folder.files)
-            assertEquals("1000000", lib.prefValue(AutoBackupLastPref))
+            assertEquals("1000000", lib.prefs.prefValue(AutoBackupLastPref))
         }
     }
 
     @Test fun autoBackupUsesItsOwnSections() = runTest {
         val lib = autoLib { 1_000_000L }
-        lib.set(AutoBackupFolderPref, "f")
-        lib.set(AutoBackupSectionsPref, setOf(BackupSection.PLAYLISTS))
+        lib.prefs.set(AutoBackupFolderPref, "f")
+        lib.prefs.set(AutoBackupSectionsPref, setOf(BackupSection.PLAYLISTS))
         val folder = MemoryBackupFolder()
         assertTrue(lib.backup.autoBackupIfDue(folder))
         assertEquals(setOf(BackupSection.PLAYLISTS), lib.backup.previewRestore(folder.files.values.single()).sections)

@@ -36,8 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
@@ -65,32 +63,32 @@ class BookSettingsTest {
         setContent { TestHost(library) { BookSettingsSheet(library, inWork, {}) {} } }
         onNodeWithTag("book-use-defaults").assertIsNotEnabled()
         pickLargeSize()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == 20 }
-        assertEquals(18, runBlocking { library.pref(BookTextSizePref).first() }, "the default is untouched")
-        assertNull(runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "other")).first() }, "another work keeps the default")
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == 20 }
+        assertEquals(18, runBlocking { library.prefs.pref(BookTextSizePref).first() }, "the default is untouched")
+        assertNull(runBlocking { library.prefs.pref(workReaderPref(BookTextSizePref, "s", "other")).first() }, "another work keeps the default")
 
         onNodeWithTag("book-font-LITERATA").performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookFontPref, "s", "w")).first() } == BookFont.LITERATA }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookFontPref, "s", "w")).first() } == BookFont.LITERATA }
 
         onNodeWithTag("book-tab-LAYOUT").performClick()
         onNodeWithText("Two").performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookPagesPerScreenPref, "s", "w")).first() } == PagesPerScreen.TWO }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookPagesPerScreenPref, "s", "w")).first() } == PagesPerScreen.TWO }
 
         onNodeWithTag("book-tab-READING").performClick()
         onNodeWithTag("book-theme-SEPIA").performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(BookThemePref, "s", "w")).first() } == BookTheme.SEPIA }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(BookThemePref, "s", "w")).first() } == BookTheme.SEPIA }
 
         onNodeWithTag("book-use-defaults").performScrollTo().assertIsEnabled().performClick()
         // why: resetWorkReader deletes every per-work key on the IO dispatcher
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
-        assertNull(runBlocking { library.pref(workReaderPref(BookFontPref, "s", "w")).first() })
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == null }
+        assertNull(runBlocking { library.prefs.pref(workReaderPref(BookFontPref, "s", "w")).first() })
     }
 
     @Test fun aBookOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library) { BookSettingsSheet(library, loose, {}) {} } }
         pickLargeSize()
-        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 20 }
+        waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 20 }
     }
 
     @Test fun settingsReaderBooksChangesTheDefault() = runComposeUiTest {
@@ -98,7 +96,7 @@ class BookSettingsTest {
         setContent { TestHost(library) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(library, SettingsSection.READER_BOOKS) } } }
         onNodeWithText("Theme").performClick()
         onNodeWithText("Dark").performClick()
-        waitUntil { runBlocking { library.pref(BookThemePref).first() } == BookTheme.DARK }
+        waitUntil { runBlocking { library.prefs.pref(BookThemePref).first() } == BookTheme.DARK }
     }
 
     @Test fun theEntryBeingReadIsTheLastOneThatStartsBeforeIt() {
@@ -124,7 +122,7 @@ class BookSettingsTest {
 
     private fun SkikoComposeUiTest.mountReader(library: Library, item: PlayItem) {
         // why: the overlay of the tap zones would cover the first book a device opens
-        runBlocking { library.set(TapZonesSeenPref, true) }
+        runBlocking { library.prefs.set(TapZonesSeenPref, true) }
         setContent {
             TestHost(library) {
                 val ui = LocalPlayerUi.current

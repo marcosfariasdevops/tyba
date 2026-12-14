@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,6 +23,6 @@ public fun awakeFor(on: Boolean, playing: Boolean, audioOnly: Boolean, reading: 
 }
 
 /** What the device must stay awake for as playback and [KeepAwakePref] change. */
-public fun PlayerController.awake(library: Library): Flow<Awake> = combine(library.pref(KeepAwakePref), engine.state, nowPlaying, library.device.reading) { on, s, np, reading ->
+public fun PlayerController.awake(library: Library): Flow<Awake> = combine(library.prefs.pref(KeepAwakePref), engine.state, nowPlaying, library.device.reading) { on, s, np, reading ->
     awakeFor(on, s.playing, np?.audioOnly ?: true, reading)
 }.distinctUntilChanged()

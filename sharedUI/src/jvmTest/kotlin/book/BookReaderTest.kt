@@ -46,8 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -105,7 +103,7 @@ class BookReaderTest {
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
     private fun SkikoComposeUiTest.mount(library: Library, zonesSeen: Boolean = true) {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
-        runBlocking { library.set(TapZonesSeenPref, zonesSeen) }
+        runBlocking { library.prefs.set(TapZonesSeenPref, zonesSeen) }
         setContent {
             TestHost(library) {
                 ui = LocalPlayerUi.current
@@ -235,7 +233,7 @@ class BookReaderTest {
 
     @Test fun theScrollFlowShowsTheBlocksInAColumn() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        runBlocking { library.set(BookFlowPref, BookFlow.SCROLL) }
+        runBlocking { library.prefs.set(BookFlowPref, BookFlow.SCROLL) }
         writeBook(library, "h3", "c1.xhtml" to paragraphs(60))
         mount(library)
         open(item("h3"))
@@ -348,7 +346,7 @@ class BookReaderTest {
 
     @Test fun aScrolledNoteReferenceUsesTheChapterOfTheClickedText() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        runBlocking { library.set(BookFlowPref, BookFlow.SCROLL) }
+        runBlocking { library.prefs.set(BookFlowPref, BookFlow.SCROLL) }
         writeBook(
             library,
             "scroll-note",
@@ -445,13 +443,13 @@ class BookReaderTest {
             pressKey(Key.Equals)
             keyUp(Key.CtrlLeft)
         }
-        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 19 }
+        waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 19 }
         onRoot().performKeyInput {
             keyDown(Key.CtrlLeft)
             pressKey(Key.Zero)
             keyUp(Key.CtrlLeft)
         }
-        waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == 18 }
+        waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 18 }
     }
 
     @Test fun statusBarShowsOnlyWhenChromeIsHiddenAndEscLayersDismiss() = runDesktopComposeUiTest(500, 800) {
@@ -468,15 +466,15 @@ class BookReaderTest {
         onNodeWithTag("book-status-bar").assertExists()
 
         // Disabling BookStatusBarPref hides status bar
-        runBlocking { library.set(BookStatusBarPref, false) }
+        runBlocking { library.prefs.set(BookStatusBarPref, false) }
         waitForIdle()
         onAllNodesWithTag("book-status-bar").assertCountEquals(0)
 
         // F toggles fullscreen, Esc exits fullscreen first, then closes reader
         onRoot().performKeyInput { pressKey(Key.F) }
-        waitUntil { runBlocking { library.pref(ReaderFullscreenPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(ReaderFullscreenPref).first() } }
         onRoot().performKeyInput { pressKey(Key.Escape) }
-        waitUntil { !runBlocking { library.pref(ReaderFullscreenPref).first() } }
+        waitUntil { !runBlocking { library.prefs.pref(ReaderFullscreenPref).first() } }
         assertTrue(ui.readingBook != null, "first Escape exits fullscreen without closing the book")
         onRoot().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()

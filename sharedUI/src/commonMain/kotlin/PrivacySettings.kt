@@ -23,7 +23,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
@@ -98,7 +97,7 @@ private fun LockRows(library: Library) {
     val ui = LocalLock.current
     val os = ui?.osAuth
     val scope = rememberCoroutineScope()
-    val enabled = rememberPref(library, AppLockPref).value
+    val enabled = rememberPref(library.prefs, AppLockPref).value
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
@@ -112,7 +111,7 @@ private fun LockRows(library: Library) {
         SwitchRow(Setting.lockSwitch, enabled, enabled = available || enabled, hint = hint) { on ->
             when {
                 !on -> scope.launch { LockSecrets(library).disableLock() }
-                os != null -> scope.launch { if (os.verify(reason)) library.set(AppLockPref, true) }
+                os != null -> scope.launch { if (os.verify(reason)) library.prefs.set(AppLockPref, true) }
                 else -> setup = SetupFor.TURN_ON
             }
         }
@@ -127,7 +126,7 @@ private fun LockRows(library: Library) {
     setup?.let { why ->
         SetupDialog(library, onCancel = { setup = null }) {
             setup = null
-            if (why == SetupFor.TURN_ON) scope.launch { library.set(AppLockPref, true) }
+            if (why == SetupFor.TURN_ON) scope.launch { library.prefs.set(AppLockPref, true) }
         }
     }
 }

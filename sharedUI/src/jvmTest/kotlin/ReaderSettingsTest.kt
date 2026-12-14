@@ -20,8 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderSettings
 import kotlinx.coroutines.flow.first
@@ -36,15 +34,15 @@ class ReaderSettingsTest {
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(ReaderBackgroundPref, ReaderBackground.GRAY) }
+        runBlocking { library.prefs.set(ReaderBackgroundPref, ReaderBackground.GRAY) }
         setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-use-defaults").assertIsNotEnabled()
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("White").performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == ReaderBackground.WHITE }
-        assertEquals(ReaderBackground.GRAY, runBlocking { library.pref(ReaderBackgroundPref).first() }, "the default is untouched")
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == ReaderBackground.WHITE }
+        assertEquals(ReaderBackground.GRAY, runBlocking { library.prefs.pref(ReaderBackgroundPref).first() }, "the default is untouched")
         onNodeWithTag("reader-use-defaults").assertIsEnabled().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == null }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == null }
     }
 
     @Test fun aChapterOutsideAWorkChangesTheDefault() = runComposeUiTest {
@@ -52,7 +50,7 @@ class ReaderSettingsTest {
         setContent { TestHost(library) { ReaderSettings(library, loose, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("White").performClick()
-        waitUntil { runBlocking { library.pref(ReaderBackgroundPref).first() } == ReaderBackground.WHITE }
+        waitUntil { runBlocking { library.prefs.pref(ReaderBackgroundPref).first() } == ReaderBackground.WHITE }
     }
 
     @Test fun theLayoutTabHoldsTheSplitAndCropSwitchesForPagedModes() = runComposeUiTest {
@@ -62,8 +60,8 @@ class ReaderSettingsTest {
         onNodeWithText("Split wide pages").performScrollTo().assertExists()
         onNodeWithText("Crop borders").performScrollTo().assertExists()
         onAllNodes(isToggleable())[1].performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(SplitWidePagesPref, "s", "w")).first() } == false }
-        assertEquals(true, runBlocking { library.pref(SplitWidePagesPref).first() }, "the default is untouched")
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(SplitWidePagesPref, "s", "w")).first() } == false }
+        assertEquals(true, runBlocking { library.prefs.pref(SplitWidePagesPref).first() }, "the default is untouched")
     }
 
     @Test fun theVerticalModeOffersCropButNoSplit() = runComposeUiTest {
@@ -73,7 +71,7 @@ class ReaderSettingsTest {
         onNodeWithText("Crop borders").performScrollTo().assertExists()
         onNodeWithText("Split wide pages").assertDoesNotExist()
         onAllNodes(isToggleable())[0].performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(CropBordersPref, "s", "w")).first() } == true }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(CropBordersPref, "s", "w")).first() } == true }
     }
 
     @Test fun theDisplayTabDimsAndTurnsPagesGray() = runComposeUiTest {
@@ -81,9 +79,9 @@ class ReaderSettingsTest {
         setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("High").performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(PageDimPref, "s", "w")).first() } == PageDim.HIGH }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(PageDimPref, "s", "w")).first() } == PageDim.HIGH }
         onAllNodes(isToggleable())[1].performScrollTo().performClick()
-        waitUntil { runBlocking { library.pref(workReaderPref(GrayscalePref, "s", "w")).first() } == true }
+        waitUntil { runBlocking { library.prefs.pref(workReaderPref(GrayscalePref, "s", "w")).first() } == true }
         onNodeWithText("Fullscreen").performScrollTo().assertExists()
     }
 

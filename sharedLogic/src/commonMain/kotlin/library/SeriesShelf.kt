@@ -146,12 +146,12 @@ public class SeriesShelf internal constructor(
 
     init {
         scope.launch {
-            combine(library.pref(workLanguagesPref(source, series.id)), library.pref(ReadingLanguagesPref)) { _, _ -> library.seriesRepository.languageOrder(source, series.id, series.languages) }
+            combine(library.prefs.pref(workLanguagesPref(source, series.id)), library.prefs.pref(ReadingLanguagesPref)) { _, _ -> library.seriesRepository.languageOrder(source, series.id, series.languages) }
                 .distinctUntilChanged()
                 .collect { o -> raw.update { it.copy(languages = o) } }
         }
         scope.launch { library.seriesRepository.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
-        scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
+        scope.launch { library.prefs.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
         scope.launch { library.seriesRepository.grouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
         scope.launch { library.seriesRepository.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
         scope.launch { library.seriesRepository.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }

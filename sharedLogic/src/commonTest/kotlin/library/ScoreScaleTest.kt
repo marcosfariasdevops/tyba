@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ScoreScaleTest {
-    private suspend fun Library.scales() = ScoreScaleTypes.associateWith { prefValue(scoreScalePref(it)) }
+    private suspend fun Library.scales() = ScoreScaleTypes.associateWith { prefs.prefValue(scoreScalePref(it)) }
 
     @Test fun defaultsPerType() {
         for (t in listOf(ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.MUSIC)) assertEquals(ScoreScale.POINT_10, scoreScalePref(t).default, t.name)
@@ -25,19 +25,19 @@ class ScoreScaleTest {
 
     @Test fun anOldGlobalScaleSeedsEveryTypeOnce() = runBlocking {
         val l = testLibrary()
-        l.set(LegacyScoreScalePref, ScoreScale.POINT_100)
+        l.prefs.set(LegacyScoreScalePref, ScoreScale.POINT_100)
         l.tracking.seedScoreScales()
         assertEquals(ScoreScaleTypes.associateWith { ScoreScale.POINT_100 }, l.scales())
         assertNull(l.db.settings().get(LegacyScoreScalePref.key))
-        l.set(scoreScalePref(ContentType.MUSIC), ScoreScale.FACES_3)
+        l.prefs.set(scoreScalePref(ContentType.MUSIC), ScoreScale.FACES_3)
         l.tracking.seedScoreScales()
-        assertEquals(ScoreScale.FACES_3, l.prefValue(scoreScalePref(ContentType.MUSIC)))
+        assertEquals(ScoreScale.FACES_3, l.prefs.prefValue(scoreScalePref(ContentType.MUSIC)))
     }
 
     @Test fun aTypeWithItsOwnScaleKeepsIt() = runBlocking {
         val l = testLibrary()
-        l.set(scoreScalePref(ContentType.COMIC), ScoreScale.FACES_3)
-        l.set(LegacyScoreScalePref, ScoreScale.POINT_100)
+        l.prefs.set(scoreScalePref(ContentType.COMIC), ScoreScale.FACES_3)
+        l.prefs.set(LegacyScoreScalePref, ScoreScale.POINT_100)
         l.tracking.seedScoreScales()
         val s = l.scales()
         assertEquals(ScoreScale.FACES_3, s.getValue(ContentType.COMIC))

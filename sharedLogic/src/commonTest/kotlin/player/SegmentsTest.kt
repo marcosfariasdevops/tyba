@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,7 +37,7 @@ class SegmentsTest {
     @Test fun actionsDefaultAndRoundTrip() = runBlocking<Unit> {
         val l = testLibrary()
         assertEquals(all, l.streams.segmentActions().first())
-        l.set(segmentActionPref(SegmentCategory.INTRO), SegmentAction.ASK)
+        l.prefs.set(segmentActionPref(SegmentCategory.INTRO), SegmentAction.ASK)
         assertEquals(SegmentAction.ASK, l.streams.segmentActions().first().getValue(SegmentCategory.INTRO))
         assertEquals(SegmentAction.SKIP, l.streams.segmentActions().first().getValue(SegmentCategory.SPONSOR))
     }

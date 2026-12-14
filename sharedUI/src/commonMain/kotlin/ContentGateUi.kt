@@ -53,9 +53,9 @@ internal val LocalContentGate = staticCompositionLocalOf { ContentGate() }
  */
 @Composable
 internal fun rememberContentGate(library: Library): ContentGate {
-    val max = rememberPref(library, MaxContentRatingPref).value
-    val sfw = rememberPref(library, SfwModePref).value
-    val style = rememberPref(library, SfwStylePref).value
+    val max = rememberPref(library.prefs, MaxContentRatingPref).value
+    val sfw = rememberPref(library.prefs, SfwModePref).value
+    val style = rememberPref(library.prefs, SfwStylePref).value
     val installed = rememberInstalled(library)
     val sources = remember(installed) { installed.orEmpty().flatMap { it.browseSources() } }
     return remember(max, sfw, style, sources) { contentGateOf(max, sfw, style, sources) }
@@ -98,7 +98,7 @@ internal fun sfwScrim() = MaterialTheme.colorScheme.surfaceContainerHighest.copy
 /** The empty state of a list the gate emptied (docs/ui.md): says which setting hides everything and offers the way out. */
 @Composable
 internal fun GateEmptyState(library: Library, hiddenBy: HiddenBy, onOpenRating: () -> Unit, modifier: Modifier = Modifier) {
-    val sfw = rememberPref(library, SfwModePref)
+    val sfw = rememberPref(library.prefs, SfwModePref)
     val bySfw = hiddenBy == HiddenBy.SFW_MODE
     EmptyState(
         Icons.Default.VisibilityOff,
@@ -127,9 +127,9 @@ internal fun GateOrEmpty(library: Library, list: StoredList, empty: @Composable 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SfwAction(library: Library) {
-    val max = rememberPref(library, MaxContentRatingPref).value
+    val max = rememberPref(library.prefs, MaxContentRatingPref).value
     if (!sfwModeOffered(max)) return
-    val mode = rememberPref(library, SfwModePref)
+    val mode = rememberPref(library.prefs, SfwModePref)
     val label = stringResource(if (mode.value) Res.string.sfw_turn_off else Res.string.sfw_turn_on)
     Tip(label, TooltipAnchorPosition.Below) {
         IconToggleButton(checked = mode.value, onCheckedChange = mode::set, modifier = Modifier.testTag("sfw-toggle"), shapes = IconButtonDefaults.toggleableShapes()) {

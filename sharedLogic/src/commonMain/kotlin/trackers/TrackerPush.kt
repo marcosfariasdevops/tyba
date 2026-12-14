@@ -8,10 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setIf
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -72,9 +68,9 @@ internal class TrackerPush(private val library: Library) {
         val failed = mutableSetOf<TrackerService>()
         for (service in TrackerService.entries) {
             val pushedPref = trackerPushedPref(service)
-            val account = library.prefValue(trackerAccountPref(service))
+            val account = library.prefs.prefValue(trackerAccountPref(service))
             if (account == null) {
-                if (library.prefValue(pushedPref).isNotEmpty()) library.set(pushedPref, emptyMap())
+                if (library.prefs.prefValue(pushedPref).isNotEmpty()) library.prefs.set(pushedPref, emptyMap())
                 continue
             }
             if (account.needsLogin) continue
@@ -94,13 +90,13 @@ internal class TrackerPush(private val library: Library) {
         var sent = 0
         var attempted = 0
         var unflushed = 0
-        val pushed = library.prefValue(pushedPref).toMutableMap()
+        val pushed = library.prefs.prefValue(pushedPref).toMutableMap()
         var persisted: Map<String, String> = pushed.toMap()
         val works = trackerPushWorks(service)
 
         // why: the account may have been signed out or in again meanwhile; a write from the copy read at the start would undo that
         suspend fun store(new: TrackerAccount): Boolean {
-            if (!library.setIf(accountPref, stored, new)) {
+            if (!library.prefs.setIf(accountPref, stored, new)) {
                 superseded = true
                 return false
             }
@@ -125,7 +121,7 @@ internal class TrackerPush(private val library: Library) {
         suspend fun flush() {
             if (pushed == persisted) return
             persisted = pushed.toMap()
-            library.set(pushedPref, persisted)
+            library.prefs.set(pushedPref, persisted)
         }
 
         suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = try {
@@ -202,7 +198,7 @@ internal class TrackerPush(private val library: Library) {
     /** Pushes whenever an account, a link or a tracked work changes, retrying a failed pass with backoff; runs until cancelled. */
     @OptIn(FlowPreview::class)
     suspend fun run() {
-        val accounts = combine(TrackerService.entries.map { library.pref(trackerAccountPref(it)) }) { it.toList() }
+        val accounts = combine(TrackerService.entries.map { library.prefs.pref(trackerAccountPref(it)) }) { it.toList() }
         combine(accounts, library.db.externalIds().observeTracked(), library.tracking.works()) { a, _, _ -> a }
             .debounce(5_000.milliseconds)
             .collectLatest {

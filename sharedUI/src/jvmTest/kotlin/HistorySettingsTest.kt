@@ -27,8 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -58,7 +56,7 @@ class HistorySettingsTest {
         val tag = "history-record-rss"
         onNodeWithTag(tag).performScrollTo()
         onNode(hasAnyAncestor(hasTestTag(tag)) and isToggleable(), useUnmergedTree = true).assertIsOn().performClick()
-        waitUntil { !runBlocking { library.pref(historyRecordPref("rss")).first() } }
+        waitUntil { !runBlocking { library.prefs.pref(historyRecordPref("rss")).first() } }
     }
 
     @Test
@@ -66,11 +64,11 @@ class HistorySettingsTest {
         val db = testDatabase()
         val library = testLibrary(db)
         history(db, library)
-        assertNull(runBlocking { library.pref(historyKeepPref("rss")).first() })
+        assertNull(runBlocking { library.prefs.pref(historyKeepPref("rss")).first() })
         onNodeWithTag("history-keep-rss").performScrollTo().performClick()
         onNodeWithText("30 days").performClick()
-        waitUntil { runBlocking { library.pref(historyKeepPref("rss")).first() } == Retention.DAYS_30 }
-        assertEquals(Retention.FOREVER, runBlocking { library.pref(HistoryKeepPref).first() })
+        waitUntil { runBlocking { library.prefs.pref(historyKeepPref("rss")).first() } == Retention.DAYS_30 }
+        assertEquals(Retention.FOREVER, runBlocking { library.prefs.pref(HistoryKeepPref).first() })
     }
 
     @Test
@@ -92,7 +90,7 @@ class HistorySettingsTest {
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
-            library.set(historyKeepPref("rss"), Retention.DAYS_7)
+            library.prefs.set(historyKeepPref("rss"), Retention.DAYS_7)
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
         waitUntilAtLeastOneExists(hasText("1 of 1 changed", substring = true), 5_000)

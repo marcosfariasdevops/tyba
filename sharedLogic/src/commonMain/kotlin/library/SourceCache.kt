@@ -90,8 +90,8 @@ internal class CacheEntry<T> private constructor(
 }
 
 private suspend fun Library.windowMillis(window: CacheWindow): Long = when (window) {
-    CacheWindow.HEADERS -> prefValue(ReuseHeadersPref).minutes
-    CacheWindow.PAGES -> prefValue(ReusePagesPref).minutes
+    CacheWindow.HEADERS -> prefs.prefValue(ReuseHeadersPref).minutes
+    CacheWindow.PAGES -> prefs.prefValue(ReusePagesPref).minutes
 } * 60_000
 
 /** [entry]'s value with its freshness, in one read; null when there is no row or it no longer decodes (an older JSON shape counts as absent). */

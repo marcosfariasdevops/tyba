@@ -56,16 +56,16 @@ class PrefTest {
     /** [unset] reads as the default; [value] round-trips; the default deletes the key; [garbage] reads as the default. */
     private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus") {
         val lib = testLibrary()
-        assertEquals(p.default, lib.pref(p).first(), p.key)
-        lib.set(p, value)
-        assertEquals(value, lib.pref(p).first(), p.key)
-        assertEquals(value, lib.prefValue(p), p.key)
+        assertEquals(p.default, lib.prefs.pref(p).first(), p.key)
+        lib.prefs.set(p, value)
+        assertEquals(value, lib.prefs.pref(p).first(), p.key)
+        assertEquals(value, lib.prefs.prefValue(p), p.key)
         assertEquals(p.encode(value), lib.db.settings().get(p.key), p.key)
-        lib.set(p, p.default)
+        lib.prefs.set(p, p.default)
         assertNull(lib.db.settings().get(p.key), p.key)
         if (garbage != null && p.decode(garbage) == null) {
             lib.db.settings().put(Setting(p.key, garbage))
-            assertEquals(p.default, lib.pref(p).first(), p.key)
+            assertEquals(p.default, lib.prefs.pref(p).first(), p.key)
         }
     }
 
@@ -89,25 +89,25 @@ class PrefTest {
 
     @Test fun highContrastFalseDeletesTheKey() = runTest {
         val lib = testLibrary()
-        lib.set(HighContrastPref, true)
-        lib.set(HighContrastPref, false)
+        lib.prefs.set(HighContrastPref, true)
+        lib.prefs.set(HighContrastPref, false)
         assertNull(lib.db.settings().get(HIGH_CONTRAST_SETTING))
     }
 
     @Test fun legacyLayoutReadsAsPhone() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "MOBILE"))
-        assertEquals(UiLayout.PHONE, lib.pref(UiLayoutPref).first())
-        assertTrue(Gesture.entries.all(lib.gestures().first()::on))
+        assertEquals(UiLayout.PHONE, lib.prefs.pref(UiLayoutPref).first())
+        assertTrue(Gesture.entries.all(lib.prefs.gestures().first()::on))
     }
 
     @Test fun masterSwitchKeepsPerGestureChoices() = runTest {
         val lib = testLibrary()
-        lib.set(gesturePref(Gesture.DRAG_VOLUME), false)
-        lib.set(GesturesPref, false)
-        assertTrue(Gesture.entries.none(lib.gestures().first()::on))
-        lib.set(GesturesPref, true)
-        val g = lib.gestures().first()
+        lib.prefs.set(gesturePref(Gesture.DRAG_VOLUME), false)
+        lib.prefs.set(GesturesPref, false)
+        assertTrue(Gesture.entries.none(lib.prefs.gestures().first()::on))
+        lib.prefs.set(GesturesPref, true)
+        val g = lib.prefs.gestures().first()
         assertFalse(g.on(Gesture.DRAG_VOLUME))
         assertTrue(g.on(Gesture.SWIPE_UP_FULLSCREEN))
     }
@@ -115,37 +115,37 @@ class PrefTest {
     @Test fun garbageSaverVideoQualityReadsAs1080() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(SAVER_VIDEO_SETTING, "bogus"))
-        assertEquals(Quality.Max(1080), lib.pref(MeteredQualityPref).first())
+        assertEquals(Quality.Max(1080), lib.prefs.pref(MeteredQualityPref).first())
     }
 
     @Test fun density() = runTest {
         val lib = testLibrary()
-        lib.set(LayoutScreen.FEED.pref, FeedDensity.AUTO)
+        lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.AUTO)
         assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
         // why: garbage in an own key reads as the screen's default, not the fallback
-        lib.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
+        lib.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
         lib.db.settings().put(Setting(LayoutScreen.CHANNEL.setting, "bogus"))
-        assertEquals(FeedDensity.AUTO, lib.density(LayoutScreen.CHANNEL).first())
+        assertEquals(FeedDensity.AUTO, lib.prefs.density(LayoutScreen.CHANNEL).first())
     }
 
     @Test fun unknownSearchTriggerReadsAsDefault() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(SEARCH_TRIGGER_SETTING, "#"))
-        assertEquals("!", lib.pref(SearchTriggerPref).first())
+        assertEquals("!", lib.prefs.pref(SearchTriggerPref).first())
     }
 
     @Test fun lenientDecoding() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting(ArchiveCapPref.key, "0"))
-        assertEquals(ArchiveCapPref.default, lib.pref(ArchiveCapPref).first())
+        assertEquals(ArchiveCapPref.default, lib.prefs.pref(ArchiveCapPref).first())
         lib.db.settings().put(Setting(ArchiveCapPref.key, "-5"))
-        assertEquals(ArchiveCapPref.default, lib.pref(ArchiveCapPref).first())
+        assertEquals(ArchiveCapPref.default, lib.prefs.pref(ArchiveCapPref).first())
         lib.db.settings().put(Setting(ArchiveWifiOnlyPref.key, "bogus"))
-        assertTrue(lib.pref(ArchiveWifiOnlyPref).first())
+        assertTrue(lib.prefs.pref(ArchiveWifiOnlyPref).first())
         lib.db.settings().put(Setting(CommentsModePref.key, "overlay"))
-        assertEquals(CommentsMode.OVERLAY, lib.pref(CommentsModePref).first())
+        assertEquals(CommentsMode.OVERLAY, lib.prefs.pref(CommentsModePref).first())
         lib.db.settings().put(Setting(QualityPref.key, "auto"))
-        assertEquals(Quality.Auto, lib.pref(QualityPref).first())
+        assertEquals(Quality.Auto, lib.prefs.pref(QualityPref).first())
     }
 
     @Test fun scopes() {
@@ -162,11 +162,11 @@ class PrefTest {
     @Test fun setIfWritesOnlyWhileTheValueIsUnchanged() = runTest {
         val p = stringPref("device.k", PrefScope.DEVICE, "d")
         val lib = testLibrary()
-        lib.set(p, "one")
-        assertTrue(lib.setIf(p, "one", "two"))
-        assertEquals("two", lib.prefValue(p))
-        assertFalse(lib.setIf(p, "one", "three"))
-        assertEquals("two", lib.prefValue(p))
+        lib.prefs.set(p, "one")
+        assertTrue(lib.prefs.setIf(p, "one", "two"))
+        assertEquals("two", lib.prefs.prefValue(p))
+        assertFalse(lib.prefs.setIf(p, "one", "three"))
+        assertEquals("two", lib.prefs.prefValue(p))
     }
 
     @Test fun deleteSyncedKeepsDeviceKeys() = runTest {

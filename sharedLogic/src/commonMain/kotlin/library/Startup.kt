@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +54,7 @@ public fun Library.start(
     backupFolder: AutoBackupFolder,
 ) {
     if (!started.compareAndSet(false, true)) return
-    prefsLoaded
+    prefs.prefsLoaded
     scope.launch {
         while (true) {
             attempt { history.prune(clock()) }
@@ -64,7 +64,7 @@ public fun Library.start(
     }
     scope.launch {
         // why: first, so the plain copies are gone before anything else runs (ADR 0023)
-        attempt { sealPlainSecrets() }
+        attempt { prefs.sealPlainSecrets() }
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { extensions.seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
@@ -73,7 +73,7 @@ public fun Library.start(
         // why: disk work off the start path, so sync and the first refresh do not wait on it
         launch { attempt { localBooks.prune() } }
         // why: started before the first refresh, which then waits for what the other devices have
-        if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
+        if (attempt { prefs.prefValue(SyncOnPref) == true && networkPolicy.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
         launch { attempt { titles.watchLanguage() } }
@@ -93,8 +93,8 @@ public fun Library.start(
 /** Keeps device sync running while it is on and the platform allows it. */
 internal suspend fun Library.runDeviceSync() = coroutineScope {
     launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
-    val shouldRun = combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun)
-    combine(shouldRun, syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+    val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
+    combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
         attempt {
             if (v == NetworkVerdict.NONE) {
                 deviceSync.stop()

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -15,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.ktor.client.HttpClient
@@ -55,25 +57,30 @@ public fun Library(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-): Library = Library(
-    db,
-    http,
-    extensionHttp,
-    scope,
-    clock,
-    chatConnector,
-    pacers,
-    lazy { StoreWrites(scope, ioDispatcher) },
-    cacheDir,
-    booksDir,
-    ioDispatcher,
-    defaultDispatcher,
-    DeviceState().apply { this.webView = webView },
-    relayPeers,
-    syncHost,
-    tunnel,
-    secretVault,
-)
+): Library {
+    val prefs = PrefStore(db, scope, secretVault)
+    val device = DeviceState().apply { this.webView = webView }
+    return Library(
+        db,
+        http,
+        extensionHttp,
+        scope,
+        clock,
+        chatConnector,
+        pacers,
+        lazy { StoreWrites(scope, ioDispatcher) },
+        cacheDir,
+        booksDir,
+        ioDispatcher,
+        defaultDispatcher,
+        prefs,
+        device,
+        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
+        relayPeers,
+        syncHost,
+        tunnel,
+    )
+}
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
