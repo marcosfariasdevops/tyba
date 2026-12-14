@@ -101,8 +101,9 @@ class DesktopMigrationTest {
         val target = File(root, "Tyba")
         val stamps = legacy.listFiles()!!.associate { it.name to it.lastModified() }
         assertTrue(migrateLegacyData(legacy, target))
-        // why: simulates a crash after the rename: the target is complete and marked, the identical legacy folder is still there
+        // why: simulates a crash after the rename: the target is complete and marked pending, the identical legacy folder is still there
         legacyWithLibrary(root).listFiles()!!.forEach { it.setLastModified(stamps.getValue(it.name)) }
+        File(target, MIGRATION_MARKER).writeText(MARKER_PENDING + legacyFingerprint(legacy))
         assertFalse(migrateLegacyData(legacy, target))
         assertFalse(legacy.exists())
         assertEquals("database", File(target, "tyba.db").readText())
