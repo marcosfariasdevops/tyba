@@ -11,7 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlin.reflect.KClass
 
 /** A page pushed over a top-level destination, which the [Navigator] pops when another destination is selected. */
-internal sealed interface PushedRoute
+// why: not sealed, a sealed interface takes subtypes from its own package only and each route lives in its feature package (ADR 0002); PushedRoutesTest lists them
+internal interface PushedRoute
 
 /** How the back stack's entry of one [PushedRoute] type is recognised and read back as its route object. */
 internal class PushedKind<T : PushedRoute>(val type: KClass<T>, val name: String, private val matches: (NavDestination) -> Boolean, private val read: (NavBackStackEntry) -> T) {

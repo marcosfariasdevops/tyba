@@ -223,7 +223,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     }
 
     mihon?.let { preview ->
-        MihonImportDialog(preview, { mihon = null }) { result, reposAdded ->
+        MihonImportDialog(preview, { mihon = null }, onDone = { result, reposAdded ->
             mihon = null
             if (result.notImported.isNotEmpty()) mihonResult = result
             scope.launch {
@@ -234,7 +234,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     ).joinToString(". "),
                 )
             }
-        }
+        })
     }
     mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
     locked?.let { l ->
