@@ -7,7 +7,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -23,7 +22,7 @@ class HeaderPanesTest {
             val b = Subscription("other", "b", "Alpha too")
             db.subscriptions().upsert(a)
             db.subscriptions().upsert(b)
-            library.newMediaLink(a.asMember(), b.asMember())
+            library.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
         }
         return library to id
     }

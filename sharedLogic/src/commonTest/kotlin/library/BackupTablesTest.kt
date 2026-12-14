@@ -31,7 +31,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
     val g = db.groups().insert(Group(name = "G$tag", position = 1))
     db.groups().addMembers(listOf(GroupMember(g, a.source, a.creatorId)))
     db.groups().addBans(listOf(GroupBan(g, b.source, b.creatorId)))
-    renameMediaLink(newMediaLink(a.asMember(), b.asMember()), "L$tag")
+    mediaLinkRepository.renameMediaLink(mediaLinkRepository.newMediaLink(a.asMember(), b.asMember()), "L$tag")
     db.externalIds().putAll(listOf(ExternalId("rss:c1$tag", "anilist", "1", ExternalIdOrigin.USER, true, 9)))
     db.tracked().insertAll(listOf(TrackedWork("rss", "s$tag", ContentType.COMIC, "T$tag", addedAtMillis = 1, updatedAtMillis = 5)))
     db.customVolumes().upsertAll(listOf(CustomVolume("rss", "s$tag", "v$tag", "V$tag", 0, updatedAtMillis = 5)))
