@@ -140,7 +140,7 @@ class DevicesSettingsTest {
         assertNull(library.deviceSync.pairing.value)
         onNodeWithTag("pair-confirm").performClick()
         // why: pairing opens in the ViewModel's scope, on the main thread rather than the composition's test clock
-        waitUntil(5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
         onNodeWithTag("pair-confirm").assertDoesNotExist()
     }
 
@@ -164,7 +164,7 @@ class DevicesSettingsTest {
         waitForIdle()
         onNodeWithTag("pair-confirm").assertDoesNotExist()
         onNodeWithTag("pair-dialog").assertExists()
-        waitUntil(5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
     }
 
     private fun ComposeUiTest.assertInvalidLink(library: Library) {
