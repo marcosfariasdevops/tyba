@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
