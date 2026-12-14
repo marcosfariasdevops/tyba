@@ -1,6 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.enum
@@ -27,7 +34,7 @@ class PrefPropertyTest {
     }
 
     @Test fun aStoredValueReadsBackAndTheDefaultIsNotStored() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         checkAll(props(60), Arb.boolean(), Arb.string(), Arb.enum<BackupSection>()) { b, s, e ->
             lib.prefs.set(bool, b)
             lib.prefs.set(text, s)

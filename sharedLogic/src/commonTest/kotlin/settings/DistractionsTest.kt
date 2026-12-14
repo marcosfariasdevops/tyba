@@ -1,10 +1,23 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -20,7 +33,7 @@ class DistractionsTest {
     )
 
     @Test fun theFeedLeavesOutMembersOnlyWhenHidden() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items + FeedItem("a", "members", "c", "n", ContentType.VIDEO, "m", "u", publishedAtMillis = 0, membersOnly = true))
         assertEquals(listOf("video", "short", "live", "members"), l.ids())
@@ -39,10 +52,10 @@ class DistractionsTest {
         assertFalse(Distractions().hidesPost(Post("p", "u", membersOnly = true)))
     }
 
-    private suspend fun Library.ids() = feed.items(FeedFilter()).first().map { it.itemId }
+    private suspend fun TestGraph.ids() = feed.items(FeedFilter()).first().map { it.itemId }
 
     @Test fun theFeedLeavesOutShortsAndLivesWhenHidden() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items)
         assertEquals(listOf("video", "short", "live"), l.ids())
@@ -60,8 +73,8 @@ class DistractionsTest {
     }
 
     @Test fun everythingShowsByDefault() = runBlocking {
-        assertEquals(Distractions(), testLibrary().channels.distractions().first())
-        assertTrue(testLibrary().prefs.prefValue(CommentsBelowPref))
+        assertEquals(Distractions(), testGraph().channels.distractions().first())
+        assertTrue(testGraph().prefs.prefValue(CommentsBelowPref))
     }
 
     private val related = Detail(
@@ -85,7 +98,7 @@ class DistractionsTest {
     }
 
     @Test fun upNextFollowsThePref() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         assertEquals(3, l.channels.upNext(related).first().items.size)
         l.prefs.set(HideUpNextPref, true)
         assertTrue(l.channels.upNext(related).first().hidden)
@@ -99,7 +112,7 @@ class DistractionsTest {
     }
 
     @Test fun localChannelItemsLeaveOutHiddenOnes() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items)
         assertEquals(3, l.channels.visibleLocalItems("a", "c").first().size)

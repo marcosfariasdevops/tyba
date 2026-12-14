@@ -1,13 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LegacyScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ScoreScaleTest {
-    private suspend fun Library.scales() = ScoreScaleTypes.associateWith { prefs.prefValue(scoreScalePref(it)) }
+    private suspend fun TestGraph.scales() = ScoreScaleTypes.associateWith { prefs.prefValue(scoreScalePref(it)) }
 
     @Test fun defaultsPerType() {
         for (t in listOf(ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.MUSIC)) assertEquals(ScoreScale.POINT_10, scoreScalePref(t).default, t.name)
@@ -24,7 +30,7 @@ class ScoreScaleTest {
     }
 
     @Test fun anOldGlobalScaleSeedsEveryTypeOnce() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(LegacyScoreScalePref, ScoreScale.POINT_100)
         l.tracking.seedScoreScales()
         assertEquals(ScoreScaleTypes.associateWith { ScoreScale.POINT_100 }, l.scales())
@@ -35,7 +41,7 @@ class ScoreScaleTest {
     }
 
     @Test fun aTypeWithItsOwnScaleKeepsIt() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(scoreScalePref(ContentType.COMIC), ScoreScale.FACES_3)
         l.prefs.set(LegacyScoreScalePref, ScoreScale.POINT_100)
         l.tracking.seedScoreScales()
@@ -47,7 +53,7 @@ class ScoreScaleTest {
     }
 
     @Test fun noOldScaleNoChange() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.tracking.seedScoreScales()
         assertEquals(ScoreScaleTypes.associateWith { scoreScalePref(it).default }, l.scales())
     }

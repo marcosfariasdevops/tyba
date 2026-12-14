@@ -1,5 +1,18 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -95,7 +108,7 @@ class FeedDensityTest {
 
     @Test
     fun channelAndRemotePlaylistFollowBrowseUntilSet() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         for (screen in listOf(LayoutScreen.CHANNEL, LayoutScreen.REMOTE_PLAYLIST)) {
             lib.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
             assertEquals(FeedDensity.LIST, lib.prefs.density(screen).first())
@@ -128,7 +141,7 @@ class FeedDensityTest {
 
     @Test
     fun densityStateStartsFromTheStoredLayout() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(LayoutScreen.FEED.pref, grid(3))
         lib.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
         lib.prefs.densityState(LayoutScreen.FEED).first { it == grid(3) }

@@ -1,9 +1,25 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenMatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -55,7 +71,7 @@ class HiddenWordsTest {
     }
 
     @Test fun anInvalidRegexIsRejectedAtEntryTime() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("(unclosed", regex = true)) }
         assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("   ")) }
         assertEquals(emptyList(), l.prefs.prefValue(HiddenWordsPref))
@@ -63,7 +79,7 @@ class HiddenWordsTest {
     }
 
     @Test fun entriesAreTrimmedAndDeduplicated() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.channels.addHiddenWord(HiddenWord("  spoiler "))
         l.channels.addHiddenWord(HiddenWord("spoiler"))
         l.channels.addHiddenWord(HiddenWord("spoiler", inChannel = true))
@@ -76,7 +92,7 @@ class HiddenWordsTest {
         FeedItem("a", "v$i", "c", "Chan", ContentType.VIDEO, if (i % 3 == 0) "Spoiler $i" else "Plain $i", "u", publishedAtMillis = (100 - i).toLong())
     }
 
-    private suspend fun feedLibrary(): Library = testLibrary().also {
+    private suspend fun feedLibrary(): TestGraph = testGraph().also {
         it.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "Chan")))
         it.db.feed().upsertAll(items)
     }
@@ -130,7 +146,7 @@ class HiddenWordsTest {
     }
 
     @Test fun aSubscriptionLiftsAChannelHiding() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.channels.hide(HiddenChannel("src", "noisy", "Noisy"))
         l.channels.hide(HiddenChannel("src", "noisy", "Noisy again"))
         assertEquals(setOf(SubKey("src", "noisy")), l.channels.distractions().first().channels)

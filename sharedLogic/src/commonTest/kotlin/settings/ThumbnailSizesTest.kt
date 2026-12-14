@@ -1,8 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toQueueEntry
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +32,7 @@ class ThumbnailSizesTest {
     }
 
     @Test fun aStoredFeedItemKeepsItsSizes() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(sub))
         lib.db.feed().upsertAll(listOf(item.toFeedItem(sub, 0)))
         assertEquals(sizes, lib.db.feed().get("ext", "i")!!.thumbnails)

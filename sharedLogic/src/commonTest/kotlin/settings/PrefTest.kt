@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
@@ -14,6 +14,38 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Animations
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HIGH_CONTRAST_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAVER_VIDEO_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGER_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UI_LAYOUT_SETTING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.samplePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
@@ -40,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -55,7 +88,7 @@ import kotlin.test.assertTrue
 class PrefTest {
     /** [unset] reads as the default; [value] round-trips; the default deletes the key; [garbage] reads as the default. */
     private suspend fun <T> check(p: Pref<T>, value: T, garbage: String? = "bogus") {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(p.default, lib.prefs.pref(p).first(), p.key)
         lib.prefs.set(p, value)
         assertEquals(value, lib.prefs.pref(p).first(), p.key)
@@ -88,21 +121,21 @@ class PrefTest {
     }
 
     @Test fun highContrastFalseDeletesTheKey() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(HighContrastPref, true)
         lib.prefs.set(HighContrastPref, false)
         assertNull(lib.db.settings().get(HIGH_CONTRAST_SETTING))
     }
 
     @Test fun legacyLayoutReadsAsPhone() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.settings().put(Setting(UI_LAYOUT_SETTING, "MOBILE"))
         assertEquals(UiLayout.PHONE, lib.prefs.pref(UiLayoutPref).first())
         assertTrue(Gesture.entries.all(lib.prefs.gestures().first()::on))
     }
 
     @Test fun masterSwitchKeepsPerGestureChoices() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(gesturePref(Gesture.DRAG_VOLUME), false)
         lib.prefs.set(GesturesPref, false)
         assertTrue(Gesture.entries.none(lib.prefs.gestures().first()::on))
@@ -113,13 +146,13 @@ class PrefTest {
     }
 
     @Test fun garbageSaverVideoQualityReadsAs1080() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.settings().put(Setting(SAVER_VIDEO_SETTING, "bogus"))
         assertEquals(Quality.Max(1080), lib.prefs.pref(MeteredQualityPref).first())
     }
 
     @Test fun density() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.AUTO)
         assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
         // why: garbage in an own key reads as the screen's default, not the fallback
@@ -129,13 +162,13 @@ class PrefTest {
     }
 
     @Test fun unknownSearchTriggerReadsAsDefault() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.settings().put(Setting(SEARCH_TRIGGER_SETTING, "#"))
         assertEquals("!", lib.prefs.pref(SearchTriggerPref).first())
     }
 
     @Test fun lenientDecoding() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.settings().put(Setting(ArchiveCapPref.key, "0"))
         assertEquals(ArchiveCapPref.default, lib.prefs.pref(ArchiveCapPref).first())
         lib.db.settings().put(Setting(ArchiveCapPref.key, "-5"))
@@ -161,7 +194,7 @@ class PrefTest {
 
     @Test fun setIfWritesOnlyWhileTheValueIsUnchanged() = runTest {
         val p = stringPref("device.k", PrefScope.DEVICE, "d")
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(p, "one")
         assertTrue(lib.prefs.setIf(p, "one", "two"))
         assertEquals("two", lib.prefs.prefValue(p))
@@ -170,7 +203,7 @@ class PrefTest {
     }
 
     @Test fun deleteSyncedKeepsDeviceKeys() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.settings().put(Setting("device.x", "1"))
         lib.db.settings().put(Setting("x", "1"))
         lib.db.settings().deleteSynced()

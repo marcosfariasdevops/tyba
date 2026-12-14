@@ -1,7 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupTables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_ID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
@@ -14,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -46,7 +54,7 @@ class PrefRoutingTest {
     }
 
     @Test fun restoreRefusesKeysOutsideTheirSection() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.backup.restore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["SETTINGS","PERSONALIZATION","NETWORK"],"tables":{

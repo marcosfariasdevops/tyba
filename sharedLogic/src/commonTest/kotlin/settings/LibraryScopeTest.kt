@@ -1,6 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -62,7 +73,7 @@ class LibraryScopeTest {
     }
 
     @Test fun shownNarrowsSubscriptionsByGroupAndCategory() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
         l.db.subscriptions().insertIgnore(subs)
         val id = l.groups.create("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))

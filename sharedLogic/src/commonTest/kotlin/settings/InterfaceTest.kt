@@ -1,5 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -8,7 +12,7 @@ import kotlin.test.assertTrue
 
 class InterfaceTest {
     @Test fun oneGestureOff() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(gesturePref(Gesture.DRAG_VOLUME), false)
         val g = lib.prefs.gestures().first()
         assertFalse(g.on(Gesture.DRAG_VOLUME))
@@ -18,7 +22,7 @@ class InterfaceTest {
     }
 
     @Test fun holdSpeedAndPinchZoomCanBeSwitchedOff() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(gesturePref(Gesture.HOLD_SPEED), false)
         lib.prefs.set(gesturePref(Gesture.PINCH_ZOOM), false)
         val g = lib.prefs.gestures().first()
