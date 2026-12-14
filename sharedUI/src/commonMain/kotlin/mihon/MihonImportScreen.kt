@@ -34,7 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,18 +114,22 @@ import org.koin.compose.viewmodel.koinViewModel
 private const val NOT_IMPORTED_SHOWN = 50
 
 /**
- * docs/backup.md: what a Mihon backup becomes, before anything is written. A dialog on a wide window and a sheet on a compact one, with Import in its top bar.
+ * docs/backup.md: what a Mihon backup becomes, before anything is written, a destination of its own over the dialog: a dialog on a wide window and a
+ * sheet on a compact one, with Import in its top bar.
  * [onDone] gets the result and how many of the backup's repositories were added.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun MihonImportDialog(
+internal fun MihonImportScreen(
     preview: MihonPreview,
     onDismiss: () -> Unit,
     onDone: (MihonImportResult, reposAdded: Int) -> Unit,
     viewModel: MihonImportViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(preview) { viewModel.start(preview) }
+    DisposableEffect(preview) {
+        viewModel.start(preview)
+        onDispose {}
+    }
     val state by viewModel.uiState.collectAsState()
     // why: read here, not only inside the dialog's content, so a draft that arrives from the loading thread recomposes the whole dialog
     val loaded = state.draft
