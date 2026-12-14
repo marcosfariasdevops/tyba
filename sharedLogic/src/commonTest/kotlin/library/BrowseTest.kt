@@ -107,15 +107,15 @@ class BrowseTest {
 
     @Test fun subscribeFillsFeedAndKeepsExistingSettings() = runBlocking<Unit> {
         val l = library()
-        l.subscribe("test.ext", CreatorRef("ch1", "Chan"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("ch1", "Chan"), emptySet())
         assertEquals(listOf("u1"), l.db.feed().observe().first().map { it.itemId })
         assertNull(l.db.subscriptions().get("test.ext", "ch1")!!.lastError)
 
         l.db.subscriptions().setAlwaysArchive("test.ext", "ch1", 7)
-        l.subscribe("test.ext", CreatorRef("ch1", "Renamed"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("ch1", "Renamed"), emptySet())
         assertEquals(7, l.db.subscriptions().get("test.ext", "ch1")!!.alwaysArchiveSinceMillis)
 
-        l.subscribe("test.ext", CreatorRef("dead", "Dead"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("dead", "Dead"), emptySet())
         assertNotNull(l.db.subscriptions().get("test.ext", "dead")!!.lastError)
     }
 

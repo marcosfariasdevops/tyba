@@ -1,10 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
@@ -79,36 +76,3 @@ public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem =
     source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly,
     sourceId = sourceId, entry = entry, kind = kind, stats = stats, unavailable = unavailable, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating,
 )
-
-// why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
-public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
-    val now = clock()
-    val sub = db.subscriptions().get(source, creator.id)
-        ?: Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = now).also { db.subscriptions().upsert(it) }
-    val details = supportsCreator(source)
-    val error = try {
-        callSource(source) { rt ->
-            storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
-            if (details) fetchDetails(rt, source, creator.id)
-        }
-        null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        e.errorText()
-    }
-    db.subscriptions().setRefreshed(source, creator.id, now, error)
-    if (error == null) categorizeLater()
-}
-
-// why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
-private suspend fun Library.fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
-    try {
-        storeDetails(source, creatorId, rt.creator(creatorId))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        return
-    }
-}

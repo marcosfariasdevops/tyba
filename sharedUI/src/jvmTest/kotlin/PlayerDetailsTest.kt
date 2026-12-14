@@ -34,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -126,7 +125,7 @@ class PlayerDetailsTest {
 
     @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithText("Unsubscribe").performClick()
@@ -157,7 +156,7 @@ class PlayerDetailsTest {
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithContentDescription("Show description").performClick()
