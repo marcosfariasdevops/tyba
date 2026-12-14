@@ -60,7 +60,7 @@ private class Rig(
         },
         shelfOf = { s, series, _ ->
             shelfScopes += s
-            library.seriesShelf(s, SECTIONS_SRC, series)
+            library.seriesRepository.shelf(s, SECTIONS_SRC, series)
         },
     )
 

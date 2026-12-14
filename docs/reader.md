@@ -8,7 +8,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
-- Chapters download for offline reading; `chapterPages` reads downloaded pages first.
+- Chapters download for offline reading; `SeriesRepository.chapterPages` reads downloaded pages first.
 
 ## Comic reader
 
@@ -132,7 +132,7 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 ### Progress
 
 - History is per entry. The row's position and duration hold a text offset and the entry's text length (named accessors). The offset counts characters in reading order across the spine; an image, a rule and each break between blocks count as one. It does not depend on font, size or window, so a position carries between devices. An entry is finished when its end is on screen or the offset passes 95%. Rows read "Ch. 3 · 42%", or "42%" for a whole book. Progress syncs like any history.
-- After the last page of an HTML-chapter entry comes the next entry through `nextEntry`; the transition is a stop as in the comic reader.
+- After the last page of an HTML-chapter entry comes the next entry through `SeriesRepository.nextEntry`; the transition is a stop as in the comic reader.
 
 ### Downloads
 

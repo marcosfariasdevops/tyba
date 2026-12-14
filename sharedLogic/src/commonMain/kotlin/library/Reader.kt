@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
@@ -17,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlin.math.ceil
@@ -25,14 +21,6 @@ import kotlin.math.floor
 
 /** The source answers no `pages` call, so its chapters cannot be opened (API 1.26.0). */
 public class PagesUnsupported(public val source: String) : IllegalStateException("$source cannot open chapters")
-
-/**
- * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
- * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
- */
-public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else streams.localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
-    callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
-}
 
 /** The gap between pages in vertical mode. */
 public enum class PageGap { NONE, SMALL, LARGE }
@@ -211,20 +199,4 @@ private const val KINDLE_BACK = 0.2f
 public fun missingChapters(from: Double?, to: Double?): Int {
     if (from == null || to == null || to <= from) return 0
     return (ceil(to).toInt() - 1 - floor(from).toInt()).coerceAtLeast(0)
-}
-
-/** How many entries [nextUnreadEntry] passes over at most, so a long finished run costs a bounded number of section reads. */
-private const val SKIP_READ_MAX_STEPS = 200
-
-/** Like [nextEntry], passing over entries already finished in history (the reader's "skip read chapters"); null when every later one is. */
-public suspend fun Library.nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? {
-    var at = currentId
-    var from = ref
-    repeat(SKIP_READ_MAX_STEPS) {
-        val next = nextEntry(source, from, at, visit) ?: return null
-        if (db.history().get(source, next.id)?.finished != true) return next
-        at = next.id
-        from = next.entry ?: from
-    }
-    return null
 }

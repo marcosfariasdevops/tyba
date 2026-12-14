@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -34,7 +33,7 @@ class RejectedExtensionTest {
         val l = rejectedLibrary()
         assertTrue("update the extension" in assertFailsWith<ExtensionUnloadable> { l.callSource("old.ext") { it.search("q") } }.errorText())
         assertNull(l.callSourceOrNull("old.ext") { it.search("q") })
-        assertFalse(l.browsesTags("old.ext"))
+        assertFalse(l.seriesRepository.browsesTags("old.ext"))
         val failed = l.extensions.chat("old.ext", "item").toList().single()
         assertTrue(failed is ChatEvent.Failed && "update the extension" in failed.reason, failed.toString())
         val outcomes = mutableListOf<CallOutcome>()

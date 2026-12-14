@@ -5,10 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sectionEntries
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.runBlocking
@@ -63,11 +59,11 @@ class LocalBooksTest {
     @Test fun seriesAndEntriesComeFromTheFile() = runBlocking {
         val lib = testLibrary()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
-        val info = lib.seriesInfo(LOCAL_SOURCE, hash)
+        val info = lib.seriesRepository.info(LOCAL_SOURCE, hash)
         assertFalse(info.followed)
         assertEquals(1, info.series.sections.size)
         assertEquals("Ann Author", info.series.creator?.name)
-        val items = lib.sectionEntries(LOCAL_SOURCE, hash, "book").items
+        val items = lib.seriesRepository.sectionEntries(LOCAL_SOURCE, hash, "book").items
         assertEquals(1, items.size)
         assertEquals(ContentType.BOOK, items.single().type)
         assertEquals(hash, items.single().id)
@@ -78,10 +74,10 @@ class LocalBooksTest {
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         lib.localBooks.removeCopy(hash)
         assertFalse(lib.localBooks.hasCopy(hash))
-        val info = lib.seriesInfo(LOCAL_SOURCE, hash)
+        val info = lib.seriesRepository.info(LOCAL_SOURCE, hash)
         assertEquals("A Test Book", info.series.title)
         assertTrue(info.series.sections.isEmpty())
-        assertTrue(lib.sectionEntries(LOCAL_SOURCE, hash, "book").items.isEmpty())
+        assertTrue(lib.seriesRepository.sectionEntries(LOCAL_SOURCE, hash, "book").items.isEmpty())
         assertEquals("A Test Book", lib.db.tracked().get(LOCAL_SOURCE, hash)?.title)
     }
 
@@ -93,14 +89,14 @@ class LocalBooksTest {
 
     @Test fun followIsRefused() = runBlocking {
         val lib = testLibrary()
-        assertFailsWith<IllegalArgumentException> { lib.followSeries(LOCAL_SOURCE, Series("h", "T", ""), emptySet()) }
+        assertFailsWith<IllegalArgumentException> { lib.seriesRepository.followSeries(LOCAL_SOURCE, Series("h", "T", ""), emptySet()) }
         Unit
     }
 
     @Test fun nothingFollowsTheOnlyEntry() = runBlocking {
         val lib = testLibrary()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
-        assertNull(lib.nextEntry(LOCAL_SOURCE, EntryRef(hash, "A Test Book", "book", 1, 1.0), hash))
+        assertNull(lib.seriesRepository.nextEntry(LOCAL_SOURCE, EntryRef(hash, "A Test Book", "book", 1, 1.0), hash))
     }
 
     @Test fun pruneDeletesOrphansOnly() = runBlocking {

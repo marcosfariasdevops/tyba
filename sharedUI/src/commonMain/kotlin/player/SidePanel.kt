@@ -51,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
@@ -179,7 +178,7 @@ internal fun SidePanel(
 
             PanelTab.PARTS -> if (showsEntries(n)) {
                 val ids = remember(n.entries) { n.entries.map { it.id } }
-                val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
+                val progress by remember(n.item.source, ids) { player.library.seriesRepository.progress(n.item.source, ids) }.collectAsState(emptyMap())
                 EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
                 val progress by remember(n.item) { player.library.history.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())

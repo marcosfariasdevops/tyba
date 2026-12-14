@@ -21,8 +21,6 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customVolumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_empty_chapter
@@ -71,7 +69,7 @@ globalThis.extension = {
     private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
     private fun ComposeUiTest.hasNo(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isEmpty()
-    private fun customs(lib: Library) = runBlocking { lib.customVolumes(SRC, "m").first() }
+    private fun customs(lib: Library) = runBlocking { lib.seriesRepository.customVolumes(SRC, "m").first() }
 
     private fun ComposeUiTest.saveNewVolume(title: String, from: String? = null, to: String? = null) {
         waitFor(hasTestTag("volume-title"))
@@ -159,7 +157,7 @@ globalThis.extension = {
 
     @Test fun theVolumeMenuOfAnOwnVolumeOffersRenameChangeCoverAndDelete() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("Volume options"))
@@ -189,21 +187,21 @@ globalThis.extension = {
 
     @Test fun rightClickOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performMouseInput { rightClick() } }
     }
 
     @Test fun longPressOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performTouchInput { longClick() } }
     }
 
     @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("Volume options"))
@@ -216,7 +214,7 @@ globalThis.extension = {
 
     @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("More options"))
@@ -257,7 +255,7 @@ globalThis.extension = {
 
     @Test fun movingSelectedChaptersToAnOwnVolumeCallsMoveAndEndsSelection() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        val arc = runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 3.0) }
+        val arc = runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 3.0) }
         open(lib)
         waitFor(hasTestTag("volume-custom:" + arc.id))
         // why: wait until every cursor page has landed so the row does not recompose mid-gesture and drop the long press
@@ -297,7 +295,7 @@ globalThis.extension = {
 
     @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)
         waitFor(hasText("21 chapters"))
         waitFor(chapter(4))

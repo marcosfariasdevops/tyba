@@ -117,7 +117,7 @@ class SeriesTest {
         assertEquals("About", sub.description)
         assertEquals(listOf("Drama"), sub.tagList)
         val calls = seriesCalls.get()
-        assertEquals(listOf("s1", "s3", "s2"), l.seriesInfo(SOURCE, "sr").series.sections.map { it.id })
+        assertEquals(listOf("s1", "s3", "s2"), l.seriesRepository.info(SOURCE, "sr").series.sections.map { it.id })
         assertEquals(calls, seriesCalls.get(), "the series page reads what the refresh cached")
         l.scope.cancel()
     }
@@ -143,7 +143,7 @@ class SeriesTest {
     @Test fun followSeriesCreatesASeriesSubscriptionAndStoresEntries() = runBlocking<Unit> {
         val l = library()
         val group = l.db.groups().insert(Group(name = "Anime", position = 0))
-        l.followSeries(SOURCE, show, setOf(group))
+        l.seriesRepository.followSeries(SOURCE, show, setOf(group))
         val sub = l.db.subscriptions().get(SOURCE, "sr")!!
         assertEquals(SubscriptionKind.SERIES, sub.kind)
         assertEquals("Show", sub.name)
@@ -152,7 +152,7 @@ class SeriesTest {
         assertEquals(1_000_000L, sub.lastRefreshMillis)
         assertNull(sub.lastError)
         assertEquals(listOf(GroupMember(group, SOURCE, "sr")), l.db.groups().listMembers())
-        assertTrue(l.seriesInfo(SOURCE, "sr").followed)
+        assertTrue(l.seriesRepository.info(SOURCE, "sr").followed)
         l.subscriptions.remove(SOURCE, "sr")
         assertTrue(l.stored().isEmpty())
         l.scope.cancel()
@@ -160,16 +160,16 @@ class SeriesTest {
 
     @Test fun seriesInfoIsCachedAndFallsBackOnAnError() = runBlocking<Unit> {
         val l = library()
-        val first = l.seriesInfo(SOURCE, "sr")
+        val first = l.seriesRepository.info(SOURCE, "sr")
         assertEquals(listOf("s1", "s3", "s2"), first.series.sections.map { it.id })
         assertEquals(false, first.followed)
         assertNull(first.error)
-        l.seriesInfo(SOURCE, "sr")
+        l.seriesRepository.info(SOURCE, "sr")
         assertEquals(1, seriesCalls.get(), "the second read comes from the cache")
         l.scope.cancel()
 
         val broken = library(FAILING_BUNDLE)
-        val info = broken.seriesInfo(SOURCE, "sr")
+        val info = broken.seriesRepository.info(SOURCE, "sr")
         assertNotNull(info.error)
         assertEquals("sr", info.series.id)
         assertTrue(info.series.sections.isEmpty())
@@ -178,43 +178,43 @@ class SeriesTest {
 
     @Test fun sectionEntriesPageAndCacheTheFirstPage() = runBlocking<Unit> {
         val l = library()
-        assertNull(l.cachedSectionEntries(SOURCE, "sr", "s2"))
-        val p1 = l.sectionEntries(SOURCE, "sr", "s2")
+        assertNull(l.seriesRepository.cachedSectionEntries(SOURCE, "sr", "s2"))
+        val p1 = l.seriesRepository.sectionEntries(SOURCE, "sr", "s2")
         assertEquals(listOf("e21", "e22"), p1.items.map { it.id })
         assertEquals("p2", p1.nextCursor)
-        assertEquals(listOf("e21", "e22"), l.cachedSectionEntries(SOURCE, "sr", "s2")!!.items.map { it.id })
-        assertEquals(listOf("e23"), l.sectionEntries(SOURCE, "sr", "s2", "p2").items.map { it.id })
-        assertEquals(listOf("e21", "e22"), l.cachedSectionEntries(SOURCE, "sr", "s2")!!.items.map { it.id }, "a later page leaves the cached first page")
+        assertEquals(listOf("e21", "e22"), l.seriesRepository.cachedSectionEntries(SOURCE, "sr", "s2")!!.items.map { it.id })
+        assertEquals(listOf("e23"), l.seriesRepository.sectionEntries(SOURCE, "sr", "s2", "p2").items.map { it.id })
+        assertEquals(listOf("e21", "e22"), l.seriesRepository.cachedSectionEntries(SOURCE, "sr", "s2")!!.items.map { it.id }, "a later page leaves the cached first page")
         l.scope.cancel()
     }
 
     @Test fun nextEntryGoesThroughTheSectionThenToTheNextOne() = runBlocking<Unit> {
         val l = library()
-        assertEquals("e12", l.nextEntry(SOURCE, ref("s1"), "e11")!!.id)
-        assertEquals("e22", l.nextEntry(SOURCE, ref("s2"), "e21")!!.id)
-        assertEquals("e23", l.nextEntry(SOURCE, ref("s2"), "e22")!!.id, "across the page boundary")
+        assertEquals("e12", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e11")!!.id)
+        assertEquals("e22", l.seriesRepository.nextEntry(SOURCE, ref("s2"), "e21")!!.id)
+        assertEquals("e23", l.seriesRepository.nextEntry(SOURCE, ref("s2"), "e22")!!.id, "across the page boundary")
         // why: s1 is last-but-two in sections order; s3 follows it but is empty, so the first entry of s2 plays
-        assertEquals("e21", l.nextEntry(SOURCE, ref("s1"), "e12")!!.id)
-        assertNull(l.nextEntry(SOURCE, ref("s2"), "e23"), "the very end")
-        assertNull(l.nextEntry(SOURCE, ref("s1"), "unknown"))
-        assertNull(l.nextEntry(SOURCE, EntryRef("sr", "Show"), "e11"), "no section to look in")
+        assertEquals("e21", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e12")!!.id)
+        assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s2"), "e23"), "the very end")
+        assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s1"), "unknown"))
+        assertNull(l.seriesRepository.nextEntry(SOURCE, EntryRef("sr", "Show"), "e11"), "no section to look in")
         l.scope.cancel()
     }
 
     @Test fun previousEntryGoesBackThroughTheSectionThenToTheSectionBefore() = runBlocking<Unit> {
         val l = library()
-        assertEquals("e11", l.previousEntry(SOURCE, ref("s1"), "e12")!!.id)
-        assertEquals("e22", l.previousEntry(SOURCE, ref("s2"), "e23")!!.id, "across the page boundary")
+        assertEquals("e11", l.seriesRepository.previousEntry(SOURCE, ref("s1"), "e12")!!.id)
+        assertEquals("e22", l.seriesRepository.previousEntry(SOURCE, ref("s2"), "e23")!!.id, "across the page boundary")
         // why: s2 comes after the empty s3, which comes after s1, so the entry before e21 is the last of s1
-        assertEquals("e12", l.previousEntry(SOURCE, ref("s2"), "e21")!!.id)
-        assertNull(l.previousEntry(SOURCE, ref("s1"), "e11"), "the very start")
-        assertNull(l.previousEntry(SOURCE, ref("s1"), "unknown"))
+        assertEquals("e12", l.seriesRepository.previousEntry(SOURCE, ref("s2"), "e21")!!.id)
+        assertNull(l.seriesRepository.previousEntry(SOURCE, ref("s1"), "e11"), "the very start")
+        assertNull(l.seriesRepository.previousEntry(SOURCE, ref("s1"), "unknown"))
         l.scope.cancel()
     }
 
     @Test fun nextEntryAtTheEndOfTheLastPageReadStaysInTheSection() = runBlocking<Unit> {
         val l = library(LONG_SECTION_BUNDLE)
-        assertEquals("e16", l.nextEntry(SOURCE, ref("s1"), "e15")!!.id)
+        assertEquals("e16", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e15")!!.id)
         l.scope.cancel()
     }
 
@@ -278,7 +278,7 @@ class SeriesTest {
     @Test fun walkReadsOnlyAFewPagesOfALongSection() = runBlocking<Unit> {
         val l = library(LONG_SECTION_BUNDLE)
         assertEquals(5, SectionWalk(l, SOURCE, ref("s1")).load("e19").items.size, "the page cap")
-        assertNull(l.nextEntry(SOURCE, ref("s1"), "e19"), "an entry past the cap is not found")
+        assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e19"), "an entry past the cap is not found")
         assertEquals("e16", SectionWalk(l, SOURCE, ref("s1")).load("e15").next("e15")!!.id, "the entry after the last page read comes from the page after it")
         l.scope.cancel()
     }
@@ -287,7 +287,7 @@ class SeriesTest {
         val l = library()
         val item = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "https://example.org/e21", entry = ref("s2"))
         l.history.recordProgress(item, 30_000, 60_000, live = false)
-        val progress = l.seriesProgress(SOURCE, listOf("e21", "e22")).first()
+        val progress = l.seriesRepository.progress(SOURCE, listOf("e21", "e22")).first()
         assertEquals(setOf("e21"), progress.keys)
         assertEquals(ref("s2"), progress.getValue("e21").entry)
         assertEquals(ref("s2"), l.history.entries().first().single().toPlayItem().entry)
@@ -297,19 +297,19 @@ class SeriesTest {
     @Test fun continueFollowsTheLastWatchedEntryOfTheSeries() = runBlocking<Unit> {
         val now = AtomicInteger(1_000)
         val l = library(clock = { now.incrementAndGet().toLong() })
-        assertNull(l.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first entry")
+        assertNull(l.seriesRepository.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first entry")
         val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", entry = ref("s1").copy(number = 1.0))
         l.history.recordProgress(e11, 30_000, 60_000, live = false)
-        assertEquals("e11" to true, l.seriesContinue(SOURCE, "sr").first()!!.let { it.item.itemId to it.resume }, "unfinished: resume it")
+        assertEquals("e11" to true, l.seriesRepository.seriesContinue(SOURCE, "sr").first()!!.let { it.item.itemId to it.resume }, "unfinished: resume it")
         l.history.recordProgress(e11, 60_000, 60_000, live = false)
-        assertEquals("e12", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "finished: the next one")
+        assertEquals("e12", l.seriesRepository.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "finished: the next one")
         val e22 = PlayItem(SOURCE, "e22", ContentType.VIDEO, "S2E2", "u", entry = ref("s2").copy(number = 2.0))
         l.history.recordProgress(e22, 60_000, 60_000, live = false)
-        val next = l.seriesContinue(SOURCE, "sr").first()!!
+        val next = l.seriesRepository.seriesContinue(SOURCE, "sr").first()!!
         assertEquals("e23", next.item.itemId, "past a page the screen never loaded")
         assertEquals("sr", next.item.entry?.seriesId)
         l.history.recordProgress(PlayItem(SOURCE, "other", ContentType.VIDEO, "X", "u", entry = EntryRef("zz", "Other")), 1_000, 60_000, live = false)
-        assertEquals("e23", l.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "another series' history is ignored")
+        assertEquals("e23", l.seriesRepository.seriesContinue(SOURCE, "sr").first()!!.item.itemId, "another series' history is ignored")
         l.scope.cancel()
     }
 
@@ -392,6 +392,6 @@ class SeriesTest {
         )
         listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"), row("g", "v1", true, number = 1.0))
             .forEach { l.db.history().upsert(it) }
-        assertEquals(mapOf("v1" to SectionReads(2, false), "v2" to SectionReads(1, true)), l.sectionReads(SOURCE, "sr").first())
+        assertEquals(mapOf("v1" to SectionReads(2, false), "v2" to SectionReads(1, true)), l.seriesRepository.sectionReads(SOURCE, "sr").first())
     }
 }

@@ -105,14 +105,14 @@ class SectionWalkTest {
     @Test fun allChaptersStopsAtACycle() = runBlocking<Unit> {
         val l = library(CYCLE_BUNDLE)
         val one = Series("sr", "Show", "u", sections = listOf(Section("s1", "S1", 1)))
-        assertEquals(listOf("c1", "c2", "c3", "c4"), l.allChapters(SRC, one).map { it.id })
+        assertEquals(listOf("c1", "c2", "c3", "c4"), l.seriesRepository.allChapters(SRC, one).map { it.id })
         l.scope.cancel()
     }
 
     @Test fun nextWalksPastAPageAndStopsAtTheCycle() = runBlocking<Unit> {
         val l = library(CYCLE_BUNDLE)
-        assertNull(l.nextEntry(SRC, ref, "c4"))
-        assertEquals("c3", l.nextEntry(SRC, ref, "c2")?.id)
+        assertNull(l.seriesRepository.nextEntry(SRC, ref, "c4"))
+        assertEquals("c3", l.seriesRepository.nextEntry(SRC, ref, "c2")?.id)
         l.scope.cancel()
     }
 
