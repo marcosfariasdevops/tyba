@@ -1,13 +1,63 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkTotals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WATCH_MIN_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.drawn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveRetention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.filterHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasDuration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordsHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remoteSyncPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePositionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.shareHistoryWithCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -130,10 +180,21 @@ public interface HistoryRepository {
     public fun statusNow(source: String, itemId: String): ItemStatus
 }
 
-/** [HistoryRepository] over the Room history, part progress and watch session tables of [library]. */
-// why: history writes still need prefs, this device, copies, tracking and gating from Library; the dependency goes once those domains are repositories too (#724)
-internal class RoomHistoryRepository(private val library: Library) : HistoryRepository {
-    private val db get() = library.db
+/** [HistoryRepository] over the Room history, part progress and watch session tables of [db], with the settings, this device, tracking and the content gate. */
+public class RoomHistoryRepository(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val thisDevice: ThisDevice,
+    private val deviceSync: SyncService,
+    private val tracking: TrackingRepository,
+    private val mediaLinks: MediaLinkRepository,
+    private val gatekeeper: ContentGatekeeper,
+    private val sourceCalls: SourceCalls,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : HistoryRepository {
 
     override suspend fun recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
         val pos = if (live) 0 else positionMillis
@@ -155,23 +216,23 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
     override suspend fun resumeOffset(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumeOffset ?: 0
 
     private suspend fun writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
-        if (!library.recordsHistory(item.source)) return
-        val (id, name) = library.thisDevice.idAndName()
+        if (!prefs.recordsHistory(item.source)) return
+        val (id, name) = thisDevice.idAndName()
         val entry = HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-            positionMillis, durationMillis, library.clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
+            positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
         )
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
-        library.copies.shareWithCopies(entry)
-        library.tracking.trackAfterHistory(item, entry.finished && !wasFinished)
+        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
+        tracking.trackAfterHistory(item, entry.finished && !wasFinished)
     }
 
     override suspend fun recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
-        if (!library.recordsHistory(item.source)) return
+        if (!prefs.recordsHistory(item.source)) return
         val done = Progress.reached(item.type, positionMillis, durationMillis)
-        val now = library.clock()
-        val (id, name) = library.thisDevice.idAndName()
+        val now = clock()
+        val (id, name) = thisDevice.idAndName()
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, positionMillis, durationMillis, done, now))
         db.history().upsert(
@@ -181,7 +242,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
                 part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
             ),
         )
-        library.tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
+        tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
     }
 
     override suspend fun partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
@@ -201,7 +262,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
-        val rows = library.gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+        val rows = gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
         if (device == DeviceFilter.All) return rows
         return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
     }
@@ -214,12 +275,12 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         // why: a comic's or a book's duration column is its page count or text length (docs/reader.md, docs/reader.md), never a length in seconds, and its position is the last page or the last character
         val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
         val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
-        val (id, name) = library.thisDevice.idAndName()
-        val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = library.clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating))
-            .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = library.clock(), finished = true, deviceId = id, deviceName = name)
+        val (id, name) = thisDevice.idAndName()
+        val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating))
+            .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
-        library.copies.shareWithCopies(entry)
-        library.tracking.trackAfterHistory(item, row?.finished != true)
+        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
+        tracking.trackAfterHistory(item, row?.finished != true)
     }
 
     override suspend fun markUnwatched(source: String, itemId: String) {
@@ -228,13 +289,13 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
-            if (series != null) library.tracking.recountTracked(key.source, series)
+            if (series != null) tracking.recountTracked(key.source, series)
         }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
             db.history().upsert(row.copy(finished = false))
-            library.tracking.recountTracked(c.source, ref.seriesId)
+            tracking.recountTracked(c.source, ref.seriesId)
         }
     }
 
@@ -257,9 +318,9 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
     }
 
     override suspend fun prune(nowMillis: Long): Int {
-        val global = library.prefs.prefValue(HistoryKeepPref)
+        val global = prefs.prefValue(HistoryKeepPref)
         val cutoffs = db.history().sources().mapNotNull { s ->
-            retentionCutoff(effectiveRetention(global, library.prefs.prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
+            retentionCutoff(effectiveRetention(global, prefs.prefValue(historyKeepPref(s))), nowMillis)?.let { s to it }
         }
         // why: one write transaction, so observers see one change instead of two per row
         return db.useWriterConnection { tx ->
@@ -277,40 +338,40 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
     }
 
     override fun deviceChoices(): Flow<List<DeviceChoice>> = flow {
-        val me = library.deviceSync.identity().id
+        val me = deviceSync.identity().id
         emitAll(combine(db.sync().observeDevices(), db.history().observeDevices()) { paired, seen -> deviceChoices(me, paired.map { it.id to it.name }, seen) })
     }
 
     override suspend fun recordWatch(item: PlayItem, startedAtMillis: Long, watchedMillis: Long) {
-        if (watchedMillis < WATCH_MIN_MILLIS || !library.recordsHistory(item.source)) return
-        val (id, name) = library.thisDevice.idAndName()
+        if (watchedMillis < WATCH_MIN_MILLIS || !prefs.recordsHistory(item.source)) return
+        val (id, name) = thisDevice.idAndName()
         db.watchSessions().upsert(
-            WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, library.clock(), watchedMillis, id, name),
+            WatchSession(item.source, item.itemId, item.type, item.title, item.creatorId, item.creatorName, startedAtMillis, clock(), watchedMillis, id, name),
         )
     }
 
     override fun watchStats(period: StatsPeriod, zone: TimeZone, device: DeviceFilter): Flow<WatchStats> {
-        val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+        val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
+        return combine(db.watchSessions().observeSince(since), mediaLinks.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
     }
 
     override fun mediaLinkTotals(id: Long, period: StatsPeriod, zone: TimeZone): Flow<MediaLinkTotals> {
-        val since = period.days?.let { library.clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-        return combine(db.watchSessions().observeSince(since), library.mediaLinkRepository.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
+        val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
+        return combine(db.watchSessions().observeSince(since), mediaLinks.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
     }
 
     override suspend fun markPartHeard(item: PlayItem, part: Part, heard: Boolean) {
         val length = part.durationSeconds?.times(MILLIS)
         val row = db.partProgress().get(item.source, item.itemId, part.id)
         val position = if (heard) length ?: row?.positionMillis ?: 0 else 0
-        db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, position, length ?: row?.durationMillis, heard, library.clock()))
+        db.partProgress().upsert(PartProgress(item.source, item.itemId, part.id, position, length ?: row?.durationMillis, heard, clock()))
         pushProgress(item, part.id, position, heard)
     }
 
     override suspend fun adoptProgress(item: PlayItem, parts: List<Part>, remote: ListeningProgress): Boolean {
         val pref = remoteSyncPref(item.source, item.itemId)
-        val sync = library.prefs.prefValue(pref)
-        library.prefs.set(pref, sync.copy(seen = remote.updatedAtMillis))
+        val sync = prefs.prefValue(pref)
+        prefs.set(pref, sync.copy(seen = remote.updatedAtMillis))
         val echo = remote.partId != null && remote.partId == sync.pushedPartId && sync.pushedSeconds?.let { abs(it - remote.positionSeconds) <= ECHO_SECONDS } == true
         val seen = sync.seen
         val changed = when {
@@ -324,7 +385,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             val p = parts[at]
             recordPartProgress(item, PartRef(p.id, at + 1, parts.size, "parts"), (remote.positionSeconds * MILLIS).toLong().coerceAtLeast(0), p.durationSeconds?.times(MILLIS))
         }
-        val now = library.clock()
+        val now = clock()
         parts.filter { it.id in remote.finishedPartIds }.forEach { p ->
             val length = p.durationSeconds?.times(MILLIS)
             val row = db.partProgress().get(item.source, item.itemId, p.id)
@@ -337,10 +398,10 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
         try {
             val seconds = positionMillis / MILLIS.toDouble()
-            val told = library.sourceCalls.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
+            val told = sourceCalls.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
             if (told) {
                 val pref = remoteSyncPref(item.source, item.itemId)
-                library.prefs.set(pref, library.prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
+                prefs.set(pref, prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
             }
         } catch (e: CancellationException) {
             throw e
@@ -359,7 +420,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         val done = db.downloads().observeDoneKeys().map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
         combine(history, done) { byKey, doneKeys ->
             (byKey.keys + doneKeys).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in doneKeys) }
-        }.distinctUntilChanged().stateIn(library.scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 
     override fun status(source: String, itemId: String): Flow<ItemStatus> {

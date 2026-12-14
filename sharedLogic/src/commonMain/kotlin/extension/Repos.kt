@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
@@ -71,7 +71,8 @@ private const val STORE_TOTAL_MAX = 8 * 1024 * 1024
 internal class DbExtensionStore(
     private val extensionId: String,
     initial: List<StoredValue>,
-    private val library: Library,
+    private val dao: ExtensionDao,
+    private val writes: StoreWrites,
 ) : ExtensionStore {
     private val map = initial.associate { it.key to it.value }.toMutableMap()
 
@@ -83,8 +84,7 @@ internal class DbExtensionStore(
         val total = map.entries.sumOf { (k, v) -> if (k == key) 0 else k.length + v.length } + if (value == null) 0 else key.length + value.length
         if (total > STORE_TOTAL_MAX) throw ExtensionRejected("store is full")
         if (value == null) map.remove(key) else map[key] = value
-        val dao = library.db.extensions()
-        library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
+        writes.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
     }
 }
 

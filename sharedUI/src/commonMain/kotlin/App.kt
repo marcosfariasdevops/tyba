@@ -83,14 +83,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.startupNotices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -208,6 +207,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val library = koinInject<Library>()
     val player = koinInject<PlayerUi>()
     val trackers = koinInject<TrackerConfig>()
+    val startup = koinInject<AppStartup>()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
         AppLanguage(library) {
             DataSaverImageLoader(library, player.downloads)
@@ -233,8 +233,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val queueFeedback = remember { QueueFeedback() }
                 val search: BrowseViewModel = koinViewModel()
                 val tabs = remember(library) { TabMemories(scope) }
-                DisposableEffect(library) {
-                    library.start(backupFolder = autoBackupFolder(library))
+                DisposableEffect(startup) {
+                    startup.start(backupFolder = autoBackupFolder(library))
                     onDispose {}
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
@@ -276,8 +276,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                 }
-                LaunchedEffect(library, lock) {
-                    library.startupNotices.collect {
+                LaunchedEffect(startup, lock) {
+                    startup.notices.collect {
                         untilShown()
                         notices.show(it, navigator)
                     }

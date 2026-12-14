@@ -130,7 +130,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
@@ -267,7 +266,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesRepository.info(chapter.source, it.seriesId).series } }
     val seriesKnown = ref == null || series != null
     val mode by remember(ref?.seriesId, series) {
-        if (ref == null) library.prefs.pref(ReadingModePref) else library.prefs.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
+        if (ref == null) library.prefs.pref(ReadingModePref) else library.workReader.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
     }.collectAsState(null)
     val skipRead = rememberReaderPref(library, SkipReadPref, chapter).value
     val around by produceState(Around(), ref, skipRead) {

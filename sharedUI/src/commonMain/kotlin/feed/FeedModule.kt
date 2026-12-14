@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveOfferShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -24,7 +23,7 @@ val feedModule: Module = module {
     }
     factory<FeedRefresher> {
         val library = get<Library>()
-        FeedRefresher { library.refreshAndReport(it) }
+        FeedRefresher { library.startup.refreshAndReport(it) }
     }
     factory<TitlesOnScreen> {
         val library = get<Library>()
