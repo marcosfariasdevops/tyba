@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -31,7 +30,7 @@ public class PagesUnsupported(public val source: String) : IllegalStateException
  * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
  * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
  */
-public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
+public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else streams.localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
     callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
 }
 

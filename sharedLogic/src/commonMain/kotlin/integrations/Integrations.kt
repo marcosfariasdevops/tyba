@@ -8,19 +8,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -54,24 +48,11 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
 public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, PrefScope.SYNCED, default)
 public val IntegrationServer.pref: Pref<String> get() = stringPref(key, PrefScope.SYNCED, default)
 
-public fun Library.integrationServer(s: IntegrationServer): Flow<String> = pref(s.pref)
-
 /** An http(s) URL without its trailing slash, or null when [raw] is not one. */
 public fun normalizeServer(raw: String): String? {
     val t = raw.trim().trimEnd('/')
     val u = runCatching { Url(t) }.getOrNull() ?: return null
     return t.takeIf { (u.protocol.name == "https" || u.protocol.name == "http") && u.host.isNotEmpty() && "://" in t }
-}
-
-/** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
-public suspend fun Library.setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
-    if (raw.isBlank()) {
-        set(s.pref, s.default)
-        return true
-    }
-    val url = normalizeServer(raw) ?: return false
-    set(s.pref, url)
-    return true
 }
 
 private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
@@ -110,42 +91,11 @@ internal fun parseSponsorBlock(body: String, videoId: String): List<Segment> {
     }
 }
 
-/** SponsorBlock segments for [item] when the integration is on and the item is a YouTube video; empty on any failure. */
-public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
-    if (!pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
-    val id = youtubeVideoId(item.url) ?: return emptyList()
-    val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
-    return try {
-        withTimeoutOrNull(10_000) {
-            val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
-                // why: SponsorBlock has no recap category
-                parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
-            }.bodyAsText()
-            parseSponsorBlock(body, id)
-        } ?: emptyList()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        // why: SponsorBlock answers 404 when no video under the prefix has segments
-        emptyList()
-    }
-}
-
 /** What DeArrow replaces; a null field keeps the original. */
 public data class Branding(val title: String?, val thumbnail: String?)
 
 /** The DeArrow settings that decide a lookup, or null when DeArrow is off. */
 public data class DeArrowConfig(val server: String, val thumbnailServer: String, val titles: Boolean, val thumbnails: Boolean, val randomFrame: Boolean = false)
-
-public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
-    pref(IntegrationSwitch.DEARROW.pref),
-    pref(IntegrationSwitch.DEARROW_TITLES.pref),
-    pref(IntegrationSwitch.DEARROW_THUMBNAILS.pref),
-    integrationServer(IntegrationServer.DEARROW),
-    integrationServer(IntegrationServer.DEARROW_THUMBNAILS),
-) { on, titles, thumbs, server, thumbServer ->
-    if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
-}.combine(pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
 @Serializable private class DaTitle(val title: String, val original: Boolean = false, val votes: Int = 0, val locked: Boolean = false)
 
@@ -228,23 +178,6 @@ public data class Votes(val likes: Long?, val dislikes: Long?)
 
 /** The counts in a `/votes` response, or null when it has neither. */
 internal fun parseVotes(body: String): Votes? = json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
-
-/** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0005). */
-public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
-    if (!pref(IntegrationSwitch.RYD.pref).first()) return null
-    val id = youtubeVideoId(item.url) ?: return null
-    val server = integrationServer(IntegrationServer.RYD).first()
-    return try {
-        withTimeoutOrNull(10_000) {
-            parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        // why: RYD answers 404 for unknown ids and 400 for invalid ones
-        null
-    }
-}
 
 /** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0005). */
 public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP

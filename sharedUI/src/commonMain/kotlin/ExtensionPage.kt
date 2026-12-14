@@ -53,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -223,7 +222,7 @@ private val RATE_PRESETS = listOf(10, 30, 60, 120)
 
 @Composable
 private fun CommentsRow(library: Library, extensionId: String) {
-    val s by remember(library, extensionId) { library.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
+    val s by remember(library, extensionId) { library.streams.commentSurfaces(extensionId, null, false) }.collectAsState(CommentSurfaces())
     if (s.below.off == SurfaceOff.UNSUPPORTED) return
     val scope = rememberCoroutineScope()
     val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off

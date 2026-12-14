@@ -919,7 +919,7 @@ class ControllerTest {
         assertEquals(2, e.seeks.size) // handled: does not fire again
 
         l.set(segmentActionPref(sponsor), SegmentAction.ASK)
-        l.segmentActions().await { it[sponsor] == SegmentAction.ASK }
+        l.streams.segmentActions().await { it[sponsor] == SegmentAction.ASK }
         threads.run { c.play(item) }
         c.nowPlaying.await { it!!.segments.isNotEmpty() }
         advanceUntilIdle()

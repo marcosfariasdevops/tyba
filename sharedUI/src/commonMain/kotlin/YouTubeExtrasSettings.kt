@@ -47,9 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SponsorBlockCategories
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.setIntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
@@ -91,7 +89,7 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 }
 
 @Composable
-private fun server(library: Library, s: IntegrationServer): String = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
+private fun server(library: Library, s: IntegrationServer): String = remember(s) { library.streams.integrationServer(s) }.collectAsState(s.default).value
 
 /** Watching & listening › SponsorBlock, a page of its own. */
 @Composable
@@ -102,7 +100,7 @@ internal fun SponsorBlockSection(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.SPONSORBLOCK, shown) {
         SwitchRow(Setting.sponsorblockEnable, library)
         ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
-            library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
+            library.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
         SegmentRows(library, SponsorBlockCategories)
@@ -121,10 +119,10 @@ internal fun DeArrowSection(library: Library, shown: SettingsSection?) {
         SwitchRow(Setting.dearrowThumbnails, library, enabled = deArrow.value)
         SwitchRow(Setting.dearrowRandomFrame, library, enabled = deArrow.value && deArrowThumbs.value)
         ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
-            library.setIntegrationServer(IntegrationServer.DEARROW, it)
+            library.streams.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
         ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(library, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
-            library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
+            library.streams.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 }
@@ -138,7 +136,7 @@ internal fun RydSection(library: Library, shown: SettingsSection?) {
         SwitchRow(Setting.rydEnable, library)
         SettingNote(stringResource(Res.string.ryd_privacy))
         ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
-            library.setIntegrationServer(IntegrationServer.RYD, it)
+            library.streams.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
 }

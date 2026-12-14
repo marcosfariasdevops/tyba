@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
@@ -233,7 +232,7 @@ public class PlayerController internal constructor(
         scope.launch { engine.state.collect { guarded { onState(it) } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { library.tunnelControl.playbackActive(it) } }
-        scope.launch { library.segmentActions().collect { actions = it } }
+        scope.launch { library.streams.segmentActions().collect { actions = it } }
         scope.launch {
             navigation.source.queue.collect {
                 guarded {
@@ -389,7 +388,7 @@ public class PlayerController internal constructor(
     // why: the media never waits for SponsorBlock or an extension; segments of an item that is no longer playing are dropped
     private fun loadSegments(item: PlayItem) {
         segmentsJob = scope.launch {
-            val found = library.fetchSegments(item)
+            val found = library.streams.fetchSegments(item)
             _nowPlaying.update { np -> if (np != null && np.item.source == item.source && np.item.itemId == item.itemId) np.copy(segments = found) else np }
         }
     }
@@ -426,7 +425,7 @@ public class PlayerController internal constructor(
         val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null
         try {
-            val r = library.resolveMedia(item, partIndex, reuse)
+            val r = library.streams.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val prefs = library.playbackPrefs()
