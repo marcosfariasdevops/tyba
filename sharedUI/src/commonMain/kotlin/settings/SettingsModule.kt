@@ -8,7 +8,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** Settings' Koin module (ADR 0002): the Settings destination's ViewModel and the helpers its pages use. */
+/** Settings' Koin module (ADR 0002): the Settings destination's ViewModel. */
 val settingsModule: Module = module {
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {

@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 internal interface SettingsModel {
     val prefs: PrefStore
 
-    // why: these helpers still take Library until their own split (#716), so the pages get them built from the graph instead of building them over Library
+    // why: the pages get these helpers from the graph (networkModule, lockModule) and the model builds the tunnel providers, so none of them reads Library
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets
