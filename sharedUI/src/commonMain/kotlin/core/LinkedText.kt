@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
@@ -81,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_playlist
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

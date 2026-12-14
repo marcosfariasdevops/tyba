@@ -95,7 +95,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty

@@ -4,11 +4,14 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
-import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
 /** A page pushed over a top-level destination, which the [Navigator] pops when another destination is selected. */
@@ -32,15 +35,3 @@ internal fun screenName(destination: NavDestination?): String? = destination?.le
 
 /** A top-level route's first segment, so `feed/subscriptions` is `feed`. */
 internal fun topLevelScreenName(route: String): String = route.substringBefore('/').substringBefore('?')
-
-/** One source's page over Browse (docs/library.md): its pinned sections as shelves, the rest as chips. [source] is the source key. */
-@Serializable
-internal data class BrowseSourceRoute(val source: String) : PushedRoute
-
-/** One section's page over Browse: its paged grid, with a pin action. */
-@Serializable
-internal data class BrowseSectionRoute(val source: String, val section: String) : PushedRoute
-
-/** "See all N" of a search: the full results of [query] in one source. */
-@Serializable
-internal data class BrowseResultsRoute(val source: String, val query: String) : PushedRoute

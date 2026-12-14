@@ -247,6 +247,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

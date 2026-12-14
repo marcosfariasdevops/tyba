@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
@@ -44,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class OriginKind { LOCAL, SYNCED, REMOTE }
