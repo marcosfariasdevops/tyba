@@ -122,9 +122,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SuggestedLinksDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.SuggestedLinksEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.members
+import io.gitlab.marcosfariasdev.tyba.sharedui.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled

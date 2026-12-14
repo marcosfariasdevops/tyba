@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_name_taken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_new_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_no_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

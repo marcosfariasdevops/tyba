@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

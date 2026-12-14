@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedui.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

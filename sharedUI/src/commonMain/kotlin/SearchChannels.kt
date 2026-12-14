@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.menuGestures
 import org.jetbrains.compose.resources.stringResource
 
 internal const val CHANNEL_STRIP_MAX = 20
