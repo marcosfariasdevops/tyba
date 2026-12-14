@@ -23,7 +23,7 @@ public suspend fun Library.playlistThumbnails(source: String, ref: PlaylistRef):
     if (ref.thumbnails.isNotEmpty()) return ref.thumbnails
     playlistThumbs.peek(source, ref.id)?.let { return it }
     val thumbs = try {
-        remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
+        channels.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
     } catch (e: CancellationException) {
         throw e
     } catch (ignored: Exception) {

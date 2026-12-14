@@ -13,11 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.launch
 
@@ -43,11 +41,11 @@ internal fun rememberDensity(library: Library, screen: LayoutScreen): FeedDensit
 @Composable
 internal fun autoload(list: AutoloadList): Boolean {
     val library = LocalPlayerUi.current.library
-    return remember(library, list) { library.autoload(list) }.collectAsState(true).value
+    return remember(library, list) { library.channels.autoload(list) }.collectAsState(true).value
 }
 
 @Composable
 internal fun rememberUpNext(detail: Detail?, source: String): UpNext {
     val library = LocalPlayerUi.current.library
-    return remember(library, detail, source) { library.upNext(detail, source) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
+    return remember(library, detail, source) { library.channels.upNext(detail, source) }.collectAsState(UpNext(detail?.related.orEmpty(), false)).value
 }
