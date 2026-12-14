@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.PooledConnection
 import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
@@ -17,6 +18,9 @@ import kotlin.io.encoding.Base64
 internal const val SEALED_PREFIX: String = "sealed:1:"
 
 private const val OPENED_CACHE = 64
+
+/** Set in the transaction that seals plain rows, cleared once a checkpoint that was not busy and a VACUUM ran: until then each start scrubs again. */
+internal val SecretScrubPendingPref: Pref<Boolean> = boolPref("device.secrets.scrubPending", PrefScope.DEVICE, false)
 
 /** Where this device keeps its secret settings (ADR 0023). */
 public enum class SecretStore {
@@ -66,13 +70,14 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
         SecretState(store, sealed.filter { open(it.key, it.value) == null }.map { it.key }.toSet())
     }
 
-    /** Seals the plain secret rows, in one write transaction; how many it sealed. None without a vault. */
+    /** Seals the plain secret rows and marks the scrub pending, in one write transaction; how many it sealed. None without a vault. */
     suspend fun sealPlainRows(db: TybaDatabase): Int {
         if (vault == null) return 0
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val plain = dao.list().filter { isSecretKey(it.key) && !it.value.startsWith(SEALED_PREFIX) }
                 plain.forEach { put(it.key, it.value) }
+                if (plain.isNotEmpty()) dao.put(Setting(SecretScrubPendingPref.key, SecretScrubPendingPref.encode(true)))
                 plain.size
             }
         }
@@ -90,6 +95,8 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
         } catch (_: SecretVaultException) {
             return null
         }
+        // why: the store answered, so a seal that failed before no longer says it is unavailable
+        failed.value = false
         remember(id, plain)
         return plain
     }
@@ -115,17 +122,22 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
 }
 
 /**
- * Seals the secret rows still in plain text, then checkpoints the WAL and runs VACUUM, so no old page keeps a plain copy (ADR 0023).
- * Start-up runs it; it does nothing without a vault. Returns how many rows it sealed.
+ * Seals the secret rows still in plain text, then, while [SecretScrubPendingPref] is set, [scrub]s the files so no old page keeps a plain
+ * copy (ADR 0023). The mark goes only when [scrub] returns true, so a crash or a busy checkpoint leaves it for the next start.
+ * Start-up runs it. Returns how many rows it sealed.
  */
-internal suspend fun Library.sealPlainSecrets(): Int {
+internal suspend fun Library.sealPlainSecrets(scrub: suspend () -> Boolean = { scrubDatabase() }): Int {
     val n = secrets.sealPlainRows(db)
-    if (n > 0) {
-        db.useWriterConnection { c ->
-            c.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
-            c.execSQL("VACUUM")
-            c.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
-        }
-    }
+    if (prefValue(SecretScrubPendingPref) && scrub()) set(SecretScrubPendingPref, false)
     return n
 }
+
+/** Checkpoints the WAL, runs VACUUM and checkpoints again; false when a checkpoint was busy (a reader held the WAL), so pages may remain. */
+private suspend fun Library.scrubDatabase(): Boolean = db.useWriterConnection { c ->
+    if (!c.checkpoint()) return@useWriterConnection false
+    c.execSQL("VACUUM")
+    c.checkpoint()
+}
+
+// why: a busy checkpoint does not throw; it says so in the first column of its row
+private suspend fun PooledConnection.checkpoint(): Boolean = usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { st -> !st.step() || st.getLong(0) == 0L }
