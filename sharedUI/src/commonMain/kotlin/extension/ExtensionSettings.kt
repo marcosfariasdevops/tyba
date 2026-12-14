@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +57,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.OfficialRepoOffer
+import io.gitlab.marcosfariasdev.tyba.sharedui.SearchKeysSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.SourceOrderSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.availableHint
+import io.gitlab.marcosfariasdev.tyba.sharedui.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.repoTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -97,10 +126,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.shownName
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.webUrl
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
@@ -114,9 +148,6 @@ internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Avai
 // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
-/** The pages of the Extensions category below its entry page; each opens in place with a back arrow, like an extension's own page. */
-private enum class ExtPage { INSTALLED, SOURCE_ORDER, REPOS, ADD }
-
 private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
     SettingsSection.INSTALLED -> ExtPage.INSTALLED
     SettingsSection.SOURCE_ORDER -> ExtPage.SOURCE_ORDER
@@ -127,12 +158,14 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 
 /** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
-internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
-    val allRepos by remember { library.extensions.repos() }.collectAsState(emptyList())
-    val repos = allRepos.filter { !it.isLocal }
-    val installedList = rememberInstalled(library)
+internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    // why: the source order and search keys sections below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
+    val repos = state.repos.filter { !it.isLocal }
+    val installedList = state.installed
     val installed = installedList.orEmpty()
-    val grants by remember { library.extensions.grants() }.collectAsState(emptyList())
+    val grants = state.grants
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -140,9 +173,13 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     var approval by remember { mutableStateOf<Triple<String, IndexEntry, Set<String>>?>(null) }
     var message by remember { mutableStateOf<StringResource?>(null) }
     var input by remember { mutableStateOf("") }
-    var pageName by rememberSaveable(section) { mutableStateOf(pageOf(section)?.name) }
-    val page = pageName?.let { ExtPage.valueOf(it) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = state.page
+    val openId = state.openId
+    // why: a search result or a deep link opens its page; a page the user has moved to since stays
+    DisposableEffect(section) {
+        pageOf(section)?.let(viewModel::openPage)
+        onDispose {}
+    }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -154,7 +191,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
         loadError = null
         val previews = repos.mapNotNull { repo ->
             try {
-                library.extensions.previewRepo(repo.url)
+                viewModel.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -171,8 +208,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
     DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
-            pageName = ExtPage.INSTALLED.name
-            openId = it
+            viewModel.openPage(ExtPage.INSTALLED)
+            viewModel.openExtension(it)
             requestedExtensionPage.value = null
         }
         onDispose {}
@@ -180,12 +217,12 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     val open = installed.firstOrNull { it.id == openId }
     // why: the extension was uninstalled while its page was open; wait until the installed list has loaded before clearing
     DisposableEffect(installedList, open) {
-        if (installedList != null && open == null) openId = null
+        if (installedList != null && openId != null && open == null) viewModel.openExtension(null)
         onDispose {}
     }
 
     fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
-        when (val res = library.extensions.install(repoUrl, entry, approved)) {
+        when (val res = viewModel.install(repoUrl, entry, approved)) {
             InstallResult.Installed -> approval = null
             is InstallResult.NeedsApproval -> approval = Triple(repoUrl, entry, res.domains)
         }
@@ -202,7 +239,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     }
 
     if (open != null) {
-        ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
+        ExtensionPage(open, grants.filter { it.extensionId == open.id }, onBack = { viewModel.openExtension(null) }, onAddGrant = { viewModel.addGrant(open.id, it) }, onRemoveGrant = { viewModel.removeGrant(open.id, it) }, onUninstall = { viewModel.uninstall(open.id) })
     } else {
         when (page) {
             null -> {
@@ -212,21 +249,21 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                         stringResource(Res.string.ext_installed_title),
                         if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
                         Icons.Default.Extension,
-                        { pageName = ExtPage.INSTALLED.name },
+                        { viewModel.openPage(ExtPage.INSTALLED) },
                     )
-                    NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { pageName = ExtPage.SOURCE_ORDER.name })
+                    NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
                     NavRow(
                         stringResource(Res.string.ext_repos_title),
                         if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
                         Icons.Default.Storage,
-                        { pageName = ExtPage.REPOS.name },
+                        { viewModel.openPage(ExtPage.REPOS) },
                     )
-                    NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { pageName = ExtPage.ADD.name })
+                    NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
                 }
                 SearchKeysSection(library, null)
             }
 
-            ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
+            ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { viewModel.openPage(null) }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
@@ -238,7 +275,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                             ext.name,
                             rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
                             { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
-                            { openId = ext.id },
+                            { viewModel.openExtension(ext.id) },
                         ) {
                             if (update != null) {
                                 FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
@@ -251,24 +288,24 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 }
             }
 
-            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { pageName = null }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
 
-            ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { pageName = null }) {
+            ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { viewModel.openPage(null) }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
                         message = null
                         r.run {
-                            val p = library.extensions.previewRepo(input)
+                            val p = viewModel.previewRepo(input)
                             when (p.key) {
                                 is KeyCheck.FirstUse -> firstUse = p
-                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) library.extensions.trustRepo(p) else message = Res.string.ext_already_added
+                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) viewModel.trustRepo(p) else message = Res.string.ext_already_added
                                 KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
                             }
                         }
                     }
                     message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
-                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { library.extensions.addOfficialRepo() } }
+                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } }
                     if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
                     repos.forEach { repo ->
                         SettingRow(repoTitle(repo.url), stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
@@ -278,7 +315,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 }
             }
 
-            ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
+            ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { viewModel.openPage(null) }) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
                     val available = remember(offered, installed, gate) {
@@ -299,7 +336,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                         )
                     }
                 }
-                ManualInstallSection(library, null)
+                ManualInstallSection(null) { ext, approved -> viewModel.installUnsigned(ext, approved) }
             }
         }
     }
@@ -339,7 +376,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
                     firstUse = null
                     input = ""
-                    r.run { library.extensions.trustRepo(p) }
+                    r.run { viewModel.trustRepo(p) }
                 })
             },
             dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
@@ -351,7 +388,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             text = stringResource(Res.string.ext_remove_repo_warning),
             confirmLabel = stringResource(Res.string.ext_remove),
             destructive = true,
-            onConfirm = { r.run { library.extensions.removeRepo(url) } },
+            onConfirm = { r.run { viewModel.removeRepo(url) } },
             onDismiss = { removeRepoUrl = null },
         )
     }

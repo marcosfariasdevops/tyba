@@ -11,6 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.AvailableRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed

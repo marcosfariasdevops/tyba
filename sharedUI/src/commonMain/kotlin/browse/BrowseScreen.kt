@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -47,7 +47,36 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedui.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.CreatorAvatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSearchSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type
@@ -60,138 +89,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_where_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-/** Browse's UI state, owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll. */
-internal class BrowseSession(private val library: Library, val scope: CoroutineScope) {
-    var query by mutableStateOf("")
-
-    /** The query the results on screen are for. Closing the search without submitting puts the field back to it. */
-    var submitted by mutableStateOf("")
-        private set
-
-    /** The one source a typed key prefix (`!yt cats`) chose, which overrides the place's own scope. */
-    var only by mutableStateOf<String?>(null)
-
-    /** "Search everywhere": the query goes to every searchable source, not only the place's. */
-    var widened by mutableStateOf(false)
-
-    /** Where the search on screen was made; entering another place drops it, so a source page never shows a type's results. */
-    var place: BrowsePlace = BrowsePlace.Home
-        private set
-    val grid = LazyGridState()
-    val homeGrid = LazyGridState()
-
-    /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
-    var homeType: ContentType? = null
-    val search = library.browse.searchSession(scope)
-
-    /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
-    val resultsSearch = library.browse.searchSession(scope)
-
-    /** The "See all" page [resultsSearch] holds the results of. */
-    var resultsFor: BrowseResultsRoute? = null
-    val catalog = library.browse.catalog(scope)
-    val suggestions = library.browse.suggestionsSession(scope)
-
-    /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
-    var focusRequests by mutableIntStateOf(0)
-        private set
-
-    fun requestFocus() {
-        focusRequests++
-    }
-
-    /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
-    var highlighted by mutableIntStateOf(-1)
-
-    /** A screen of Browse is shown at [at]: a search made somewhere else goes. */
-    fun enter(at: BrowsePlace) {
-        if (place == at) return
-        place = at
-        clear()
-    }
-
-    /** Typing in either field: a `<trigger><key> ` prefix scopes the search to that source and leaves the rest as text. [place]: the place's own keys. */
-    fun onType(text: String, trigger: String, keys: Map<String, String>, searchable: List<String>, place: List<String>): String {
-        var out = text
-        if (searchable.size > 1) {
-            parseSearchKey(text, trigger, keys)?.takeIf { it.first in searchable }?.let { (source, rest) ->
-                only = source
-                out = rest
-            }
-        }
-        query = out
-        offer(searchedKeys(only, widened, place, searchable))
-        return out
-    }
-
-    /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query] from [scope]'s sources. */
-    fun offer(scope: List<String>) {
-        highlighted = -1
-        suggestions.onQuery(query, scope)
-    }
-
-    /** Back to the place's content: an empty query shows it, not stale results. The scope goes back to the place's. [keepOffers]: the search is still open, so past searches stay offered. */
-    fun clear(keepOffers: Boolean = false) {
-        query = ""
-        submitted = ""
-        only = null
-        widened = false
-        search.clear()
-        if (!keepOffers) closeSuggestions()
-    }
-
-    fun closeSuggestions() {
-        highlighted = -1
-        suggestions.clear()
-    }
-
-    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). */
-    fun submit(q: String, at: BrowsePlace = place) {
-        if (place != at) {
-            place = at
-            only = null
-            widened = false
-        }
-        query = q
-        submitted = q
-        scope.launch { grid.scrollToItem(0) }
-        search.submit(q)
-        closeSuggestions()
-    }
-
-    fun forget(q: String) {
-        scope.launch { library.browse.removeSearch(q) }
-    }
-
-    /** Up and Down move through the offered rows, Enter on one searches it with [pick]; true when the key was used. */
-    fun suggestionKey(e: KeyEvent, pick: (String) -> Unit): Boolean {
-        if (e.type != KeyEventType.KeyDown) return false
-        val rows = suggestions.state.value.let { it.history + it.sources }
-        if (rows.isEmpty()) return false
-        return when (e.key) {
-            Key.DirectionDown -> {
-                highlighted = (highlighted + 1).coerceAtMost(rows.lastIndex)
-                true
-            }
-
-            Key.DirectionUp -> {
-                highlighted = (highlighted - 1).coerceAtLeast(-1)
-                true
-            }
-
-            Key.Enter, Key.NumPadEnter -> rows.getOrNull(highlighted)?.let {
-                pick(it)
-                true
-            } ?: false
-
-            else -> false
-        }
-    }
-}
 
 /**
  * The frame of every Browse page that searches: the search field of [place] (its hint and the sources it asks, [scopeKeys]), [header] under it,
@@ -204,7 +108,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
 @Suppress("ContentSlotReused")
 internal fun BrowseFrame(
     library: Library,
-    session: BrowseSession,
+    session: BrowseViewModel,
     place: BrowsePlace,
     scopeKeys: List<String>,
     hint: String,
@@ -274,13 +178,15 @@ internal fun BrowseFrame(
 
 /** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. */
 @Composable
-internal fun BrowseScreen(library: Library, session: BrowseSession) {
+internal fun BrowseScreen(session: BrowseViewModel) {
+    // why: the shared bar actions, densities and sources below still read Library until their own features move
+    val library = LocalPlayerUi.current.library
+    val state by session.uiState.collectAsState()
     val browse = rememberBrowseSources(library).orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
-    val view = rememberCatalogView(library, session, feedable)
-    val stored = rememberPref(library.prefs, BrowseTypePref)
-    val type = pickedType(view.state.types, stored.value)
+    val view = rememberCatalogView(session, feedable)
+    val type = pickedType(view.state.types, state.type)
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
     ScrollToTopOnReselect(Routes.BROWSE, session.grid)
@@ -308,8 +214,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
         },
         header = {
             BrowseTypeBar(view.state.types, type, {
-                session.widened = false
-                stored.set(it)
+                session.selectType(it)
             })
         },
     ) { env ->

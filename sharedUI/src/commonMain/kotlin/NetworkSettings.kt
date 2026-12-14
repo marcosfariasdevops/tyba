@@ -86,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save

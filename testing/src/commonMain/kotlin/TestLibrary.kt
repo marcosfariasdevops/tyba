@@ -102,7 +102,7 @@ public fun Library(
         clock,
         chatConnector,
         pacers,
-        storeWrites,
+        lazy { graph.get<StoreWrites>() },
         cacheDir,
         booksDir,
         ioDispatcher,
