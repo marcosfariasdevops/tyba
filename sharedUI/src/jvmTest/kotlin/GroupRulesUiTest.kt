@@ -56,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -80,7 +82,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Lofi", rule = GroupRule(name, "lofi")) to library.groups.create("Plain")
         }
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Lofi beats", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Lofi beats", useUnmergedTree = true).onFirst().performTouchInput { longClick() }
         onNodeWithText(s(Res.string.subs_groups_menu)).performClick()
@@ -116,7 +118,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
             library.groups.create("Pick", members = listOf(lofi.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
+        setContent { TestHost(library) { TestGroupEditor(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
@@ -142,7 +144,7 @@ class GroupRulesUiTest {
             val sg = library.groups.create("Study", members = listOf(study.key))
             sg to library.groups.create("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, chill, onDone = {}) } }
+        setContent { TestHost(library) { TestGroupEditor(library, chill, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isNotEmpty() }
         val studyChip = hasText("Study") and hasAnyAncestor(hasTestTag("rule-exclude"))
         onNodeWithTag("group-editor-list").performScrollToNode(studyChip)
@@ -203,7 +205,7 @@ class GroupRulesUiTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
+        setContent { TestHost(library) { TestGroupEditor(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("rule-text").performTextReplacement("lofi")
         onNodeWithText(s(Res.string.groups_rule_matching, 1)).assertExists()

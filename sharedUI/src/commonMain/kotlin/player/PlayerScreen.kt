@@ -180,16 +180,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.levitatedSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
@@ -252,6 +248,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -18,6 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -37,7 +39,7 @@ class FailedSubscriptionsTest {
     fun listsAndUnsubscribes() = runComposeUiTest {
         val db = testDatabase()
         val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen(library) {} } }
+        setContent { TestHost(library) { FailedSubscriptionsScreen(library, {}, testFailedSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithText("Alpha", useUnmergedTree = true).assertExists()
         onNodeWithText("boom", substring = true, useUnmergedTree = true).assertExists()
@@ -52,7 +54,7 @@ class FailedSubscriptionsTest {
     fun rightClickOnARowOpensItsMenu() = runComposeUiTest {
         val db = testDatabase()
         val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen(library) {} } }
+        setContent { TestHost(library) { FailedSubscriptionsScreen(library, {}, testFailedSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("failed-row").performMouseInput { rightClick() }
         onNodeWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).performClick()
@@ -63,7 +65,7 @@ class FailedSubscriptionsTest {
     @Test
     fun subscriptionsShowBadge() = runComposeUiTest {
         val library = seeded(testDatabase())
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-badge", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
     }
 

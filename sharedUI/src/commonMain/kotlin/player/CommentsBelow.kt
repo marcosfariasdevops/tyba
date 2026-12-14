@@ -84,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -114,6 +113,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_chapters_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_n_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource

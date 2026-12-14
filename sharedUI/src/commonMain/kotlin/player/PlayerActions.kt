@@ -68,7 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistDialog
@@ -95,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_a
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_dislikes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource

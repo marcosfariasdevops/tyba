@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -73,7 +74,7 @@ class MediaLinkMatchingTest {
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
         }
-        setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(lib)) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()

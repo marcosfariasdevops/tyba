@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelFilter
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -168,13 +170,13 @@ class GroupDraftTest {
         assertFalse(d.isDirty)
         d.toggleMediaLink(link)
         assertTrue(d.isDirty)
-        assertTrue(runBlocking { d.save(library) })
+        assertTrue(runBlocking { d.save(library.groups) })
         assertEquals(setOf(lofi.key, pt.key), model().membersOf(id).map { it.key }.toSet())
         val again = draft(id)
         assertEquals(setOf(link), again.mediaLinks)
         assertFalse(again.isDirty)
         again.toggleMediaLink(link)
-        assertTrue(runBlocking { again.save(library) })
+        assertTrue(runBlocking { again.save(library.groups) })
         assertEquals(emptyList(), model().membersOf(id))
     }
 
@@ -186,7 +188,7 @@ class GroupDraftTest {
         val d = draft(null)
         d.name = "Fresh"
         d.toggleMediaLink(link)
-        assertTrue(runBlocking { d.save(library) })
+        assertTrue(runBlocking { d.save(library.groups) })
         val g = model().groups.single()
         assertEquals(setOf(lofi.key, pt.key), model().membersOf(g.id).map { it.key }.toSet())
     }
@@ -261,7 +263,7 @@ class GroupDraftTest {
         d.name = "Mine"
         d.types = setOf(ContentType.MUSIC)
         d.ruleText = "lofi"
-        assertTrue(runBlocking { d.save(library) })
+        assertTrue(runBlocking { d.save(library.groups) })
         assertNull(d.error)
         val row = model().groups.single()
         assertEquals("Mine", row.name)
@@ -272,7 +274,7 @@ class GroupDraftTest {
         e.name = "Renamed"
         e.toggle(lofi.key)
         e.toggle(alpha.key)
-        assertTrue(runBlocking { e.save(library) })
+        assertTrue(runBlocking { e.save(library.groups) })
         assertNull(e.error)
         val m = model()
         assertEquals("Renamed", m.groups.single().name)
@@ -283,7 +285,7 @@ class GroupDraftTest {
     @Test
     fun aRefusedSaveKeepsTheErrorUntilTheNameChanges() {
         val d = draft(null)
-        assertFalse(runBlocking { d.save(library) })
+        assertFalse(runBlocking { d.save(library.groups) })
         assertNotNull(d.error)
         d.name = "other"
         assertNull(d.error)

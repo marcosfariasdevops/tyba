@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -116,6 +117,41 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ContextMenuBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.CreateFab
+import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.FabClearance
+import io.gitlab.marcosfariasdev.tyba.sharedui.GroupsFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.hoverTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
+import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.pickerRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberLazyReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
@@ -189,12 +225,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban_a11y
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.slots
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
+/** Groups (docs/ui.md): the groups and categories, with the group editor as a page of its own. Its state is [viewModel]'s. */
+// why: library still feeds the parts Groups shares with other screens (the View button and layout, installed sources, media link icons), until those features get their own ViewModels (#716)
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun GroupsScreen(
@@ -203,12 +251,11 @@ internal fun GroupsScreen(
     modifier: Modifier = Modifier,
     focus: GroupsFocus? = null,
     onFocusConsumed: () -> Unit = {},
+    viewModel: GroupsViewModel = koinViewModel(),
 ) {
+    val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
-    var deleting by remember { mutableStateOf<Group?>(null) }
-    // why: docs/ui.md, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
-    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val selected = state.selected
     // why: onFocusConsumed is a lambda parameter; remembering it keeps the side effect from capturing a stale one
     val consumeFocus by rememberUpdatedState(onFocusConsumed)
     var appliedFocus by remember { mutableStateOf<Long?>(null) }
@@ -219,83 +266,71 @@ internal fun GroupsScreen(
             appliedFocus = null
         } else if (appliedFocus != target.groupId) {
             appliedFocus = target.groupId
-            selected = target.groupId
+            viewModel.openEditor(target.groupId)
             consumeFocus()
         }
     }
-    fun closeEditor() {
-        selected = null
-    }
+    // why: docs/ui.md, the editor's draft is saved with the screen, keyed by the group it edits
     val draft = selected?.let { id -> key(id) { rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(id.takeIf { it != NEW_GROUP }) } } }
-    fun discardingDraft(go: () -> Unit) {
-        if (draft != null && draft.isDirty) pending = go else go()
-    }
-    fun leaveEditor() = discardingDraft { closeEditor() }
+    fun leaveEditor() = if (draft != null && draft.isDirty) viewModel.askDiscard(true) else viewModel.closeEditor()
     BackHandler(enabled = selected != null) { leaveEditor() }
 
     Box(modifier) {
         when (selected) {
             null -> GroupsList(
+                state,
                 library,
                 onBack,
-                onEdit = { selected = it ?: NEW_GROUP },
-                onDelete = { deleting = it },
+                onEdit = viewModel::openEditor,
+                onDelete = viewModel::askDelete,
+                viewModel = viewModel,
                 focusCategory = (focus as? GroupsFocus.AutoCategory)?.category,
                 onFocusCategoryConsumed = onFocusConsumed,
             )
 
-            else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
+            else -> if (draft != null) GroupEditor(library, state.grouped, state.channelCategories, draft, onSave = { viewModel.save(draft) }, onDone = viewModel::closeEditor, onLeave = ::leaveEditor)
         }
     }
 
-    deleting?.let { g ->
+    state.deleting?.let { g ->
         ConfirmDialog(
             title = stringResource(Res.string.groups_delete_title),
             text = stringResource(Res.string.groups_delete_body, g.name),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = {
-                scope.launch {
-                    library.groups.delete(g.id)
-                    if (selected == g.id) closeEditor()
-                }
-            },
-            onDismiss = { deleting = null },
+            onConfirm = { viewModel.delete(g) },
+            onDismiss = { viewModel.askDelete(null) },
         )
     }
-    pending?.let { go ->
+    if (state.confirmDiscard) {
         ConfirmDialog(
             title = stringResource(Res.string.groups_discard_title),
             confirmLabel = stringResource(Res.string.groups_discard_confirm),
             destructive = true,
-            onConfirm = {
-                pending = null
-                go()
-            },
-            onDismiss = { pending = null },
+            onConfirm = viewModel::closeEditor,
+            onDismiss = { viewModel.askDiscard(false) },
         )
     }
 }
 
-private const val NEW_GROUP = -1L
-
 @Composable
 private fun GroupsList(
+    state: GroupsUiState,
     library: Library,
     onBack: () -> Unit,
     onEdit: (Long?) -> Unit,
     onDelete: (Group) -> Unit,
+    viewModel: GroupsViewModel,
     focusCategory: String? = null,
     onFocusCategoryConsumed: () -> Unit = {},
 ) {
     // why: null until loaded, so the first frame is not the empty state
-    val grouped by remember { library.groups.grouped() }.collectAsState(null)
-    val mode by remember { library.groups.categoryMode() }.collectAsState(null)
-    val hidden = rememberPref(library.prefs, HiddenCategoriesPref).value
+    val grouped = state.grouped
+    val mode = state.mode
+    val hidden = state.hidden
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    var channelsOf by remember { mutableStateOf<Group?>(null) }
     val consumeCategoryFocus by rememberUpdatedState(onFocusCategoryConsumed)
     var appliedCategory by remember { mutableStateOf<String?>(null) }
     SideEffect {
@@ -307,7 +342,7 @@ private fun GroupsList(
             val all = grouped
             if (all != null) {
                 appliedCategory = target
-                channelsOf = all.categories.firstOrNull { it.autoCategory == target }
+                viewModel.showChannels(all.categories.firstOrNull { it.autoCategory == target })
                 consumeCategoryFocus()
             }
         }
@@ -332,7 +367,7 @@ private fun GroupsList(
                 val own = groups.orEmpty()
                 val to = own.indexOfFirst { groupKey(it) == onto }
                 val id = own.firstOrNull { groupKey(it) == from }?.id
-                if (id != null && to >= 0) scope.launch { library.groups.move(id, to) }
+                if (id != null && to >= 0) viewModel.move(id, to)
             }
             when {
                 groups == null || mode == null -> {}
@@ -368,9 +403,9 @@ private fun GroupsList(
                             if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                         ).joinToString(" · ")
                         val edit = { onEdit(g.id) }
-                        val channels = { channelsOf = g }
+                        val channels = { viewModel.showChannels(g) }
                         val delete = { onDelete(g) }
-                        val move: (Int) -> Unit = { by -> scope.launch { library.groups.move(g.id, i + by) } }
+                        val move: (Int) -> Unit = { by -> viewModel.move(g.id, i + by) }
                         val trailing: @Composable () -> Unit = {
                             DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                             GroupMenu(edit, channels, delete)
@@ -399,17 +434,11 @@ private fun GroupsList(
                             val count = all.countOf(c.id)
                             val name = categoryLabelOrSourceName(c.name)
                             val isHidden = c.autoCategory in hidden
-                            val hide = {
-                                scope.launch { library.groups.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
-                                Unit
-                            }
+                            val hide = { viewModel.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
                             val copy = {
-                                scope.launch {
-                                    notices.show(getString(Res.string.groups_category_copied, library.groups.copyCategoryToGroup(c.id, name).name))
-                                }
-                                Unit
+                                viewModel.copyCategory(c.id, name) { copied -> scope.launch { notices.show(getString(Res.string.groups_category_copied, copied)) } }
                             }
-                            val channels = { channelsOf = c }
+                            val channels = { viewModel.showChannels(c) }
                             GroupEntry(
                                 d.list, name, channelsLabel(false, count), if (isHidden) stringResource(Res.string.groups_category_hidden) else "",
                                 all.membersOf(c.id), count, stringResource(Res.string.groups_category_channels), channels,
@@ -426,13 +455,13 @@ private fun GroupsList(
         CreateFab(stringResource(Res.string.groups_new), { onEdit(null) })
     }
 
-    channelsOf?.let { c ->
+    state.channelsOf?.let { c ->
         CategoryChannelsDialog(
             if (c.autoCategory != null) categoryLabelOrSourceName(c.name) else c.name,
             grouped?.membersOf(c.id).orEmpty(),
             // why: a group of your own changes its channels in its editor; only a category takes a channel out here
-            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.groups.removeFromCategory(c.id, sub.key) } } else null,
-            onDismiss = { channelsOf = null },
+            onRemove = if (c.autoCategory != null) { sub -> viewModel.removeFromCategory(c.id, sub.key) } else null,
+            onDismiss = { viewModel.showChannels(null) },
         )
     }
 }
@@ -641,21 +670,22 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
     )
 }
 
-/** The editor of group [groupId] (a new one when null) with a draft of its own; [onDone] runs after saving, [onLeave] is the back arrow. */
+/**
+ * The editor of [draft] over [model] and [categories] (the group editor's own reads, null until loaded); [onSave] saves it and returns whether it did, then [onDone] runs.
+ * [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes.
+ */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
-    val draft = rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(groupId) }
-    GroupEditor(library, draft, onDone, modifier, onLeave)
-}
-
-/** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
-@Composable
-internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
-    val grouped by remember { library.groups.grouped() }.collectAsState(null)
-    // why: the preview needs item categories even before a saved rule asks for them
-    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
+internal fun GroupEditor(
+    library: Library,
+    model: GroupedSubscriptions?,
+    categories: Map<SubKey, Set<String>>,
+    draft: GroupDraft,
+    onSave: suspend () -> Boolean,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLeave: (() -> Unit)? = onDone,
+) {
     val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
-    val model = grouped
     DisposableEffect(model, categories) {
         if (model != null) draft.load(model.copy(channelCategories = categories))
         onDispose {}
@@ -681,7 +711,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
     Column(modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                scope.launch { if (draft.save(library)) onDone() }
+                scope.launch { if (onSave()) onDone() }
             })
         }
         // why: the editor is one column on every window; the pane scaffold gives it its width, and the list pane its neighbour

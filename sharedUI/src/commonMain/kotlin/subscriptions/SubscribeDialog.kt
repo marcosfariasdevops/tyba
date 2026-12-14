@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -36,6 +36,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
@@ -49,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_name_taken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_new_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_no_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

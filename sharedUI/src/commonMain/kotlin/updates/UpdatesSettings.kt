@@ -133,7 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
