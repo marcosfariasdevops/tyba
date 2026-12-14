@@ -13,25 +13,33 @@ filters() {
         inside && /^    paths:$/ { paths=1; next }
         paths && /^      - / { print; next }
         paths { exit }
-    ' "$workflow" | sed "s/^      - '\(.*\)'$/\1/; s/^!/!\//; /^[^!]/s|^|/|"
+    ' "$workflow" | sed "s/^      - '\(.*\)'$/\1/"
 }
 
-filters pull_request > "$tmp/.gitignore"
+filters pull_request > "$tmp/pr-paths"
 filters push > "$tmp/push-paths"
-test -s "$tmp/.gitignore"
-cmp "$tmp/.gitignore" "$tmp/push-paths"
+test -s "$tmp/pr-paths"
+cmp "$tmp/pr-paths" "$tmp/push-paths"
 
 expect() {
     expected=$1
     shift
     for path do
         actual=no
-        if git -C "$tmp" -c core.excludesFile=/dev/null check-ignore --no-index -q "$path"; then
-            actual=yes
-        else
-            status=$?
-            [ "$status" -eq 1 ] || exit "$status"
-        fi
+        while IFS= read -r pattern; do
+            case $pattern in
+                '!'*) candidate=no; pattern=${pattern#!} ;;
+                *) candidate=yes ;;
+            esac
+            # Apply each positive glob independently so an ignored parent cannot mask an exclusion.
+            printf '/%s\n' "$pattern" > "$tmp/.gitignore"
+            if git -C "$tmp" -c core.excludesFile=/dev/null check-ignore --no-index -q "$path"; then
+                actual=$candidate
+            else
+                status=$?
+                [ "$status" -eq 1 ] || exit "$status"
+            fi
+        done < "$tmp/pr-paths"
         if [ "$actual" != "$expected" ]; then
             printf 'desktop paths: expected %s for %s, got %s\n' "$expected" "$path" "$actual" >&2
             exit 1
