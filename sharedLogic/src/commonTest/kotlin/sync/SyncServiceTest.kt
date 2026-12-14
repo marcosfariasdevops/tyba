@@ -521,7 +521,9 @@ class SyncServiceTest {
 
         b.sync.stop()
         val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
-        assertTrue(after.details.received >= live.details.received)
+        // why: the count is the open connection's, and a newer connection replacing the first starts it at 0, so it is no floor from `live`; what stays is what was stored
+        assertEquals(a.library.prefValue(PeerDetailsPref).getValue(b.id()).received, after.details.received)
+        assertEquals(live.details.syncs, after.details.syncs)
         assertEquals("0.14.2", after.details.app)
 
         a.sync.remove(b.id())
