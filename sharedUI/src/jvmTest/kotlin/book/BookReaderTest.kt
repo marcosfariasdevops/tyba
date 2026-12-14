@@ -467,7 +467,8 @@ class BookReaderTest {
 
         // Disabling BookStatusBarPref hides status bar
         runBlocking { library.prefs.set(BookStatusBarPref, false) }
-        waitForIdle()
+        // why: the setting reaches the reader through its ViewModel's scope, on the real Main dispatcher and not the test clock, so the test waits for it
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("book-status-bar").fetchSemanticsNodes().isEmpty() }
         onAllNodesWithTag("book-status-bar").assertCountEquals(0)
 
         // F toggles fullscreen, Esc exits fullscreen first, then closes reader
