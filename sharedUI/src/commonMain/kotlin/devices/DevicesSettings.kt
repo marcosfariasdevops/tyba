@@ -194,7 +194,7 @@ internal class DevicesEvents(
     val onRestore: (List<RowKey>) -> Unit,
     val onDiscard: (List<RowKey>) -> Unit,
     /** Opens Watch together's link entry, from App. */
-    val onJoinWatch: () -> Unit = {},
+    val onJoinWatch: () -> Unit,
 )
 
 /**

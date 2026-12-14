@@ -75,7 +75,7 @@ class FailedSubscriptionsTest {
     fun settingsEntryOpensPage() = runComposeUiTest {
         val library = seeded(testDatabase())
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null) } }
+        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
     }

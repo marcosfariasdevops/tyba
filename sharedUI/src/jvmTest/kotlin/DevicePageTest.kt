@@ -51,7 +51,7 @@ class DevicePageTest {
         }
     }
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val library = paired()

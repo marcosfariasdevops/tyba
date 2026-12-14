@@ -251,11 +251,11 @@ import kotlin.math.roundToInt
 
 /**
  * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside the
- * NavHost, so [viewModel] is App's and follows the item playing. [watch] is Watch together's session and start, from App.
+ * NavHost, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, watch: WatchControls = WatchControls.None, viewModel: PlayerViewModel = koinViewModel()) {
+internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, together: WatchControls, viewModel: PlayerViewModel = koinViewModel()) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -377,8 +377,8 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
 
     val votes = rememberUpdatedState(state.votes)
     val upNext = rememberUpdatedState(state.upNext)
-    val watchNow = rememberUpdatedState(watch)
-    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { watchNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
+    val togetherNow = rememberUpdatedState(together)
+    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { togetherNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
@@ -800,7 +800,7 @@ private fun Controls(
             val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
             val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
             val insertedInLoop = insertAfterQuality || insertBeforeId != null
-            val watchStart = LocalPlayerActions.current.watch().start(n.item, position = { controller.engine.state.value.positionMillis })
+            val watchStart = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis })
             val watchLabel = stringResource(Res.string.watch_together)
             val optionRows = buildList {
                 options.forEach { row ->

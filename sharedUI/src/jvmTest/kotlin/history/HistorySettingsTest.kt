@@ -49,7 +49,7 @@ class HistorySettingsTest {
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "V", "u", lastWatchedAtMillis = 1))
             db.history().upsert(HistoryEntry("other", "w", ContentType.VIDEO, "W", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText("Per source").performScrollTo().performClick()
         onNodeWithTag("history-source-rss").performClick()
     }
@@ -98,7 +98,7 @@ class HistorySettingsTest {
             db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
             library.prefs.set(historyKeepPref("rss"), Retention.DAYS_7)
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
         waitUntilAtLeastOneExists(hasText("1 of 1 changed", substring = true), 5_000)
         onNodeWithText("1 of 1 changed").performScrollTo().assertExists()
         onAllNodesWithTag("history-record-rss").assertCountEquals(0)

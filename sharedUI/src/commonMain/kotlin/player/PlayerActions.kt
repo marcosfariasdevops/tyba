@@ -107,7 +107,7 @@ internal class PlayerActionsHost(
     /** Where the playing item is now, for a Watch together session started from the actions bar. */
     val positionMillis: () -> Long,
     /** Watch together's session and start, from App. */
-    val watch: () -> WatchControls,
+    val together: () -> WatchControls,
     val scope: CoroutineScope,
     val notices: Notices,
     /** What an item's menu in the player does, from the player's ViewModel. */
@@ -236,7 +236,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
     var more by remember { mutableStateOf(false) }
     val host = LocalPlayerActions.current
-    val watchStart = host.watch().start(n.item, position = host.positionMillis)
+    val watchStart = host.together().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(Res.string.watch_together), Icons.Default.Group, onClick = it) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED

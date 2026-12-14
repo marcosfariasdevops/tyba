@@ -244,7 +244,7 @@ private fun BookReaderViewModel.actions() = BookReaderActions(
  * so every entry gets its own state; leaving closes it. [together] is Watch together's session and start, from App.
  */
 @Composable
-internal fun BookReaderScreen(player: PlayerUi, together: WatchControls = WatchControls.None) {
+internal fun BookReaderScreen(player: PlayerUi, together: WatchControls) {
     val item = player.readingBook ?: return
     key(item.source, item.itemId) { BookEntryScreen(player, together, item) }
 }

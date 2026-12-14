@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +65,7 @@ class VideoSurfaceIdentityTest {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}
                 }
-                ExpandedPlayer(player, titleBar = true)
+                ExpandedPlayer(player, titleBar = true, together = WatchControls.None)
             }
         }
         waitForIdle()

@@ -66,7 +66,7 @@ class ScreensSemanticsTest {
     @Test
     fun settingsPageHasHeading() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
     }
 

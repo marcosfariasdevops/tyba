@@ -76,7 +76,7 @@ class ExtensionOriginBadgeTest {
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest(origin), "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithText("Ext", substring = true).performClick()
         waitForIdle()

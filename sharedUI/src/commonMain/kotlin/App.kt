@@ -347,7 +347,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                 }
                 val watchSession by watchUi.watch.session.collectAsState()
-                val watch = rememberWatchControls(watchUi)
+                val together = rememberWatchControls(watchUi)
                 val nowPlaying by player.controller.nowPlaying.collectAsState()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
                 val deArrow = shellState.deArrow
@@ -566,14 +566,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                         }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
-                        ReaderScreen(player, watch)
+                        ReaderScreen(player, together)
                         // why: docs/reader.md, a book reads over the whole app like a comic
-                        BookReaderScreen(player, watch)
+                        BookReaderScreen(player, together)
                         ReaderAudio(player)
                         // why: docs/player.md, the player opened from a reader's toolbar draws over the reader, and back returns to the page
                         if (player.expanded && nowPlaying != null) {
                             BackHandler(enabled = true) { player.expanded = false }
-                            ExpandedPlayer(player, desktop?.window != null, watch)
+                            ExpandedPlayer(player, desktop?.window != null, together)
                         }
                         // why: media screens cover the app, including the snackbar host beneath them
                         if (overlays.anyOpen) {
@@ -591,16 +591,16 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     }
 }
 
-/** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
+/** The expanded player page, with Watch together's [together] from App. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
-internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, watch: WatchControls = WatchControls.None) {
+internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, together: WatchControls) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
     // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
     val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
         Box(Modifier.fillMaxSize().windowInsetsPadding(bars)) {
-            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen, watch = watch)
+            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen, together = together)
         }
     }
 }

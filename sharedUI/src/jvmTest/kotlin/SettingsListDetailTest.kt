@@ -30,7 +30,7 @@ class SettingsListDetailTest {
     @Test fun onAOnePaneWindowAPickOpensThePageAndBackReturnsToTheList() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
@@ -48,7 +48,7 @@ class SettingsListDetailTest {
 
     @Test fun onAOnePaneWindowAnOpenedSectionLandsOnItsPage() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
@@ -57,7 +57,7 @@ class SettingsListDetailTest {
     @Test fun onATwoPaneWindowTheListAndTheFirstPageShowTogether() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
@@ -71,7 +71,7 @@ class SettingsListDetailTest {
 
     @Test fun theOverviewListsTheTenCategoriesWithoutHeaders() = runDesktopComposeUiTest(400, 1600) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(null, {}, null) } }
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(null, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         SettingsCategory.entries.forEach { onNodeWithText(s(it.title)).assertExists() }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(0)

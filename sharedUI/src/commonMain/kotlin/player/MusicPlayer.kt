@@ -171,7 +171,7 @@ private fun BoxScope.Backdrop(n: NowPlaying) {
 
 @Composable
 private fun TopBar(n: NowPlaying, controller: PlayerController, onCollapse: () -> Unit) {
-    val watch = LocalPlayerActions.current.watch()
+    val together = LocalPlayerActions.current.together()
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Tip(stringResource(Res.string.player_collapse)) { IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) } }
@@ -179,10 +179,10 @@ private fun TopBar(n: NowPlaying, controller: PlayerController, onCollapse: () -
                 Text(stringResource(Res.string.music_playing_from).uppercase(), style = MaterialTheme.typography.labelSmall, color = OnArt.copy(alpha = 0.7f))
                 Text(rememberBranded(n.item).creatorName.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            watch.start(n.item, position = { controller.engine.state.value.positionMillis })?.let { WatchStartOverflow(it) }
+            together.start(n.item, position = { controller.engine.state.value.positionMillis })?.let { WatchStartOverflow(it) }
             Tip(stringResource(Res.string.music_play_video)) { IconButton({ controller.setAudioOnly(false) }) { Icon(Icons.Default.Videocam, stringResource(Res.string.music_play_video)) } }
         }
-        WatchSessionChip(watch, Modifier.align(Alignment.CenterHorizontally))
+        WatchSessionChip(together, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

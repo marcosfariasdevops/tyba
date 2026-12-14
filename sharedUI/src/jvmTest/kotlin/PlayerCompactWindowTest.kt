@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.compactHeight
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.compactWidth
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,7 +29,7 @@ class PlayerCompactWindowTest {
                     ui.expanded = true
                     onDispose {}
                 }
-                ExpandedPlayer(ui, titleBar = false)
+                ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()

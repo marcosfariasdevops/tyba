@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -69,7 +70,7 @@ class PlayerPanesTest {
                     onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
-                ExpandedPlayer(ui, titleBar = false)
+                ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()
@@ -98,7 +99,7 @@ class PlayerPanesTest {
                             ui.expanded = true
                             onDispose {}
                         }
-                        ExpandedPlayer(ui, titleBar = false)
+                        ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
                     }
                 }
             }

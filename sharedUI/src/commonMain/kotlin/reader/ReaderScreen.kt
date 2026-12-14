@@ -182,7 +182,7 @@ import kotlin.random.Random
  * so every chapter gets its own state, a [ReaderViewModel] of its own; leaving closes it. [together] is Watch together's session and start, from App.
  */
 @Composable
-internal fun ReaderScreen(player: PlayerUi, together: WatchControls = WatchControls.None) {
+internal fun ReaderScreen(player: PlayerUi, together: WatchControls) {
     val chapter = player.reading ?: return
     // why: Koin keeps a ViewModel under its key until App's owner is cleared, so each opening of a chapter takes a key of its own and starts afresh, as
     // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again. Each opening's ViewModel then
