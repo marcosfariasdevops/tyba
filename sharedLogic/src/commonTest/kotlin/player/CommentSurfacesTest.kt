@@ -12,7 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -66,7 +65,7 @@ class CommentSurfacesTest {
 
     @Test fun theSourceSwitchTurnsOffBelowOnly() = runTest {
         val l = library()
-        l.set(commentsPref("src"), false)
+        l.prefs.set(commentsPref("src"), false)
         val s = l.surfaces()
         assertEquals(SurfaceOff.SOURCE_SWITCH, s.below.off)
         assertTrue(s.timed.on)
@@ -75,7 +74,7 @@ class CommentSurfacesTest {
 
     @Test fun theGlobalSwitchTurnsOffBelowOnly() = runTest {
         val l = library()
-        l.set(CommentsBelowPref, false)
+        l.prefs.set(CommentsBelowPref, false)
         val s = l.surfaces()
         assertEquals(SurfaceOff.GLOBAL_SWITCH, s.below.off)
         assertTrue(s.timed.on)
@@ -84,18 +83,18 @@ class CommentSurfacesTest {
 
     @Test fun theGlobalSwitchWinsOverTheSourceSwitchAndRestoresIt() = runTest {
         val l = library()
-        l.set(commentsPref("src"), false)
-        l.set(CommentsBelowPref, false)
+        l.prefs.set(commentsPref("src"), false)
+        l.prefs.set(CommentsBelowPref, false)
         assertEquals(SurfaceOff.GLOBAL_SWITCH, l.surfaces().below.off)
-        l.set(CommentsBelowPref, true)
+        l.prefs.set(CommentsBelowPref, true)
         assertEquals(SurfaceOff.SOURCE_SWITCH, l.surfaces().below.off)
-        l.set(commentsPref("src"), true)
+        l.prefs.set(commentsPref("src"), true)
         assertTrue(l.surfaces().below.on)
     }
 
     @Test fun theGlobalSwitchLeavesTheSourcesChoiceAlone() = runTest {
         val l = library()
-        l.set(CommentsBelowPref, false)
+        l.prefs.set(CommentsBelowPref, false)
         val s = l.surfaces()
         assertTrue(s.sourceSwitch)
         assertEquals(false, s.belowSwitch)
@@ -103,7 +102,7 @@ class CommentSurfacesTest {
 
     @Test fun liveBeatsTheSwitches() = runTest {
         val l = library()
-        l.set(CommentsBelowPref, false)
+        l.prefs.set(CommentsBelowPref, false)
         assertEquals(SurfaceOff.LIVE, l.surfaces(live = true).below.off)
     }
 

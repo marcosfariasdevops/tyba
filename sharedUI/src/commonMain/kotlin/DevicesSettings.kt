@@ -221,9 +221,9 @@ internal val SyncType.setting: Setting
 @Composable
 private fun ThisDeviceCard(library: Library) {
     val sync = library.deviceSync
-    val on = rememberPref(library, SyncOnPref)
-    val paused = rememberPref(library, SyncPausedPref)
-    val name = rememberPref(library, DeviceNamePref)
+    val on = rememberPref(library.prefs, SyncOnPref)
+    val paused = rememberPref(library.prefs, SyncPausedPref)
+    val name = rememberPref(library.prefs, DeviceNamePref)
     val port by sync.boundPort.collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
@@ -296,7 +296,7 @@ private fun ThisDeviceCard(library: Library) {
 // why: only where the platform can keep running in the background (Android, ADR 0007); asking for the battery exemption happens when the switch is turned on, never earlier
 @Composable
 private fun ReachableRows(library: Library, reach: BackgroundReach) {
-    val on = rememberPref(library, SyncReachablePref)
+    val on = rememberPref(library.prefs, SyncReachablePref)
     val exempt by reach.batteryExempt.collectAsState()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Box(Modifier.testTag("reachable")) {
@@ -320,8 +320,8 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
 // why: which networks sync may use is an Android matter (docs/sync.md); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
 @Composable
 private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
-    val policy = rememberPref(library, SyncNetworkPolicyPref)
-    val networks = rememberPref(library, SyncWifiNetworksPref)
+    val policy = rememberPref(library.prefs, SyncNetworkPolicyPref)
+    val networks = rememberPref(library.prefs, SyncWifiNetworksPref)
     val allowed by reach.wifiNameAllowed.collectAsState()
     val current by library.syncHost.network.collectAsState()
     val verdict by remember(library) { library.syncNetworkVerdict() }.collectAsState(NetworkVerdict.ALL)
@@ -369,10 +369,10 @@ private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 
 @Composable
 private fun RelaySwitch(library: Library) {
-    val on = rememberPref(library, SyncOnPref)
-    val relay = rememberPref(library, RelayOnPref)
+    val on = rememberPref(library.prefs, SyncOnPref)
+    val relay = rememberPref(library.prefs, RelayOnPref)
     val allowed by library.syncHost.relayAllowed.collectAsState()
-    val proxy = rememberPref(library, ProxyPref).value
+    val proxy = rememberPref(library.prefs, ProxyPref).value
     val hint = stringResource(
         when {
             proxy != null -> Res.string.devices_relay_proxy
@@ -453,7 +453,7 @@ internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
 @Composable
 private fun SyncDataChips(library: Library) {
     val sync = library.deviceSync
-    val paused = rememberPref(library, SyncPausedPref)
+    val paused = rememberPref(library.prefs, SyncPausedPref)
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     val scope = rememberCoroutineScope()
     FlowRow(
@@ -462,7 +462,7 @@ private fun SyncDataChips(library: Library) {
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         SyncType.entries.forEach { type ->
-            val on = rememberPref(library, type.onPref)
+            val on = rememberPref(library.prefs, type.onPref)
             val rows = overview?.types?.firstOrNull { it.type == type }?.rows?.takeIf { type != SyncType.HANDOFF }
             val title = stringResource(type.setting.title)
             val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title

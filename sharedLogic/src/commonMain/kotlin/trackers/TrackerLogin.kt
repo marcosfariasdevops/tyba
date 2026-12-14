@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
 import kotlinx.coroutines.CancellationException
@@ -96,7 +95,7 @@ public class TrackerLogin internal constructor(private val library: Library) {
 
     private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = try {
         val a = account()
-        library.set(trackerAccountPref(service), a)
+        library.prefs.set(trackerAccountPref(service), a)
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)
     } catch (e: CancellationException) {

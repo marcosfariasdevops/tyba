@@ -19,7 +19,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -30,7 +29,7 @@ import kotlin.test.assertEquals
 class GroupSizeTest {
     private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(lib, SettingsSection.READER_READING) } } }
     private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(lib, SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
-    private fun stored(lib: Library) = runBlocking { lib.pref(VolumeBlockPref).first() }
+    private fun stored(lib: Library) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {
         val lib = testLibrary()
@@ -72,7 +71,7 @@ class GroupSizeTest {
         onNodeWithText("Episodes per group").performClick()
         listOf(12, 13, 24, 26).forEach { onNodeWithTag("group-size-$it").assertExists() }
         onNodeWithTag("group-size-24").performClick()
-        waitUntil { runBlocking { lib.pref(EpisodeBlockPref).first() } == 24 }
+        waitUntil { runBlocking { lib.prefs.pref(EpisodeBlockPref).first() } == 24 }
         assertEquals(10, stored(lib))
     }
 }

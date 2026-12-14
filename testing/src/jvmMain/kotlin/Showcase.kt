@@ -29,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
@@ -177,7 +176,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
         }
         f.library.groups.setCategoryHidden("Travel & Events", true)
-        f.library.set(VideoCategoriesPref, true)
+        f.library.prefs.set(VideoCategoriesPref, true)
         f.library.declineArchiveOffer()
     }
 
@@ -325,14 +324,14 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public companion object {
         /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting, and the reader's tap-zones overlay already shown, so it does not cover the first page. */
         public val stableLook: Scenario = Scenario { f ->
-            f.library.set(TapZonesSeenPref, true)
-            f.library.set(ThemePalettePref, ThemePalette.TYBA)
-            f.library.set(ThemeModePref, ThemeMode.DARK)
+            f.library.prefs.set(TapZonesSeenPref, true)
+            f.library.prefs.set(ThemePalettePref, ThemePalette.TYBA)
+            f.library.prefs.set(ThemeModePref, ThemeMode.DARK)
         }
 
         /** Audio-only playback over a queue of six music tracks, for the music player. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
-            f.library.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
+            f.library.prefs.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
             f.library.queueRepository.clearQueue()
             listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
                 .forEachIndexed { i, (t, a) -> f.library.queueRepository.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }

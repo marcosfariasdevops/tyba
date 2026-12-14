@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,7 +113,7 @@ internal class PairingSession(
             )
             if (failure != null) return fail(failure)
             store(me, peer, dialed, address)
-            library.set(SyncOnPref, true)
+            library.prefs.set(SyncOnPref, true)
             _state.value = PairingState.Paired(peer.name)
         } finally {
             accepted.compareAndSet(peer.id, null)

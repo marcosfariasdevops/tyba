@@ -13,7 +13,6 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -22,7 +21,7 @@ import kotlin.test.Test
 class LibraryPanesTest {
     private fun androidx.compose.ui.test.ComposeUiTest.sections(wide: Boolean) {
         val library = testLibrary()
-        runBlocking { library.set(StartSectionPref, LibrarySection.UPDATES) }
+        runBlocking { library.prefs.set(StartSectionPref, LibrarySection.UPDATES) }
         setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { LibraryScreen(library, onPlay = {}) } }
     }
 
@@ -59,7 +58,7 @@ class LibraryPanesTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.queue(wide: Boolean) {
         val library = testLibrary()
-        runBlocking { library.set(StartSectionPref, LibrarySection.QUEUE) }
+        runBlocking { library.prefs.set(StartSectionPref, LibrarySection.QUEUE) }
         setContent {
             TestHost(library, shell = testShell(rail = wide, large = wide)) {
                 val ui = LocalPlayerUi.current

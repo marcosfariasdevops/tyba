@@ -286,7 +286,7 @@ class FeedTest {
         assertEquals(0, second.refreshed)
         assertEquals(1, second.skipped)
         assertEquals(1, l.feed.refresh(RefreshMode.ALL).refreshed)
-        l.set(SmartUpdatesPref, false)
+        l.prefs.set(SmartUpdatesPref, false)
         assertEquals(1, l.feed.refresh().refreshed)
     }
 

@@ -50,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
@@ -226,12 +225,12 @@ private fun CommentsRow(library: Library, extensionId: String) {
     if (s.below.off == SurfaceOff.UNSUPPORTED) return
     val scope = rememberCoroutineScope()
     val hint = if (s.belowSwitch) Res.string.ext_comments_hint else Res.string.ext_comments_all_off
-    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.set(commentsPref(extensionId), it) } }
+    SwitchRow(stringResource(Res.string.ext_comments), stringResource(hint), s.sourceSwitch && s.belowSwitch, enabled = s.belowSwitch) { scope.launch { library.prefs.set(commentsPref(extensionId), it) } }
 }
 
 @Composable
 private fun RateLimitRow(library: Library, extensionId: String) {
-    val limit = rememberPref(library, rateLimitPref(extensionId))
+    val limit = rememberPref(library.prefs, rateLimitPref(extensionId))
     val options = listOf<Pair<RateLimit, String>>(RateLimit.Auto to stringResource(Res.string.ext_rate_auto)) +
         RATE_PRESETS.map { RateLimit.Fixed(it) to stringResource(Res.string.ext_rate_per_minute, it) } +
         (RateLimit.Off to stringResource(Res.string.ext_rate_off))
@@ -245,7 +244,7 @@ private fun RelayRouteRow(library: Library, extensionId: String) {
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     val devices = overview?.peers.orEmpty().map { it.device }
     if (devices.isEmpty()) return
-    val route = rememberPref(library, relayRoutePref(extensionId))
+    val route = rememberPref(library.prefs, relayRoutePref(extensionId))
     val moved by library.sourceRelay.moved.collectAsState()
     val options = listOf<Pair<RelayRoute, String>>(RelayRoute.Auto to stringResource(Res.string.ext_relay_auto), RelayRoute.Off to stringResource(Res.string.ext_relay_off)) +
         devices.map { RelayRoute.Through(it.id) to stringResource(Res.string.ext_relay_through, it.name) }
@@ -256,7 +255,7 @@ private fun RelayRouteRow(library: Library, extensionId: String) {
 
 @Composable
 private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec, specs: List<SettingSpec>) {
-    val setting = rememberPref(library, extensionSettingPref(extensionId, spec.key))
+    val setting = rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key))
     val stored = setting.value
     val texts = LocalExtensionTexts.current
     fun save(value: String?) = setting.set(value)

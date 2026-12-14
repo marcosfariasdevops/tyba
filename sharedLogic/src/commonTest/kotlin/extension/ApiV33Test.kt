@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import kotlinx.coroutines.test.runTest
@@ -74,7 +73,7 @@ class ApiV33Test {
     @Test fun aSealedSecretReachesTheExtensionOpened() = runTest {
         val lib = testLibrary(secretVault = FakeSecretVault())
         val m = selfHosted()
-        lib.set(extensionSecretPref(m.id, "password"), "pw")
+        lib.prefs.set(extensionSecretPref(m.id, "password"), "pw")
         assertEquals(mapOf("password" to "pw"), lib.extensions.settings(m))
     }
 }

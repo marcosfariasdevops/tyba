@@ -4,10 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -56,7 +53,7 @@ private const val CATCH_UP_MILLIS = 3_000L
 public class Handoff(
     private val library: Library,
     private val controller: PlayerController,
-    private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(library.deviceSync.remote, library.pref(HandoffPref), library.deviceSync.selection.handoff),
+    private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(library.deviceSync.remote, library.prefs.pref(HandoffPref), library.deviceSync.selection.handoff),
     private val pauseRequests: StateFlow<Long> = library.deviceSync.pauseRequests,
 ) {
     private val sync get() = library.deviceSync
@@ -114,7 +111,7 @@ public class Handoff(
         publish(next)
         if (sync.selection.handoff.first() && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
             storedAt = now
-            library.set(HandoffPref, next)
+            library.prefs.set(HandoffPref, next)
         }
     }
 

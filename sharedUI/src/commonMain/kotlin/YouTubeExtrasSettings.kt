@@ -94,7 +94,7 @@ private fun server(library: Library, s: IntegrationServer): String = remember(s)
 /** Watching & listening › SponsorBlock, a page of its own. */
 @Composable
 internal fun SponsorBlockSection(library: Library, shown: SettingsSection?) {
-    val sponsorBlock = rememberPref(library, IntegrationSwitch.SPONSORBLOCK.pref)
+    val sponsorBlock = rememberPref(library.prefs, IntegrationSwitch.SPONSORBLOCK.pref)
     // why: each service sends what it is asked about to its server, so its page says so first
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.SPONSORBLOCK, shown) {
@@ -110,8 +110,8 @@ internal fun SponsorBlockSection(library: Library, shown: SettingsSection?) {
 /** Watching & listening › DeArrow, a page of its own. */
 @Composable
 internal fun DeArrowSection(library: Library, shown: SettingsSection?) {
-    val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
-    val deArrowThumbs = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+    val deArrow = rememberPref(library.prefs, IntegrationSwitch.DEARROW.pref)
+    val deArrowThumbs = rememberPref(library.prefs, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.DEARROW, shown) {
         SwitchRow(Setting.dearrowEnable, library)
@@ -130,7 +130,7 @@ internal fun DeArrowSection(library: Library, shown: SettingsSection?) {
 /** Watching & listening › Return YouTube Dislike, a page of its own. */
 @Composable
 internal fun RydSection(library: Library, shown: SettingsSection?) {
-    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref)
+    val ryd = rememberPref(library.prefs, IntegrationSwitch.RYD.pref)
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.RYD, shown) {
         SwitchRow(Setting.rydEnable, library)
@@ -145,8 +145,8 @@ internal fun RydSection(library: Library, shown: SettingsSection?) {
 internal fun SegmentRows(library: Library, categories: List<SegmentCategory>) {
     categories.forEach { c ->
         val label = stringResource(segmentLabel(c))
-        val action = rememberPref(library, segmentActionPref(c))
-        val color = rememberPref(library, segmentColorPref(c))
+        val action = rememberPref(library.prefs, segmentActionPref(c))
+        val color = rememberPref(library.prefs, segmentColorPref(c))
         SettingRow(label) {
             ColorButton(label, color.value?.let { Color(it) } ?: segmentColor(c)) { picked ->
                 color.set(picked?.toArgb()?.toLong()?.and(0xFFFFFFFFL))

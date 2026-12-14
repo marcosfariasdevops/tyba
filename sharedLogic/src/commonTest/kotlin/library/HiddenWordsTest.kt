@@ -58,7 +58,7 @@ class HiddenWordsTest {
         val l = testLibrary()
         assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("(unclosed", regex = true)) }
         assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("   ")) }
-        assertEquals(emptyList(), l.prefValue(HiddenWordsPref))
+        assertEquals(emptyList(), l.prefs.prefValue(HiddenWordsPref))
         assertFalse(hides(HiddenWord("(unclosed", regex = true), title = "(unclosed"))
     }
 
@@ -67,9 +67,9 @@ class HiddenWordsTest {
         l.channels.addHiddenWord(HiddenWord("  spoiler "))
         l.channels.addHiddenWord(HiddenWord("spoiler"))
         l.channels.addHiddenWord(HiddenWord("spoiler", inChannel = true))
-        assertEquals(listOf(HiddenWord("spoiler"), HiddenWord("spoiler", inChannel = true)), l.prefValue(HiddenWordsPref))
+        assertEquals(listOf(HiddenWord("spoiler"), HiddenWord("spoiler", inChannel = true)), l.prefs.prefValue(HiddenWordsPref))
         l.channels.removeHiddenWord(HiddenWord("spoiler"))
-        assertEquals(listOf(HiddenWord("spoiler", inChannel = true)), l.prefValue(HiddenWordsPref))
+        assertEquals(listOf(HiddenWord("spoiler", inChannel = true)), l.prefs.prefValue(HiddenWordsPref))
     }
 
     private val items = (1..30).map { i ->
@@ -134,11 +134,11 @@ class HiddenWordsTest {
         l.channels.hide(HiddenChannel("src", "noisy", "Noisy"))
         l.channels.hide(HiddenChannel("src", "noisy", "Noisy again"))
         assertEquals(setOf(SubKey("src", "noisy")), l.channels.distractions().first().channels)
-        assertEquals(1, l.prefValue(HiddenChannelsPref).size)
+        assertEquals(1, l.prefs.prefValue(HiddenChannelsPref).size)
         l.db.subscriptions().insertIgnore(listOf(Subscription("src", "noisy", "Noisy")))
         assertEquals(emptySet(), l.channels.distractions().first().channels)
         l.channels.unhide(SubKey("src", "noisy"))
-        assertEquals(emptyList(), l.prefValue(HiddenChannelsPref))
+        assertEquals(emptyList(), l.prefs.prefValue(HiddenChannelsPref))
     }
 
     @Test fun browsedItemsFollowTheChannelAndTheWords() {

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
@@ -129,7 +128,7 @@ class TunnelTest {
     @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         val aid = a.id()
@@ -161,7 +160,7 @@ class TunnelTest {
     @Test fun `removing a peer closes its tunnels`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         val aid = a.id()
@@ -176,14 +175,14 @@ class TunnelTest {
     @Test fun `turning the relay off closes its tunnels`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         val aid = a.id()
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val up = a.sync.openTunnel(bid, "media.example", 443)
         b.sync.tunnels.await { it[aid] }
-        b.library.set(RelayOnPref, false)
+        b.library.prefs.set(RelayOnPref, false)
         assertTunnelEnds(up)
         up.socket.close()
     }
@@ -191,7 +190,7 @@ class TunnelTest {
     @Test fun `a relay turned off is not offered and refuses tunnels`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
@@ -204,11 +203,11 @@ class TunnelTest {
     @Test fun `a device with a proxy set does not relay`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
-        b.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        b.library.prefs.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
         a.sync.offers.await { it[bid]?.takeIf { o -> !o.relay } }
         assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
         assertEquals(null, dialed)
@@ -217,7 +216,7 @@ class TunnelTest {
     @Test fun `the relaying device refuses its own network`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop", local = false)
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
@@ -239,7 +238,7 @@ class TunnelTest {
             dialed = h to p
             Socket("127.0.0.1", web.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
         }.also { nodes += it }
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
@@ -267,7 +266,7 @@ class TunnelTest {
 
     @Test fun `a device outside the group gets no tunnel`() = runBlocking<Unit> {
         val b = node("Desktop")
-        b.library.set(RelayOnPref, true)
+        b.library.prefs.set(RelayOnPref, true)
         b.sync.start()
         val port = checkNotNull(b.sync.boundPort.first { it != null })
         val reply = threads.run {

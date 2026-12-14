@@ -21,8 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
@@ -268,7 +266,7 @@ class ChapterTest {
         t.m.delete(SOURCE, "c1")
         assertNull(t.dao.get(SOURCE, "c1"))
         assertFalse(folder.exists())
-        assertEquals("$SOURCE/c1", t.lib.prefValue(RemovedDownloadsPref).single().key)
+        assertEquals("$SOURCE/c1", t.lib.prefs.prefValue(RemovedDownloadsPref).single().key)
     }
 
     @Test fun moveCopiesTheFolderAndRemovesTheOldOne() = runBlocking<Unit> {
@@ -328,7 +326,7 @@ class ChapterTest {
         assertEquals(local, t.lib.seriesRepository.chapterPages(SOURCE, "c1"))
         assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
         assertNull(t.lib.streams.localMedia(SOURCE, "c1"))
-        t.lib.set(ReusePagesPref, ReusePages.OFF)
+        t.lib.prefs.set(ReusePagesPref, ReusePages.OFF)
         val remote = t.lib.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
         assertEquals(2, t.sourceCalls.get())

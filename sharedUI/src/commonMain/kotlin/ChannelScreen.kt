@@ -86,7 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
@@ -183,7 +182,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.channels.info(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
-    val density = rememberDensity(library, LayoutScreen.CHANNEL)
+    val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)
     val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
@@ -252,7 +251,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                     }
                 }
                 val canHide by remember(route) { library.channels.canHide(route.source, route.creatorId) }.collectAsState(false)
-                val hiddenNow by remember(route) { library.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
+                val hiddenNow by remember(route) { library.prefs.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
                 val hideButton: @Composable () -> Unit = {
                     if (canHide) {
                         TextButton({ scope.launch { library.channels.hide(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }

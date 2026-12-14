@@ -279,7 +279,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
     val scope = rememberCoroutineScope()
     var sortName by rememberSaveable { mutableStateOf(TrackSort.UPDATED.name) }
     var stats by rememberSaveable { mutableStateOf(false) }
-    val scales = ScoreScaleTypes.associateWith { rememberPref(library, scoreScalePref(it)).value }
+    val scales = ScoreScaleTypes.associateWith { rememberPref(library.prefs, scoreScalePref(it)).value }
     fun scaleOf(t: ContentType) = scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
     val all = rows.orEmpty().let { r -> if (tag == null) r else r.filter { tag in it.tagList } }
     val tagStatus = tagStatusName?.let { TrackStatus.valueOf(it) }

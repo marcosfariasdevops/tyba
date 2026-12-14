@@ -553,7 +553,7 @@ class BrowseCatalogTest {
         val lib = testLibrary()
         RoomBrowseRepository(lib).extensionSettingsChanged().test {
             expectNoEvents()
-            lib.set(extensionSettingPref("a", "server"), "https://nas.local")
+            lib.prefs.set(extensionSettingPref("a", "server"), "https://nas.local")
             assertEquals("a", awaitItem())
             lib.db.extensions().addGrants(listOf(Grant("a", "nas.local")))
             assertEquals("a", awaitItem())
