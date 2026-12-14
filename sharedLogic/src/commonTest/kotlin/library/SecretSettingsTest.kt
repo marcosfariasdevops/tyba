@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
@@ -158,6 +160,84 @@ class SecretSettingsTest {
             db.close()
             files.forEach { it.delete() }
         }
+    }
+
+    @Test fun aScrubThatFailsRunsAgainOnTheNextStart() = runTest {
+        val db = testDatabase()
+        testLibrary(db = db).set(ProxyPasswordPref, "hunter2")
+        val lib = testLibrary(db = db, secretVault = FakeSecretVault())
+        assertFailsWith<IllegalStateException> { lib.sealPlainSecrets(scrub = { error("killed before the scrub ended") }) }
+        lib.assertSealed(ProxyPasswordPref.key, "hunter2")
+        assertTrue(lib.prefValue(SecretScrubPendingPref))
+        val next = testLibrary(db = db, secretVault = FakeSecretVault())
+        var scrubs = 0
+        assertEquals(0, next.sealPlainSecrets(scrub = { scrubs++ == 0 }))
+        assertEquals(1, scrubs)
+        assertFalse(next.prefValue(SecretScrubPendingPref))
+        assertEquals(0, next.sealPlainSecrets(scrub = { scrubs++ == 0 }))
+        assertEquals(1, scrubs)
+    }
+
+    @Test fun aScrubThatReportsABusyCheckpointStaysPending() = runTest {
+        val db = testDatabase()
+        testLibrary(db = db).set(ProxyPasswordPref, "hunter2")
+        val lib = testLibrary(db = db, secretVault = FakeSecretVault())
+        assertEquals(1, lib.sealPlainSecrets(scrub = { false }))
+        assertTrue(lib.prefValue(SecretScrubPendingPref))
+    }
+
+    @Test fun aReaderHoldingTheWalKeepsTheScrubPendingUntilItEnds() = runBlocking {
+        val file = File.createTempFile("tyba-secrets", ".db").also { it.delete() }
+        val files = listOf(file, File("${file.path}-wal"), File("${file.path}-shm"))
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val marker = "plain-secret-${Random.nextLong().toULong()}"
+            testLibrary(db = db).set(ProxyPasswordPref, marker)
+            val lib = testLibrary(db = db, secretVault = FakeSecretVault())
+            val reader = BundledSQLiteDriver().open(file.path)
+            try {
+                reader.execSQL("BEGIN")
+                reader.prepare("SELECT count(*) FROM settings").use { it.step() }
+                runCatching { lib.sealPlainSecrets() }
+                assertTrue(lib.prefValue(SecretScrubPendingPref))
+                reader.execSQL("COMMIT")
+            } finally {
+                reader.close()
+            }
+            assertEquals(0, lib.sealPlainSecrets())
+            assertFalse(lib.prefValue(SecretScrubPendingPref))
+            for (f in files.filter { it.exists() }) assertFalse(marker in String(f.readBytes(), Charsets.ISO_8859_1), f.name)
+        } finally {
+            db.close()
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test fun theStateRecoversOnceTheStoreOpensAgain() = runTest {
+        val vault = FakeSecretVault()
+        val lib = testLibrary(secretVault = vault)
+        lib.set(ProxyUserPref, "alice")
+        vault.available = false
+        assertFailsWith<SecretVaultException> { lib.set(ProxyPasswordPref, "hunter2") }
+        assertEquals(SecretStore.UNAVAILABLE, lib.secretState.first().store)
+        vault.available = true
+        assertEquals("alice", lib.prefValue(ProxyUserPref))
+        assertEquals(SecretStore.SEALED, lib.secretState.first().store)
+    }
+
+    @Test fun aRestoreSkipsOnlyTheSecretsItCannotSealAgain() = runTest {
+        val token = extensionSecretPref(SAMPLE_ID, "token")
+        val src = testLibrary()
+        src.set(extensionSecret, "s3cret")
+        src.set(token, "t0ken")
+        val bytes = src.exportBackup(BackupSection.entries.toSet(), "correct horse", fast)
+        val db = testDatabase()
+        testLibrary(db = db, secretVault = FakeSecretVault()).set(extensionSecret, "old")
+        val plain = testLibrary(db = db)
+        val result = plain.restoreBackup(plain.previewRestore(bytes, "correct horse"))
+        assertEquals(listOf(extensionSecret.key), result.skippedSecrets)
+        assertEquals("t0ken", plain.prefValue(token))
+        assertTrue(assertNotNull(plain.raw(extensionSecret.key)).startsWith(SEALED_PREFIX))
     }
 
     @Test fun theSecretsSectionCarriesOpenedValuesAndARestoreSealsThemAgain() = runTest {
