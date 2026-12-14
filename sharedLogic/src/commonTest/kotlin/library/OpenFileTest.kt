@@ -36,7 +36,7 @@ class OpenFileTest {
     @Test
     fun anEncryptedBackupIsLockedAndAWrongPasswordIsAnOutcome() = runTest {
         val lib = testLibrary()
-        val bytes = lib.exportBackup(DEFAULT_BACKUP_SECTIONS, "correct horse", fast)
+        val bytes = RoomBackupRepository(lib).export(DEFAULT_BACKUP_SECTIONS, "correct horse", fast)
         val o = lib.backup.openFile("b.json.gz", bytes)
         assertIs<ImportOutcome.Locked>(o)
         assertEquals(UnlockOutcome.WrongPassword, o.unlock("wrong pass"))

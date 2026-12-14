@@ -243,7 +243,7 @@ class SecretSettingsTest {
         val src = testLibrary()
         src.set(extensionSecret, "s3cret")
         src.set(token, "t0ken")
-        val bytes = src.exportBackup(BackupSection.entries.toSet(), "correct horse", fast)
+        val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
         val db = testDatabase()
         testLibrary(db = db, secretVault = FakeSecretVault()).set(extensionSecret, "old")
         val plain = testLibrary(db = db)
@@ -256,7 +256,7 @@ class SecretSettingsTest {
     @Test fun theSecretsSectionCarriesOpenedValuesAndARestoreSealsThemAgain() = runTest {
         val src = testLibrary(secretVault = FakeSecretVault())
         src.set(extensionSecret, "s3cret")
-        val bytes = src.exportBackup(BackupSection.entries.toSet(), "correct horse", fast)
+        val bytes = RoomBackupRepository(src).export(BackupSection.entries.toSet(), "correct horse", fast)
         val sealing = testLibrary(secretVault = FakeSecretVault())
         sealing.backup.restore(sealing.backup.previewRestore(bytes, "correct horse"))
         assertEquals("s3cret", sealing.prefValue(extensionSecret))

@@ -446,7 +446,7 @@ private fun trust() = backupTable(
     replaceKeepsLocal = true,
     export = { BTrust(db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() }, db.extensions().listGrants().map { it.toWire() }) },
 ) { value, replace, run ->
-    run.droppedGrants += restoreTrust(db.extensions(), value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
+    run.droppedGrants += db.restoreTrust(value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
 }
 
 private fun extensions() = backupTable(
@@ -456,7 +456,7 @@ private fun extensions() = backupTable(
     setOf("extensions"),
     MergeRule.UNION,
     replaceKeepsLocal = true,
-    afterCommit = { value, _, run -> run.extensions += reinstallExtensions(value) },
+    afterCommit = { value, _, run -> run.extensions += db.reinstallExtensions(extensions, value) },
     export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
 ) { _, _, _ -> }
 
@@ -497,7 +497,7 @@ private fun secrets() = backupTable(
     BSecrets.serializer(),
     setOf("settings", "extension_store"),
     MergeRule.BACKUP_WINS,
-    afterCommit = { value, replace, _ -> restoreStore(value.extensionStore, replace) },
+    afterCommit = { value, replace, _ -> db.restoreStore(value.extensionStore, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
         val settings = secrets.list()
@@ -512,10 +512,10 @@ private fun secrets() = backupTable(
     },
 ) { s, _, run ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
-        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) putSecret(k, v, run)
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) secrets.putRestored(k, v, run)
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
-    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) putSecret(k, v, run)
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) secrets.putRestored(k, v, run)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
@@ -523,9 +523,9 @@ private fun secrets() = backupTable(
 }
 
 /** Writes a restored secret, or adds [key] to the skipped ones when it cannot be sealed again here, so the rest of the restore goes on. */
-private suspend fun Library.putSecret(key: String, value: String, run: RestoreRun) {
+private suspend fun SecretSettings.putRestored(key: String, value: String, run: RestoreRun) {
     try {
-        secrets.put(key, value)
+        put(key, value)
     } catch (_: SecretVaultException) {
         run.skippedSecrets += key
     }
