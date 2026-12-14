@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -71,7 +70,7 @@ class CustomFontsTest {
         assertTrue(BookCustomFontPref in BookReaderPrefs)
         assertTrue(BookHyphenationPref in BookReaderPrefs)
         val lib = testLibrary()
-        lib.set(BookCustomFontPref, "custom:x")
-        assertEquals("custom:x", lib.pref(BookCustomFontPref).first())
+        lib.prefs.set(BookCustomFontPref, "custom:x")
+        assertEquals("custom:x", lib.prefs.pref(BookCustomFontPref).first())
     }
 }

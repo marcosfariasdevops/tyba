@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -59,12 +58,12 @@ class MiniPlayerAnchorTest {
     @Test fun theAnchorIsRememberedOnThisDeviceOnly() = runTest {
         assertTrue(MiniPlayerAnchorPref.deviceOnly)
         val lib = testLibrary()
-        assertEquals(MiniPlayerAnchor.BOTTOM_RIGHT, lib.pref(MiniPlayerAnchorPref).first())
-        lib.set(MiniPlayerAnchorPref, MiniPlayerAnchor.TOP_LEFT)
-        assertEquals(MiniPlayerAnchor.TOP_LEFT, lib.pref(MiniPlayerAnchorPref).first())
-        lib.set(MiniPlayerAnchorPref, MiniPlayerAnchor.BOTTOM_RIGHT)
+        assertEquals(MiniPlayerAnchor.BOTTOM_RIGHT, lib.prefs.pref(MiniPlayerAnchorPref).first())
+        lib.prefs.set(MiniPlayerAnchorPref, MiniPlayerAnchor.TOP_LEFT)
+        assertEquals(MiniPlayerAnchor.TOP_LEFT, lib.prefs.pref(MiniPlayerAnchorPref).first())
+        lib.prefs.set(MiniPlayerAnchorPref, MiniPlayerAnchor.BOTTOM_RIGHT)
         assertNull(lib.db.settings().get(MINI_PLAYER_ANCHOR_SETTING))
         lib.db.settings().put(Setting(MINI_PLAYER_ANCHOR_SETTING, "bogus"))
-        assertEquals(MiniPlayerAnchor.BOTTOM_RIGHT, lib.pref(MiniPlayerAnchorPref).first())
+        assertEquals(MiniPlayerAnchor.BOTTOM_RIGHT, lib.prefs.pref(MiniPlayerAnchorPref).first())
     }
 }

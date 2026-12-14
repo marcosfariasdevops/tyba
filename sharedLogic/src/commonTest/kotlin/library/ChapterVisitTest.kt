@@ -49,7 +49,7 @@ class ChapterVisitTest {
             l.db.extensions().upsertInstalled(
                 InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())),
             )
-            l.set(ReadingLanguagesPref, "en,pt")
+            l.prefs.set(ReadingLanguagesPref, "en,pt")
         }
         return l
     }
@@ -83,7 +83,7 @@ class ChapterVisitTest {
         val l = library()
         assertEquals("c12pt", l.next("c11"), "Portuguese is covered by the user's pt, French is not listed")
         assertEquals("c10en", l.previous("c11"), "the English release of chapter 10, not the Portuguese one that comes first")
-        l.set(ReadingLanguagesPref, "fr,en")
+        l.prefs.set(ReadingLanguagesPref, "fr,en")
         assertEquals("c12fr", l.next("c11"))
         l.scope.cancel()
     }
@@ -99,9 +99,9 @@ class ChapterVisitTest {
         val l = library()
         assertEquals("c4", l.next("c3a"))
         assertEquals("c5", l.next("c4"))
-        l.set(HiddenWordsPref, listOf(HiddenWord("spoiler")))
+        l.prefs.set(HiddenWordsPref, listOf(HiddenWord("spoiler")))
         assertEquals("c5", l.next("c3a"), "a hidden word in the chapter's title")
-        l.set(HideMembersOnlyPref, true)
+        l.prefs.set(HideMembersOnlyPref, true)
         assertEquals("c10en", l.next("c3a"), "members only chapters are hidden too")
         assertEquals("c3b", l.previous("c10en"), "group B, as the chapter being read")
         assertEquals("c3a", l.previous("c4"), "a hidden chapter the user opened still has neighbours")
@@ -111,7 +111,7 @@ class ChapterVisitTest {
 
     @Test fun aHiddenWordForChannelNamesNeverHidesAChapterByItsCreator() = runBlocking<Unit> {
         val l = library()
-        l.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
+        l.prefs.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
         assertEquals("c3a", l.next("c2a"), "only the title is matched")
         l.scope.cancel()
     }

@@ -97,12 +97,12 @@ class FeedDensityTest {
     fun channelAndRemotePlaylistFollowBrowseUntilSet() = runTest {
         val lib = testLibrary()
         for (screen in listOf(LayoutScreen.CHANNEL, LayoutScreen.REMOTE_PLAYLIST)) {
-            lib.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
-            assertEquals(FeedDensity.LIST, lib.density(screen).first())
-            lib.set(screen.pref, FeedDensity.AUTO)
-            lib.set(LayoutScreen.BROWSE.pref, grid(3))
-            assertEquals(FeedDensity.AUTO, lib.density(screen).first())
-            assertEquals(grid(3), lib.density(LayoutScreen.BROWSE).first())
+            lib.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
+            assertEquals(FeedDensity.LIST, lib.prefs.density(screen).first())
+            lib.prefs.set(screen.pref, FeedDensity.AUTO)
+            lib.prefs.set(LayoutScreen.BROWSE.pref, grid(3))
+            assertEquals(FeedDensity.AUTO, lib.prefs.density(screen).first())
+            assertEquals(grid(3), lib.prefs.density(LayoutScreen.BROWSE).first())
         }
     }
 
@@ -129,12 +129,12 @@ class FeedDensityTest {
     @Test
     fun densityStateStartsFromTheStoredLayout() = runTest {
         val lib = testLibrary()
-        lib.set(LayoutScreen.FEED.pref, grid(3))
-        lib.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
-        lib.densityState(LayoutScreen.FEED).first { it == grid(3) }
-        assertEquals(grid(3), lib.densityState(LayoutScreen.FEED).value)
-        assertEquals(FeedDensity.LIST, lib.densityState(LayoutScreen.CHANNEL).value)
-        assertEquals(LayoutScreen.HISTORY.default, lib.densityState(LayoutScreen.HISTORY).value)
+        lib.prefs.set(LayoutScreen.FEED.pref, grid(3))
+        lib.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST)
+        lib.prefs.densityState(LayoutScreen.FEED).first { it == grid(3) }
+        assertEquals(grid(3), lib.prefs.densityState(LayoutScreen.FEED).value)
+        assertEquals(FeedDensity.LIST, lib.prefs.densityState(LayoutScreen.CHANNEL).value)
+        assertEquals(LayoutScreen.HISTORY.default, lib.prefs.densityState(LayoutScreen.HISTORY).value)
     }
 
     @Test

@@ -9,16 +9,16 @@ import kotlin.test.assertEquals
 class PrefStateTest {
     @Test fun theStoredValueIsTheFirstOneOnceTheRowsAreLoaded() = runBlocking {
         val l = testLibrary()
-        l.set(CommentsBelowPref, !CommentsBelowPref.default)
-        withTimeout(5_000) { while (!l.prefsLoaded) kotlinx.coroutines.delay(10) }
-        assertEquals(!CommentsBelowPref.default, l.prefState(CommentsBelowPref).value)
+        l.prefs.set(CommentsBelowPref, !CommentsBelowPref.default)
+        withTimeout(5_000) { while (!l.prefs.prefsLoaded) kotlinx.coroutines.delay(10) }
+        assertEquals(!CommentsBelowPref.default, l.prefs.prefState(CommentsBelowPref).value)
     }
 
     @Test fun aLaterWriteIsObserved() = runBlocking {
         val l = testLibrary()
-        val state = l.prefState(CommentsBelowPref)
+        val state = l.prefs.prefState(CommentsBelowPref)
         assertEquals(CommentsBelowPref.default, state.value)
-        l.set(CommentsBelowPref, !CommentsBelowPref.default)
+        l.prefs.set(CommentsBelowPref, !CommentsBelowPref.default)
         assertEquals(!CommentsBelowPref.default, withTimeout(5_000) { state.first { it != CommentsBelowPref.default } })
     }
 }

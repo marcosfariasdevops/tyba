@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -156,8 +155,8 @@ class ReadAheadTest {
 
     @Test fun prefDefaults() = runTest {
         val lib = testLibrary()
-        assertEquals(0, lib.pref(DownloadAheadPref).first())
-        assertFalse(lib.pref(DeleteReadPref).first())
+        assertEquals(0, lib.prefs.pref(DownloadAheadPref).first())
+        assertFalse(lib.prefs.pref(DeleteReadPref).first())
     }
 
     @Test fun prefKeysAreTheSettingNames() {
@@ -167,19 +166,19 @@ class ReadAheadTest {
 
     @Test fun prefsRoundTrip() = runTest {
         val lib = testLibrary()
-        lib.set(DownloadAheadPref, 4)
-        assertEquals(4, lib.pref(DownloadAheadPref).first())
-        lib.set(DownloadAheadPref, MAX_DOWNLOAD_AHEAD)
-        assertEquals(MAX_DOWNLOAD_AHEAD, lib.pref(DownloadAheadPref).first())
-        lib.set(DeleteReadPref, true)
-        assertTrue(lib.pref(DeleteReadPref).first())
+        lib.prefs.set(DownloadAheadPref, 4)
+        assertEquals(4, lib.prefs.pref(DownloadAheadPref).first())
+        lib.prefs.set(DownloadAheadPref, MAX_DOWNLOAD_AHEAD)
+        assertEquals(MAX_DOWNLOAD_AHEAD, lib.prefs.pref(DownloadAheadPref).first())
+        lib.prefs.set(DeleteReadPref, true)
+        assertTrue(lib.prefs.pref(DeleteReadPref).first())
     }
 
     @Test fun invalidAheadValuesReadAsTheDefault() = runTest {
         val lib = testLibrary()
         for (raw in listOf("bogus", "-1", (MAX_DOWNLOAD_AHEAD + 1).toString(), "2.5", "")) {
             lib.db.settings().put(Setting(DownloadAheadPref.key, raw))
-            assertEquals(0, lib.pref(DownloadAheadPref).first(), "raw '$raw'")
+            assertEquals(0, lib.prefs.pref(DownloadAheadPref).first(), "raw '$raw'")
         }
     }
 }
