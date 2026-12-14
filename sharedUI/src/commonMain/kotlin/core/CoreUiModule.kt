@@ -1,0 +1,22 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
+import org.koin.dsl.module
+
+/**
+ * The shared use cases (ADR 0002, docs/ui.md): what every destination's ViewModel builds its items' state from and handles their events with.
+ * Each is a factory over the repositories, which hold the state.
+ */
+internal val coreUiModule: Module = module {
+    factoryOf(::ItemStatusUseCase)
+    factory { ItemActions(get(), get(), get(), get(), get()) }
+    factoryOf(::LinkTrustUseCase)
+    factoryOf(::AutoloadUseCase)
+    factoryOf(::ContentGateUseCase)
+    factoryOf(::LayoutDensityUseCase)
+    factoryOf(::InstalledSourcesUseCase)
+    factoryOf(::TitlesChangesUseCase)
+    factoryOf(::SearchKeysUseCase)
+}
