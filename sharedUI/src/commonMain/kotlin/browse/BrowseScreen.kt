@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,9 +36,11 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
@@ -63,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
@@ -90,16 +94,31 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The frame of every Browse page that searches: the search field of [place] (its hint and the sources it asks, [scopeKeys]), [header] under it,
+ * What a Browse page's frame does besides searching (docs/ui.md), handed down from [BrowseViewModel]: the cards' item [menu], [subscribe] for their
+ * Subscribe action, and the search results' density, hide-subscribed and SFW switches.
+ */
+@Stable
+internal class BrowseFrameEvents(
+    val menu: ItemMenuEvents,
+    val subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit,
+    val setSearchDensity: (FeedDensity) -> Unit,
+    val setHideSubscribed: (Boolean) -> Unit,
+    val turnSfwOff: () -> Unit,
+)
+
+/**
+ * The frame of every Browse page that searches: the search field [session] of [place] (its hint and the sources it asks, [scopeKeys]), [header] under it,
  * then [content] while no search is under way, or the results grouped by source. [where] names the place in "N results for “q” in …".
- * Without a search field (no source of the place can search) the bar is a plain one titled [title].
+ * Without a search field (no source of the place can search) the bar is a plain one titled [title]. [ui] is Browse's state and [events] what its cards and results do.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 // why: the page shows its content or the search results, never both, and its state lives in the session
 @Suppress("ContentSlotReused")
 internal fun BrowseFrame(
-    browse: BrowseViewModel,
+    session: SearchField,
+    ui: BrowseUiState,
+    events: BrowseFrameEvents,
     place: BrowsePlace,
     scopeKeys: List<String>,
     hint: String,
@@ -109,15 +128,13 @@ internal fun BrowseFrame(
     header: @Composable () -> Unit = {},
     content: @Composable (ShelfEnv) -> Unit,
 ) {
-    val session = browse.field
-    val ui by browse.uiState.collectAsState()
     // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
     @Suppress("RememberReturnType")
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
     val installed = ui.sources.installed
     val st by session.search.state.collectAsState()
-    val subscribe = rememberSubscribe(ui, browse::subscribe)
+    val subscribe = rememberSubscribe(ui, events.subscribe)
     val shell = LocalShell.current
     val ss = rememberSearchSources(ui.sources, ui.keys)
     val everything = ss.sources.map { it.key }
@@ -138,7 +155,7 @@ internal fun BrowseFrame(
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            val env = rememberShelfEnv(ui, browse.menu, width, subscribe)
+            val env = rememberShelfEnv(ui, events.menu, width, subscribe)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
                     AppBar(title) { actions(width) }
@@ -163,7 +180,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, { browse.setDensity(LayoutScreen.SEARCH, it) }, ui.hideSubscribed, browse::setHideSubscribed, browse::turnSfwOff) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -194,7 +211,9 @@ internal fun BrowseScreen(session: BrowseViewModel) {
     val typeName = type?.let { browseTypeName(it).lowercase() }
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
     BrowseFrame(
-        session,
+        session.field,
+        state,
+        session.frame,
         BrowsePlace.Home,
         if (whole) everything else own,
         hint,

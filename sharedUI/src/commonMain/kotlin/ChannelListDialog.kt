@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.ParametersDefinition
@@ -64,12 +67,15 @@ private fun ChannelListScreen(opening: ChannelListOpening, onDismiss: () -> Unit
         onDismiss()
         shell.nav.openChannel(ChannelRoute(target.source, target.creator.id, target.creator.name, target.creator.avatar))
     }
-    val targets = state.targets ?: return
-    if (targets.size > 1) {
-        ChannelListDialog(state, viewModel.events, open, onDismiss)
-    } else {
-        LaunchedEffect(targets) { targets.firstOrNull()?.let(open) ?: onDismiss() }
+    val currentOpen by rememberUpdatedState(open)
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    // why: the targets load once; a single channel opens its page and none closes the list, so neither shows a one-row dialog
+    LaunchedEffect(viewModel) {
+        val loaded = viewModel.uiState.mapNotNull { it.targets }.first()
+        if (loaded.size <= 1) loaded.firstOrNull()?.let(currentOpen) ?: currentDismiss()
     }
+    val targets = state.targets ?: return
+    if (targets.size > 1) ChannelListDialog(state, viewModel.events, open, onDismiss)
 }
 
 private fun channelListParameters(opening: ChannelListOpening): ParametersDefinition = { parametersOf(opening) }

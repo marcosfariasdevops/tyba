@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
@@ -41,6 +42,8 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
     val state = session.state.collectAsState().value ?: return
     val item = state.item ?: return
     var missingBook by remember(session, item.source, item.itemId) { mutableStateOf(false) }
+    // why: a new lookup lambda must not reopen the item the session plays
+    val currentHasBookCopy by rememberUpdatedState(hasBookCopy)
     LaunchedEffect(session, item.source, item.itemId, item.type) {
         when (item.type) {
             ContentType.VIDEO, ContentType.MUSIC -> {
@@ -59,7 +62,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
             }
 
             ContentType.BOOK -> {
-                val missing = item.source == LOCAL_SOURCE && (!bookHash.matches(item.itemId) || !hasBookCopy(item.itemId))
+                val missing = item.source == LOCAL_SOURCE && (!bookHash.matches(item.itemId) || !currentHasBookCopy(item.itemId))
                 if (missing) {
                     missingBook = true
                     session.ready(Readiness.Failed(LoadFailure.NOT_FOUND))

@@ -89,6 +89,9 @@ internal class BrowseViewModel(
     /** What the item menu of a card does. */
     val menu = actions.menuEvents()
 
+    /** What a page's frame does besides searching: the menu, Subscribe and the search results' switches. */
+    val frame = BrowseFrameEvents(menu, ::subscribe, { setDensity(LayoutScreen.SEARCH, it) }, ::setHideSubscribed, ::turnSfwOff)
+
     /** The scope the searches, the catalog and the pin edits run on, so a pin made as a page closes still lands. */
     val scope: CoroutineScope get() = viewModelScope
 
