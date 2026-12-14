@@ -108,6 +108,7 @@ jobs:
       # that fills the Gradle cache new pull requests start from, and the release waits for master's
       - name: affected
         id: affected
+        shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |

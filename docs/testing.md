@@ -30,7 +30,7 @@ flowchart TD
     checks --> tests["tests<br/>check, coverageRatchet"]
     checks --> lint["lint<br/>Android Lint"]
     checks --> compile["compile, into milestone/* only<br/>spotlessCheck, compile tasks"]
-    push --> configure["configure<br/>Isolated Projects dry run"]
+    checks -->|"Gradle tasks selected"| configure["configure<br/>Isolated Projects dry run"]
     static --> check{{"check (required)"}}
     tests --> check
     lint --> check
