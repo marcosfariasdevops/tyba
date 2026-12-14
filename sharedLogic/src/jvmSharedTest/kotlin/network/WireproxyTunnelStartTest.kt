@@ -63,6 +63,17 @@ class WireproxyTunnelStartTest {
         }
     }
 
+    @Test fun `a child that exits without reading stdin is reported by its output`() {
+        val dir = Files.createTempDirectory("start").toFile()
+        try {
+            val bin = fake(dir, "echo bad flag >&2\nexit 2")
+            val e = assertFailsWith<TunnelDownException> { runBlocking { tunnel(dir, bin).start(server) } }
+            assertEquals("bad flag", e.message)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun `a start sweeps a leftover config first`() {
         val dir = Files.createTempDirectory("start").toFile()
         try {

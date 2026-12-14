@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Proxy
@@ -33,6 +34,7 @@ import kotlin.time.toJavaDuration
 private const val READY_TIMEOUT_NANOS = 15_000_000_000L
 private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
+private const val OUTPUT_DRAIN_MILLIS = 500L
 
 /**
  * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config file on Windows while it starts, and [resolve]
@@ -87,7 +89,12 @@ public class WireproxyTunnel(
             val proc = if (onStdin) {
                 ProcessBuilder(stdinCommand(bin, "127.0.0.1:$infoPort")).redirectErrorStream(true).start().also { p ->
                     started = p
-                    p.outputStream.use { it.write(config.toByteArray()) }
+                    // why: a child that exits before reading its stdin breaks the pipe; its output says why, so the wait below reports that
+                    try {
+                        p.outputStream.use { it.write(config.toByteArray()) }
+                    } catch (_: IOException) {
+                        // the readiness loop sees the exit and surfaces the child's output
+                    }
                 }
             } else {
                 createOwnerOnlyFile(conf)
@@ -97,7 +104,7 @@ public class WireproxyTunnel(
             process = proc
             hook
             val tail = ArrayDeque<String>()
-            thread(isDaemon = true, name = "wireproxy-output") {
+            val reader = thread(isDaemon = true, name = "wireproxy-output") {
                 proc.inputStream.bufferedReader().forEachLine { line ->
                     synchronized(tail) {
                         if (tail.size == OUTPUT_LINES) tail.removeFirst()
@@ -107,6 +114,7 @@ public class WireproxyTunnel(
             }
             val deadline = System.nanoTime() + READY_TIMEOUT_NANOS
             while (!ready(infoPort)) {
+                if (!proc.isAlive) reader.join(OUTPUT_DRAIN_MILLIS)
                 if (!proc.isAlive) throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
                 if (System.nanoTime() > deadline) throw TunnelDownException("No answer from ${server.name}")
                 delay(READY_POLL_MILLIS)
@@ -184,13 +192,16 @@ internal fun createOwnerOnlyFile(file: File) {
             override fun value() = listOf(acl)
         },
     )
+    var restricted = false
     try {
-        // why: Windows merges the parent's inheritable entries into a new file, so the whole ACL is replaced and read back
+        // why: Windows merges the parent's inheritable entries into a new file, so the whole ACL is replaced and read back; the check is
+        // that no one but the current user is granted access, not that the list equals ours, because Windows may normalise the entries
         val view = Files.getFileAttributeView(path, AclFileAttributeView::class.java)
         view.acl = listOf(acl)
-        if (view.acl != listOf(acl)) throw java.io.IOException("Cannot restrict ${file.name} to the current user")
-    } catch (e: Exception) {
-        Files.deleteIfExists(path)
-        throw e
+        val others = view.acl.filter { it.type() == AclEntryType.ALLOW && it.principal() != me && it.principal().name != me.name }
+        if (others.isNotEmpty()) throw IOException("Cannot restrict ${file.name} to the current user")
+        restricted = true
+    } finally {
+        if (!restricted) Files.deleteIfExists(path)
     }
 }
