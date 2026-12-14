@@ -40,6 +40,6 @@ A job that takes more than about two minutes (the Flatpak build, a `tyba-gradle`
 
 These enforce rules instead of relying on this file. A denial is the rule working: change the approach, never work around it.
 
-- `.claude/hooks/gradle-guard.sh`: denies a local Gradle run of tests, `check`, spotless, detekt, lint or coverage (CI is the only gate). Compile tasks through `tyba-gradle` pass.
+- `.claude/hooks/gradle-guard.sh`: denies a local Gradle run of `build`, tests, `check`, spotless, detekt, lint or coverage (CI is the only gate). Compile tasks through `tyba-gradle` pass.
 - `.claude/hooks/agent-guard.sh`: holds the `Explore`, `reviewer`, `test-writer` and `implementer` agents to their roles.
 - `.claude/hooks/session-start.sh`: lists merged branches and worktrees left on disk at the start of a session.

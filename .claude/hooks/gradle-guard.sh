@@ -7,8 +7,8 @@ set -eu
 command=$(jq -r '.tool_input.command // ""')
 printf '%s' "$command" | grep -Eq '(gradlew|tyba-gradle)' || exit 0
 # why: a task is a whole word, maybe with a :module: prefix, so compileTestKotlinJvm and :testing:compileKotlinJvm pass
-blocked='(^|[[:space:]]|:)(check|test|allTests|jvmTest|desktopTest|testDebugUnitTest|testReleaseUnitTest|test[A-Za-z]*HostTest|spotlessCheck|detekt[A-Za-z]*|lint[A-Za-z]*|kover[A-Za-z]*Report|coverageRatchet|pitest)([[:space:]]|$|;|&|\|)'
+blocked='(^|[[:space:]]|:)(build|check|test|allTests|jvmTest|desktopTest|testDebugUnitTest|testReleaseUnitTest|test[A-Za-z]*HostTest|spotlessCheck|detekt[A-Za-z]*|lint[A-Za-z]*|kover[A-Za-z]*Report|coverageRatchet|pitest)([[:space:]]|$|;|&|\|)'
 if printf '%s' "$command" | grep -Eq "$blocked"; then
-    echo "gradle-guard: CI is the only gate, so tests, check, spotless, detekt, lint and coverage tasks never run locally. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md). Compile tasks through tyba-gradle are allowed." >&2
+    echo "gradle-guard: CI is the only gate, so build, tests, check, spotless, detekt, lint and coverage tasks never run locally. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md). Compile tasks through tyba-gradle are allowed." >&2
     exit 2
 fi
