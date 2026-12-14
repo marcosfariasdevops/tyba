@@ -191,7 +191,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var confirmUnsub by remember { mutableStateOf(false) }
     var subscribing by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
-    val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
+    val linkedIn by remember(route) { library.mediaLinkRepository.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote

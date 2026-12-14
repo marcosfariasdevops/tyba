@@ -19,11 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
@@ -58,7 +55,7 @@ class MediaLinkMatchingTest {
     @Test
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.setSourceOrder(listOf("peertube", "youtube")) }
+        runBlocking { lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "youtube")) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
         // why: dragging has no test input here, so this is the accessibility path to the same move
         val up = s(Res.string.source_order_up, "youtube")
@@ -94,9 +91,9 @@ class MediaLinkMatchingTest {
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
-            lib.newMediaLink(yt.asMember(), pt.asMember())
-            lib.setSourceOrder(listOf("youtube"))
-            lib.rematchAll()
+            lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+            lib.mediaLinkRepository.setSourceOrder(listOf("youtube"))
+            lib.mediaLinkRepository.rematchAll()
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }

@@ -48,11 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.dismissLinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -85,7 +81,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Every matched copy (docs/library.md), for the "also on" icons and Play on of a list. */
 @Composable
-internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.matchIndex() }.value
+internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.mediaLinkRepository.matchIndex() }.value
 
 /** What a list shows for an item's other copies: its source badge with theirs beside it, a Play on action per copy, and the copies themselves. */
 internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>, val copies: List<FeedItem> = emptyList())
@@ -140,7 +136,7 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
         } else {
             LazyColumn(Modifier.padding(top = Spacing.sm)) {
                 items(suggestions, key = { it.key }) { s ->
-                    SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
+                    SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.mediaLinkRepository.dismissLinkSuggestion(s) } })
                     HorizontalDivider()
                 }
             }
@@ -216,14 +212,14 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
 /** Settings › Extensions › Source order: the order copies of one video are picked in, dragged by each row's grip; Move up and Move down are the same change without dragging. */
 @Composable
 internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
-    val order by remember(library) { library.sourceOrder() }.collectAsState(null)
+    val order by remember(library) { library.mediaLinkRepository.sourceOrder() }.collectAsState(null)
     val installed = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     val scope = rememberCoroutineScope()
     val sources = order ?: return
     Section(SettingsSection.SOURCE_ORDER, shown) {
         SettingNote(stringResource(Res.string.source_order_hint))
-        ReorderableItems(sources, onCommit = { scope.launch { library.setSourceOrder(it) } }) { s, reorder ->
+        ReorderableItems(sources, onCommit = { scope.launch { library.mediaLinkRepository.setSourceOrder(it) } }) { s, reorder ->
             val name = sourceLabel(s, installed)
             val up = stringResource(Res.string.source_order_up, name)
             val down = stringResource(Res.string.source_order_down, name)
