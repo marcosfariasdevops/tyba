@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi

@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.seedOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_name
@@ -25,7 +24,7 @@ class OfficialRepoSettingsTest {
 
     @Test fun theSeededRepoShowsByNameAndTheOfferIsHidden() = runDesktopComposeUiTest(400, 800) {
         val lib = testLibrary()
-        runBlocking { lib.seedOfficialRepo() }
+        runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(lib, SettingsSection.REPOS, { }, null) } }
         waitForIdle()
@@ -36,7 +35,7 @@ class OfficialRepoSettingsTest {
     @Test fun removingThenAddingBringsItBack() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
         val lib = testLibrary(db)
-        runBlocking { lib.seedOfficialRepo() }
+        runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
         setContent { TestHost(lib) { SettingsScreen(lib, SettingsSection.REPOS, { }, null) } }
         waitForIdle()

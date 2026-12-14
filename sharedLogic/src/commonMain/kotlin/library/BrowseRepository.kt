@@ -110,7 +110,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         library.pref(BrowseShelfLabelsPref),
         { library.set(BrowseShelfLabelsPref, it) },
         library.titlesChanged,
-        combine(library.installedExtensions(), library.prefRows.filterNotNull()) { exts, rows ->
+        combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }

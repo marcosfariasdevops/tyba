@@ -228,7 +228,7 @@ class ApiV39Test {
             db.extensions().upsertInstalled(InstalledExtension(m2.id, "https://r/index.json", m2.name, m2.version, m2Bytes.decodeToString(), otherCode, keys.sign(m2Bytes, c2Bytes), 0))
 
             // Open interactive session for m1
-            val snap1 = lib.openInteractiveWebView(m1.id)
+            val snap1 = lib.extensions.openInteractiveWebView(m1.id)
             assertFalse(snap1.cancelled)
             assertEquals("https://example.org/login", fake.interactiveCalls.single().url)
             assertEquals(listOf(WebViewCookie("session", "abc", "example.org", secure = true)), lib.prefValue(webViewCookiesPref(m1.id)))
@@ -249,23 +249,23 @@ class ApiV39Test {
             // Cancelled session keeps previous cookies/UA intact
             cancelNext = true
             nextCookies = emptyList()
-            lib.openInteractiveWebView(m1.id)
+            lib.extensions.openInteractiveWebView(m1.id)
             assertEquals(1, lib.prefValue(webViewCookiesPref(m1.id)).size)
 
             // Clearing cookies inside interactive WebView removes them from the jar
             cancelNext = false
             nextCookies = emptyList()
             nextUa = "InteractiveUA/2.0"
-            lib.openInteractiveWebView(m1.id)
+            lib.extensions.openInteractiveWebView(m1.id)
             assertTrue(lib.prefValue(webViewCookiesPref(m1.id)).isEmpty())
             assertEquals("InteractiveUA/2.0", lib.prefValue(webViewUserAgentPref(m1.id)))
 
             // clearWebViewSession & uninstall wipe everything
-            lib.clearWebViewSession(m1.id)
+            lib.extensions.clearWebViewSession(m1.id)
             assertNull(lib.prefValue(webViewUserAgentPref(m1.id)))
             assertTrue(m1.id in fake.clearedIds)
 
-            lib.uninstall(m2.id)
+            lib.extensions.uninstall(m2.id)
             assertTrue(m2.id in fake.clearedIds)
             assertTrue(lib.prefValue(webViewCookiesPref(m2.id)).isEmpty())
 
@@ -289,13 +289,13 @@ class ApiV39Test {
             }
 
             // Explicit URL & error branches on openInteractiveWebView
-            val explicitSnap = lib.openInteractiveWebView(m1.id, "https://example.org/explicit")
+            val explicitSnap = lib.extensions.openInteractiveWebView(m1.id, "https://example.org/explicit")
             assertFalse(explicitSnap.cancelled)
-            assertFails { lib.openInteractiveWebView("missing.ext") }
+            assertFails { lib.extensions.openInteractiveWebView("missing.ext") }
             fake.available = false
-            assertFails { lib.openInteractiveWebView(m1.id) }
+            assertFails { lib.extensions.openInteractiveWebView(m1.id) }
             fake.available = true
-            lib.removeRepo("https://r/index.json")
+            lib.extensions.removeRepo("https://r/index.json")
         } finally {
             cacheDir.deleteRecursively()
         }
