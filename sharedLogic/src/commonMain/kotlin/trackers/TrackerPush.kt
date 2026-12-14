@@ -12,7 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setIf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -200,7 +199,7 @@ private suspend fun Library.trackerPushWorks(service: TrackerService): List<Push
 @OptIn(FlowPreview::class)
 internal suspend fun Library.runTrackerPush() {
     val accounts = combine(TrackerService.entries.map { pref(trackerAccountPref(it)) }) { it.toList() }
-    combine(accounts, db.externalIds().observeTracked(), trackedWorks()) { a, _, _ -> a }
+    combine(accounts, db.externalIds().observeTracked(), tracking.works()) { a, _, _ -> a }
         .debounce(5_000.milliseconds)
         .collectLatest {
             var wait = 1.minutes

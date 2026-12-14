@@ -65,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchMihonSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -123,7 +122,7 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
     val importing = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) })
     val draft by produceState<MihonImportDraft?>(null, preview) {
         val extensions = library.importExtensions()
-        val tags = trackTags(library.trackedWorks().first())
+        val tags = trackTags(library.tracking.works().first())
         val m = library.matchMihonSources(preview, null)
         value = MihonImportDraft(preview, extensions, tags).also { it.matched(m, null) }
     }

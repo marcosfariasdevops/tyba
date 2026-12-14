@@ -12,7 +12,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,7 +38,7 @@ class DistractionsSettingsTest {
         }
         onNode(hasAnyAncestor(hasTestTag("comments-below")) and isToggleable(), useUnmergedTree = true).assertIsOn()
         listOf("comments-below", "hide-shorts", "hide-lives", "hide-up-next", "hide-explore").forEach { toggle(it) }
-        waitUntil { runBlocking { library.distractions().first() } == Distractions(true, true, true, true) }
+        waitUntil { runBlocking { library.channels.distractions().first() } == Distractions(true, true, true, true) }
         assertEquals(false, runBlocking { library.pref(CommentsBelowPref).first() })
     }
 

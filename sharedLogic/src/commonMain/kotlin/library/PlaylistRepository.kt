@@ -231,7 +231,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         if (ref.thumbnails.isNotEmpty()) return ref.thumbnails
         thumbnailCache.peek(source, ref.id)?.let { return it }
         val thumbs = try {
-            library.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
+            library.channels.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {

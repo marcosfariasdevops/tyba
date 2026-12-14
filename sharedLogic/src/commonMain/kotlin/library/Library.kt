@@ -74,7 +74,8 @@ public class Library(
 
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
-    // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
+    // plain names are taken by Library extension functions (bookmarks(), mediaLinks()) or, for series, shadow a test fixture; playlistRepository and
+    // queueRepository keep it for consistency with the other repositories, though playlists() and queue() are now repository methods
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
 
     /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */

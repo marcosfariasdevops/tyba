@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -92,7 +91,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     fun load(more: Boolean) {
         loader.runIfIdle {
             try {
-                val page = library.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
+                val page = library.channels.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
                 items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
                 cursor = page.nextCursor
             } finally {

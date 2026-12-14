@@ -99,7 +99,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = library.gated(library.feedBeforeGate(filter, limit, text))
 
-    override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, library.autoload(AutoloadList.FEED), limit)
+    override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, library.channels.autoload(AutoloadList.FEED), limit)
 
     override suspend fun item(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
 
@@ -133,7 +133,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
 
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)
-        db.subscriptions().missingDetails().groupBy { it.source }.filterKeys { library.supportsCreator(it) }
+        db.subscriptions().missingDetails().groupBy { it.source }.filterKeys { library.channels.supportsCreator(it) }
             .map { (source, found) -> async { library.avatarsOf(source, found, gate) } }.awaitAll().sum()
     }
 
@@ -157,7 +157,7 @@ internal class RoomFeedRepository(private val library: Library) : FeedRepository
         return library.scope.launch {
             onScreenAvatars.withLock {
                 for ((source, subs) in wanted.groupBy { it.source }) {
-                    if (!library.isHeavyLoad(source) || !library.supportsCreator(source)) {
+                    if (!library.isHeavyLoad(source) || !library.channels.supportsCreator(source)) {
                         subs.forEach { avatarsAsked.remove(it.key) }
                         continue
                     }
