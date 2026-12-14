@@ -19,10 +19,10 @@ class DataSaverTest {
         val lib = testLibrary()
         lib.prefs.set(QualityPref, Quality.Max(720))
         lib.prefs.set(AudioQualityPref, AudioQuality.MEDIUM)
-        lib.metered.value = true
-        assertEquals(Quality.Max(720), lib.prefs.playbackQuality(lib.metered.value))
-        assertEquals(AudioQuality.MEDIUM, lib.prefs.playbackAudioQuality(lib.metered.value))
-        assertEquals(ImageQuality.MEDIUM, lib.prefs.currentImagePrefs(lib.metered.value)[ImageKind.THUMBNAIL])
+        lib.device.metered.value = true
+        assertEquals(Quality.Max(720), lib.prefs.playbackQuality(lib.device.metered.value))
+        assertEquals(AudioQuality.MEDIUM, lib.prefs.playbackAudioQuality(lib.device.metered.value))
+        assertEquals(ImageQuality.MEDIUM, lib.prefs.currentImagePrefs(lib.device.metered.value)[ImageKind.THUMBNAIL])
     }
 
     @Test fun meteredOverridesApplyOnlyWhenMetered() = runTest {
@@ -31,25 +31,25 @@ class DataSaverTest {
         lib.prefs.set(MeteredQualityPref, Quality.Max(360))
         lib.prefs.set(MeteredAudioQualityPref, AudioQuality.LOW)
         lib.prefs.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
-        assertEquals(Quality.Max(1080), lib.prefs.playbackQuality(lib.metered.value))
-        assertEquals(AudioQuality.HIGH, lib.prefs.playbackAudioQuality(lib.metered.value))
-        assertEquals(ImageQuality.MEDIUM, lib.prefs.currentImagePrefs(lib.metered.value)[ImageKind.THUMBNAIL])
-        lib.metered.value = true
-        assertEquals(Quality.Max(360), lib.prefs.playbackQuality(lib.metered.value))
-        assertEquals(AudioQuality.LOW, lib.prefs.playbackAudioQuality(lib.metered.value))
-        assertEquals(ImageQuality.LOW, lib.prefs.currentImagePrefs(lib.metered.value)[ImageKind.THUMBNAIL])
-        assertEquals(ImageQuality.ORIGINAL, lib.prefs.currentImagePrefs(lib.metered.value)[ImageKind.BANNER])
+        assertEquals(Quality.Max(1080), lib.prefs.playbackQuality(lib.device.metered.value))
+        assertEquals(AudioQuality.HIGH, lib.prefs.playbackAudioQuality(lib.device.metered.value))
+        assertEquals(ImageQuality.MEDIUM, lib.prefs.currentImagePrefs(lib.device.metered.value)[ImageKind.THUMBNAIL])
+        lib.device.metered.value = true
+        assertEquals(Quality.Max(360), lib.prefs.playbackQuality(lib.device.metered.value))
+        assertEquals(AudioQuality.LOW, lib.prefs.playbackAudioQuality(lib.device.metered.value))
+        assertEquals(ImageQuality.LOW, lib.prefs.currentImagePrefs(lib.device.metered.value)[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.ORIGINAL, lib.prefs.currentImagePrefs(lib.device.metered.value)[ImageKind.BANNER])
         lib.prefs.set(MeteredQualityPref, null)
-        assertEquals(Quality.Max(1080), lib.prefs.playbackQuality(lib.metered.value))
+        assertEquals(Quality.Max(1080), lib.prefs.playbackQuality(lib.device.metered.value))
     }
 
     @Test fun imagesBlockedOnlyWhenMeteredAndSwitchedOff() = runTest {
         val lib = testLibrary()
         lib.prefs.set(MeteredImagesOffPref, true)
-        assertFalse(lib.networkImagesBlocked().first())
-        lib.metered.value = true
-        assertTrue(lib.networkImagesBlocked().first())
+        assertFalse(lib.networkPolicy.networkImagesBlocked().first())
+        lib.device.metered.value = true
+        assertTrue(lib.networkPolicy.networkImagesBlocked().first())
         lib.prefs.set(MeteredImagesOffPref, false)
-        assertFalse(lib.networkImagesBlocked().first())
+        assertFalse(lib.networkPolicy.networkImagesBlocked().first())
     }
 }

@@ -45,8 +45,8 @@ internal fun rememberThumbnailCandidates(item: PlayItem): List<String> {
     val branding = rememberBranding(item)
     val library = LocalBranding.current?.library
     // why: the stored quality on the first frame, so a card does not start one image request with the default and then another (#434)
-    val quality by remember(library, item.source) { library?.run { prefs.thumbnailQuality(item.source, metered) } ?: emptyFlow() }
-        .collectAsState(remember(library, item.source) { library?.run { prefs.thumbnailQualityNow(item.source, metered.value) } ?: ImageKind.THUMBNAIL.default })
+    val quality by remember(library, item.source) { library?.run { prefs.thumbnailQuality(item.source, device.metered) } ?: emptyFlow() }
+        .collectAsState(remember(library, item.source) { library?.run { prefs.thumbnailQualityNow(item.source, device.metered.value) } ?: ImageKind.THUMBNAIL.default })
     return remember(branding?.thumbnail, item.thumbnails, quality, item.thumbnail) {
         (listOfNotNull(branding?.thumbnail) + imageLadder(item.thumbnails, ImageKind.THUMBNAIL, quality) + listOfNotNull(item.thumbnail)).distinct()
     }
