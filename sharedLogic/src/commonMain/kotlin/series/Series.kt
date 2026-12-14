@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
@@ -8,7 +8,29 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchPending
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordsHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagsText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -35,18 +57,27 @@ internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: Cont
 
 /**
  * The feed read of a followed series and the imported progress its entries settle (docs/library.md, docs/backup.md). The feed refresh and
- * [SeriesRepository] share it, so it is an internal collaborator held by [Library.seriesFeed] rather than a repository member.
+ * [SeriesRepository] share it, so it is an internal collaborator, built by Koin in `repositoryModule`, rather than a repository member.
  */
-internal class SeriesFeed(private val library: Library) {
+internal class SeriesFeed(
+    private val db: TybaDatabase,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    private val sourceCalls: SourceCalls,
+    private val languages: WorkLanguages,
+    private val thisDevice: ThisDevice,
+    private val copies: Copies,
+    private val tracking: TrackingRepository,
+) {
     /**
      * The feed items of a followed series: the first page of its last section (in [Series.sections] order), or none when it has no sections.
      * [known]: the series when the caller has just read it, saving the call. Every item carries an [EntryRef], filled from the section when the source left it out.
      */
     suspend fun items(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
-        val series = known ?: rt.series(sub.creatorId, library.seriesRepository.workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
+        val series = known ?: rt.series(sub.creatorId, languages.of(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
         val section = series.sections.lastOrNull() ?: return emptyList()
         // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-        val page = rt.section(series.id, section.id, languages = library.seriesRepository.workLanguages(sub.source, series.id, series.languages), seriesRating = series.contentRating)
+        val page = rt.section(series.id, section.id, languages = languages.of(sub.source, series.id, series.languages), seriesRating = series.contentRating)
         applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
         return page.items.filter { it.unavailable == null }.map {
             it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
@@ -67,8 +98,8 @@ internal class SeriesFeed(private val library: Library) {
 
     /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
     private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
-        library.sourceCalls.write(CacheEntry.series(sub.source, sub.creatorId), series)
-        library.db.rememberSeriesIds(library.clock, sub.source, series, sub.creatorId)
+        sourceCalls.write(CacheEntry.series(sub.source, sub.creatorId), series)
+        db.rememberSeriesIds(clock, sub.source, series, sub.creatorId)
         val next = sub.copy(
             name = series.title.ifBlank { sub.name },
             avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,
@@ -76,7 +107,7 @@ internal class SeriesFeed(private val library: Library) {
             description = series.description?.takeIf { it.isNotBlank() } ?: sub.description,
             tags = if (series.genres.isEmpty()) sub.tags else tagsText(series.genres),
         )
-        if (next != sub) library.db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
+        if (next != sub) db.subscriptions().setSeriesDetails(sub.source, sub.creatorId, next.name, next.avatar, next.url, next.description, next.tags)
     }
 
     /**
@@ -84,11 +115,10 @@ internal class SeriesFeed(private val library: Library) {
      * a part read one keeps its own page.
      */
     private suspend fun applyPendingProgress(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
-        val db = library.db
         if (!db.pendingProgress().hasAny(source, seriesId)) return
         val matches = matchPending(db.pendingProgress().forWork(source, seriesId), items)
         if (matches.isEmpty()) return
-        val (deviceId, deviceName) = library.thisDevice.idAndName()
+        val (deviceId, deviceName) = thisDevice.idAndName()
         val written = mutableListOf<HistoryEntry>()
         // why: applying ignores recordsHistory(source), as markWatched does: the user asked for these marks
         db.useWriterConnection { tx ->
@@ -121,9 +151,9 @@ internal class SeriesFeed(private val library: Library) {
                 db.pendingProgress().delete(matches.map { it.first })
             }
         }
-        written.forEach { library.copies.shareWithCopies(it) }
+        written.forEach { copies.shareWithCopies(it) }
         // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
-        library.tracking.recountTracked(source, seriesId)
+        tracking.recountTracked(source, seriesId)
     }
 }
 
