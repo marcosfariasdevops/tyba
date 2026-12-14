@@ -61,7 +61,7 @@ class FeedRefreshTest {
     @Test fun aRoundStartedFromTheFeedFinishesAfterTheFeedIsLeft() = runComposeUiTest {
         runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }
         var shown by mutableStateOf(true)
-        setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithContentDescription("Refresh").performClick()
         waitUntil(timeoutMillis = 15_000) { lib.feed.updates.value.running }
         shown = false
@@ -78,7 +78,7 @@ class FeedRefreshTest {
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             db.feed().upsertAll(listOf(FeedItem("rss", "i1", "c1", "Alpha", ContentType.VIDEO, "Late upload", "u1", publishedAtMillis = clock.get(), fetchedAtMillis = clock.get())))
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Late upload", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasText("Today")).fetchSemanticsNodes().size)
         clock.set(at(day.plus(1, DateTimeUnit.DAY), 0, 1))

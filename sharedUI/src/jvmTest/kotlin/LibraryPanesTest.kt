@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -25,7 +24,7 @@ class LibraryPanesTest {
     private fun androidx.compose.ui.test.ComposeUiTest.sections(wide: Boolean) {
         val library = testLibrary()
         runBlocking { library.prefs.set(StartSectionPref, LibrarySection.UPDATES) }
-        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { LibraryScreen(library, onPlay = {}) } }
+        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.back() = onNode(hasContentDescription("Back")).performClick()
@@ -63,14 +62,13 @@ class LibraryPanesTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(StartSectionPref, LibrarySection.QUEUE) }
         setContent {
-            TestHost(library, shell = testShell(rail = wide, large = wide)) {
-                val ui = LocalPlayerUi.current
+            PlayerTestHost(library, shell = testShell(rail = wide, large = wide)) { ui ->
                 androidx.compose.runtime.DisposableEffect(Unit) {
                     ui.controller.open(PlayItem(RSS_SOURCE, "q", ContentType.VIDEO, "Queued now", "https://x/q.mp4"))
                     ui.platform.engine.pause()
                     onDispose {}
                 }
-                LibraryScreen(library, onPlay = {})
+                LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {})
             }
         }
         waitForIdle()

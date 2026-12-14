@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
@@ -151,7 +154,7 @@ class ChannelListDialogTest {
         val copies = listOf(copy)
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                MediaCard(item, onClick = {}, meta = creatorLine(item, copies), copies = copies)
+                MediaCard(MediaItemUi(item), remember { testItemActions(library).menuEvents() }, {}, meta = creatorLine(item, copies), copies = copies)
             }
         }
         val card = onNode(hasContentDescription("Alpha & Beta", substring = true))
@@ -182,7 +185,7 @@ class ChannelListDialogTest {
         )
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                PostCard(post, "rss")
+                PostCard(post, "rss", remember { testItemActions(library).menuEvents() }, remember { testLinkEvents(library) }, {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }

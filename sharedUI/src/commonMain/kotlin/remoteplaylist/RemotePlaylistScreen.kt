@@ -47,8 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
@@ -74,7 +74,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -115,21 +114,19 @@ private class RemotePlaylistEvents(
     val menu: ItemMenuEvents,
 )
 
-// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
-@Suppress("UNUSED_PARAMETER")
+/** A source's playlist (docs/library.md): its items and Save are [viewModel]'s; an item's tap and Play all go to [onPlay]. */
 @Composable
-internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel()) {
+internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = remember(viewModel) {
         RemotePlaylistEvents(viewModel::refresh, viewModel::loadMore, viewModel::save, viewModel::setDensity, viewModel::sfwOff, viewModel.menu)
     }
-    RemotePlaylistContent(state, events, route, onBack)
+    RemotePlaylistContent(state, events, route, onPlay, onBack)
 }
 
 @Composable
-private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onBack: () -> Unit) {
+private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val density = state.density
-    val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     val items = state.items
     val cursor = state.cursor
@@ -155,7 +152,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                 }
                 val play: (Boolean) -> Unit = { shuffle ->
                     val all = loaded.map { it.ui.item }
-                    scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
+                    scope.launch { playAll(if (shuffle) all.shuffled() else all, events.menu, onPlay) }
                 }
                 PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                     OriginChips(
@@ -195,7 +192,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
 
                             else -> items(list, key = { it.ui.item.itemId }, contentType = { "item" }) { e ->
                                 val play = e.ui.item
-                                MediaEntry(e.ui, events.menu, { player.open(play) }, layout, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
+                                MediaEntry(e.ui, events.menu, { onPlay(play) }, layout, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                             }
                         }
                         if (cursor != null && !state.busy) {

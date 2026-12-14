@@ -31,8 +31,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
 
 internal enum class HeaderButtonStyle { PRIMARY, TONAL, OUTLINED }
 
@@ -84,13 +85,10 @@ internal fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit,
     }
 }
 
-/** [playAll] through the player's own queue; a screen on a ViewModel takes the form with the queue's Play next. */
-internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) = playAll(items, { player.library.queueRepository.playNext(it) }, player::open)
-
-/** Plays [items] in order: [open]s the first and puts the rest up next with [playNext] (a ViewModel's `QueueRepository.playNext`). */
+/** Plays [items] in order: [open]s the first and puts the rest up next with [menu]'s Play next (the page's ViewModel's `ItemMenuEvents`). */
 // why: the rest go to Play next in reverse, so they end up queued in playlist order behind the first
-internal suspend fun playAll(items: List<PlayItem>, playNext: suspend (PlayItem) -> Unit, open: (PlayItem) -> Unit) {
+internal suspend fun playAll(items: List<PlayItem>, menu: ItemMenuEvents, open: (PlayItem) -> Unit) {
     if (items.isEmpty()) return
-    items.drop(1).asReversed().forEach { playNext(it) }
+    items.drop(1).asReversed().forEach { menu.perform(it, ItemOffer.PlayNext) }
     open(items.first())
 }

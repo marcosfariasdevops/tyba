@@ -105,7 +105,6 @@ class KoinModulesTest {
         try {
             val ui = koin.get<PlayerUi>()
             val library = koin.get<Library>()
-            assertSame(library, ui.library)
             assertSame(koin.get<PlayerController>(), ui.controller)
             assertSame(koin.get<DownloadManager>(), ui.downloads)
             assertSame(f.engine, ui.controller.engine)

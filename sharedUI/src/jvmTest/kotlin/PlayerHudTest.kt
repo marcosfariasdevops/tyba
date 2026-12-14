@@ -31,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatEndsAt
@@ -60,10 +59,9 @@ class PlayerHudTest {
     ) = runDesktopComposeUiTest(widthDp, heightDp) {
         val library = testLibrary()
         setContent {
-            TestHost(library, desktop = true) {
-                val base = LocalPlayerUi.current
+            PlayerTestHost(library, desktop = true) { base ->
                 val hostUi = if (withFrames) {
-                    PlayerUi(base.library, base.controller, PreviewPlatform(base.platform), base.downloads)
+                    PlayerUi(library.watchTogether, base.controller, PreviewPlatform(base.platform), base.downloads)
                 } else {
                     base
                 }
@@ -92,9 +90,7 @@ class PlayerHudTest {
                     hostUi.expanded = true
                     onDispose {}
                 }
-                CompositionLocalProvider(LocalPlayerUi provides hostUi) {
-                    ExpandedPlayer(hostUi, titleBar = false)
-                }
+                ExpandedPlayer(hostUi, titleBar = false)
             }
         }
         waitForIdle()

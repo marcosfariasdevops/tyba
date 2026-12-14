@@ -39,7 +39,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -99,8 +98,6 @@ interface OsAuth {
 
 // why: no osAuth means the in-app PIN or password
 internal class LockUi(val lock: AppLock, val osAuth: OsAuth?)
-
-internal val LocalLock = staticCompositionLocalOf<LockUi?> { null }
 
 // why: ADR 0012, an opaque surface in place of the whole UI; the desktop keeps its title bar so the window can still move and close
 @Composable

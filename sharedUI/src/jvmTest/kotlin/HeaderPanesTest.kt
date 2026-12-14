@@ -32,7 +32,7 @@ class HeaderPanesTest {
 
     @Test fun onAWideWindowTheMediaLinkHeaderIsASupportingPane() = runDesktopComposeUiTest(1300, 900) {
         val (library, id) = mediaLink()
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         waitUntilAtLeastOneExists(hasTestTag("link-preference"))
         onNodeWithTag("link-header-pane").assertExists()
         onNodeWithTag("link-main-pane").assertExists()
@@ -41,7 +41,7 @@ class HeaderPanesTest {
 
     @Test fun onACompactWindowTheMediaLinkHeaderIsTheGridsFirstRow() = runDesktopComposeUiTest(400, 800) {
         val (library, id) = mediaLink()
-        setContent { TestHost(library, shell = testShell()) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
+        setContent { TestHost(library, shell = testShell()) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         waitUntilAtLeastOneExists(hasTestTag("link-preference"))
         onNodeWithTag("link-header-pane").assertDoesNotExist()
     }

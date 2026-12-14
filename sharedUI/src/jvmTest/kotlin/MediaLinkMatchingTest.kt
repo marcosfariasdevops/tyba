@@ -76,7 +76,7 @@ class MediaLinkMatchingTest {
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
         }
-        setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(lib)) } }
+        setContent { TestHost(lib) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(lib)) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
@@ -98,7 +98,7 @@ class MediaLinkMatchingTest {
             lib.mediaLinkRepository.setSourceOrder(listOf("youtube"))
             lib.mediaLinkRepository.rematchAll()
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(3, onAllNodes(hasContentDescription("alk number", substring = true) and hasClickAction()).fetchSemanticsNodes().size)
         assertEquals(3, onAllNodes(hasContentDescription(s(Res.string.match_also_on, "peertube")), useUnmergedTree = true).fetchSemanticsNodes().size)

@@ -64,7 +64,7 @@ globalThis.extension = {
     }
 
     private fun ComposeUiTest.open(lib: Library) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)

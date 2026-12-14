@@ -126,7 +126,7 @@ class ContextMenusTest {
             lib.prefs.set(AutoCategoryPref, true)
             db.groups().insert(Group(name = "News", position = 9, autoCategory = "News"))
         },
-        { lib, _ -> GroupsScreen(lib, onBack = {}, viewModel = testGroupsViewModel(lib)) },
+        { lib, _ -> GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(lib)) },
         { waitUntilAtLeastOneExists(rows) },
         { onAllNodes(rows).let { if (last) it.onLast() else it.onFirst() } },
         { onAllNodes(hasContentDescription(s(Res.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },

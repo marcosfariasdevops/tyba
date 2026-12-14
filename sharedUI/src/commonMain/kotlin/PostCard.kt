@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
@@ -57,13 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
-
-/** [PostCard] over the app's link resolver and item actions; a screen on a ViewModel takes the form with its events. */
-@Composable
-internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier) {
-    val player = LocalPlayerUi.current
-    PostCard(post, source, rememberItemMenuEvents(), rememberLinkEvents(), player::open, modifier)
-}
 
 /**
  * A read-only community post; the card opens the post's page in the browser. Its video's menu does what [menu] says, its text's links go

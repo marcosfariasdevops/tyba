@@ -43,7 +43,7 @@ class FeedChipsTest {
 
     @Test fun theSourceChipsMenuNarrowsTheFeedToTheTickedSource() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithTag("feed-source-chip").performClick()
         onNodeWithTag("feed-source-other").performClick()
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
@@ -51,13 +51,13 @@ class FeedChipsTest {
 
     @Test fun theHideWatchedChipSetsThePref() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithTag("feed-hide-watched").performClick()
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithContentDescription("More options").performClick()
     }
 

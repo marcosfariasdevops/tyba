@@ -60,7 +60,7 @@ globalThis.extension = {
 
     @Test fun theShelfListsTheVolumesAndPickingOneListsItsChapters() = runDesktopComposeUiTest(420, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
         onNodeWithTag("volume-v1").assertIsSelected()
         onNodeWithTag("volume-v2").performClick()
@@ -72,7 +72,7 @@ globalThis.extension = {
         val lib = library()
         read(2, 3, finished = true)
         read(2, 4, finished = false)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 2-4", substring = true), 5_000)
         onNodeWithTag("volume-v2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
@@ -80,7 +80,7 @@ globalThis.extension = {
 
     @Test fun onAWidePageTheShelfAndTheChaptersArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
         onNodeWithTag("volume-main-pane").assertExists()
@@ -90,7 +90,7 @@ globalThis.extension = {
     // why: docs/ui.md, the chapters pane is resized by the same drag handle as every side pane
     @Test fun draggingTheShelfHandleWidensTheShelf() = runDesktopComposeUiTest(1300, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
         val before = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
         onNodeWithTag("volume-pane-handle").performMouseInput {
@@ -110,14 +110,14 @@ globalThis.extension = {
 
     @Test fun belowAnExpandedPageTheShelfStillHasItsHandle() = runDesktopComposeUiTest(700, 900) {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         onNodeWithTag("volume-pane-handle").assertExists()
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openShelf() {
         val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
     }
 

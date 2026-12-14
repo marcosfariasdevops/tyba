@@ -23,13 +23,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendsSecretInClear
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -111,13 +108,6 @@ internal fun ServerSettingField(title: String, hint: String?, stored: String?, t
     )
 }
 
-/** [SecretSettingField] over [library]'s settings; a screen on a ViewModel takes the form with the stored state. */
-@Composable
-internal fun SecretSettingField(library: Library, extensionId: String, spec: SettingSpec, title: String, hint: String?, cleartextHost: String?) {
-    val secret = rememberPref(library.prefs, extensionSecretPref(extensionId, spec.key))
-    SecretSettingField(spec, title, hint, cleartextHost, secret.value != null, secret::set)
-}
-
 /**
  * A secret of an extension's settings (`extensionSecretPref`): never shown back, only whether one is [stored]; [onSet] stores the one typed, or
  * null to clear it. [cleartextHost] names the server it would go to unencrypted ([cleartextServer]).
@@ -137,9 +127,6 @@ internal fun SecretSettingField(spec: SettingSpec, title: String, hint: String?,
     )
     if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), MaterialTheme.colorScheme.error)
 }
-
-@Composable
-internal fun rememberCleartextServer(library: Library, extensionId: String, specs: List<SettingSpec>): String? = cleartextServer(specs.filter { it.type == SETTING_SERVER }.map { spec -> key(spec.key) { rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key)).value } })
 
 /** The host of the first of [servers] (the values of an extension's server settings) a secret would go to unencrypted, or null for none. */
 internal fun cleartextServer(servers: List<String?>): String? = servers.firstOrNull { it != null && sendsSecretInClear(it) }?.substringAfter("://")?.substringBefore('/')

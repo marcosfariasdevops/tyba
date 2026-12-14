@@ -102,7 +102,7 @@ class PlayerScreenStateTest {
     private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null, levels: Levels = VideoDim()): Screen {
         val platform = Platform(shot, levels)
         val controller = PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher()))
-        val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(library.watchTogether, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         lateinit var screen: Screen
         val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, { library.watchTogether.session.value }, { item, at, note -> library.bookmarkRepository.add(item, at, note) }, now = { testScheduler.currentTime })
         screen = Screen(library, s, platform, controller)

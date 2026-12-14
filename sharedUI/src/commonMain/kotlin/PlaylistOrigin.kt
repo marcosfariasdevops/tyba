@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
@@ -44,10 +43,6 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class OriginKind { LOCAL, SYNCED, REMOTE }
 
 internal data class PlaylistOrigin(val kind: OriginKind, val extensionId: String?, val syncedAtMillis: Long?, val channel: ChannelRoute?)
-
-/** [OriginChips] that reads the installed extensions from [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
-@Composable
-internal fun OriginChips(library: Library, origin: PlaylistOrigin) = OriginChips(origin, InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)))
 
 /** The channel chip (when the playlist has one) and the status chip: Synced, Remote or Local, with the extension's icon and name from [sources]. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,13 +93,6 @@ private fun RowScope.StatusChip(fill: Color, border: BorderStroke?, icon: ImageV
             Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-/** [SyncedBadge] that reads the extension's icon from [library]; a screen on a ViewModel takes the form with the icon. */
-@Composable
-internal fun SyncedBadge(library: Library, extensionId: String?, modifier: Modifier = Modifier) {
-    val icons = rememberExtensionIcons(library)
-    SyncedBadge(extensionId, extensionId?.let(icons::get), modifier)
 }
 
 /** The Library card badge of a synced playlist, top-left of the mosaic: the sync icon and [extensionId]'s [icon] (`InstalledSources.extensionIcons`). */

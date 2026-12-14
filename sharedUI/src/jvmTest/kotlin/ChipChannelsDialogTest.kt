@@ -74,7 +74,7 @@ class ChipChannelsDialogTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Lofi", members = listOf(lofi.key))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Lofi").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Lofi").performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
@@ -88,7 +88,7 @@ class ChipChannelsDialogTest {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
             library.groups.create("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithText("Beats").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Beats").performMouseInput { rightClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }

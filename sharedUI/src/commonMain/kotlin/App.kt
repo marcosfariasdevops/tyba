@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -112,7 +111,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
@@ -143,11 +141,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.LocalWatchUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -224,8 +223,6 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Suppress("MutableParams")
 fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
-    // why: only the route lines below still hand the screens the Library, until #1031 drops their parameter
-    val library = koinInject<Library>()
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
     val network = koinInject<NetworkPolicy>()
@@ -263,7 +260,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val reason = item.unavailable?.takeIf { it.isNotBlank() }
                     notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
                 }
-                val queueFeedback = remember { QueueFeedback() }
+                val queueFeedback = remember(player) { QueueFeedback { player.expanded } }
                 val search: BrowseViewModel = koinViewModel()
                 val tabs = remember { TabMemories(scope) }
                 DisposableEffect(startup) {
@@ -350,6 +347,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                 }
                 val watchSession by watchUi.watch.session.collectAsState()
+                val watch = rememberWatchControls(watchUi)
                 val nowPlaying by player.controller.nowPlaying.collectAsState()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
                 val deArrow = shellState.deArrow
@@ -483,7 +481,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                         composable(Routes.FEED) {
                                             Tab(tabs, Routes.FEED) {
                                                 FeedScreen(
-                                                    library,
+                                                    onPlay = player::open,
                                                     onOpenSubscriptions = navigator::openSubscriptions,
                                                     onSearchSources = { q ->
                                                         search.field.submit(q, BrowsePlace.Home)
@@ -492,21 +490,21 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                                 )
                                             }
                                         }
-                                        composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { navigator.openGroups() }, onBack = back) }
-                                        composable(Routes.GROUPS) { GroupsScreen(library, onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
-                                        composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) } }
-                                        composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(search) } }
-                                        composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                                        composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<TagRoute> { entry -> TagScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(search, entry.toRoute(), onBack = back) }
-                                        composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
+                                        composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
+                                        composable(Routes.GROUPS) { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
+                                        composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
+                                        composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(search, onPlay = player::open) } }
+                                        composable<ChannelRoute> { entry -> ChannelScreen(entry.toRoute(), onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                                        composable<SeriesRoute> { entry -> SeriesScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<MediaLinkRoute> { entry -> MediaLinkScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<TagRoute> { entry -> TagScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
+                                        composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(onBack = back) }
                                         composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
-                                        composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) } }
+                                        composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
                                     }
                                 }
                                 // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
@@ -518,7 +516,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi, LocalWatchUi provides watchUi) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
@@ -568,14 +566,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             }
                         }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
-                        ReaderScreen(player)
+                        ReaderScreen(player, watch)
                         // why: docs/reader.md, a book reads over the whole app like a comic
-                        BookReaderScreen(player)
+                        BookReaderScreen(player, watch)
                         ReaderAudio(player)
                         // why: docs/player.md, the player opened from a reader's toolbar draws over the reader, and back returns to the page
                         if (player.expanded && nowPlaying != null) {
                             BackHandler(enabled = true) { player.expanded = false }
-                            ExpandedPlayer(player, desktop?.window != null)
+                            ExpandedPlayer(player, desktop?.window != null, watch)
                         }
                         // why: media screens cover the app, including the snackbar host beneath them
                         if (overlays.anyOpen) {
@@ -595,14 +593,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 
 /** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
-internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
+internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, watch: WatchControls = WatchControls.None) {
     val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
     // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
     val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {
         // why: an if/else around two PlayerScreen calls made fullscreen dispose the mpv view and create a new one; the new one stayed black
         Box(Modifier.fillMaxSize().windowInsetsPadding(bars)) {
-            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen)
+            PlayerScreen(player, onCollapse = { player.expanded = false }, titleBar = titleBar && !fullscreen, watch = watch)
         }
     }
 }

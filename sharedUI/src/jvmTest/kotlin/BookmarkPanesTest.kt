@@ -62,7 +62,7 @@ class BookmarkPanesTest {
             }
         }
         val card = hasContentDescription("Chan, ", substring = true)
-        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(library, onPlay = {}) } } }
+        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
         waitUntilAtLeastOneExists(card)
         onAllNodes(card)[0].performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))

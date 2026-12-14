@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -24,13 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
@@ -79,13 +72,6 @@ internal fun String.masked(): String = map { if (it.isWhitespace()) it else '•
 @ReadOnlyComposable
 internal fun sfwScrim() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
 
-/** [GateEmptyState] over [library]'s settings; a screen on a ViewModel takes the form with `onSfwOff`. */
-@Composable
-internal fun GateEmptyState(library: Library, hiddenBy: HiddenBy, onOpenRating: () -> Unit, modifier: Modifier = Modifier) {
-    val sfw = rememberPref(library.prefs, SfwModePref)
-    GateEmptyState(hiddenBy, { sfw.set(false) }, onOpenRating, modifier)
-}
-
 /** The empty state of a list the gate emptied (docs/ui.md): says which setting hides everything and offers the way out, [onSfwOff] or [onOpenRating]. */
 @Composable
 internal fun GateEmptyState(hiddenBy: HiddenBy, onSfwOff: () -> Unit, onOpenRating: () -> Unit, modifier: Modifier = Modifier) {
@@ -99,13 +85,6 @@ internal fun GateEmptyState(hiddenBy: HiddenBy, onSfwOff: () -> Unit, onOpenRati
     )
 }
 
-/** [GateOrEmpty] over [library]'s settings; a screen on a ViewModel takes the form with `onSfwOff`. */
-@Composable
-internal fun GateOrEmpty(library: Library, hiddenBy: HiddenBy?, empty: @Composable () -> Unit) {
-    val sfw = rememberPref(library.prefs, SfwModePref)
-    GateOrEmpty(hiddenBy, { sfw.set(false) }, empty)
-}
-
 /**
  * [hiddenBy] says the gate emptied the list: then [GateEmptyState], whose way out is [onSfwOff] (SFW mode hides everything) or the age limit's
  * setting, else the plain [empty] message. A ViewModel reads [hiddenBy] of a stored list from `ContentGateUseCase.hiddenBy`.
@@ -114,21 +93,6 @@ internal fun GateOrEmpty(library: Library, hiddenBy: HiddenBy?, empty: @Composab
 internal fun GateOrEmpty(hiddenBy: HiddenBy?, onSfwOff: () -> Unit, empty: @Composable () -> Unit) {
     val nav = LocalShell.current.nav
     if (hiddenBy == null) empty() else GateEmptyState(hiddenBy, onSfwOff, { nav.openSettings(SettingsSection.RATING) })
-}
-
-/** [GateOrEmpty] for the stored rows of [list]: the gate's verdict on them, live. */
-@Composable
-internal fun GateOrEmpty(library: Library, list: StoredList, empty: @Composable () -> Unit) {
-    val hidden by remember(library, list) { library.gatekeeper.hiddenBy(list) }.collectAsState(null)
-    GateOrEmpty(library, hidden, empty)
-}
-
-/** [SfwAction] over [library]'s settings; a screen on a ViewModel takes the form with the switch's state. */
-@Composable
-internal fun SfwAction(library: Library) {
-    val max = rememberPref(library.prefs, MaxContentRatingPref).value
-    val mode = rememberPref(library.prefs, SfwModePref)
-    SfwAction(SfwToggle(sfwModeOffered(max), mode.value), mode::set)
 }
 
 /** The quick SFW switch of the top bars (docs/ui.md): shown only while [toggle] is offered (the age limit is above Suggestive); [onToggle] turns SFW mode on or off. */

@@ -8,21 +8,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGERS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -38,18 +33,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The search trigger on the Extensions page, with what a search key is; each key is edited on its extension's page ([SearchKeyRows]). [sources] is a parameter so a test can pass them without installing extensions. */
-@Composable
-internal fun SearchKeysSection(library: Library, shown: SettingsSection?, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
-    val trigger = rememberPref(library.prefs, SearchTriggerPref)
-    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
-    SearchKeysSection(shown, sources, SearchKeys(trigger.value, overrides), trigger::set)
-}
-
-/** [SearchKeysSection] over a ViewModel's state: [keys] from `SearchKeysUseCase.keys`, and [onSetTrigger] stores the trigger picked. */
+/**
+ * The search trigger on the Extensions page, with what a search key is; each key is edited on its extension's page ([SearchKeyRows]). [sources] are
+ * the Browse sources, [keys] come from `SearchKeysUseCase.keys`, and [onSetTrigger] stores the trigger picked.
+ */
 @Composable
 internal fun SearchKeysSection(shown: SettingsSection?, sources: List<BrowseSource>?, keys: SearchKeys, onSetTrigger: (String) -> Unit) {
     val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
@@ -59,15 +48,6 @@ internal fun SearchKeysSection(shown: SettingsSection?, sources: List<BrowseSour
         ChoiceRow(Setting.searchKeysTrigger, SEARCH_TRIGGERS.map { it to it }, keys.trigger, onPick = onSetTrigger)
         searchable.firstOrNull()?.let { SettingNote(stringResource(Res.string.search_keys_hint, "${keys.trigger}${effective.getValue(it.key)} gta")) }
     }
-}
-
-/** [SearchKeyRows] over [library]'s settings; a screen on a ViewModel takes the form with [SearchKeys]. */
-@Composable
-internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
-    val scope = rememberCoroutineScope()
-    val trigger = rememberPref(library.prefs, SearchTriggerPref).value
-    val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
-    SearchKeyRows(extensionId, sources, SearchKeys(trigger, overrides)) { source, key -> scope.launch { library.prefs.set(searchKeyPref(source), key) } }
 }
 
 /** One tile per searchable source of [extensionId], showing its key from [keys]; a tap edits it in a dialog, whose Save hands the source key and the key typed to [onSetKey]. */

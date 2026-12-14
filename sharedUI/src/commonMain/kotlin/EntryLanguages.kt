@@ -11,7 +11,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.langrows_flags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.langrows_languages
@@ -53,16 +51,6 @@ internal fun LanguageFlags(tags: List<String>, modifier: Modifier = Modifier, ma
             )
         }
     }
-}
-
-/** [EntryLanguagesSection] that reads each translation's status itself; a screen on a ViewModel takes the form with the [ItemStatuses]. */
-@Composable
-internal fun ColumnScope.EntryLanguagesSection(entry: EntryTranslations, source: String, comic: Boolean, onDismiss: () -> Unit, onOpen: (PlayItem) -> Unit) {
-    val library = LocalPlayerUi.current.library
-    val statuses = entry.translations.associate { t ->
-        t.id to remember(library, source, t.id) { library.history.status(source, t.id) }.collectAsState(library.history.statusNow(source, t.id)).value
-    }
-    EntryLanguagesSection(entry, source, comic, ItemStatuses(statuses.mapKeys { (id, _) -> "$source/$id" }), onDismiss, onOpen)
 }
 
 /**

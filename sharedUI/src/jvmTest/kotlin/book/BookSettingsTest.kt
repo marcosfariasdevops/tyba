@@ -41,8 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
@@ -138,8 +138,7 @@ class BookSettingsTest {
         // why: the overlay of the tap zones would cover the first book a device opens
         runBlocking { library.prefs.set(TapZonesSeenPref, true) }
         setContent {
-            TestHost(library) {
-                val ui = LocalPlayerUi.current
+            PlayerTestHost(library) { ui ->
                 ui.readingBook = item
                 CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui) }
             }

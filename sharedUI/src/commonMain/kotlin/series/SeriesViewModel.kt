@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
@@ -136,6 +138,7 @@ internal class SeriesViewModel(
     private val tracking: TrackingRepository,
     private val artwork: ArtworkRepository,
     private val localBooks: LocalBookRepository,
+    private val downloads: DownloadManager,
     groups: GroupRepository,
     private val prefs: PrefStore,
     itemStatus: ItemStatusUseCase,
@@ -294,6 +297,12 @@ internal class SeriesViewModel(
 
     /** Makes [image] the own cover of [refId] on [source] (an own volume's); throws CoverRejected when it cannot be one. */
     suspend fun setOwnCover(source: String, refId: String, image: ByteArray) = artwork.setCustomCover(source, refId, image)
+
+    /** Every entry of the series titled [title], with whether each is read and downloaded, for the download picker. */
+    suspend fun seriesChapters(title: String): List<SeriesChapter> = downloads.seriesChapters(source, seriesId, title)
+
+    /** Queues [chapters] for download; the number queued, 0 when every one was there already. */
+    suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
 
     /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(localBooks, bytes, fileName)

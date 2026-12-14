@@ -243,7 +243,7 @@ class Journey {
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
+        val ui = PlayerUi(fixture.library.watchTogether, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
         val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null

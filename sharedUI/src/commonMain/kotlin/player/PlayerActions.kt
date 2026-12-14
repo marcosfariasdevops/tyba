@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
@@ -94,14 +95,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_r
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_dislikes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
 
 internal class PlayerActionsHost(
-    val player: PlayerUi,
+    /** Plays an item the player's texts and comments link to. */
+    val open: (PlayItem) -> Unit,
+    /** Where the playing item is now, for a Watch together session started from the actions bar. */
+    val positionMillis: () -> Long,
+    /** Watch together's session and start, from App. */
+    val watch: () -> WatchControls,
     val scope: CoroutineScope,
     val notices: Notices,
     /** What an item's menu in the player does, from the player's ViewModel. */
@@ -229,8 +235,8 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val save = offered.firstOrNull { it is ItemOffer.SaveToPlaylist }
     val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
     var more by remember { mutableStateOf(false) }
-    val engine = LocalPlayerActions.current.player.controller.engine
-    val watchStart = rememberWatchStart(n.item, position = { engine.state.value.positionMillis })
+    val host = LocalPlayerActions.current
+    val watchStart = host.watch().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(Res.string.watch_together), Icons.Default.Group, onClick = it) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,10 +30,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import org.jetbrains.compose.resources.stringResource
+
+/** How far the app's snackbar and a screen's FAB rise to clear the floating mini-player; [App] provides the player's, 0 while it is docked. */
+internal val LocalFloatingLift = compositionLocalOf { 0.dp }
 
 /** The space a list leaves at its end so its last row can scroll clear of a screen's FAB. */
 internal val FabClearance = 96.dp
@@ -44,7 +47,7 @@ internal class FabItem(val label: String, val icon: ImageVector, val onClick: ()
 @Composable
 private fun Modifier.fabPlacement(scope: BoxScope): Modifier {
     val margin = LocalShell.current.window.windowMargin
-    val lift: Dp = LocalPlayerUi.current.floatingLift
+    val lift: Dp = LocalFloatingLift.current
     return with(scope) { this@fabPlacement.align(Alignment.BottomEnd) }.padding(end = margin, bottom = margin + lift)
 }
 

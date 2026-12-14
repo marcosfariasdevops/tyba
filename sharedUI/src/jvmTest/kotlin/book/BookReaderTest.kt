@@ -47,8 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.flow.first
@@ -105,8 +105,8 @@ class BookReaderTest {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
         runBlocking { library.prefs.set(TapZonesSeenPref, zonesSeen) }
         setContent {
-            TestHost(library) {
-                ui = LocalPlayerUi.current
+            PlayerTestHost(library) { player ->
+                ui = player
                 val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
                 val input = remember { DirectNavigationEventInput() }
                 DisposableEffect(dispatcher) {

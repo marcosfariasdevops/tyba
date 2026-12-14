@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -45,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
 /** Which filter chip the user inspected (long-press, right-click, or custom a11y action). */
@@ -104,21 +101,6 @@ private suspend fun AwaitPointerEventScope.consumeUntilReleased(first: PointerEv
         event.changes.forEach { it.consume() }
         if (event.changes.all { !it.pressed }) break
     }
-}
-
-/** [ChipChannelsDialog] that reads the groups from [library]; a screen on a ViewModel takes the form with the groups. */
-@Composable
-internal fun ChipChannelsDialog(
-    library: Library,
-    target: ChipInspect,
-    onDismiss: () -> Unit,
-    onManage: (GroupsFocus) -> Unit,
-) {
-    val grouped by remember(library) { library.groups.grouped() }.collectAsState(null)
-    val categoriesOf by remember(library, target) {
-        if (target is ChipInspect.AutoCategory) library.groups.channelCategories() else flowOf(emptyMap())
-    }.collectAsState(emptyMap())
-    ChipChannelsDialog(grouped, categoriesOf, target, onDismiss, onManage)
 }
 
 /**

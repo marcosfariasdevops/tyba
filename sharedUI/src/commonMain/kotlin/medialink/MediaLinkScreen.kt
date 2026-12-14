@@ -71,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
@@ -125,7 +124,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.history.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.memberTypeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -208,12 +206,11 @@ internal class MediaLinkEvents(
 
 /**
  * A media link's page (ADR 0006 "The page"), laid out as the channel and series pages: the header (avatar, name, member chips, actions)
- * beside the content from an expanded width and its first row when narrower, a Continue row, then Recent and one tab per member.
+ * beside the content from an expanded width and its first row when narrower, a Continue row, then Recent and one tab per member. Its state is
+ * [viewModel]'s; an item plays through [onPlay].
  */
-// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
-@Suppress("UNUSED_PARAMETER")
 @Composable
-internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
+internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val items by viewModel.items.collectAsState()
     val events = remember(viewModel) {
@@ -240,18 +237,17 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             viewModel.sections,
         )
     }
-    MediaLinkContent(state, items, events, route, onBack)
+    MediaLinkContent(state, items, events, route, onPlay, onBack)
 }
 
 @Composable
-private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onBack: () -> Unit) {
+private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val page = state.page
     val link = page?.link
     val density = items.density
     val sources = items.sources
     val extensions = sources.installed.orEmpty()
     val icons = sources.extensionIcons
-    val player = LocalPlayerUi.current
     val shell = LocalShell.current
     val tabKey = state.tabKey
     val reload = state.reload
@@ -270,7 +266,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         null
     }
     val hiddenBy = content?.hiddenBy
-    val channelItems = remember(items.statuses, hiddenBy, events, player) { ChannelItemsUi(items.statuses, events.menu, events.links, hiddenBy, events.onSfwOff, events.playlistArt) { player.open(it) } }
+    val channelItems = remember(items.statuses, hiddenBy, events, onPlay) { ChannelItemsUi(items.statuses, events.menu, events.links, hiddenBy, events.onSfwOff, events.playlistArt, onPlay) }
     val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) {
         key(memberKey) {
             val seriesItems = remember(items.statuses, items.covers, events) { SeriesItemsUi(items.statuses, events.menu, events.onSfwOff, items.covers, events.setOwnCover) }
@@ -321,14 +317,14 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset) }
                         if (p.continues.isNotEmpty()) {
                             item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                                ContinueRow(p.continues, state.progress, layout.inset)
+                                ContinueRow(p.continues, state.progress, layout.inset, onPlay)
                             }
                         }
                         item(key = "link-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                             MemberTabs(p, tabKey, layout.inset, events.onTab)
                         }
                         if (selected == null) {
-                            recentItems(p.recent, layout, extensions, icons, items.statuses, events.menu) { player.open(it) }
+                            recentItems(p.recent, layout, extensions, icons, items.statuses, events.menu, onPlay)
                         } else {
                             selected.error?.let { e ->
                                 item(key = "member-error", span = { GridItemSpan(maxLineSpan) }) {
@@ -340,9 +336,9 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_reference_note), Modifier.heightIn(max = 320.dp))
                                 }
 
-                                channel != null -> channelBody(channel, layout, mainWidth, channelItems, { player.open(it) }, shell.nav::openPlaylist)
+                                channel != null -> channelBody(channel, layout, mainWidth, channelItems, onPlay, shell.nav::openPlaylist)
 
-                                series != null -> seriesBody(series, layout) { player.open(it) }
+                                series != null -> seriesBody(series, layout, open = onPlay)
                             }
                         }
                     }
@@ -484,8 +480,7 @@ private fun MemberChip(m: MemberState, sources: InstalledSources, onClick: () ->
 /** One button per series member with history (docs/library.md), labelled in its own terms: "Comic · Ch. 40 · p. 8/20". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ContinueRow(continues: List<MemberContinue>, progress: Map<String, HistoryEntry>, inset: Dp) {
-    val player = LocalPlayerUi.current
+private fun ContinueRow(continues: List<MemberContinue>, progress: Map<String, HistoryEntry>, inset: Dp, onPlay: (PlayItem) -> Unit) {
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.xs)) {
         Text(stringResource(Res.string.media_link_continue), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.padding(top = Spacing.xs).testTag("link-continue"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -498,7 +493,7 @@ private fun ContinueRow(continues: List<MemberContinue>, progress: Map<String, H
                     pageProgress(progress[c.key.source + "/" + item.itemId]),
                 ).joinToString(" · ")
                 val comic = item.type.readable
-                HeaderButton(if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { player.open(item) }, HeaderButtonStyle.TONAL)
+                HeaderButton(if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { onPlay(item) }, HeaderButtonStyle.TONAL)
             }
         }
     }

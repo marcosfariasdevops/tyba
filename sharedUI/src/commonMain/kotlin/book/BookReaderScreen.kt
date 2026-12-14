@@ -164,7 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_unsupported
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -241,12 +241,12 @@ private fun BookReaderViewModel.actions() = BookReaderActions(
 
 /**
  * The book reader (docs/reader.md, docs/reader.md), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
- * so every entry gets its own state; leaving closes it.
+ * so every entry gets its own state; leaving closes it. [together] is Watch together's session and start, from App.
  */
 @Composable
-internal fun BookReaderScreen(player: PlayerUi) {
+internal fun BookReaderScreen(player: PlayerUi, together: WatchControls = WatchControls.None) {
     val item = player.readingBook ?: return
-    key(item.source, item.itemId) { BookEntryScreen(player, item) }
+    key(item.source, item.itemId) { BookEntryScreen(player, together, item) }
 }
 
 /** One open entry of the book reader, with its [viewModel]. */
@@ -256,6 +256,7 @@ internal fun BookReaderScreen(player: PlayerUi) {
 @Composable
 private fun BookEntryScreen(
     player: PlayerUi,
+    together: WatchControls,
     item: PlayItem,
     session: Long = rememberSaveable(item.source, item.itemId) { Random.nextLong() },
     viewModel: BookReaderViewModel = koinViewModel(key = "book-reader-${item.source}-${item.itemId}-$session", parameters = bookReaderParameters(item)),
@@ -267,11 +268,11 @@ private fun BookEntryScreen(
     }
     val state by viewModel.uiState.collectAsState()
     val actions = remember(viewModel) { viewModel.actions() }
-    BookReaderEntry(player, item, state, actions)
+    BookReaderEntry(player, together, item, state, actions)
 }
 
 @Composable
-private fun BookReaderEntry(player: PlayerUi, item: PlayItem, uiState: BookReaderUiState, actions: BookReaderActions) {
+private fun BookReaderEntry(player: PlayerUi, together: WatchControls, item: PlayItem, uiState: BookReaderUiState, actions: BookReaderActions) {
     val prefStore = actions.prefs
     val watch = rememberWatchBook(uiState.session, item)
     val preferredFlow = rememberReaderPref(prefStore, BookFlowPref, item).value
@@ -329,7 +330,7 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem, uiState: BookReade
     val prefs = BookDisplayPrefs(remember(style, language, hyphenate) { style.hyphenated(language, hyphenate) }, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
     Surface(Modifier.fillMaxSize(), color = style.background, contentColor = style.content) {
         when (val state = load) {
-            is BookReaderLoad.Ready -> BookReaderReady(player, item, state.book, state.startOffset, prefs, watch, uiState, actions, close) { pageShown = true }
+            is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close) { pageShown = true }
 
             else -> {
                 BackHandler { close() }
@@ -381,6 +382,7 @@ internal class BookReaderMoves {
 @Composable
 private fun BookReaderReady(
     player: PlayerUi,
+    together: WatchControls,
     item: PlayItem,
     book: OpenedBook,
     startOffset: Int,
@@ -654,7 +656,8 @@ private fun BookReaderReady(
                 onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
-                onWatch = rememberWatchStart(item, reader = {
+                together = together,
+                onWatch = together.start(item, reader = {
                     val section = doc.positionOf(offsetNow).chapter
                     ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
                 }),

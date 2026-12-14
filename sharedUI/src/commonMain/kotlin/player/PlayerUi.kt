@@ -3,20 +3,23 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 
-class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
+/**
+ * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the
+ * app (the expanded player, the readers). [App] hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
+ * on its own or follows a Watch together session.
+ */
+class PlayerUi(private val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
 
     /** How far the app's snackbar rises to clear the floating mini-player. */
@@ -54,7 +57,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             }
 
             Opening.Read, Opening.ReadBook -> {
-                val session = library.watchTogether.session.value
+                val session = watch.session.value
                 val snapshot = session?.state?.value
                 val current = snapshot?.item
                 when {
@@ -89,9 +92,4 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             readingBook = item
         }
     }
-
-    /** Claimed links, cached for the session (ADR 0003). */
-    val links: LinkResolver get() = library.linkResolver
 }
-
-val LocalPlayerUi = staticCompositionLocalOf<PlayerUi> { error("PlayerUi not provided") }

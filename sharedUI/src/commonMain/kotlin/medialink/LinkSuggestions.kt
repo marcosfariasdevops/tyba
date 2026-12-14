@@ -21,11 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
@@ -61,11 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberRetained
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
@@ -99,21 +92,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-/** Every matched copy (docs/library.md), for the "also on" icons and Play on of a list; a ViewModel holds `MediaLinkRepository.matchIndex` in its state instead. */
-@Composable
-internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.mediaLinkRepository.matchIndex() }.value
 
 /** What a list shows for an item's other copies: its source badge with theirs beside it, a Play on action per copy, and the copies themselves. */
 internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>, val copies: List<FeedItem> = emptyList())
-
-@Composable
-internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
-    val player = LocalPlayerUi.current
-    return copyExtras(source, itemId, index, installed, icons, player::open)
-}
 
 /** What a list shows for item [itemId] of [source]'s other copies in [index]; a copy's Play on hands it to [onPlay]. */
 @Composable
@@ -144,16 +126,6 @@ internal fun SuggestedLinksEntry(count: Int, onClick: () -> Unit) {
             Text(stringResource(Res.string.match_suggested_entry_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** [SuggestedLinksDialog] over [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
-@Composable
-internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSuggestion>, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val sources = InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library))
-    SuggestedLinks(suggestions, sources, { s -> scope.launch { library.mediaLinkRepository.dismissLinkSuggestion(s) } }, onDismiss) { a, b, done ->
-        AddToMediaLinkPicker(library, a, b, onLinked = onDismiss, onDismiss = done)
     }
 }
 
@@ -258,15 +230,6 @@ private fun SuggestionRow(s: LinkSuggestion, sources: InstalledSources, extensio
             FilledTonalButton(onLink) { Text(stringResource(Res.string.match_link)) }
         }
     }
-}
-
-/** [SourceOrderSection] over [library]; a screen on a ViewModel takes the form with the order. */
-@Composable
-internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
-    val order by remember(library) { library.mediaLinkRepository.sourceOrder() }.collectAsState(null)
-    val scope = rememberCoroutineScope()
-    val sources = InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library))
-    SourceOrderSection(shown, order, sources) { scope.launch { library.mediaLinkRepository.setSourceOrder(it) } }
 }
 
 /**

@@ -166,9 +166,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchStartOverflow
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -179,22 +179,23 @@ import kotlin.random.Random
 
 /**
  * The comic reader (docs/reader.md), drawn over the whole app while [PlayerUi.reading] is set. Opening another chapter swaps [PlayerUi.reading],
- * so every chapter gets its own state, a [ReaderViewModel] of its own; leaving closes it.
+ * so every chapter gets its own state, a [ReaderViewModel] of its own; leaving closes it. [together] is Watch together's session and start, from App.
  */
 @Composable
-internal fun ReaderScreen(player: PlayerUi) {
+internal fun ReaderScreen(player: PlayerUi, together: WatchControls = WatchControls.None) {
     val chapter = player.reading ?: return
     // why: Koin keeps a ViewModel under its key until App's owner is cleared, so each opening of a chapter takes a key of its own and starts afresh, as
     // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again. Each opening's ViewModel then
     // stays in that owner, pages included, until the app ends; an accepted cost until the readers get an owner of their own with the rest of #959
     val opening = rememberSaveable(chapter.source, chapter.itemId) { Random.nextLong() }
-    ReaderChapterScreen(player, chapter, opening)
+    ReaderChapterScreen(player, together, chapter, opening)
 }
 
 /** The reader over [chapter], with the [ReaderViewModel] of this [opening] of it; what holds while any chapter is open (the screen on, the window) stays across chapters. */
 @Composable
 private fun ReaderChapterScreen(
     player: PlayerUi,
+    together: WatchControls,
     chapter: PlayItem,
     opening: Long,
     viewModel: ReaderViewModel = koinViewModel(key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
@@ -234,6 +235,7 @@ private fun ReaderChapterScreen(
             ReaderChapter(
                 prefs,
                 player,
+                together,
                 state,
                 session,
                 events,
@@ -266,6 +268,7 @@ private class ChapterEvents(
 private fun ReaderChapter(
     prefs: PrefStore,
     player: PlayerUi,
+    together: WatchControls,
     state: ReaderUiState,
     session: SessionControl?,
     events: ChapterEvents,
@@ -316,6 +319,7 @@ private fun ReaderChapter(
             ready != null && readMode != null && seriesKnown -> Pages(
                 prefs,
                 player,
+                together,
                 state.marks,
                 state.imagesBlocked,
                 events,
@@ -371,6 +375,7 @@ private fun Centered(content: @Composable () -> Unit) = Column(Modifier.fillMaxS
 private fun Pages(
     prefs: PrefStore,
     player: PlayerUi,
+    together: WatchControls,
     marks: List<Bookmark>,
     imagesBlocked: Boolean,
     events: ChapterEvents,
@@ -670,7 +675,8 @@ private fun Pages(
                 onBookmark = { events.bookmark(page) },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
-                onWatch = rememberWatchStart(chapter, reader = { ReaderPosition(page, 0L) }),
+                onWatch = together.start(chapter, reader = { ReaderPosition(page, 0L) }),
+                together = together,
             )
         }
         menu?.let { target ->
@@ -740,6 +746,7 @@ internal fun TopBar(
     fullscreen: Boolean? = null,
     onFullscreen: () -> Unit = {},
     onWatch: (() -> Unit)? = null,
+    together: WatchControls = WatchControls.None,
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(Modifier.fillMaxWidth().background(bar).testTag("reader-top-bar")) {
@@ -774,7 +781,7 @@ internal fun TopBar(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         )
-        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
+        WatchSessionChip(together, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 

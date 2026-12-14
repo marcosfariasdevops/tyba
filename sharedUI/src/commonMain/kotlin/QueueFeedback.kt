@@ -12,8 +12,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 
-/** Pulses the places the queue lives: the Library nav item, or the Queue tab inside the expanded player. */
-internal class QueueFeedback {
+/** Pulses the places the queue lives: the Library nav item, or the Queue tab inside the expanded player while [inPlayer] says it is open. */
+internal class QueueFeedback(private val inPlayer: () -> Boolean = { false }) {
     var navPulse by mutableIntStateOf(0)
         private set
     var tabPulse by mutableIntStateOf(0)
@@ -21,9 +21,10 @@ internal class QueueFeedback {
     var plusOnes by mutableIntStateOf(0)
         private set
 
-    fun pulse(inPlayer: Boolean, plusOne: Boolean) {
-        if (inPlayer) tabPulse++ else navPulse++
-        if (plusOne && !inPlayer) plusOnes++
+    fun pulse(plusOne: Boolean) {
+        val player = inPlayer()
+        if (player) tabPulse++ else navPulse++
+        if (plusOne && !player) plusOnes++
     }
 }
 

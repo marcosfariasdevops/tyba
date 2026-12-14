@@ -14,19 +14,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_always
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_never
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 internal val NotifyMode.icon: ImageVector
@@ -45,13 +41,6 @@ internal fun NotifyMode.label(): String = stringResource(
     },
 )
 
-/** [NotifyMenuItems] that stores the pick in [library]; a screen on a ViewModel takes the form with `onPick`. */
-@Composable
-internal fun NotifyMenuItems(library: Library, sub: Subscription, dismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    NotifyMenuItems(sub.notify, { mode -> scope.launch { library.subscriptions.setNotify(sub, mode) } }, dismiss)
-}
-
 /** The three states of a channel's bell as menu rows, [current] checked; a row closes the menu with [dismiss] and hands its mode to [onPick]. */
 @Composable
 internal fun NotifyMenuItems(current: NotifyMode, onPick: (NotifyMode) -> Unit, dismiss: () -> Unit) {
@@ -66,13 +55,6 @@ internal fun NotifyMenuItems(current: NotifyMode, onPick: (NotifyMode) -> Unit, 
             trailingIcon = { if (current == mode) Icon(Icons.Default.Check, null) },
         )
     }
-}
-
-/** [NotifyBellAction] that stores the pick in [library]; a screen on a ViewModel takes the form with `onPick`. */
-@Composable
-internal fun NotifyBellAction(library: Library, sub: Subscription) {
-    val scope = rememberCoroutineScope()
-    NotifyBellAction(sub.notify) { mode -> scope.launch { library.subscriptions.setNotify(sub, mode) } }
 }
 
 /** The channel page's bell: shows [current] and opens the picker, whose pick goes to [onPick] (`SubscriptionRepository.setNotify` in the ViewModel). */
