@@ -108,8 +108,8 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     // why: a chip that went away (a removed device with no entries left) falls back to All
     val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
     val entries by rememberRetained("history.entries", query to filter, null) { library.history.entries(query, filter) }
-    val density = rememberDensity(library, LayoutScreen.HISTORY)
-    val paused = rememberPref(library, HistoryPausedPref).value
+    val density = rememberDensity(library.prefs, LayoutScreen.HISTORY)
+    val paused = rememberPref(library.prefs, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { TimeZone.currentSystemDefault() }

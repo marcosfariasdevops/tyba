@@ -54,8 +54,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Bind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FixedShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
@@ -96,10 +94,10 @@ private class Editor {
 @Composable
 internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return
-    val keymap = rememberPref(library, ShortcutsPref).value
+    val keymap = rememberPref(library.prefs, ShortcutsPref).value
     val scope = rememberCoroutineScope()
     val editor = remember { Editor() }
-    val save: (Keymap) -> Unit = { scope.launch { library.set(ShortcutsPref, it) } }
+    val save: (Keymap) -> Unit = { scope.launch { library.prefs.set(ShortcutsPref, it) } }
     val recording = editor.recording != null
     DisposableEffect(recording) {
         KeyRecording.active = recording

@@ -66,8 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -129,7 +127,7 @@ import kotlin.io.encoding.Base64
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-private suspend fun folder(library: Library): PlatformFile? = library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
+private suspend fun folder(library: Library): PlatformFile? = library.prefs.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 /** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
 @Composable
@@ -154,12 +152,12 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     var mihon by remember { mutableStateOf<MihonPreview?>(null) }
     var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
     var locked by remember { mutableStateOf<ImportOutcome.Locked?>(null) }
-    val folderValue = rememberPref(library, AutoBackupFolderPref).value
-    val lastValue = rememberPref(library, AutoBackupLastPref).value
+    val folderValue = rememberPref(library.prefs, AutoBackupFolderPref).value
+    val lastValue = rememberPref(library.prefs, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
-    val interval = rememberPref(library, AutoBackupIntervalPref).value
-    val keep = rememberPref(library, AutoBackupKeepPref).value
-    val autoSections = rememberPref(library, AutoBackupSectionsPref).value
+    val interval = rememberPref(library.prefs, AutoBackupIntervalPref).value
+    val keep = rememberPref(library.prefs, AutoBackupKeepPref).value
+    val autoSections = rememberPref(library.prefs, AutoBackupSectionsPref).value
     var pickingAutoSections by remember { mutableStateOf(false) }
     LaunchedEffect(folderValue) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
@@ -216,7 +214,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) {
             launchOp {
-                library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
+                library.prefs.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
                 getString(Res.string.data_folder_set)
             }
         }
@@ -327,7 +325,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         AutoBackupSectionsDialog(
             autoSections,
             { pickingAutoSections = false },
-            { picked -> scope.launch { library.set(AutoBackupSectionsPref, picked) } },
+            { picked -> scope.launch { library.prefs.set(AutoBackupSectionsPref, picked) } },
         )
     }
 
@@ -344,7 +342,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                 secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
                 onSecondary = {
                     launchOp {
-                        library.set(AutoBackupFolderPref, null)
+                        library.prefs.set(AutoBackupFolderPref, null)
                         getString(Res.string.data_auto_off)
                     }
                 },
@@ -360,7 +358,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     AutoBackupInterval.entries.size - 2,
                     "autobackup-interval",
                     { intervalDrag = it },
-                    { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
+                    { scope.launch { library.prefs.set(AutoBackupIntervalPref, shownInterval) } },
                 )
                 var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
                 val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
@@ -372,7 +370,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     AUTO_BACKUP_KEEP_MAX - 2,
                     "autobackup-keep",
                     { keepDrag = it },
-                    { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
+                    { scope.launch { library.prefs.set(AutoBackupKeepPref, shownKeep) } },
                 )
             }
             // why: shown before a folder is chosen, so what the automatic backups hold can be picked first

@@ -191,7 +191,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
     val more by pager.more.collectAsState()
-    val density = rememberDensity(library, LayoutScreen.FEED)
+    val density = rememberDensity(library.prefs, LayoutScreen.FEED)
     val grouped by rememberRetained("feed.grouped", library, null) { library.groups.grouped() }
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
@@ -253,7 +253,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
 
     val sources = subs.orEmpty().map { it.source }.distinct()
 
-    val hideWatched = rememberPref(library, HideWatchedPref)
+    val hideWatched = rememberPref(library.prefs, HideWatchedPref)
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
     val strip = remember(items, avatars) { stripChannels(items.orEmpty(), avatars) }
     var channelFilter by rememberSaveable(filter.selection, searched) { mutableStateOf<String?>(null) }

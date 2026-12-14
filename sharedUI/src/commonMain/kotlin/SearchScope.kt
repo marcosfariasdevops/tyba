@@ -53,7 +53,7 @@ internal fun rememberSearchSources(library: Library): SearchSources {
     val searchable = rememberBrowseSources(library).orEmpty().filter { Capability.SEARCH in it.capabilities }
     val icons = rememberSourceIcons(library)
     val texts = LocalExtensionTexts.current
-    val trigger = rememberPref(library, SearchTriggerPref).value
+    val trigger = rememberPref(library.prefs, SearchTriggerPref).value
     val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val names = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
     return SearchSources(searchable, icons, names, trigger, searchKeys(names, overrides))

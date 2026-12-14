@@ -291,7 +291,7 @@ private fun GroupsList(
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groups.grouped() }.collectAsState(null)
     val mode by remember { library.groups.categoryMode() }.collectAsState(null)
-    val hidden = rememberPref(library, HiddenCategoriesPref).value
+    val hidden = rememberPref(library.prefs, HiddenCategoriesPref).value
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
@@ -312,7 +312,7 @@ private fun GroupsList(
             }
         }
     }
-    val d = rememberDensity(library, LayoutScreen.GROUPS)
+    val d = rememberDensity(library.prefs, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
