@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,12 +22,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,15 +34,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.LocalAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_found
@@ -112,22 +109,24 @@ internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifi
     }
 }
 
-/** Settings › Devices › Check the connection (docs/sync.md): what works between this device and its group, and what does not. */
+/** Settings › Devices › Check the connection (docs/sync.md): what works between this device and its group, and what does not. [state] and [events] are [PairingViewModel]'s. */
 @Composable
-internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
-    val sync = library.deviceSync
-    val scope = rememberCoroutineScope()
-    val port by sync.boundPort.collectAsState()
-    val discovering by sync.discovering.collectAsState()
-    val found by sync.found.collectAsState()
-    val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
+internal fun NetworkCheckDialog(state: NetworkCheckUiState, events: PairingEvents, onDismiss: () -> Unit) {
+    val port = state.port
+    val discovering = state.discovering
+    val found = state.found
+    val devices = state.devices
     var round by remember { mutableIntStateOf(0) }
     val network = remember(round, port) { localNetwork() }
-    val check = remember(sync) { sync.connectionCheck(scope) }
-    val st by check.state.collectAsState()
+    val st = state.check
     var typed by remember { mutableStateOf("") }
+    // why: each opened dialog runs its own check, from nothing, and stops it once closed
+    DisposableEffect(Unit) {
+        events.onCheckOpen()
+        onDispose { events.onCheckClose() }
+    }
     DisposableEffect(round, devices) {
-        check.start(devices.map { it.id })
+        events.onCheckDevices(devices.map { it.id })
         onDispose {}
     }
     AlertDialog(
@@ -154,10 +153,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(typed, {
                         typed = it
-                        check.clearTyped()
+                        events.onClearTyped()
                     }, Modifier.weight(1f).testTag("check-address"), label = { Text(stringResource(Res.string.check_test_address)) }, singleLine = true)
                     FilledTonalButton(
-                        { check.probe(typed) },
+                        { events.onProbe(typed) },
                         Modifier.testTag("check-test"),
                         enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
@@ -172,7 +171,7 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
         dismissButton = {
             TextButton({
                 round++
-                check.clearTyped()
+                events.onClearTyped()
             }, Modifier.testTag("check-again")) { Text(stringResource(Res.string.check_again)) }
         },
     )
