@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -23,56 +23,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
-/** A [DownloadsRepository] over a list in memory that records what the ViewModel asks of it. */
-// why: the interface is small and lives in the UI module, so its fake sits with the test that uses it
-private class FakeDownloads(rows: List<DownloadEntry> = emptyList(), var read: List<DownloadEntry> = emptyList()) : DownloadsRepository {
-    val rows = MutableStateFlow(rows)
-    val calls = mutableListOf<String>()
-
-    override fun downloads(): Flow<List<DownloadEntry>> = rows
-
-    override suspend fun pause(source: String, itemId: String) {
-        calls += "pause $itemId"
-    }
-
-    override suspend fun resume(source: String, itemId: String) {
-        calls += "resume $itemId"
-    }
-
-    override suspend fun cancel(source: String, itemId: String) {
-        calls += "cancel $itemId"
-    }
-
-    override suspend fun delete(source: String, itemId: String) {
-        calls += "delete $itemId"
-        rows.value = rows.value.filterNot { it.source == source && it.itemId == itemId }
-    }
-
-    override suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
-        calls += "pin $itemId $pinned"
-    }
-
-    override suspend fun pauseAll(rows: List<DownloadEntry>) {
-        calls += "pauseAll " + rows.joinToString { it.itemId }
-    }
-
-    override suspend fun resumeAll(rows: List<DownloadEntry>) {
-        calls += "resumeAll " + rows.joinToString { it.itemId }
-    }
-
-    override suspend fun cancelAll(rows: List<DownloadEntry>) {
-        calls += "cancelAll " + rows.joinToString { it.itemId }
-    }
-
-    override suspend fun deleteAll(rows: List<DownloadEntry>) {
-        calls += "deleteAll " + rows.joinToString { it.itemId }
-        val gone = rows.map { it.itemId }.toSet()
-        this.rows.value = this.rows.value.filterNot { it.itemId in gone }
-    }
-
-    override suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = read
-}
 
 /** DownloadsViewModel over a fake repository (docs/ui.md): what Downloads shows, and the state that survives process death in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
