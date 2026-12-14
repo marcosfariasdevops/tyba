@@ -29,7 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
@@ -42,7 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -103,7 +103,7 @@ class ContextMenusTest {
             lib.playlistRepository.createPlaylist("Road trip")
             lib.prefs.set(LayoutScreen.PLAYLISTS.pref, density)
         },
-        { lib, _ -> PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) },
+        { lib, _ -> PlaylistsScreen(lib, {}, 800.dp, SectionBar("Library", null)) },
         // why: the playlist list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag(tag), 10_000) },
         { onNode(hasTestTag(tag) and hasContentDescription("Road trip", substring = true)) },
@@ -140,7 +140,7 @@ class ContextMenusTest {
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
         { lib, _ -> lib.tracking.save(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
-        { lib, _ -> TrackingSection(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
+        { lib, _ -> TrackingScreen(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },

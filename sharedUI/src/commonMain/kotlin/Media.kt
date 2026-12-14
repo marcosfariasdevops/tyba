@@ -175,7 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_more
@@ -663,7 +663,7 @@ internal fun ItemMenu(
             DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
         }
     }
-    if (saving) SaveToPlaylistDialog(item) { saving = false }
+    if (saving) SaveToPlaylistScreen(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsDialog(item, onDismiss = { variantsOpen = false })
     channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }

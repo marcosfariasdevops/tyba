@@ -236,14 +236,12 @@ internal fun List<TrackedWork>.oneType(): ContentType? = map { it.type.kindLabel
 /** docs/library.md: the statuses head Library's list, with their counts, under a Tracking heading, then the user's tags (docs/backup.md); the sections follow under Library. */
 @Composable
 internal fun ColumnScope.TrackingListItems(
-    library: Library,
+    rows: List<TrackedWork>,
     selected: TrackStatus?,
     selectedTag: String?,
     onPick: (TrackStatus) -> Unit,
     onTag: (String) -> Unit,
-    viewModel: TrackingViewModel = koinViewModel(),
 ) {
-    val rows = viewModel.uiState.collectAsState().value.rows.orEmpty()
     val type = rows.oneType()
     ListHeading(stringResource(Res.string.tracking_title))
     TrackStatus.entries.forEach { s ->
@@ -289,7 +287,7 @@ private val TrackSort.label: StringResource get() = when (this) {
  * With a [tag] (docs/backup.md): the works with that tag instead, status chips next to the type chips, and Rename and Delete; [onTag] moves to the renamed tag, or back to [status] (null) once the tag is gone.
  */
 @Composable
-internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
+internal fun TrackingScreen(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val rows = state.rows
     val onTagNow by rememberUpdatedState(onTag)

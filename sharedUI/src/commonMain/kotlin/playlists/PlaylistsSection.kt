@@ -69,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -200,6 +201,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.random.Random
 
 @Composable
 internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
@@ -234,7 +236,7 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: PlaylistsViewModel = koinViewModel()) {
+internal fun PlaylistsScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: PlaylistsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     // why: null until the first query answers, so the first frame is a skeleton
     val summaries = state.playlists
@@ -246,7 +248,12 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val layout = gridLayout(contentsDensity, width)
 
     state.smart?.let { target ->
-        SmartPlaylistEditor((target as? SmartTarget.Edit)?.playlist, onBack = { viewModel.editSmart(null) }, onDone = viewModel::smartDone)
+        val playlist = (target as? SmartTarget.Edit)?.playlist
+        // why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the editor takes a key of its own and starts from its
+        // playlist and not from the last draft. The key is saved, so a restored editor finds its draft again
+        val session = rememberSaveable { Random.nextLong() }
+        val editor: SmartPlaylistEditorViewModel = koinViewModel(key = "smart-editor-$session", parameters = smartEditorParameters(playlist))
+        SmartPlaylistEditor(playlist, onBack = { viewModel.editSmart(null) }, onDone = viewModel::smartDone, viewModel = editor)
         return
     }
     val id = state.open
@@ -399,12 +406,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
     }
 
-    PlaylistDialogs(state, viewModel)
-}
-
-/** The dialog [PlaylistsUiState.dialog] names, over either page. */
-@Composable
-private fun PlaylistDialogs(state: PlaylistsUiState, viewModel: PlaylistsViewModel) {
+    // why: the dialog PlaylistsUiState.dialog names, over either page
     val close = { viewModel.showDialog(null) }
     when (val dialog = state.dialog) {
         null -> Unit

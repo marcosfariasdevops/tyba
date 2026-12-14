@@ -247,7 +247,7 @@ private val PaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneA
  */
 // why: library still feeds the parts Downloads shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716)
 @Composable
-internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
+internal fun DownloadsScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = DownloadsEvents(
         viewModel::setFilter,

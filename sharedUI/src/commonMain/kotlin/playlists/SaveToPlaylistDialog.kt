@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_unsaved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_to
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
 import kotlin.random.Random
 
@@ -77,24 +78,36 @@ internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> 
 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> = if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
 
-// why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the picker takes a key of its own and starts with no filter. The key is saved, so a restored picker finds its state again
+private fun pickerParameters(item: PlayItem): ParametersDefinition = { parametersOf(item) }
+
+/**
+ * The picker that saves [item] to playlists, a destination of its own over the dialog: a grid of the user's playlists to tick, a search past
+ * [PICKER_SEARCH_AFTER] and a card to start a new one. Its state is its [SaveToPlaylistViewModel]'s.
+ */
 @Composable
-private fun saveToPlaylistViewModel(item: PlayItem): SaveToPlaylistViewModel {
+internal fun SaveToPlaylistScreen(item: PlayItem, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    // why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the picker takes a key of its own and starts with no filter.
+    // The key is saved, so a restored picker finds its state again
     val session = rememberSaveable { Random.nextLong() }
-    return koinViewModel(key = "save-to-playlist-$session") { parametersOf(item) }
-}
-
-/** The picker that saves [item] to playlists: a grid of the user's playlists to tick, a search past [PICKER_SEARCH_AFTER] and a card to start a new one. Its state is [viewModel]'s. */
-@Composable
-internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), viewModel: SaveToPlaylistViewModel = saveToPlaylistViewModel(item), onDismiss: () -> Unit) {
-    // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
-    AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding -> PickerBody(viewModel, columns = if (wide) 3 else 2, onDismiss, padding) }
-}
-
-@Composable
-private fun PickerBody(viewModel: SaveToPlaylistViewModel, columns: Int, onDismiss: () -> Unit, modifier: Modifier) {
+    val viewModel: SaveToPlaylistViewModel = koinViewModel(key = "save-to-playlist-$session", parameters = pickerParameters(item))
     val state by viewModel.uiState.collectAsState()
-    val query = viewModel.query
+    val actions = PickerActions(viewModel::filter, viewModel::naming, viewModel::set, viewModel::create)
+    // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
+    AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding ->
+        PickerBody(state, viewModel.query, actions, columns = if (wide) 3 else 2, onDismiss, padding)
+    }
+}
+
+/** What the picker's controls do: filter the list, open or close the name dialog, tick a playlist and save to a new one. */
+private class PickerActions(
+    val onFilter: (String) -> Unit,
+    val onNaming: (Boolean) -> Unit,
+    val onSet: (Long, Boolean) -> Unit,
+    val onCreate: (String) -> Unit,
+)
+
+@Composable
+private fun PickerBody(state: SaveToPlaylistUiState, query: String, actions: PickerActions, columns: Int, onDismiss: () -> Unit, modifier: Modifier) {
     val containing = state.containing
     val mine = state.playlists?.let(::pickerPlaylists)
     val shown = mine?.let { pickerFilter(it, query) }
@@ -103,7 +116,7 @@ private fun PickerBody(viewModel: SaveToPlaylistViewModel, columns: Int, onDismi
         if (mine != null && mine.size > PICKER_SEARCH_AFTER) {
             OutlinedTextField(
                 query,
-                viewModel::filter,
+                actions.onFilter,
                 Modifier.fillMaxWidth().padding(top = Spacing.md),
                 label = { Text(stringResource(Res.string.playlists_pick_filter)) },
                 singleLine = true,
@@ -115,13 +128,13 @@ private fun PickerBody(viewModel: SaveToPlaylistViewModel, columns: Int, onDismi
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item(key = "new") { NewPlaylistCard { viewModel.naming(true) } }
+            item(key = "new") { NewPlaylistCard { actions.onNaming(true) } }
             if (shown == null) {
                 items(columns, key = { "skeleton$it" }) { Box(Modifier.testTag("picker-skeleton").fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest)) }
             } else {
                 items(shown, key = { it.playlist.id }) { s ->
                     val on = s.playlist.id in containing
-                    PickerCard(s, on) { viewModel.set(s.playlist.id, !on) }
+                    PickerCard(s, on) { actions.onSet(s.playlist.id, !on) }
                 }
                 if (mine.isNullOrEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_first)) }
@@ -135,7 +148,7 @@ private fun PickerBody(viewModel: SaveToPlaylistViewModel, columns: Int, onDismi
         }
     }
     if (state.naming) {
-        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = viewModel::create, onDismiss = { viewModel.naming(false) })
+        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = actions.onCreate, onDismiss = { actions.onNaming(false) })
     }
 }
 

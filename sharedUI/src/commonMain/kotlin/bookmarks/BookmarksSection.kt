@@ -73,7 +73,7 @@ internal class BookmarkEvents(
  * Its state is [viewModel]'s.
  */
 @Composable
-internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
+internal fun BookmarksScreen(library: Library, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete)
     BookmarksContent(library, state, events, width, bar)
