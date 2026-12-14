@@ -38,7 +38,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
 
-How a picked file reaches `restoreBackup`: which step asks the user, and which input is trusted.
+How a picked file reaches `BackupRepository.restore`: which step asks the user, and which input is trusted.
 
 ```mermaid
 flowchart TD
@@ -56,7 +56,7 @@ flowchart TD
     F -->|"yes"| H["Secrets kept"]
     G --> R["RestorePreview: user ticks sections, trusts repos, picks RestoreMode"]
     H --> R
-    R --> T["restoreBackup: tables in order, MergeRule per table, then installs from trusted repos"]
+    R --> T["BackupRepository.restore: tables in order, MergeRule per table, then installs from trusted repos"]
 ```
 
 ## Encryption and Secrets
