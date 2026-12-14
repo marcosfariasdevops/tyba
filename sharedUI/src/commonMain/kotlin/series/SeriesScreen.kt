@@ -200,7 +200,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
@@ -208,6 +207,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.titlesChanges
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

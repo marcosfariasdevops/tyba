@@ -63,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
@@ -97,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

@@ -131,7 +131,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.barInsets
-import io.gitlab.marcosfariasdev.tyba.sharedui.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.emptyRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -228,10 +227,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volumes
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
-import io.gitlab.marcosfariasdev.tyba.sharedui.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource

@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.rememberShelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
