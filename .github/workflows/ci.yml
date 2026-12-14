@@ -100,7 +100,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/dev scripts/check .claude/hooks .claude/settings.json; then
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/pr-agent.yml; then
             echo "scripts/dev/tests: nothing they read changed, skipped"
           else
             for t in scripts/dev/tests/*-test.sh; do sh "$t"; done

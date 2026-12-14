@@ -13,10 +13,8 @@ jobs:
     if: >-
       ${{ github.event.issue.pull_request && github.event.sender.type != 'Bot' &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
-          (github.event.comment.body == '/review' || startsWith(github.event.comment.body, '/review ') ||
-           github.event.comment.body == '/improve' || startsWith(github.event.comment.body, '/improve ') ||
-           github.event.comment.body == '/describe' || startsWith(github.event.comment.body, '/describe ') ||
-           github.event.comment.body == '/ask' || startsWith(github.event.comment.body, '/ask ')) }}
+          (contains(github.event.comment.body, '/review') || contains(github.event.comment.body, '/improve') ||
+           contains(github.event.comment.body, '/describe') || contains(github.event.comment.body, '/ask')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -24,8 +22,19 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      - name: requested-command
+        id: requested
+        shell: bash
+        env:
+          COMMENT: ${{ github.event.comment.body }}
+        run: |
+          shopt -s nocasematch
+          if [[ "$COMMENT" =~ ^[[:space:]]*/(review|improve|describe|ask)($|[[:space:]]) ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       # why: a repository may run without a DeepSeek secret
       - name: check-key
+        if: ${{ steps.requested.outputs.run == 'true' }}
         id: check-key
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
