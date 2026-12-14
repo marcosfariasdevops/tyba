@@ -9,10 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

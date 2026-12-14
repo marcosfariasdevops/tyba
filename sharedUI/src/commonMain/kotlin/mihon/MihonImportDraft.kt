@@ -60,7 +60,7 @@ internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<
     /** How many works have a source with a pick. */
     val importable: Int get() = preview.sources.filter { picks[it.id] != null }.sumOf { it.titles.size }
 
-    /** The mapping [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository.importMihon] takes. */
+    /** The mapping [io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository.importMihon] takes. */
     fun mapping(): MihonMapping = MihonMapping(
         categories.toMap(),
         preview.sources.associate { it.id to picks[it.id]?.extensionId },

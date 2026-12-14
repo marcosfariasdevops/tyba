@@ -68,6 +68,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesUiState
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -182,6 +188,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The rounded groups the categories sit in, on the phone overview and in the wide side list; docs/ui.md: they have no titles, each category names its intent. */
 internal enum class CategoryGroup { CONTENT, DATA, APP, ABOUT }
@@ -358,10 +365,10 @@ internal val GroupInset = Spacing.lg
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?) = when (category) {
+private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?, devices: DevicesUiState, devicesEvents: DevicesEvents) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
-    SettingsCategory.SOURCES -> ExtensionSettings(library, section)
-    SettingsCategory.DEVICES -> DevicesSettings(library, null)
+    SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
+    SettingsCategory.DEVICES -> DevicesSettings(library, devices, devicesEvents, null)
     SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
     SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(library, category, section)
@@ -370,8 +377,30 @@ private fun CategoryContent(library: Library, category: SettingsCategory, sectio
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
+internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?, devicesViewModel: DevicesViewModel = koinViewModel()) {
     val title = stringResource(Res.string.nav_settings)
+    val devices by devicesViewModel.uiState.collectAsState()
+    val devicesEvents = remember(devicesViewModel) {
+        DevicesEvents(
+            devicesViewModel::setSyncOn,
+            devicesViewModel::setPaused,
+            devicesViewModel::rename,
+            devicesViewModel::syncNow,
+            devicesViewModel::setReachable,
+            devicesViewModel::setPolicy,
+            devicesViewModel::setWifiNetworks,
+            devicesViewModel::setVpn,
+            devicesViewModel::setRelay,
+            devicesViewModel::setSyncType,
+            devicesViewModel::openDevice,
+            devicesViewModel::closeDevice,
+            devicesViewModel::checkDevice,
+            devicesViewModel::setAddress,
+            devicesViewModel::removeDevice,
+            devicesViewModel::restore,
+            devicesViewModel::discard,
+        )
+    }
     val search = rememberBarSearch()
     var armed by remember { mutableStateOf(false) }
     val searchOpen = search.state.targetValue == SearchBarValue.Expanded
@@ -471,12 +500,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section, devices, devicesEvents) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(library, category, section) }
+                            SettingsPage { CategoryContent(library, category, section, devices, devicesEvents) }
                         }
                     }
                 },
