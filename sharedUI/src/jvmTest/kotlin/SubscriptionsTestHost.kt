@@ -26,7 +26,7 @@ internal class TestCore(library: Library) {
     val status = ItemStatusUseCase(library.history, library.artwork, library.queueRepository)
 
     // why: the player's downloads exist only once a test asks for them
-    val actions by lazy { ItemActions(library, testPlayerUi(library).downloads) }
+    val actions by lazy { ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, testPlayerUi(library).downloads) }
     val links = LinkTrustUseCase(library.linkResolver, library.gatekeeper)
     val gate = ContentGateUseCase(library.prefs, library.gatekeeper)
     val density = LayoutDensityUseCase(library.prefs)
