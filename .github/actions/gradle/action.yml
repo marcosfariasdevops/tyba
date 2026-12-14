@@ -43,40 +43,18 @@ runs:
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
     # why: #803, Maven Central answered the runners' downloads with HTTP 429 (7 of the last 25 failed runs). Google's mirror of it serves
     # the same artifacts without that throttle, so an init script in the Gradle user home (it reaches every build, build-logic's included,
-    # and no file in the tree changes) puts it first in both the plugin and the dependency repositories of every settings file. The
+    # and no file in the tree changes) puts it first in the root build's dependency repositories. The
     # content filter keeps the groups only Google's Maven serves (androidx, com.android, com.google.android, firebase, gms, testing.platform)
     # off it, so those cost no request there; the other com.google groups (Guava, KSP, ZXing, protobuf, gson) live on Central, so they go
     # through the mirror too, and
-    # Central stays behind it as the fallback for what the mirror lacks. The tree has no gradle/verification-metadata.xml, so no checksum
-    # is verified against the mirror; its files are the ones Central serves, over HTTPS. Part of the cache key (this file is in it)
+    # Central stays behind it as the fallback for what the mirror lacks. Gradle verifies what it serves against
+    # gradle/verification-metadata.xml (ADR 0022), so the mirror stays out of the repositories that hold the plugin portal (the plugins and
+    # build-logic's dependencies), where a file can differ from Central's. Part of the cache keys
     - name: maven-central-mirror
       shell: sh
       run: |
         mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-        cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-central-mirror.init.gradle" <<'EOF'
-        def addMirror = { repositories ->
-          def mirror = repositories.maven {
-            name = 'mavenCentralMirror'
-            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-            content {
-              excludeGroupByRegex('androidx.*')
-              excludeGroupByRegex('com\\.android.*')
-              excludeGroupByRegex('com\\.google\\.(android|firebase|gms|testing\\.platform).*')
-            }
-          }
-          repositories.remove(mirror)
-          repositories.add(0, mirror)
-        }
-        // settingsEvaluated, not beforeSettings: a settings file with no pluginManagement repositories (build-logic's) gets Gradle's
-        // default, the plugin portal, which a repository added earlier would replace; here it is declared before the mirror goes in front
-        settingsEvaluated { settings ->
-          if (settings.pluginManagement.repositories.isEmpty()) {
-            settings.pluginManagement.repositories.gradlePluginPortal()
-          }
-          addMirror(settings.pluginManagement.repositories)
-          addMirror(settings.dependencyResolutionManagement.repositories)
-        }
-        EOF
+        cp scripts/ci/maven-central-mirror.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
     # why: setup-gradle's default cache provider is proprietary (#559, ADR 0016), so it only installs Gradle here and the caches below
     # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -95,7 +73,7 @@ runs:
     - if: ${{ inputs.cache == 'true' }}
       shell: bash
       env:
-        KEY: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
+        KEY: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}
       run: echo "GRADLE_HOME_KEY=$KEY" >> "$GITHUB_ENV"
     - if: ${{ inputs.cache == 'true' }}
       id: home
@@ -138,8 +116,8 @@ runs:
           .gradle/configuration-cache
           build-logic/convention/build
           build-logic/.gradle/*/executionHistory
-        key: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-${{ github.sha }}
-        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-
+        key: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}-${{ github.sha }}
+        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml', 'scripts/ci/maven-central-mirror.init.gradle') }}-
     # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
     # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
     # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the

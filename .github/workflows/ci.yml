@@ -72,6 +72,13 @@ jobs:
         run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
       - name: agents
         run: sh scripts/check/agents.sh
+      # why: Gradle fails every build that resolves an artifact gradle/verification-metadata.xml does not list; this names the script that
+      # regenerates it in seconds, before the Gradle jobs fail on it (ADR 0022)
+      - name: verification
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/verification.sh "origin/$BASE_REF"
       # why: scripts/check/fast.sh (the pre-push hook) pins the ktlint jar by checksum; a ktlint bump that misses the pin fails here
       - name: ktlint pin
         run: sh scripts/check/fast.sh --pin
@@ -287,7 +294,9 @@ jobs:
           cache-disabled: true
           # why: its ForceDependencyResolutionPlugin makes the root project's task depend on every subproject's, which Isolated
           # Projects refuses (gradle/github-dependency-graph-gradle-plugin#109, open); this job only reads the dependency graph
-          additional-arguments: -Dorg.gradle.isolated-projects=false
+          # why: the action applies its own plugin from the plugin portal through an init script, at a version it picks, which
+          # gradle/verification-metadata.xml does not list; lenient verification reports it and goes on (ADR 0022)
+          additional-arguments: -Dorg.gradle.isolated-projects=false -Dorg.gradle.dependency.verification=lenient
 
   # why: the one check branch protection requires; a job skipped because the change does not affect it counts as passed
   check:
