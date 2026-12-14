@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** #577: the channel list dialog, multi-channel cards/menus, posts, and unsubscribe confirmation. */
 @OptIn(ExperimentalTestApi::class)
@@ -50,6 +51,45 @@ class ChannelListDialogTest {
         onNodeWithText("Alpha").performClick()
         waitUntil { opened.isNotEmpty() }
         assertEquals("a", opened.single().creatorId)
+    }
+
+    @Test fun anItemWithOneChannelOpensItsPageInsteadOfTheList() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val opened = mutableListOf<ChannelRoute>()
+        var dismissed = false
+        setContent {
+            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+                ChannelListScreen("rss", "v1", listOf(CreatorRef("a", "Alpha")), onDismiss = { dismissed = true })
+            }
+        }
+        waitUntil { opened.isNotEmpty() }
+        assertEquals("a", opened.single().creatorId)
+        assertTrue(dismissed)
+        onNodeWithTag("channel-list-dialog").assertDoesNotExist()
+    }
+
+    @Test fun anItemWithTwoChannelsListsBoth() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChannelListScreen("rss", "v1", listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")), onDismiss = {})
+            }
+        }
+        waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertExists()
+        onNodeWithText("Beta").assertExists()
+    }
+
+    @Test fun anItemWithNoChannelClosesTheList() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        var dismissed = false
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChannelListScreen("rss", null, emptyList(), onDismiss = { dismissed = true })
+            }
+        }
+        waitUntil { dismissed }
+        onNodeWithTag("channel-list-dialog").assertDoesNotExist()
     }
 
     @Test fun subscribeOpensDialogAndUnsubscribeRequiresConfirmation() = runDesktopComposeUiTest(1000, 800) {
