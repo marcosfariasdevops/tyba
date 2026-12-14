@@ -7,6 +7,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -24,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupStores
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupTables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
@@ -34,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
@@ -188,11 +189,10 @@ internal class RoomBackupRepository(
     private val subscriptions: SubscriptionRepository,
     /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
     private val defaultDispatcher: CoroutineDispatcher,
-    // why: lazy, and the one Library left here: BackupTables exports and restores every domain's rows through the library's members, and the
-    // library hands out this repository, until each table reaches its rows through its own repository (#951)
-    tables: Lazy<Library>,
+    /** The extensions a restore installs again. */
+    extensions: ExtensionRepository,
 ) : BackupRepository {
-    private val tables: Library by tables
+    private val tables = BackupStores(db, prefs, extensions)
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = export(sections, password, DEFAULT_KDF)
 

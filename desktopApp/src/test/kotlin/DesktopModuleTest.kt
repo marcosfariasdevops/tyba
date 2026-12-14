@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
+import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -21,10 +22,10 @@ class DesktopModuleTest {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), "test") { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
-            // (from the build's ids) and loopback (the literal true). Library, DownloadManager, PlayerController and PlayerUi take only
-            // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
+            // (from the build's ids) and loopback (the literal true). Library takes the graph itself (Koin); DownloadManager,
+            // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
-            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
+            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class),
         )
     }
 }

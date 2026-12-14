@@ -43,20 +43,20 @@ class DownloadSettingsTest {
         assertTrue(lib.prefs.pref(ArchiveWifiOnlyPref).first())
         lib.prefs.set(ArchiveWifiOnlyPref, false)
         assertFalse(lib.prefs.pref(ArchiveWifiOnlyPref).first())
-        assertTrue(lib.archiveOfferShown().first())
+        assertTrue(lib.prefs.archiveOfferShown().first())
     }
 
     @Test fun acceptingTheArchiveOfferTurnsArchivingOnAndRetiresIt() = runTest {
         val lib = testLibrary()
-        lib.acceptArchiveOffer()
+        lib.prefs.acceptArchiveOffer()
         assertTrue(lib.prefs.pref(ArchivePref).first())
-        assertFalse(lib.archiveOfferShown().first())
+        assertFalse(lib.prefs.archiveOfferShown().first())
     }
 
     @Test fun decliningTheArchiveOfferRetiresItAndLeavesArchivingOff() = runTest {
         val lib = testLibrary()
-        lib.declineArchiveOffer()
-        assertFalse(lib.archiveOfferShown().first())
+        lib.prefs.declineArchiveOffer()
+        assertFalse(lib.prefs.archiveOfferShown().first())
         assertFalse(lib.prefs.pref(ArchivePref).first())
     }
 

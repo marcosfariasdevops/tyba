@@ -508,7 +508,7 @@ private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.e
 @Composable
 internal fun rememberItemActions(): ItemActions {
     val player = LocalPlayerUi.current
-    return remember(player) { ItemActions(player.library, player.downloads) }
+    return remember(player) { player.library.let { l -> ItemActions(l.history, l.channels, l.playlistRepository, l.queueRepository, player.downloads) } }
 }
 
 private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {

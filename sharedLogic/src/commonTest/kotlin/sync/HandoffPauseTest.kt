@@ -26,7 +26,7 @@ class HandoffPauseTest {
         engine.begin()
         assertTrue(engine.state.value.playing)
 
-        val handoff = launch(dispatcher) { Handoff(library, controller, emptyFlow(), requests).run { } }
+        val handoff = launch(dispatcher) { Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, controller, emptyFlow(), requests).run { } }
         launch(dispatcher) { requests.value = 1 }
         advanceUntilIdle()
         handoff.cancel()

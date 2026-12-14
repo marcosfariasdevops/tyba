@@ -7,9 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -17,15 +17,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -36,19 +42,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path
+import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
 public fun testDatabase(queryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(queryDispatcher).build()
 
 /**
- * A [Library] built by hand instead of by Koin, each piece of the core graph a parameter with the value the app's own definition
- * gives it (`coreModule`), except the directories, which go to the temp dir. A test passes only what it pins.
+ * A [Library] over a graph of its own, each piece of the core graph a parameter with the value the app's own definition gives it
+ * (`coreModule`), except the directories, which go to the temp dir. A test passes only what it pins.
  */
-// why: named like the class so the tests that built a Library before Koin did keep their calls; the constructor takes the whole core
-// graph with no defaults, so a call that leaves any of it out resolves to this function
+// why: named like the class so the tests that built a Library by hand keep their calls; the class takes only a Koin graph, so a call
+// with a database resolves to this function
 public fun Library(
     db: TybaDatabase,
     http: HttpClient = appClient(),
@@ -69,15 +78,22 @@ public fun Library(
 ): Library {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
-    lateinit var library: Library
-    // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts. It is never
-    // closed: it holds only singles over these parts, which the test that made the library owns and closes
+    // why: a library built by hand gets its own graph over the same modules as the app's, with these parts in place of the platform's.
+    // It is never closed: it holds only singles over these parts, which the test that made the library owns and closes
     val graph = koinApplication {
         modules(
             coreModule(ioDispatcher, defaultDispatcher),
             repositoryModule,
             syncModule,
+            watchModule,
+            networkModule,
+            trackersModule,
+            integrationsModule,
             titlesModule,
+            readerModule,
+            lockModule,
+            startupModule,
+            libraryModule,
             module {
                 single<TybaDatabase> { db }
                 single<HttpClient> { http }
@@ -90,33 +106,20 @@ public fun Library(
                 single(CacheDir) { cacheDir }
                 single(BooksDir) { booksDir }
                 single { device }
-                single { library }
+                single { syncHost }
+                tunnel?.let { t -> single<Tunnel> { t } }
+                relayPeers?.let { r -> single<RelayPeers> { r } }
             },
         )
     }.koin
-    library = Library(
-        db,
-        http,
-        extensionHttp,
-        scope,
-        clock,
-        chatConnector,
-        pacers,
-        lazy { graph.get<StoreWrites>() },
-        cacheDir,
-        booksDir,
-        ioDispatcher,
-        defaultDispatcher,
-        prefs,
-        device,
-        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
-        graph,
-        relayPeers,
-        syncHost,
-        tunnel,
-    )
-    return library
+    return graph.get<Library>().also { graphs[it] = graph }
 }
+
+// why: a shim below with a test's old call needs a part the library keeps internal (its database); the graph built for it has the part
+private val graphs = Collections.synchronizedMap(WeakHashMap<Library, Koin>())
+
+/** The graph [Library] built this library over, for a part the library does not name; only for a library made by this file's builders. */
+public fun Library.testGraph(): Koin = checkNotNull(graphs[this]) { "make the library with Library(db) or testLibrary()" }
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },

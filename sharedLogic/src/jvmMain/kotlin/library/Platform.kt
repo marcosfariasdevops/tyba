@@ -1,13 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
-import org.koin.core.Koin
 import java.io.File
 
-/** The desktop's [Library] over the core graph, with its sync host and WireGuard tunnel. */
-public fun Koin.openLibrary(appVersion: String? = null): Library = newLibrary(SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion), WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")))
+/** The desktop's facts for device sync: mDNS, the host's name and system, and [appVersion]. */
+public fun desktopSyncHost(appVersion: String? = null): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
+
+/** The desktop's WireGuard client over wireproxy (ADR 0009). */
+public fun desktopTunnel(): Tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel"))
 
 // why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {

@@ -3,16 +3,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.map
@@ -139,7 +140,11 @@ internal fun parseBranding(body: String, videoId: String, config: DeArrowConfig,
 }
 
 /** DeArrow lookups, one request per video and config, at most 4 at a time. Failures count as "no branding". */
-public class BrandingCache(private val library: Library) {
+public class BrandingCache(
+    private val http: HttpClient,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+) {
     private val lock = Mutex()
     private val entries = LinkedHashMap<Pair<DeArrowConfig, String>, Deferred<Branding>>()
     private val permits = Semaphore(4)
@@ -147,12 +152,12 @@ public class BrandingCache(private val library: Library) {
     public suspend fun get(config: DeArrowConfig, item: PlayItem): Branding? {
         val id = youtubeVideoId(item.url) ?: return null
         val key = config to id
-        // why: the lookup runs in the library's scope, so a list row scrolled away does not cancel it for the rows sharing it
+        // why: the lookup runs in the background scope, so a list row scrolled away does not cancel it for the rows sharing it
         val d = lock.withLock {
             entries.getOrPut(key) {
                 // shortcut: drops the oldest half when full instead of a real LRU
                 if (entries.size >= 4000) entries.keys.take(2000).forEach(entries::remove)
-                library.scope.async { fetch(config, id, item.durationSeconds) }
+                scope.async { fetch(config, id, item.durationSeconds) }
             }
         }
         return d.await().takeIf { it.title != null || it.thumbnail != null }
@@ -161,7 +166,7 @@ public class BrandingCache(private val library: Library) {
     private suspend fun fetch(config: DeArrowConfig, id: String, durationSeconds: Long?): Branding = try {
         permits.withPermit {
             withTimeoutOrNull(10_000) {
-                parseBranding(library.http.get("${config.server}/api/branding/${hashPrefix(id)}").bodyAsText(), id, config, durationSeconds)
+                parseBranding(http.get("${config.server}/api/branding/${hashPrefix(id)}").bodyAsText(), id, config, durationSeconds)
             }
         } ?: Branding(null, null)
     } catch (e: CancellationException) {

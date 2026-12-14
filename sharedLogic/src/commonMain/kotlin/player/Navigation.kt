@@ -3,13 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
@@ -36,15 +37,15 @@ internal interface NavigationSource {
     suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage?
 }
 
-/** [NavigationSource] over the Library: its queue table and [SectionWalk]. */
-internal class LibraryNavigation(private val library: Library) : NavigationSource {
-    override val queue: Flow<List<QueueEntry>> = library.queueRepository.navigationQueue()
+/** [NavigationSource] over the repositories: the queue and the series' [SectionWalk]. */
+internal class RepositoryNavigation(private val queueRepository: QueueRepository, private val series: SeriesRepository) : NavigationSource {
+    override val queue: Flow<List<QueueEntry>> = queueRepository.navigationQueue()
 
-    override suspend fun advanceQueue(): PlayItem? = library.queueRepository.advanceQueue()
+    override suspend fun advanceQueue(): PlayItem? = queueRepository.advanceQueue()
 
-    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = library.queueRepository.retreatQueue(playing)
+    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = queueRepository.retreatQueue(playing)
 
-    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(library, np.item.source, ref, np.entries, np.entriesCursor)
+    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(series, np.item.source, ref, np.entries, np.entriesCursor)
 
     override suspend fun nextEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
@@ -76,7 +77,7 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
 
     override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage? {
         val walk = try {
-            SectionWalk(library, item.source, ref).load(item.itemId, cached = true)
+            SectionWalk(series, item.source, ref).load(item.itemId, cached = true)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

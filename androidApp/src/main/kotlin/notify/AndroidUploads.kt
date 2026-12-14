@@ -18,20 +18,24 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,11 +57,11 @@ object AndroidUploads {
     /** The activity is on screen: the feed shows the new items, so nothing is posted. */
     @Volatile var inForeground: Boolean = false
 
-    fun attach(context: Context, lib: Library, device: DeviceState) {
+    fun attach(context: Context, prefs: PrefStore, device: DeviceState) {
         val app = context.applicationContext
         device.onNewUploads = { items -> if (!inForeground) post(app, items) }
         MainScope().launch {
-            combine(lib.prefs.pref(NewUploadsPref), lib.prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
+            combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
                 if (!on) return@collect wm.cancelUniqueWork(WORK).let {}
                 val request = PeriodicWorkRequestBuilder<UploadsWorker>(every.minutes, TimeUnit.MINUTES)
@@ -107,17 +111,19 @@ object AndroidUploads {
 /** Whether the phone is charging; unknown counts as not charging. */
 fun isCharging(context: Context): Boolean = context.getSystemService(BatteryManager::class.java)?.isCharging == true
 
-/** One smart refresh round; the round's new uploads reach [AndroidUploads] through the library. */
+/** One smart refresh round; the round's new uploads reach [AndroidUploads] through [DeviceState.onNewUploads]. */
 class UploadsWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params),
     KoinComponent {
     override suspend fun doWork(): Result {
-        val lib = get<Library>()
+        get<AndroidStart>()
+        val prefs = get<PrefStore>()
+        val deviceSync = get<SyncService>()
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
-        if (lib.prefs.prefValue(SyncOnPref) && get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
+        if (prefs.prefValue(SyncOnPref) && get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { deviceSync.start() }
         get<DeviceState>().onBattery.value = !isCharging(applicationContext)
-        lib.feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
-        if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefs.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
+        get<FeedRepository>().refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
+        if ((!get<SyncHost>().deviceSyncAllowed.value || !AndroidUploads.inForeground) && !prefs.prefValue(SyncReachablePref)) runCatching { deviceSync.stop() }
         return Result.success()
     }
 }

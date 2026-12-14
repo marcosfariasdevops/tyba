@@ -2,13 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
@@ -18,12 +22,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -36,6 +43,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import okio.Path
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import kotlin.time.Duration
@@ -62,11 +70,20 @@ public fun RefreshResult.notices(): List<StartupNotice> = listOfNotNull(
 
 /**
  * The app's start-up, which the entry points run through `App` ([start]), and the notices it and later refresh rounds leave for the user
- * ([notices]). [library] serves the platform's sync host, the tracker push and the cache pruning until they move
- * off it (#724).
+ * ([notices]).
  */
 public class AppStartup internal constructor(
-    private val library: Library,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val backgroundScope: CoroutineScope,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher], for the cache pruning. */
+    private val ioDispatcher: CoroutineDispatcher,
+    /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
+    private val cacheDir: Path,
+    private val channelCache: ChannelCacheDao,
+    private val syncHost: SyncHost,
+    private val trackerPush: TrackerPush,
     private val prefs: PrefStore,
     private val networkPolicy: NetworkPolicy,
     private val history: HistoryRepository,
@@ -87,13 +104,13 @@ public class AppStartup internal constructor(
     public val notices: Flow<StartupNotice> = channel.receiveAsFlow()
 
     /**
-     * Runs the app's start-up once per library, whatever screen shows first: one-time migrations, the first refresh,
+     * Runs the app's start-up once, whatever screen shows first: one-time migrations, the first refresh,
      * the avatar prefetch, then the playlist sync and the auto-backup loops until [scope] ends.
      * [backupFolder] is the platform's folder for auto-backups. Later calls start nothing.
      * What the user should be told arrives on [notices].
      */
     public fun start(
-        scope: CoroutineScope = library.scope,
+        scope: CoroutineScope = backgroundScope,
         backupEvery: Duration = 1.hours,
         backupFolder: AutoBackupFolder,
     ) {
@@ -101,8 +118,8 @@ public class AppStartup internal constructor(
         prefs.prefsLoaded
         scope.launch {
             while (true) {
-                attempt { history.prune(library.clock()) }
-                attempt { library.pruneCaches() }
+                attempt { history.prune(clock()) }
+                attempt { pruneCaches(channelCache, cacheDir, ioDispatcher, clock()) }
                 delay(1.days)
             }
         }
@@ -124,7 +141,7 @@ public class AppStartup internal constructor(
             attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { channel.send(it) }
             feed.fetchMissingAvatarsLater()
             launch { playlists.runPlaylistSync() }
-            launch { library.trackerPush.run() }
+            launch { trackerPush.run() }
             launch {
                 while (true) {
                     attempt { backup.autoBackupIfDue(backupFolder) }
@@ -136,8 +153,8 @@ public class AppStartup internal constructor(
 
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
-        launch { library.syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
-        val shouldRun = combine(prefs.pref(SyncOnPref), library.syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
+        launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
+        val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
         combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
             attempt {
                 if (v == NetworkVerdict.NONE) {
@@ -151,10 +168,10 @@ public class AppStartup internal constructor(
     }
 
     /**
-     * Runs a refresh round in the library's background scope, so it outlives the screen that asked for it: a cancelled screen would cancel
+     * Runs a refresh round in the background scope, so it outlives the screen that asked for it: a cancelled screen would cancel
      * the round without its finish, and its stats and retries would not be stored. Its notices go where the start-up ones go ([notices]).
      */
-    public fun refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = library.scope.launch {
+    public fun refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = backgroundScope.launch {
         feed.refresh(mode).notices().forEach { channel.send(it) }
     }
 }
@@ -168,7 +185,29 @@ private suspend fun <T> attempt(block: suspend () -> T): T? = try {
     null
 }
 
-/** Start-up; the platform's `Library` holds the instance while the split from it goes on, so both hand out the same one. */
+/** Start-up ([AppStartup]) over the repositories it starts. */
 public val startupModule: Module = module {
-    single { get<Library>().startup }
+    single {
+        AppStartup(
+            backgroundScope = get(BackgroundScope),
+            clock = get(Clock),
+            ioDispatcher = get(IoDispatcher),
+            cacheDir = get(CacheDir),
+            channelCache = get(),
+            syncHost = get(),
+            trackerPush = get(),
+            prefs = get(),
+            networkPolicy = get(),
+            history = get(),
+            extensions = get(),
+            groups = get(),
+            tracking = get(),
+            localBooks = get(),
+            feed = get(),
+            playlists = get(),
+            backup = get(),
+            deviceSync = get(),
+            titles = get(),
+        )
+    }
 }
