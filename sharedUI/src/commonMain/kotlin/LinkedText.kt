@@ -65,6 +65,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -147,8 +150,6 @@ private const val SPINNER = "link-spinner"
  * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim.
  */
 @Composable
-// why: the modifier goes to the Text, so callers and tests address the text itself; the Box only anchors the link chooser menu
-@Suppress("ModifierNotUsedAtRoot")
 internal fun LinkedText(
     text: String,
     context: LinkContext,
@@ -162,12 +163,43 @@ internal fun LinkedText(
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val player = LocalPlayerUi.current
-    val library = player.library
+    LinkedText(text, context, rememberLinkEvents(), rememberItemMenuEvents(), player::open, modifier, style, color, maxLines, overflow, current, onSeek, onTextLayout)
+}
+
+/** The link events over the app's link resolver and trusted domains, for the forms that take no [LinkEvents] from a ViewModel. */
+@Composable
+internal fun rememberLinkEvents(): LinkEvents {
+    val player = LocalPlayerUi.current
+    return remember(player) { LinkTrustUseCase(player.links, player.library.gatekeeper).events() }
+}
+
+/**
+ * [LinkedText] whose links resolve and open through [links] (a ViewModel's `LinkTrustUseCase.events`); a claimed video's menu does what [menu]
+ * says, and its Play hands it to [onPlay].
+ */
+@Composable
+// why: the modifier goes to the Text, so callers and tests address the text itself; the Box only anchors the link chooser menu
+@Suppress("ModifierNotUsedAtRoot")
+internal fun LinkedText(
+    text: String,
+    context: LinkContext,
+    links: LinkEvents,
+    menu: ItemMenuEvents,
+    onPlay: (PlayItem) -> Unit,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    current: PlayItem? = null,
+    onSeek: ((Long) -> Unit)? = null,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+) {
     val shell = LocalShell.current
     val notices = LocalNotices.current
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    val links = remember(text, onSeek != null) { findLinks(text, timestamps = onSeek != null) }
+    val found = remember(text, onSeek != null) { findLinks(text, timestamps = onSeek != null) }
     var resolving by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf<String?>(null) }
     var menuItem by remember { mutableStateOf<PlayItem?>(null) }
@@ -188,7 +220,7 @@ internal fun LinkedText(
                     onSeek((time * 1000).toLong())
                     return
                 }
-                val item = player.links.item(claim)
+                val item = links.item(claim)
                 menuItem = item
                 menuAt = tap
                 menuOpen = true
@@ -197,7 +229,7 @@ internal fun LinkedText(
             UrlKind.CREATOR -> shell.nav.openChannel(ChannelRoute(claim.source, t.id))
 
             UrlKind.PLAYLIST -> {
-                val ref = player.links.playlist(claim, url)
+                val ref = links.playlist(claim, url)
                 shell.nav.openPlaylist(
                     RemotePlaylistRoute(
                         claim.source,
@@ -223,10 +255,10 @@ internal fun LinkedText(
         resolving = url
         scope.launch {
             try {
-                when (val r = player.links.resolve(url, context)) {
+                when (val r = links.resolve(url, context)) {
                     is LinkResolution.Claimed -> openClaim(r.claim, url)
                     is LinkResolution.Failed -> notices.show(r.error, browser) { openOutside(url) }
-                    LinkResolution.Unclaimed -> if (library.gatekeeper.isTrustedLink(url)) openOutside(url) else confirming = url
+                    LinkResolution.Unclaimed -> if (links.isTrusted(url)) openOutside(url) else confirming = url
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -245,7 +277,7 @@ internal fun LinkedText(
         resolving = handle
         scope.launch {
             try {
-                when (val r = player.links.resolveHandle(handle, context)) {
+                when (val r = links.resolveHandle(handle, context)) {
                     is LinkResolution.Claimed -> openClaim(r.claim, handle)
                     is LinkResolution.Failed -> notices.show(r.error)
                     LinkResolution.Unclaimed -> shell.nav.openBrowseResults(BrowseResultsRoute(sourceKey(source, context.sourceId), handle))
@@ -262,10 +294,10 @@ internal fun LinkedText(
     }
 
     val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
-    val annotated = remember(text, links, resolving, linkStyle, context.source, context.sourceId) {
+    val annotated = remember(text, found, resolving, linkStyle, context.source, context.sourceId) {
         buildAnnotatedString {
             var at = 0
-            for (link in links) {
+            for (link in found) {
                 append(text, at, link.start)
                 val shown = text.substring(link.start, link.end)
                 when (link) {
@@ -319,7 +351,8 @@ internal fun LinkedText(
                     menuOpen,
                     { menuOpen = false },
                     item,
-                    extra = listOf(ItemAction(stringResource(Res.string.link_play, item.title.take(60)), Icons.Default.PlayArrow) { player.open(item) }),
+                    menu,
+                    extra = listOf(ItemAction(stringResource(Res.string.link_play, item.title.take(60)), Icons.Default.PlayArrow) { onPlay(item) }),
                 )
             }
         }
@@ -327,7 +360,7 @@ internal fun LinkedText(
     confirming?.let { url ->
         ExternalLinkDialog(url, onDismiss = { confirming = null }, onOpen = { trust ->
             confirming = null
-            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.gatekeeper.setLinkDomainTrusted(d, true) } }
+            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { links.trust(d) } }
             openOutside(url)
         })
     }
@@ -390,11 +423,21 @@ private fun boldDomain(url: String, domain: String?): AnnotatedString = buildAnn
  */
 @Composable
 internal fun HeaderDescription(text: String, context: LinkContext, startExpanded: Boolean) {
+    val player = LocalPlayerUi.current
+    HeaderDescription(text, context, rememberLinkEvents(), rememberItemMenuEvents(), player::open, startExpanded)
+}
+
+/** [HeaderDescription] whose links go through [links], a claimed video's menu through [menu] and its Play to [onPlay], as [LinkedText]'s. */
+@Composable
+internal fun HeaderDescription(text: String, context: LinkContext, links: LinkEvents, menu: ItemMenuEvents, onPlay: (PlayItem) -> Unit, startExpanded: Boolean) {
     var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }
     var long by remember(text) { mutableStateOf(false) }
     LinkedText(
         text,
         context,
+        links,
+        menu,
+        onPlay,
         Modifier.padding(top = Spacing.md),
         style = MaterialTheme.typography.bodyMedium,
         maxLines = if (expanded) Int.MAX_VALUE else 3,

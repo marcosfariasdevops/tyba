@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CUSTOM_COVER_MAX_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCoverDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
@@ -35,6 +36,9 @@ public interface ArtworkRepository {
 
     /** The image the user pinned for item [itemId] on [source], or null to show the source's own. */
     public fun pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?>
+
+    /** Every pinned image by item, for a ViewModel that draws a whole list of items from one query. */
+    public fun pinnedThumbnails(): Flow<Map<ItemKey, ByteArray>>
 
     /** Pins [image] (the variant [variantId], or the source's own when null) for item [itemId] on [source]. */
     public suspend fun setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray)
@@ -73,6 +77,8 @@ internal class RoomArtworkRepository(
     override fun pinnedThumbnailRow(source: String, itemId: String): Flow<PinnedThumbnail?> = pins.observe(source, itemId)
 
     override fun pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?> = pinnedThumbnailRow(source, itemId).map { it?.image }
+
+    override fun pinnedThumbnails(): Flow<Map<ItemKey, ByteArray>> = pins.observeAll().map { l -> l.associate { ItemKey(it.source, it.itemId) to it.image } }
 
     override suspend fun setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray) {
         pins.upsert(PinnedThumbnail(source, itemId, variantId, image, clock()))

@@ -55,9 +55,15 @@ internal class LibraryScopeState(selection: FeedFilter = FeedFilter()) {
 /** A [LibraryScopeState] that survives recreation and follows [GroupRepository.scopeChoices]. */
 @Composable
 internal fun rememberLibraryScope(library: Library): LibraryScopeState {
-    val state = rememberSaveable(saver = LibraryScopeState.Saver) { LibraryScopeState() }
     // why: the tab keeps the last choices (#433), so a return draws the scope bar in its first frame; later ones arrive as before
     val choices by rememberRetained("scopeChoices", library, null) { library.groups.scopeChoices() }
+    return rememberLibraryScope(choices)
+}
+
+/** A [LibraryScopeState] that survives recreation and follows [choices], a ViewModel's [GroupRepository.scopeChoices] (null until loaded). */
+@Composable
+internal fun rememberLibraryScope(choices: ScopeChoices?): LibraryScopeState {
+    val state = rememberSaveable(saver = LibraryScopeState.Saver) { LibraryScopeState() }
     // why: offered in this composition, before the bar below reads it; an effect would draw one frame without the chips
     @Suppress("RememberReturnType")
     remember(state, choices) { choices?.let(state::offer) }

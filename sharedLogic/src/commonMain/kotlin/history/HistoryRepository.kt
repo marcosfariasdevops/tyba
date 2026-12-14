@@ -178,6 +178,15 @@ public interface HistoryRepository {
 
     /** The current value of [status] without waiting (the first frame of a card). */
     public fun statusNow(source: String, itemId: String): ItemStatus
+
+    /**
+     * Every item's status by "source/itemId" (an item not in it has [ItemStatus.NONE]), the shared lookup behind [status]; emits on change only.
+     * For a ViewModel that draws a whole list of items from one collector.
+     */
+    public fun statuses(): Flow<Map<String, ItemStatus>>
+
+    /** The current value of [statuses] without waiting (a list's first frame). */
+    public fun statusesNow(): Map<String, ItemStatus>
 }
 
 /** [HistoryRepository] over the Room history, part progress and watch session tables of [db], with the settings, this device, tracking and the content gate. */
@@ -415,7 +424,7 @@ public class RoomHistoryRepository(
     }
 
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
-    private val statuses: StateFlow<Map<String, ItemStatus>> by lazy {
+    private val statusLookup: StateFlow<Map<String, ItemStatus>> by lazy {
         // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing
         val history = db.history().observeStatus().map { rows ->
             rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
@@ -428,10 +437,14 @@ public class RoomHistoryRepository(
 
     override fun status(source: String, itemId: String): Flow<ItemStatus> {
         val key = "$source/$itemId"
-        return statuses.map { it[key] ?: ItemStatus.NONE }.distinctUntilChanged()
+        return statusLookup.map { it[key] ?: ItemStatus.NONE }.distinctUntilChanged()
     }
 
-    override fun statusNow(source: String, itemId: String): ItemStatus = statuses.value["$source/$itemId"] ?: ItemStatus.NONE
+    override fun statusNow(source: String, itemId: String): ItemStatus = statusLookup.value["$source/$itemId"] ?: ItemStatus.NONE
+
+    override fun statuses(): Flow<Map<String, ItemStatus>> = statusLookup
+
+    override fun statusesNow(): Map<String, ItemStatus> = statusLookup.value
 }
 
 // why: the source may round the position it stores, so its echo of our own push is matched within this many seconds

@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -87,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
@@ -142,6 +145,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.WorkLanguagesAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.emptyRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -594,8 +599,45 @@ internal fun rememberSeriesBody(
     return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current)
 }
 
+/**
+ * How a screen on a ViewModel draws a series' entries: each from [statuses] with its menu doing what [menu] says, and [onSfwOff] the way out
+ * of a section the gate empties.
+ */
+@Stable
+internal class SeriesItemsUi(val statuses: ItemStatuses, val menu: ItemMenuEvents, val onSfwOff: () -> Unit)
+
+/** What [seriesBody] draws its entries with: over the Library, or over a ViewModel's [SeriesItemsUi]. */
+private interface SeriesSlots {
+    @Composable
+    fun GateEmpty(hiddenBy: HiddenBy)
+
+    @Composable
+    fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?)
+}
+
+private class LibrarySeriesSlots(private val library: Library) : SeriesSlots {
+    @Composable
+    override fun GateEmpty(hiddenBy: HiddenBy) = GateOrEmpty(library, hiddenBy) {}
+
+    @Composable
+    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?) = MediaEntry(play, onClick, layout, meta = meta, status = status, statusColor = statusColor, progress = progress, creatorLink = false, badge = badge)
+}
+
+private class StateSeriesSlots(private val ui: SeriesItemsUi) : SeriesSlots {
+    @Composable
+    override fun GateEmpty(hiddenBy: HiddenBy) = GateOrEmpty(hiddenBy, ui.onSfwOff) {}
+
+    @Composable
+    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?) = MediaEntry(ui.statuses.of(play), ui.menu, onClick, layout, meta = meta, status = status, statusColor = statusColor, progress = progress, creatorLink = false, badge = badge)
+}
+
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library: Library, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library: Library, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) = seriesBody(b, layout, LibrarySeriesSlots(library), volumeActions, open)
+
+/** [seriesBody] drawn from a ViewModel's [items]. */
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, items: SeriesItemsUi, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) = seriesBody(b, layout, StateSeriesSlots(items), volumeActions, open)
+
+private fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, slots: SeriesSlots, volumeActions: VolumeActions?, open: (PlayItem) -> Unit) {
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
@@ -638,7 +680,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
 
         hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            GateOrEmpty(library, hiddenBy) {}
+            slots.GateEmpty(hiddenBy)
         }
 
         section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
@@ -650,13 +692,14 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library
         else -> {
             items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
-                MediaEntry(
-                    play, { open(play) }, layout,
+                slots.Entry(
+                    play,
+                    { open(play) },
+                    layout,
                     meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
                     status = entryStatus(play),
                     statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     progress = seen?.let { it.progress.fraction },
-                    creatorLink = false,
                     badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
                 )
             }

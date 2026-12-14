@@ -66,7 +66,10 @@ private class WheelGuard : NestedScrollConnection {
     override suspend fun onPostFling(consumed: Velocity, available: Velocity) = if (wheel) available else Velocity.Zero
 }
 
-/** [RefreshBox] over the feed round every subscription list shares: pulling starts a smart round and shows while one runs. */
+/**
+ * [RefreshBox] over the feed round every subscription list shares: pulling starts a smart round and shows while one runs. A screen on a
+ * ViewModel takes [RefreshBox] itself, with `FeedRepository.updates`' running flag in its state and `refreshLater` as the refresh.
+ */
 @Composable
 internal fun RoundRefreshBox(library: Library, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val updates by library.feed.updates.collectAsState()

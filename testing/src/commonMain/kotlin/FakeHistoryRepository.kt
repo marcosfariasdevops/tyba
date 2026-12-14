@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.TimeZone
@@ -18,6 +17,9 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
     public val rows: MutableStateFlow<List<HistoryEntry>> = MutableStateFlow(rows)
     public val devices: MutableStateFlow<List<DeviceChoice>> = MutableStateFlow(devices)
     public val stats: MutableStateFlow<WatchStats> = MutableStateFlow(WatchStats(0, 0, emptyList(), emptyList()))
+
+    /** What every list draws on an item, by "source/itemId" ([statuses]); empty, so each item has [ItemStatus.NONE], until a test sets it. */
+    public val statuses: MutableStateFlow<Map<String, ItemStatus>> = MutableStateFlow(emptyMap())
 
     /** The period and device of each [watchStats] call, in order. */
     public val statsAsked: MutableList<Pair<StatsPeriod, DeviceFilter>> = mutableListOf()
@@ -47,9 +49,13 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
         rows.update { all -> all.filterNot { it.source == source } }
     }
 
-    override fun status(source: String, itemId: String): Flow<ItemStatus> = flowOf(statusNow(source, itemId))
+    override fun status(source: String, itemId: String): Flow<ItemStatus> = statuses.map { it["$source/$itemId"] ?: ItemStatus.NONE }
 
-    override fun statusNow(source: String, itemId: String): ItemStatus = ItemStatus.NONE
+    override fun statusNow(source: String, itemId: String): ItemStatus = statuses.value["$source/$itemId"] ?: ItemStatus.NONE
+
+    override fun statuses(): Flow<Map<String, ItemStatus>> = statuses
+
+    override fun statusesNow(): Map<String, ItemStatus> = statuses.value
 
     override suspend fun recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean): Unit = unfaked()
 

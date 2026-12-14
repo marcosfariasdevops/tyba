@@ -157,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
@@ -175,6 +176,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -505,11 +509,18 @@ private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarge
 @Composable
 private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
 
-/** The app's core [ItemActions], over its Library and downloads. */
+/** The app's core [ItemActions], over its Library and downloads; a ViewModel takes them from Koin instead. */
 @Composable
 internal fun rememberItemActions(): ItemActions {
     val player = LocalPlayerUi.current
     return remember(player) { player.library.let { l -> ItemActions(l.history, l.channels, l.playlistRepository, l.queueRepository, player.downloads) } }
+}
+
+/** The menu events over [rememberItemActions], for the forms that take no [ItemMenuEvents] from a ViewModel. */
+@Composable
+internal fun rememberItemMenuEvents(): ItemMenuEvents {
+    val actions = rememberItemActions()
+    return remember(actions) { actions.menuEvents() }
 }
 
 private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
@@ -563,10 +574,22 @@ internal fun rememberPerform(
     scope: CoroutineScope,
     choosePlaylist: () -> Unit,
     onQueue: (QueueChange) -> Unit = {},
+): (ItemOffer) -> Unit = rememberPerform(actions::perform, item, notices, scope, choosePlaylist, onQueue)
+
+/** [rememberPerform] over [act], the `perform` of a ViewModel's [ItemMenuEvents]. */
+@Composable
+@ReadOnlyComposable
+internal fun rememberPerform(
+    act: suspend (PlayItem, ItemOffer) -> ItemFeedback?,
+    item: PlayItem,
+    notices: Notices,
+    scope: CoroutineScope,
+    choosePlaylist: () -> Unit,
+    onQueue: (QueueChange) -> Unit = {},
 ): (ItemOffer) -> Unit {
     val uriHandler = LocalUriHandler.current
     suspend fun perform(a: ItemOffer) {
-        when (val f = actions.perform(item, a)) {
+        when (val f = act(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
             is ItemFeedback.Open -> uriHandler.openWeb(f.url)
@@ -609,10 +632,14 @@ internal fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResourc
 
 /** [rememberPerform] with the app's notices and the queue button's pulse; the playlist chooser opens through [choosePlaylist]. */
 @Composable
-internal fun rememberItemPerform(actions: ItemActions, item: PlayItem, choosePlaylist: () -> Unit): (ItemOffer) -> Unit {
+internal fun rememberItemPerform(actions: ItemActions, item: PlayItem, choosePlaylist: () -> Unit): (ItemOffer) -> Unit = rememberItemPerform(actions::perform, item, choosePlaylist)
+
+/** [rememberItemPerform] over [act], the `perform` of a ViewModel's [ItemMenuEvents]. */
+@Composable
+internal fun rememberItemPerform(act: suspend (PlayItem, ItemOffer) -> ItemFeedback?, item: PlayItem, choosePlaylist: () -> Unit): (ItemOffer) -> Unit {
     val player = LocalPlayerUi.current
     val queueFeedback = LocalQueueFeedback.current
-    return rememberPerform(actions, item, LocalNotices.current, rememberCoroutineScope(), choosePlaylist) { change ->
+    return rememberPerform(act, item, LocalNotices.current, rememberCoroutineScope(), choosePlaylist) { change ->
         when (change) {
             QueueChange.ADDED, QueueChange.PLAYING_NEXT -> queueFeedback.pulse(player.expanded, plusOne = true)
             QueueChange.MOVED_NEXT -> queueFeedback.pulse(player.expanded, plusOne = false)
@@ -628,7 +655,6 @@ internal class CreatorAvatar(val url: String?)
  * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
  * then [extra] and the rest of what core [ItemActions] offers as rows.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemMenu(
     expanded: Boolean,
@@ -639,8 +665,22 @@ internal fun ItemMenu(
     creatorLink: Boolean = true,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     copies: List<FeedItem> = emptyList(),
+) = ItemMenu(expanded, onDismiss, item, rememberItemMenuEvents(), extra, queueActions, creatorLink, menuSection, copies)
+
+/** [ItemMenu] whose actions are [menu]'s: the form a screen on a ViewModel takes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ItemMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    item: PlayItem,
+    menu: ItemMenuEvents,
+    extra: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    creatorLink: Boolean = true,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    copies: List<FeedItem> = emptyList(),
 ) {
-    val actions = rememberItemActions()
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val channel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
@@ -648,7 +688,7 @@ internal fun ItemMenu(
         targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null }
     }
     var saving by remember { mutableStateOf(false) }
-    val perform = rememberItemPerform(actions, item) { saving = true }
+    val perform = rememberItemPerform(menu.perform, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
     val touch = !LocalShell.current.rail || !LocalDesktop.current
     var variantsOpen by remember { mutableStateOf(false) }
@@ -658,7 +698,7 @@ internal fun ItemMenu(
     }
     if (expanded) {
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
-        val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
+        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsState(remember(menu, item, context) { menu.offeredNow(item, context) })
         if (touch) {
             ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
@@ -1016,7 +1056,40 @@ internal fun MediaCard(
     pinned: ByteArray? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
+) = MediaCard(
+    MediaItemUi(item, ItemStatus(watched, progress, downloaded), pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, modifier, meta, status, statusColor, compact, large, progress, indeterminate,
+    actions, queueActions, creatorLink, badge, source, creatorAvatar, portrait, beside, copies, largeAvatar,
+)
+
+/** [MediaCard] of [ui], whose menu does what [menu] says: the form a screen on a ViewModel takes. [progress] overrides the watch progress. */
+@Composable
+internal fun MediaCard(
+    ui: MediaItemUi,
+    menu: ItemMenuEvents,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    meta: String? = creatorLine(ui.item),
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    compact: Boolean = false,
+    large: Boolean = false,
+    progress: Float? = ui.status.progress,
+    indeterminate: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    creatorAvatar: CreatorAvatar? = null,
+    portrait: Boolean = false,
+    beside: List<CardFact>? = null,
+    copies: List<FeedItem> = emptyList(),
+    largeAvatar: Boolean = false,
 ) {
+    val item = ui.item
+    val watched = ui.status.watched
+    val downloaded = ui.status.downloaded
+    val pinned = ui.pinnedThumbnail
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
@@ -1025,7 +1098,7 @@ internal fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val candidates = rememberThumbnailCandidates(item)
-    val menu = remember { MenuState() }
+    val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
     val targets = remember(item, copies) { item.channelTargets(copies) }
@@ -1037,12 +1110,12 @@ internal fun MediaCard(
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, copies = copies)
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menuState.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menuState.atButton, { menuState.atButton = false }, item, menu, actions, queueActions, creatorLink, copies = copies)
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menu, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1077,7 +1150,7 @@ internal fun MediaCard(
                 }
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, copies = copies) }
+        PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
     channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }
@@ -1093,8 +1166,6 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
-// why: the row is a list item or a card, never both, and the slot keeps no state of its own
-@Suppress("ContentSlotReused")
 internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
@@ -1115,6 +1186,43 @@ internal fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
+    portrait: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+    onSelect: (() -> Unit)? = null,
+    selected: Boolean? = null,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    moveActions: List<CustomAccessibilityAction> = emptyList(),
+    pinned: ByteArray? = null,
+    copies: List<FeedItem> = emptyList(),
+) = MediaRow(
+    MediaItemUi(item, ItemStatus(watched, progress, downloaded), pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, modifier, meta, metaLeading, status, statusColor, progress, indeterminate,
+    actions, queueActions, creatorLink, badge, source, thumbnail, large, creatorAvatar, portrait, leading, trailing, onSelect, selected, menuSection, moveActions, copies,
+)
+
+/** [MediaRow] of [ui], whose menu does what [menu] says: the form a screen on a ViewModel takes. [progress] overrides the watch progress. */
+@Composable
+// why: the row is a list item or a card, never both, and the slot keeps no state of its own
+@Suppress("ContentSlotReused")
+internal fun MediaRow(
+    ui: MediaItemUi,
+    menu: ItemMenuEvents,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    meta: String? = creatorLine(ui.item),
+    metaLeading: (@Composable () -> Unit)? = null,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    progress: Float? = ui.status.progress,
+    indeterminate: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    queueActions: Boolean = true,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    thumbnail: Dp = Sizes.rowThumbnail,
+    large: Boolean = false,
+    creatorAvatar: CreatorAvatar? = null,
     /** The artwork is a 2:3 page rather than a 16:9 frame, as wide as keeps the row's height (a comic). */
     portrait: Boolean = false,
     /** Takes the artwork's place (a chapter's number). */
@@ -1127,9 +1235,12 @@ internal fun MediaRow(
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),
-    pinned: ByteArray? = null,
     copies: List<FeedItem> = emptyList(),
 ) {
+    val item = ui.item
+    val watched = ui.status.watched
+    val downloaded = ui.status.downloaded
+    val pinned = ui.pinnedThumbnail
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
@@ -1137,7 +1248,7 @@ internal fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val candidates = rememberThumbnailCandidates(item)
-    val menu = remember { MenuState() }
+    val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
@@ -1145,14 +1256,14 @@ internal fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menu, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, menuSection, copies = copies)
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menuState.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menuState.atButton, { menuState.atButton = false }, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies)
             }
         }
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
@@ -1212,7 +1323,7 @@ internal fun MediaRow(
                 overflow()
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, menuSection, copies = copies) }
+        PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
     channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }
@@ -1342,13 +1453,51 @@ internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = 
     }
 }
 
-// why: a card has no room for a trailing button, so [primary] leads its menu instead
+/** [MediaEntry] that reads [item]'s status and pinned thumbnail itself; a screen on a ViewModel takes the [MediaItemUi] form. */
 @Composable
 internal fun MediaEntry(
     item: PlayItem,
     onClick: (() -> Unit)?,
     layout: GridLayout,
     meta: String? = creatorLine(item),
+    compactMeta: String? = meta,
+    status: String? = null,
+    statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    progress: Float? = null,
+    indeterminate: Boolean = false,
+    actions: List<ItemAction> = emptyList(),
+    primary: ItemAction? = null,
+    queueActions: Boolean = true,
+    creatorLink: Boolean = true,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    creatorAvatar: CreatorAvatar? = null,
+    portrait: Boolean = false,
+    beside: List<CardFact>? = null,
+    copies: List<FeedItem> = emptyList(),
+) {
+    val library = LocalPlayerUi.current.library
+    val itemStatus by remember(library, item.source, item.itemId) { library.history.status(item.source, item.itemId) }
+        .collectAsState(library.history.statusNow(item.source, item.itemId))
+    val pinned by remember(library, item.source, item.itemId) { library.artwork.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
+    MediaEntry(
+        MediaItemUi(item, itemStatus, pinnedThumbnail = pinned), rememberItemMenuEvents(), onClick, layout, meta, compactMeta, status, statusColor, progress, indeterminate,
+        actions, primary, queueActions, creatorLink, badge, source, creatorAvatar, portrait, beside, copies,
+    )
+}
+
+/**
+ * One item in a [GridLayout]: a [MediaRow] in a list, else a [MediaCard], drawn from [ui] (a destination's ViewModel builds it with
+ * `ItemStatusUseCase`), with the item menu doing what [menu] says.
+ */
+// why: a card has no room for a trailing button, so [primary] leads its menu instead
+@Composable
+internal fun MediaEntry(
+    ui: MediaItemUi,
+    menu: ItemMenuEvents,
+    onClick: (() -> Unit)?,
+    layout: GridLayout,
+    meta: String? = creatorLine(ui.item),
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1368,24 +1517,20 @@ internal fun MediaEntry(
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
 ) {
-    val library = LocalPlayerUi.current.library
-    val itemStatus by remember(library, item.source, item.itemId) { library.history.status(item.source, item.itemId) }
-        .collectAsState(library.history.statusNow(item.source, item.itemId))
-    val pinned by remember(library, item.source, item.itemId) { library.artwork.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
-    val shown = progress ?: itemStatus.progress
+    val shown = progress ?: ui.status.progress
     if (layout.list) {
         MediaRow(
-            item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
-            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned, copies = copies,
+            ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+            actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
         MediaCard(
-            item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+            ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
-            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned, copies = copies,
+            actions = listOfNotNull(primary) + actions, queueActions = queueActions,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }
@@ -1401,19 +1546,24 @@ internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portr
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
  * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
+    ViewAction(screen, current, width) { d -> scope.launch { library.prefs.set(screen.pref, d) } }
+}
+
+/** [ViewAction] whose pick goes to [onSet]: the form a screen on a ViewModel takes, which stores it with `prefs.set(screen.pref, density)`. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val set: (FeedDensity) -> Unit = { d -> scope.launch { library.prefs.set(screen.pref, d) } }
     val d = current ?: screen.default
     val w = width.value.toInt()
     val sheet = !LocalShell.current.window.atLeastExpanded
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.testTag("view-options")) {
             Text(stringResource(Res.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            LayoutPanel(screen, d, w, set)
+            LayoutPanel(screen, d, w, onSet)
         }
     }
     Box {

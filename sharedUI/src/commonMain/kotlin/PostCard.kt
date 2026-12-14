@@ -42,9 +42,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
@@ -55,11 +59,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.stringResource
 
-/** A read-only community post; the card opens the post's page in the browser. */
+/** [PostCard] over the app's link resolver and item actions; a screen on a ViewModel takes the form with its events. */
 @Composable
 internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier) {
-    val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
+    PostCard(post, source, rememberItemMenuEvents(), rememberLinkEvents(), player::open, modifier)
+}
+
+/**
+ * A read-only community post; the card opens the post's page in the browser. Its video's menu does what [menu] says, its text's links go
+ * through [links], and [onPlay] plays the video or a linked one.
+ */
+@Composable
+internal fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // why: a post can credit several channels; the row opens the list when it does (docs/library.md)
@@ -91,6 +104,9 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                 LinkedText(
                     post.text,
                     LinkContext(source),
+                    links,
+                    menu,
+                    onPlay,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (expanded) Int.MAX_VALUE else 6,
                     overflow = TextOverflow.Ellipsis,
@@ -112,7 +128,8 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
             }
             post.video?.let { v ->
                 val play = v.toPlayItem(source)
-                MediaRow(play, { player.open(play) })
+                // why: a post's video shows no watched mark or progress, as it never has
+                MediaRow(MediaItemUi(play), menu, { onPlay(play) })
             }
             post.poll?.let { poll ->
                 poll.choices.forEach { c ->

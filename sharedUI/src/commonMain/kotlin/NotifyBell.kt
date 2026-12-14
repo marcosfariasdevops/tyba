@@ -45,29 +45,42 @@ internal fun NotifyMode.label(): String = stringResource(
     },
 )
 
-/** The three states of a channel's bell as menu rows, the current one checked. */
+/** [NotifyMenuItems] that stores the pick in [library]; a screen on a ViewModel takes the form with `onPick`. */
 @Composable
 internal fun NotifyMenuItems(library: Library, sub: Subscription, dismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    NotifyMenuItems(sub.notify, { mode -> scope.launch { library.subscriptions.setNotify(sub, mode) } }, dismiss)
+}
+
+/** The three states of a channel's bell as menu rows, [current] checked; a row closes the menu with [dismiss] and hands its mode to [onPick]. */
+@Composable
+internal fun NotifyMenuItems(current: NotifyMode, onPick: (NotifyMode) -> Unit, dismiss: () -> Unit) {
     listOf(NotifyMode.DEFAULT, NotifyMode.ALWAYS, NotifyMode.NEVER).forEach { mode ->
         DropdownMenuItem(
             { Text(stringResource(Res.string.notify_channel_mode, mode.label())) },
             {
                 dismiss()
-                scope.launch { library.subscriptions.setNotify(sub, mode) }
+                onPick(mode)
             },
             leadingIcon = { Icon(mode.icon, null) },
-            trailingIcon = { if (sub.notify == mode) Icon(Icons.Default.Check, null) },
+            trailingIcon = { if (current == mode) Icon(Icons.Default.Check, null) },
         )
     }
 }
 
-/** The channel page's bell: shows [sub]'s state and opens the picker. */
+/** [NotifyBellAction] that stores the pick in [library]; a screen on a ViewModel takes the form with `onPick`. */
 @Composable
 internal fun NotifyBellAction(library: Library, sub: Subscription) {
+    val scope = rememberCoroutineScope()
+    NotifyBellAction(sub.notify) { mode -> scope.launch { library.subscriptions.setNotify(sub, mode) } }
+}
+
+/** The channel page's bell: shows [current] and opens the picker, whose pick goes to [onPick] (`SubscriptionRepository.setNotify` in the ViewModel). */
+@Composable
+internal fun NotifyBellAction(current: NotifyMode, onPick: (NotifyMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        BarAction(sub.notify.icon, stringResource(Res.string.notify_channel), { open = true })
-        DropdownMenu(open, { open = false }) { NotifyMenuItems(library, sub) { open = false } }
+        BarAction(current.icon, stringResource(Res.string.notify_channel), { open = true })
+        DropdownMenu(open, { open = false }) { NotifyMenuItems(current, onPick) { open = false } }
     }
 }

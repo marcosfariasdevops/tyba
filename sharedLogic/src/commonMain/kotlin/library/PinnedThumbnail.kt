@@ -25,6 +25,9 @@ public interface PinnedThumbnailDao {
     @Query("SELECT * FROM pinned_thumbnails WHERE source = :source AND itemId = :itemId")
     public fun observe(source: String, itemId: String): Flow<PinnedThumbnail?>
 
+    @Query("SELECT * FROM pinned_thumbnails")
+    public fun observeAll(): Flow<List<PinnedThumbnail>>
+
     @Upsert public suspend fun upsert(row: PinnedThumbnail)
 
     @Query("DELETE FROM pinned_thumbnails WHERE source = :source AND itemId = :itemId")

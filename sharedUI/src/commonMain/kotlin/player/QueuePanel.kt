@@ -102,10 +102,16 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
 }
 
 /** Removes [entry] (shown at [index]) and offers to put it back where it was. */
-internal fun removeWithUndo(library: Library, notices: Notices, scope: CoroutineScope, entry: QueueEntry, index: Int, message: String, undo: String) {
+internal fun removeWithUndo(library: Library, notices: Notices, scope: CoroutineScope, entry: QueueEntry, index: Int, message: String, undo: String) = removeWithUndo(notices, scope, message, undo, { library.queueRepository.removeFromQueue(entry.id) }, { library.queueRepository.restoreToQueue(entry, index) })
+
+/**
+ * Runs [remove] in [scope], then tells [message] with an [undo] button that runs [restore]: a ViewModel's removal of a queue entry
+ * (`QueueRepository.removeFromQueue`, and `restoreToQueue` at the index it was shown at).
+ */
+internal fun removeWithUndo(notices: Notices, scope: CoroutineScope, message: String, undo: String, remove: suspend () -> Unit, restore: suspend () -> Unit) {
     scope.launch {
-        library.queueRepository.removeFromQueue(entry.id)
-        notices.showSuspending(message, undo) { library.queueRepository.restoreToQueue(entry, index) }
+        remove()
+        notices.showSuspending(message, undo) { restore() }
     }
 }
 
