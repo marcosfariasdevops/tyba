@@ -16,6 +16,9 @@ for c in './gradlew check' './gradlew --continue check coverageRatchet' './gradl
     'tyba-gradle :sharedLogic:jvmTest --tests "$(./gradlew check)"' 'tyba-gradle :sharedLogic:jvmTest --tests `./gradlew check`' \
     'cd <(./gradlew check) && tyba-gradle :sharedLogic:jvmTest --tests Foo' 'tyba-gradle :sharedLogic:jvmTest --tests <(./gradlew${IFS}check)' \
     'tyba-gradle :sharedLogic:jvmTest --tests "a\" --tests ";./gradlew check coverageRatchet;echo \" --tests "x"' \
+    'tyba-gradle -Px=" :sharedLogic:jvmTest --tests "a;./gradlew check;echo" -Py="' "tyba-gradle --x=' :sharedLogic:jvmTest --tests 'a;./gradlew check;echo' -Py='" \
+    'cd " && tyba-gradle :sharedLogic:jvmTest --tests "a;./gradlew check;echo"' 'tyba-gradle -Px=" :sharedLogic:jvmTest --tests "a :sharedUI:jvmTest -Py=" -Pz="' \
+    "tyba-gradle :sharedLogic:jvmTest --tests '*'" 'tyba-gradle :sharedLogic:jvmTest --tests "$X"' \
     './gradlew spotlessCheck' './gradlew detektChecks' 'tyba-gradle :sharedLogic:detektMainJvm' './gradlew :androidApp:lint' \
     './gradlew koverXmlReport' './gradlew test' './gradlew build' './gradlew :sharedLogic:build' 'cd x && ./gradlew :androidApp:testDebugUnitTest' 'tyba-gradle :sharedUI:compileAndroidHostTest :sharedUI:testAndroidHostTest'; do
     expect "blocks: $c" ! run "$c"
