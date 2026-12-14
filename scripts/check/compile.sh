@@ -12,7 +12,9 @@ key=compile
 ref=${1:-origin/dev}
 base=$(git merge-base "$ref" HEAD) || { echo "compile.sh: no merge base with $ref; run git fetch origin, or pass a base ref" >&2; exit 1; }
 # why: the commits against the merge base, the range CI reads, so what a push carries is what gets compiled
-tasks=$(sh scripts/ci/affected.sh "$base..HEAD" | sed -n "s/^$key=//p")
+# why: a failing affected.sh must stop the push, not read as nothing to compile
+lines=$(sh scripts/ci/affected.sh "$base..HEAD")
+tasks=$(printf '%s\n' "$lines" | sed -n "s/^$key=//p")
 [ -n "$tasks" ] || { echo "compile.sh: nothing Gradle reads changed"; exit 0; }
 command -v tyba-gradle >/dev/null || { echo "compile.sh: tyba-gradle is not on PATH; run sh scripts/dev/setup.sh (git push --no-verify skips the hook; CI still checks)" >&2; exit 1; }
 echo "compile.sh: $tasks"

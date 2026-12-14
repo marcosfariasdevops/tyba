@@ -1,7 +1,7 @@
 #!/bin/sh
 # PreToolUse hook on Bash for every Claude Code session: sh .claude/hooks/gradle-guard.sh
-# CI is the only gate (AGENTS.md, ADR 0015): a local Gradle run of a test suite, check or a static analysis task spends the machine's
-# memory on work CI repeats; one module's tests filtered with --tests pass. Reads the tool call as JSON on stdin and denies it (exit 2, reason on stderr) when a gradlew or tyba-gradle
+# CI is the only gate (AGENTS.md, ADR 0015): a local Gradle run of a test suite, check or a static analysis task spends the
+# machine's memory on work CI repeats; one test task filtered with --tests passes.
 # command names one of those tasks. Compile, assemble, run, screenshot and other tasks pass.
 set -eu
 command=$(jq -r '.tool_input.command // ""')
@@ -14,10 +14,15 @@ blocked='(^|[[:space:]]|:)(build|check|test|allTests|jvmTest|desktopTest|testDeb
 opt='(--[A-Za-z-]+(=[^[:space:];&|]+)?|-P[^[:space:];&|]+|-q)'
 filter="--tests([[:space:]]+|=)('[^']*'|\"[^\"]*\"|[^[:space:];&|'\"]+)"
 single="^[[:space:]]*(cd [^;&|]+ && )?(\./gradlew|tyba-gradle)([[:space:]]+$opt)*[[:space:]]+:[A-Za-z0-9-]+:(jvmTest|test|testDebugUnitTest|test[A-Za-z]*HostTest)([[:space:]]+$filter)+([[:space:]]+$opt)*[[:space:]]*$"
-if printf '%s' "$command" | grep -Eq -- "$single"; then
-    exit 0
-fi
+# why: grep matches line by line and a quoted value may hold a command substitution, so a newline, $( or a backtick takes the
+# usual check below
+nl='
+'
+case $command in
+    *"$nl"* | *'$('* | *'`'*) ;;
+    *) printf '%s' "$command" | grep -Eq -- "$single" && exit 0 ;;
+esac
 if printf '%s' "$command" | grep -Eq "$blocked"; then
-    echo "gradle-guard: CI is the only gate, so build, test suites, check, spotless, detekt, lint and coverage tasks never run locally. Allowed: compile tasks, one module's tests filtered with --tests (tyba-gradle :sharedLogic:jvmTest --tests '*FooTest'), sh scripts/check/compile.sh [--detekt]. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md)." >&2
+    echo "gradle-guard: CI is the only gate, so build, test suites, check, spotless, detekt, lint and coverage tasks never run locally. Allowed: compile tasks, one test task filtered with --tests as the whole command, with no pipe, redirect, chain or second line (tyba-gradle :sharedLogic:jvmTest --tests '*FooTest'), sh scripts/check/compile.sh [--detekt]. Push to the draft pull request and read the result with sh scripts/dev/ci.sh <n> (docs/testing.md)." >&2
     exit 2
 fi

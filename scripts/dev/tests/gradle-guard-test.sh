@@ -11,6 +11,9 @@ for c in './gradlew check' './gradlew --continue check coverageRatchet' './gradl
     'tyba-gradle :sharedLogic:jvmTest :sharedUI:jvmTest --tests Foo' 'tyba-gradle :sharedLogic:jvmTest --tests Foo :sharedUI:jvmTest' \
     'tyba-gradle :sharedLogic:jvmTest --tests Foo :androidApp:testDebugUnitTest' 'tyba-gradle :sharedLogic:jvmTest --tests Foo testDebugUnitTest' \
     'tyba-gradle :sharedLogic:jvmTest --tests Foo; tyba-gradle :sharedUI:jvmTest' 'tyba-gradle :sharedLogic:jvmTest --tests Foo && ./gradlew check' \
+    "$(printf 'tyba-gradle :sharedLogic:jvmTest --tests Foo\ntyba-gradle :sharedUI:jvmTest')" \
+    "$(printf 'tyba-gradle :sharedLogic:jvmTest --tests Foo\n./gradlew check coverageRatchet')" \
+    'tyba-gradle :sharedLogic:jvmTest --tests "$(./gradlew check)"' 'tyba-gradle :sharedLogic:jvmTest --tests `./gradlew check`' \
     './gradlew spotlessCheck' './gradlew detektChecks' 'tyba-gradle :sharedLogic:detektMainJvm' './gradlew :androidApp:lint' \
     './gradlew koverXmlReport' './gradlew test' './gradlew build' './gradlew :sharedLogic:build' 'cd x && ./gradlew :androidApp:testDebugUnitTest' 'tyba-gradle :sharedUI:compileAndroidHostTest :sharedUI:testAndroidHostTest'; do
     expect "blocks: $c" ! run "$c"
