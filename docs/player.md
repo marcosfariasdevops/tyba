@@ -44,6 +44,10 @@ flowchart TB
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
 
+- Code: `PlaylistRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `QueueRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `StreamRepository.kt` (an empty slot until #724 moves this domain into it).
+
 ## Controls
 
 - Edge-to-edge top and bottom gradient scrims (solid black under high contrast) host Material 3 Expressive controls: a `FilledIconButton` Play/Pause whose corners morph between circle and rounded square, tonal Previous/Next, a `secondaryContainer` chapter pill (it opens Chapters) and tonal status pills. The bottom bar leaves its overflow unclipped, so seek-bar frames, moment cards and comment heat draw above the track. Code: `PlayerHud.kt` in `sharedUI`.

@@ -56,19 +56,19 @@ class HiddenWordsTest {
 
     @Test fun anInvalidRegexIsRejectedAtEntryTime() = runBlocking {
         val l = testLibrary()
-        assertFailsWith<IllegalArgumentException> { l.addHiddenWord(HiddenWord("(unclosed", regex = true)) }
-        assertFailsWith<IllegalArgumentException> { l.addHiddenWord(HiddenWord("   ")) }
+        assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("(unclosed", regex = true)) }
+        assertFailsWith<IllegalArgumentException> { l.channels.addHiddenWord(HiddenWord("   ")) }
         assertEquals(emptyList(), l.prefValue(HiddenWordsPref))
         assertFalse(hides(HiddenWord("(unclosed", regex = true), title = "(unclosed"))
     }
 
     @Test fun entriesAreTrimmedAndDeduplicated() = runBlocking {
         val l = testLibrary()
-        l.addHiddenWord(HiddenWord("  spoiler "))
-        l.addHiddenWord(HiddenWord("spoiler"))
-        l.addHiddenWord(HiddenWord("spoiler", inChannel = true))
+        l.channels.addHiddenWord(HiddenWord("  spoiler "))
+        l.channels.addHiddenWord(HiddenWord("spoiler"))
+        l.channels.addHiddenWord(HiddenWord("spoiler", inChannel = true))
         assertEquals(listOf(HiddenWord("spoiler"), HiddenWord("spoiler", inChannel = true)), l.prefValue(HiddenWordsPref))
-        l.removeHiddenWord(HiddenWord("spoiler"))
+        l.channels.removeHiddenWord(HiddenWord("spoiler"))
         assertEquals(listOf(HiddenWord("spoiler", inChannel = true)), l.prefValue(HiddenWordsPref))
     }
 
@@ -83,7 +83,7 @@ class HiddenWordsTest {
 
     @Test fun theFeedLeavesOutHiddenWordsAndStillFillsThePage() = runBlocking {
         val l = feedLibrary()
-        l.addHiddenWord(HiddenWord("spoiler"))
+        l.channels.addHiddenWord(HiddenWord("spoiler"))
         val page = l.feed.items(FeedFilter(), limit = 10).first()
         assertEquals(10, page.size)
         assertTrue(page.none { it.title.startsWith("Spoiler") })
@@ -93,22 +93,22 @@ class HiddenWordsTest {
 
     @Test fun theFeedMatchesTheChannelNameOnlyWhenAsked() = runBlocking {
         val l = feedLibrary()
-        l.addHiddenWord(HiddenWord("chan"))
+        l.channels.addHiddenWord(HiddenWord("chan"))
         assertEquals(30, l.feed.items(FeedFilter(), limit = 50).first().size)
-        l.addHiddenWord(HiddenWord("chan", inChannel = true))
+        l.channels.addHiddenWord(HiddenWord("chan", inChannel = true))
         assertEquals(0, l.feed.items(FeedFilter(), limit = 50).first().size)
     }
 
     @Test fun removingAWordBringsTheItemsBack() = runBlocking {
         val l = feedLibrary()
-        l.addHiddenWord(HiddenWord("spoiler"))
-        l.removeHiddenWord(HiddenWord("spoiler"))
+        l.channels.addHiddenWord(HiddenWord("spoiler"))
+        l.channels.removeHiddenWord(HiddenWord("spoiler"))
         assertEquals(30, l.feed.items(FeedFilter(), limit = 50).first().size)
     }
 
     @Test fun smartPlaylistsDoNotCollectHiddenItems() = runBlocking {
         val l = feedLibrary()
-        l.addHiddenWord(HiddenWord("spoiler"))
+        l.channels.addHiddenWord(HiddenWord("spoiler"))
         val id = l.createSmartPlaylist("All", SmartRules())
         l.collectSmart(items)
         assertEquals(20, l.db.playlists().listEntries().count { it.playlistId == id })
@@ -131,13 +131,13 @@ class HiddenWordsTest {
 
     @Test fun aSubscriptionLiftsAChannelHiding() = runBlocking {
         val l = testLibrary()
-        l.hideChannel(HiddenChannel("src", "noisy", "Noisy"))
-        l.hideChannel(HiddenChannel("src", "noisy", "Noisy again"))
-        assertEquals(setOf(SubKey("src", "noisy")), l.distractions().first().channels)
+        l.channels.hide(HiddenChannel("src", "noisy", "Noisy"))
+        l.channels.hide(HiddenChannel("src", "noisy", "Noisy again"))
+        assertEquals(setOf(SubKey("src", "noisy")), l.channels.distractions().first().channels)
         assertEquals(1, l.prefValue(HiddenChannelsPref).size)
         l.db.subscriptions().insertIgnore(listOf(Subscription("src", "noisy", "Noisy")))
-        assertEquals(emptySet(), l.distractions().first().channels)
-        l.unhideChannel(SubKey("src", "noisy"))
+        assertEquals(emptySet(), l.channels.distractions().first().channels)
+        l.channels.unhide(SubKey("src", "noisy"))
         assertEquals(emptyList(), l.prefValue(HiddenChannelsPref))
     }
 

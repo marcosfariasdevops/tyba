@@ -80,7 +80,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
         val now = library.clock()
         // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
         val sub = db.subscriptions().get(source, creator.id) ?: return
-        val details = library.supportsCreator(source)
+        val details = library.channels.supportsCreator(source)
         val error = try {
             library.callSource(source) { rt ->
                 library.storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })

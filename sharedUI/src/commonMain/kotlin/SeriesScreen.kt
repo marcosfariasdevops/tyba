@@ -110,12 +110,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
@@ -123,12 +121,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.untrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
@@ -198,8 +192,8 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var confirmUnfollow by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     var trackerLinking by remember { mutableStateOf<TrackerService?>(null) }
-    val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
-    val allTracked by remember { library.trackedWorks() }.collectAsState(emptyList())
+    val tracked by remember(route) { library.tracking.work(route.source, route.seriesId) }.collectAsState(null)
+    val allTracked by remember { library.tracking.works() }.collectAsState(emptyList())
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -441,9 +435,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         series?.let { s ->
             val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
             LibraryDialog(
-                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
+                tracked ?: library.tracking.newWork(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
                 onSave = { row, follow ->
-                    scope.launch { library.saveTracked(row) }
+                    scope.launch { library.tracking.save(row) }
                     if (follow && !followed) following = true
                     if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
                 },
@@ -461,7 +455,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             onConfirm = {
                 editing = false
                 scope.launch {
-                    library.untrack(route.source, route.seriesId)
+                    library.tracking.untrack(route.source, route.seriesId)
                     if (followed) library.subscriptions.remove(route.source, route.seriesId)
                 }
             },
@@ -749,7 +743,7 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 // why: linking is the user's choice (docs/library.md), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
-    val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())
+    val links by remember(library, work.source, work.seriesId) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
     for (service in TrackerService.entries) {
         if (rememberPref(library, trackerAccountPref(service)).value == null) continue
         val anilist = service == TrackerService.ANILIST
