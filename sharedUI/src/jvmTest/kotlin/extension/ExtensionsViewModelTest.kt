@@ -1,10 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -24,15 +28,24 @@ class ExtensionsViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testLibrary(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testLibrary(), handle).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     @Test fun installedIsNullUntilTheFirstQueryAnswers() {
-        assertNull(sectionExtensionsViewModel(testLibrary()).uiState.value.installed)
+        assertNull(sectionExtensionsViewModel(testLibrary()).also { made += it }.uiState.value.installed)
     }
 
     @Test fun theOpenPageAndExtensionAreRestoredFromTheSavedState() = runTest {
@@ -65,6 +78,8 @@ class ExtensionsViewModelTest {
     @Test fun theSourceOrderIsStoredAndShownBack() = runTest {
         val vm = viewModel()
         vm.setSourceOrder(listOf("b", "a"))
-        assertEquals(listOf("b", "a"), vm.uiState.first { it.sourceOrder == listOf("b", "a") }.sourceOrder)
+        // why: the order shown puts the stored sources first, then RSS and any installed source not placed yet
+        val shown = vm.uiState.first { it.sourceOrder?.take(2) == listOf("b", "a") }.sourceOrder
+        assertEquals(listOf("b", "a", RSS_SOURCE), shown?.take(3))
     }
 }
