@@ -175,18 +175,10 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<BookmarkRepository> { library.bookmarkRepository }
     single<SeriesRepository> { library.seriesRepository }
     single<PlaylistRepository> { library.playlistRepository }
-    single<MediaLinkRepository> { library.mediaLinkRepository }
-    single<SubscriptionRepository> { library.subscriptions }
     single<TrackingRepository> { library.tracking }
     single<ArtworkRepository> { library.artwork }
     single<LocalBookRepository> { library.localBooks }
-    single<FeedRepository> { library.feed }
     single<BackupRepository> { library.backup }
-    single<BrowseRepository> { library.browse }
-    single<ExtensionRepository> { library.extensions }
-    single<GroupRepository> { library.groups }
-    single<UpdatesRepository> { library.updates }
-    single<BookmarkRepository> { library.bookmarkRepository }
     single<QueueRepository> { library.queueRepository }
     single { library.prefs }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out

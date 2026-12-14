@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
+import okio.Path
 import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
@@ -87,8 +88,8 @@ class KoinModulesTest {
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
             // at the destination, from the NavBackStackEntry; Library takes the graph itself
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin
-            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class),
+            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir)
+            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class, Path::class),
         )
     }
 

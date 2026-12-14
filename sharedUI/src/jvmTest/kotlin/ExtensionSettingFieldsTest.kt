@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,9 +45,10 @@ class ExtensionSettingFieldsTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
-        waitForIdle()
+        // why: the extensions load on the ViewModel's scope, which runs on the real Main dispatcher and not the test's clock, so wait for the row and the page
+        waitUntil { onAllNodesWithText("Ext", substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Ext", substring = true).performClick()
-        waitForIdle()
+        waitUntil { onAllNodesWithTag("ext-setting-password").fetchSemanticsNodes().isNotEmpty() }
         block(library)
     }
 
@@ -83,6 +86,8 @@ class ExtensionSettingFieldsTest {
     }
 
     @Test fun aSecretForAPublicHttpServerIsWarnedAbout() = page(server = "http://media.example.com") {
+        // why: the server address is a setting the page reads after it opens
+        waitUntil { onAllNodesWithText(s(Res.string.ext_secret_cleartext, "media.example.com")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(s(Res.string.ext_secret_cleartext, "media.example.com")).assertExists()
     }
 
