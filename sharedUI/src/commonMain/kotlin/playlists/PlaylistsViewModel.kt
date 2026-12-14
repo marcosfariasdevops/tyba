@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
