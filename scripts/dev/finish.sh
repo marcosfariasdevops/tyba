@@ -151,8 +151,9 @@ clean_up "$head" "origin/$base"
 update_dev
 issues=$(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number')
 # why: GitHub links and closes issues only for a pull request into the default branch; one into a milestone branch closes its own
-[ "$base" = dev ] || issues="$issues $(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')"
-for issue in $(printf '%s\n' $issues | sort -u); do
+[ "$base" = dev ] || issues="$issues
+$(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')"
+for issue in $(printf '%s\n' "$issues" | sort -u); do
     if [ "$(gh issue view "$issue" --json state | jq -r .state)" = OPEN ]; then
         gh issue close "$issue" --comment "Done in #$pr."
         echo "finish.sh: closed #$issue"
