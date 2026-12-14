@@ -18,6 +18,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseInlineError
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseIssue
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.cleanErrorMessage
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.typeFailedSources
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals

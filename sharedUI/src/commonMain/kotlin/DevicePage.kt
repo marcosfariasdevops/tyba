@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint

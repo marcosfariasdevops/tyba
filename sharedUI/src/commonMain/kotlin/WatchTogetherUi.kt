@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close

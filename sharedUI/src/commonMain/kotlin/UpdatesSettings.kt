@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedInteger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days

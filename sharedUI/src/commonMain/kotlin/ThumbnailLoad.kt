@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import coil3.network.HttpException
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import kotlinx.coroutines.sync.Semaphore
 
 internal enum class LoadFailure { TRANSIENT, PERMANENT, REFUSED }

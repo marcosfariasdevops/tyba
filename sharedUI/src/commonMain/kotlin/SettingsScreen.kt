@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -360,7 +361,7 @@ internal val GroupInset = Spacing.lg
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?) = when (category) {
     SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
-    SettingsCategory.SOURCES -> ExtensionSettings(library, section)
+    SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
     SettingsCategory.DEVICES -> DevicesSettings(library, null)
     SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)

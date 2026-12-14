@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.PageBack
 
 /** A tile that opens a page: [icon], [title], [hint] and a chevron. */
 @Composable
