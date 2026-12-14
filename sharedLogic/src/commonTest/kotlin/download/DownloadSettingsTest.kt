@@ -7,9 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 class DownloadSettingsTest {
     @Test fun qualityFollowsPlaybackUntilSet() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(QualityPref, Quality.Max(720))
         assertEquals(Quality.Max(720), lib.prefs.downloadQuality().first())
         assertTrue(lib.prefs.downloadQualityFollowsPlayback().first())
@@ -33,7 +33,7 @@ class DownloadSettingsTest {
     }
 
     @Test fun archiveSettings() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFalse(lib.prefs.pref(ArchivePref).first())
         lib.prefs.set(ArchivePref, true)
         assertTrue(lib.prefs.pref(ArchivePref).first())
@@ -47,21 +47,21 @@ class DownloadSettingsTest {
     }
 
     @Test fun acceptingTheArchiveOfferTurnsArchivingOnAndRetiresIt() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.acceptArchiveOffer()
         assertTrue(lib.prefs.pref(ArchivePref).first())
         assertFalse(lib.prefs.archiveOfferShown().first())
     }
 
     @Test fun decliningTheArchiveOfferRetiresItAndLeavesArchivingOff() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.declineArchiveOffer()
         assertFalse(lib.prefs.archiveOfferShown().first())
         assertFalse(lib.prefs.pref(ArchivePref).first())
     }
 
     @Test fun alwaysArchiveStoresClock() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.subscriptions().upsert(Subscription("rss", "f", "F"))
         lib.subscriptions.setAlwaysArchive(SubKey("rss", "f"), true)
         assertEquals(1_000_000L, lib.db.subscriptions().get("rss", "f")?.alwaysArchiveSinceMillis)

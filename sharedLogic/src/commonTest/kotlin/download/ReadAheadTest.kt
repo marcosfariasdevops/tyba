@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -153,7 +153,7 @@ class ReadAheadTest {
     }
 
     @Test fun prefDefaults() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(0, lib.prefs.pref(DownloadAheadPref).first())
         assertFalse(lib.prefs.pref(DeleteReadPref).first())
     }
@@ -164,7 +164,7 @@ class ReadAheadTest {
     }
 
     @Test fun prefsRoundTrip() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(DownloadAheadPref, 4)
         assertEquals(4, lib.prefs.pref(DownloadAheadPref).first())
         lib.prefs.set(DownloadAheadPref, MAX_DOWNLOAD_AHEAD)
@@ -174,7 +174,7 @@ class ReadAheadTest {
     }
 
     @Test fun invalidAheadValuesReadAsTheDefault() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         for (raw in listOf("bogus", "-1", (MAX_DOWNLOAD_AHEAD + 1).toString(), "2.5", "")) {
             lib.db.settings().put(Setting(DownloadAheadPref.key, raw))
             assertEquals(0, lib.prefs.pref(DownloadAheadPref).first(), "raw '$raw'")

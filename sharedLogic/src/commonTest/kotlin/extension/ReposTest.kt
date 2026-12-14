@@ -1,14 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.restoreTrustingRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreTrustingRepos
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -39,7 +40,7 @@ class ReposTest {
         return IndexEntry(man.id, man.name, man.version, "m.json", "b.js", keys.sign(mb, BUNDLE.encodeToByteArray()))
     }
 
-    private fun lib(key: ByteArray = keys.public): Library = testLibrary(
+    private fun lib(key: ByteArray = keys.public): TestGraph = testGraph(
         HttpClient(
             MockEngine { req ->
                 val body = when (req.url.encodedPath) {
@@ -65,7 +66,7 @@ class ReposTest {
     }
 
     @Test fun refusesOversizedDownloads() = runBlocking<Unit> {
-        fun big(n: Int) = testLibrary(HttpClient(MockEngine { respond("x".repeat(n)) }) { expectSuccess = true })
+        fun big(n: Int) = testGraph(HttpClient(MockEngine { respond("x".repeat(n)) }) { expectSuccess = true })
         assertFailsWith<ExtensionRejected> { big(1024 * 1024 + 1).extensions.previewRepo("repo.test") }
         val l = big(16 * 1024 * 1024 + 1)
         l.db.extensions().insertRepos(listOf(Repo(url, Base64.encode(keys.public))))
@@ -182,13 +183,13 @@ class ReposTest {
     }
 
     @Test fun noOrphanGrants() = runBlocking<Unit> {
-        suspend fun installed(): Library = lib().also {
+        suspend fun installed(): TestGraph = lib().also {
             man = manifest(userDomains = true)
             it.extensions.trustRepo(it.extensions.previewRepo("repo.test"))
             it.extensions.install(url, entry(), approved = ALL)
             it.extensions.addGrant("test.ext", "video.example.org")
         }
-        fun backup(key: ByteArray) = testLibrary().let { s ->
+        fun backup(key: ByteArray) = testGraph().let { s ->
             runBlocking {
                 s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo(url, Base64.encode(key))))
                 s.backup.export()
