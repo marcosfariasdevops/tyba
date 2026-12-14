@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
@@ -70,7 +71,7 @@ public class Library(
     public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
 
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
-    internal val storeWrites: io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites(scope, ioDispatcher) }
+    internal val storeWrites: StoreWrites by lazy { StoreWrites(scope, ioDispatcher) }
 
     /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }

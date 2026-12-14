@@ -115,11 +115,12 @@ internal class TitlesQueue(
     }
 }
 
+// why: takes Library for what is not the reload's own: the extensions, the prefs, the subscriptions, the feed refresh, the page cache and the pacers
+
 /**
  * Reloads the subscriptions' text after a source's titles language changed (docs/library.md): it notes each source's language, marks what was
  * fetched before a change as stale, tells the screens ([changed]) and queues the works for [TitlesQueue].
  */
-// why: takes Library for what is not the reload's own: the extensions, the prefs, the subscriptions, the feed refresh, the page cache and the pacers
 public class TitlesReload internal constructor(private val library: Library) {
     // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
     private val queue: TitlesQueue by lazy { TitlesQueue(library.scope, library.clock, library.pacers::blockedFor) { reload(it) } }
