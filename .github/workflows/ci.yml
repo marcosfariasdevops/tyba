@@ -85,6 +85,8 @@ jobs:
           else
             sh scripts/ci/affected-test.sh
           fi
+      - name: pr-agent-trigger-test
+        run: sh scripts/ci/pr-agent-trigger-test.sh
       - name: desktop-paths-test
         run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test

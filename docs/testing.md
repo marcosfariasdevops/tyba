@@ -52,7 +52,7 @@ The model review is not part of the gate either, and how deep it goes follows fr
 | `standard` | `reviewer` | Opus 5.5, medium | medium | main model | index 48, 7 points over Sonnet 5.5 at high with fewer tokens in the same time |
 | `deep` | `reviewer-deep` | Opus 5.5, xhigh | high | main model | index 58; high to xhigh gains 6 points, max only 1 more |
 
-Two more workflows sit outside the gate. `.github/workflows/pr-agent.yml` runs PR-Agent with DeepSeek on pull request events (an automatic review and improvement suggestions, a `/review` on each push) and on `/review`, `/improve`, `/describe` and `/ask` comments, and skips cleanly when `DEEPSEEK_API_KEY` is not available, as on a fork. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed and its integration branch, if it has one, has merged into `dev`; it checks again when that branch's pull request into `dev` merges.
+Two more workflows sit outside the gate. In pull request comments, repository owners, members and collaborators can use `/review`, `/improve`, `/describe` and `/ask` to run PR-Agent with DeepSeek (`.github/workflows/pr-agent.yml`). The job skips if `DEEPSEEK_API_KEY` is unavailable. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed and its integration branch, if it has one, has merged into `dev`; it checks again when that branch's pull request into `dev` merges.
 
 ## Layers
 | Layer | Tool | Catches |
