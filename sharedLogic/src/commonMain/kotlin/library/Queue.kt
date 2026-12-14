@@ -1,16 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-
 /** Played entries kept above the pointer; the oldest are trimmed when advancing. */
 public const val MAX_PLAYED: Int = 50
-
-/** [QueueRepository.queue] for the player: the pointer row stays even when the gate hides it, so [pointerIndex] keeps its place and up next holds only visible rows. */
-internal fun Library.navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), contentGate()) { list, gate ->
-    val shown = gate.visible(list).mapTo(HashSet()) { it.id }
-    list.filter { it.current || it.id in shown }
-}
 
 /** Index of the pointer row, or -1 when nothing has been played from the queue yet. */
 public fun List<QueueEntry>.pointerIndex(): Int = indexOfFirst { it.current }

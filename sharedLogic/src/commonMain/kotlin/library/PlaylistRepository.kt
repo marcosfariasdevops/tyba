@@ -92,7 +92,21 @@ public interface PlaylistRepository {
     public suspend fun runPlaylistSync(every: Duration = 30.minutes)
 
     public suspend fun clonePlaylist(id: Long, name: String): Long
+
+    /** Adds the built-in playlists that are missing. Idempotent: the unique index on builtin makes a second insert a no-op. */
+    public suspend fun ensureBuiltins()
+
+    /**
+     * Call inside a transaction. Appends [allItems] that match to every smart playlist, or only to [only], when no hidden word or members-only switch
+     * hides them (docs/library.md), oldest first, skipping ones already in or removed by hand.
+     */
+    public suspend fun collectSmart(allItems: List<FeedItem>, only: Playlist? = null)
 }
+
+private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlaylist.DISLIKED to "Disliked", BuiltinPlaylist.WATCH_LATER to "Watch later")
+
+// why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
+private const val KNOWN_CHUNK: Int = 400
 
 // why: a source playlist can hold 5000 videos; 100 pages covers that and stops a cursor that never ends
 private const val MAX_PAGES = 100
@@ -110,7 +124,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
             val items = byList[p.id].orEmpty()
             PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
         }
-    }.onStart { library.ensureBuiltins() }
+    }.onStart { ensureBuiltins() }
 
     override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = library.gated(db.playlists().observeEntries(id))
 
@@ -121,7 +135,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
     }
 
     override suspend fun builtinPlaylist(b: BuiltinPlaylist): Playlist {
-        library.ensureBuiltins()
+        ensureBuiltins()
         return checkNotNull(db.playlists().builtin(b))
     }
 
@@ -248,7 +262,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val id = db.playlists().insert(Playlist(name = n, createdAtMillis = library.clock(), rules = rules))
-                library.collectSmart(db.feed().list(), checkNotNull(db.playlists().get(id)))
+                collectSmart(db.feed().list(), checkNotNull(db.playlists().get(id)))
                 id
             }
         }
@@ -261,7 +275,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
                 val p = db.playlists().get(id) ?: return@immediateTransaction
                 require(p.smart) { "Not a smart playlist" }
                 db.playlists().setRules(id, rules)
-                library.collectSmart(db.feed().list(), p.copy(rules = rules))
+                collectSmart(db.feed().list(), p.copy(rules = rules))
             }
         }
     }
@@ -371,6 +385,32 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
                 db.playlists().insertEntries(db.playlists().entries(id).map { it.copy(playlistId = copy) })
                 copy
             }
+        }
+    }
+
+    override suspend fun ensureBuiltins() {
+        db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(id = builtinPlaylistId(it), name = builtinNames.getValue(it), builtin = it, createdAtMillis = library.clock()) })
+    }
+
+    override suspend fun collectSmart(allItems: List<FeedItem>, only: Playlist?) {
+        if (allItems.isEmpty()) return
+        val d = library.distractionsNow()
+        val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
+        if (items.isEmpty()) return
+        val smart = only?.let(::listOf) ?: db.playlists().listSmart()
+        if (smart.isEmpty()) return
+        val oldestFirst = items.sortedWith(compareBy(nullsLast()) { it.publishedAtMillis })
+        val now = library.clock()
+        for (p in smart) {
+            val m = checkNotNull(p.rules).matcher()
+            val matching = oldestFirst.filter(m::matches)
+            if (matching.isEmpty()) continue
+            val skip = HashSet<Pair<String, String>>()
+            for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
+            var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
+            val add = matching.filter { skip.add(it.source to it.itemId) }
+                .map { it.toPlaylistEntry(p.id, position++, now) }
+            db.playlists().insertEntries(add)
         }
     }
 }
