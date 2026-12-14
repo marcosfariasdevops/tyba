@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -102,7 +102,7 @@ class AppLockTest {
     }
 
     @Test fun followsTheSettings() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(AppLockPref, true)
         val android = AppLock.following(lib.prefs, lib.clock, backgroundScope, needsSecret = false)
         assertEquals(LockState.LOCKED, android.state.settled { it != LockState.CHECKING })
