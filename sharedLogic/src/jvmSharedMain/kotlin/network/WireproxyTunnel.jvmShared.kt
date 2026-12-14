@@ -15,6 +15,15 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.ServerSocket
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.attribute.AclEntry
+import java.nio.file.attribute.AclEntryPermission
+import java.nio.file.attribute.AclEntryType
+import java.nio.file.attribute.FileAttribute
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.EnumSet
 import kotlin.concurrent.thread
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -25,7 +34,7 @@ private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
 
 /**
- * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
+ * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config file on Windows while it starts, and [resolve]
  * looks up the server's endpoint name, because the binary has no resolver configuration on Android.
  */
 public class WireproxyTunnel(
@@ -65,18 +74,25 @@ public class WireproxyTunnel(
         val user = "tyba"
         val password = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
         workDir.mkdirs()
+        // why: a crash before the delete can leave a config behind, so every start removes what an earlier run left
+        sweepLeftoverConfigs(workDir)
+        val config = server.wireproxyConfig(endpoint.hostAddress!!, socksPort, user, password)
+        val onStdin = configOnStdin()
         val conf = File(workDir, "wg-${Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(secureRandom().nextBytes(9))}.conf")
         var started: Process? = null
         try {
-            // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0009)
-            conf.createNewFile()
-            conf.setReadable(false, false)
-            conf.setReadable(true, true)
-            conf.setWritable(false, false)
-            conf.setWritable(true, true)
-            conf.writeText(server.wireproxyConfig(endpoint.hostAddress!!, socksPort, user, password))
-            val proc = ProcessBuilder(command(bin, conf, "127.0.0.1:$infoPort")).redirectErrorStream(true).start()
-            started = proc
+            // why: the config holds the private key, so it goes over stdin and never touches the disk; Windows has no /dev/stdin, so
+            // there it is a file created owner-only from the start and deleted in the finally below (ADR 0009)
+            val proc = if (onStdin) {
+                ProcessBuilder(stdinCommand(bin, "127.0.0.1:$infoPort")).redirectErrorStream(true).start().also { p ->
+                    started = p
+                    p.outputStream.use { it.write(config.toByteArray()) }
+                }
+            } else {
+                createOwnerOnlyFile(conf)
+                conf.writeText(config)
+                ProcessBuilder(command(bin, conf, "127.0.0.1:$infoPort")).redirectErrorStream(true).start().also { started = it }
+            }
             process = proc
             hook
             val tail = ArrayDeque<String>()
@@ -98,7 +114,7 @@ public class WireproxyTunnel(
             started = null
             return TunnelRoute(socksPort, user, password)
         } finally {
-            conf.delete()
+            if (!onStdin) conf.delete()
             // why: a start that failed or was cancelled must not leave a process behind
             started?.let {
                 it.destroyForcibly()
@@ -134,3 +150,34 @@ public class WireproxyTunnel(
 
 /** The wireproxy command line: the config file and the address of its health endpoint. */
 internal fun command(bin: File, conf: File, info: String): List<String> = listOf(bin.path, "-c", conf.path, "-i", info)
+
+/** The wireproxy command line when the config arrives on stdin: wireproxy only takes a path, and `/dev/stdin` names the pipe. */
+internal fun stdinCommand(bin: File, info: String): List<String> = listOf(bin.path, "-c", "/dev/stdin", "-i", info)
+
+/** Whether the config can go over stdin: every platform with `/dev/stdin` (Linux, Android, macOS), so not Windows. */
+internal fun configOnStdin(osName: String = System.getProperty("os.name").orEmpty()): Boolean = !osName.startsWith("Windows", ignoreCase = true)
+
+/** Deletes the `wg-*.conf` files an earlier run left in [dir]. */
+internal fun sweepLeftoverConfigs(dir: File) {
+    dir.listFiles { f -> f.name.startsWith("wg-") && f.name.endsWith(".conf") }?.forEach { it.delete() }
+}
+
+/** Creates the empty [file] readable and writable by its owner only from the start, failing when it exists. */
+internal fun createOwnerOnlyFile(file: File) {
+    val path = file.toPath()
+    val view = Files.getFileAttributeView(path.parent, java.nio.file.attribute.FileOwnerAttributeView::class.java)
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+        Files.createFile(path, PosixFilePermissions.asFileAttribute(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)))
+        return
+    }
+    // why: Windows ignores POSIX bits; an ACL set at creation leaves no window where others can read the file
+    val owner = view?.owner ?: FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    val acl = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(owner).setPermissions(EnumSet.allOf(AclEntryPermission::class.java)).build()
+    Files.createFile(
+        path,
+        object : FileAttribute<List<AclEntry>> {
+            override fun name() = "acl:acl"
+            override fun value() = listOf(acl)
+        },
+    )
+}
