@@ -90,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.SidePane
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
@@ -141,9 +142,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Library › Queue (docs/ui.md): the entries played and up next, with now playing beside or inside them. Its state is [viewModel]'s. */
-// why: library still feeds the parts the Queue shares with other screens (the content gate, undoing a swipe-remove through the queue repository)
 @Composable
-internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
+internal fun QueueScreen(width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
     val player = LocalPlayerUi.current
     val state by viewModel.uiState.collectAsState()
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
@@ -175,7 +175,7 @@ internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            entries.isEmpty() && current == null -> GateOrEmpty(library, StoredList.Queue) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty)) }
+            entries.isEmpty() && current == null -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty)) }
 
             else -> {
                 val pointer = entries.pointerIndex()
@@ -183,18 +183,21 @@ internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel
                 val playedRows = entries.take(if (pointerIsCurrent) pointer else pointer + 1)
                 val upNextRows = entries.upNext()
                 val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
+                val rowOf = remember(state.rows) { state.rows.orEmpty().associateBy { it.entry.id } }
                 val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
                     indexOf[onto]?.let { to -> viewModel.move(from as Long, to) }
                 }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
                         val i = indexOf.getValue(e.id)
-                        val item = remember(e) { e.toPlayItem() }
+                        val row = rowOf.getValue(e.id)
+                        val item = row.ui.item
                         val move: (Int) -> Unit = { by -> viewModel.move(e.id, i + by) }
                         Box(Modifier.reorderShift(reorder, e.id)) {
-                            SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
+                            SwipeToRemove({ removeWithUndo(notices, scope, removed, undo, { viewModel.removeEntry(e.id) }, { viewModel.restore(e, i) }) }) {
                                 MediaRow(
-                                    item,
+                                    row.ui,
+                                    viewModel.menu,
                                     {
                                         scope.launch {
                                             viewModel.playFromQueue(e.id)
@@ -230,7 +233,8 @@ internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel
                                 played(layout)
                                 item(key = "now") {
                                     MediaRow(
-                                        current,
+                                        MediaItemUi(current),
+                                        viewModel.menu,
                                         { player.expanded = true },
                                         status = stringResource(Res.string.queue_now_playing),
                                         statusColor = MaterialTheme.colorScheme.primary,
@@ -252,7 +256,7 @@ internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel
                         side = {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
                                 SectionHeader(stringResource(Res.string.queue_now_playing))
-                                MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                                MediaCard(MediaItemUi(current), viewModel.menu, { player.expanded = true }, large = true, queueActions = false)
                             }
                         },
                     )

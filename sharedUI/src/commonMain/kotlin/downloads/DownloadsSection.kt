@@ -71,15 +71,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveUsedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -117,13 +117,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -245,18 +246,19 @@ private val PaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneA
  * Library › Downloads (docs/ui.md): the comics as a shelf of series and the videos by kind, filtered by the chips, with a series' chapters beside the shelf or as a page
  * under it. Its state is [viewModel]'s.
  */
-// why: library still feeds the parts Downloads shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716)
 @Composable
-internal fun DownloadsScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
+internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = DownloadsEvents(
         viewModel::setFilter,
         viewModel::select,
-        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete),
+        RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel.menu),
         SeriesEvents(viewModel::pauseAll, viewModel::resumeAll, viewModel::cancelAll, viewModel::readRows, viewModel::askRead, viewModel::askAll),
         DialogEvents(viewModel::dismissDelete, viewModel::delete, viewModel::dismissRead, viewModel::deleteRead, viewModel::dismissAll, viewModel::deleteAll),
+        viewModel::setDensity,
+        viewModel::turnSfwOff,
     )
-    DownloadsContent(state, events, library, onPlay, width, bar)
+    DownloadsContent(state, events, onPlay, width, bar)
 }
 
 /** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
@@ -266,6 +268,7 @@ internal class RowEvents(
     val onCancel: (DownloadEntry) -> Unit,
     val onPin: (DownloadEntry, Boolean) -> Unit,
     val onAskDelete: (DownloadEntry) -> Unit,
+    val menu: ItemMenuEvents,
 )
 
 /** What a series' page asks of its ViewModel: the bulk actions, and the questions that open a dialog. */
@@ -295,12 +298,14 @@ internal class DownloadsEvents(
     val row: RowEvents,
     val series: SeriesEvents,
     val dialogs: DialogEvents,
+    val onDensity: (FeedDensity) -> Unit,
+    val onSfwOff: () -> Unit,
 )
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    val d = rememberDensity(library.prefs, LayoutScreen.DOWNLOADS)
+private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
+    val d = state.density
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val selected = state.selected
@@ -312,12 +317,12 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, l
     } else {
         val scroll = rememberBarScroll()
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, d, width) }
+            AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(LayoutScreen.DOWNLOADS, d, width, events.onDensity) }
             val rows = state.rows
             when {
                 rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
 
-                rows.isEmpty() -> GateOrEmpty(library, StoredList.Downloads) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
+                rows.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
                 else -> {
                     val filters = downloadFilters(rows)
@@ -325,7 +330,7 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, l
                     val main: @Composable (Dp) -> Unit = { mainWidth ->
                         Column(Modifier.fillMaxSize()) {
                             FilterChips(filters, shown, rows.count { it.inProgress }, events.onFilter)
-                            DownloadsGrid(rows, state.series, shown, gridLayout(d, mainWidth), gridState, state.cap, state.selectedKey.takeIf { wide }, onPlay, events.row) { events.onSelect(it.key) }
+                            DownloadsGrid(rows, state.series, state.items, shown, gridLayout(d, mainWidth), gridState, state.cap, state.selectedKey.takeIf { wide }, onPlay, events.row) { events.onSelect(it.key) }
                         }
                     }
                     if (!wide) {
@@ -408,6 +413,7 @@ private fun FilterChips(filters: List<DownloadFilter>, selected: DownloadFilter,
 private fun DownloadsGrid(
     rows: List<DownloadEntry>,
     series: List<SeriesDownloads>,
+    items: Map<String, MediaItemUi>,
     filter: DownloadFilter,
     layout: GridLayout,
     state: LazyGridState,
@@ -453,7 +459,7 @@ private fun DownloadsGrid(
                     stringResource(Res.string.downloads_section, stringResource(title), used)
                 }
                 if (list.isEmpty()) sectionNote("empty/$kind", layout) { stringResource(Res.string.downloads_section_empty) }
-                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, layout, row, onPlay) }
+                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, items[downloadKey(e.source, e.itemId)], layout, row, onPlay) }
             }
         }
         if (active && comics.isEmpty() && videos.none { it.inProgress }) sectionNote("none-active", layout) { stringResource(Res.string.downloads_none_in_progress) }
@@ -661,8 +667,9 @@ private fun downloadStatus(e: DownloadEntry): String {
 }
 
 @Composable
-private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, events: RowEvents, onPlay: (PlayItem) -> Unit) {
-    val item = remember(e) { e.toPlayItem() }
+private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: GridLayout, events: RowEvents, onPlay: (PlayItem) -> Unit) {
+    val ui = remember(e, shown) { shown ?: MediaItemUi(e.toPlayItem()) }
+    val item = ui.item
     val done = e.status == DownloadStatus.DONE
     val total = e.totalBytes?.takeIf { it > 0 }
     // why: an audiobook's bar counts chapters done (docs/library.md), as a comic chapter's counts pages
@@ -685,7 +692,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, events: RowE
     val row = rowActions(e)
 
     MediaEntry(
-        item,
+        ui,
+        events.menu,
         onClick = if (done) {
             { onPlay(item) }
         } else {

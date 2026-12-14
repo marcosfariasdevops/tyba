@@ -40,7 +40,7 @@ class AppBarTest {
             library.history.recordProgress(item("1", "Gardening basics"), 10_000, 100_000, live = false)
             library.history.recordProgress(item("2", "Rust compiler tour"), 10_000, 100_000, live = false)
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen(library, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(library)) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(library)) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasSetTextAction()).onLast().performTextInput("rust")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isEmpty() }

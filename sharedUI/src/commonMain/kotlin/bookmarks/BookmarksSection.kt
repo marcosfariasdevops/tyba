@@ -27,8 +27,6 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
@@ -43,12 +41,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_by_channel
@@ -65,6 +64,7 @@ internal class BookmarkEvents(
     val onEdit: (Bookmark?) -> Unit,
     val onSaveNote: (Bookmark, String) -> Unit,
     val onDelete: (Bookmark) -> Unit,
+    val onSfwOff: () -> Unit,
 )
 
 /**
@@ -73,15 +73,15 @@ internal class BookmarkEvents(
  * Its state is [viewModel]'s.
  */
 @Composable
-internal fun BookmarksScreen(library: Library, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
+internal fun BookmarksScreen(width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete)
-    BookmarksContent(library, state, events, width, bar)
+    val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete, viewModel::turnSfwOff)
+    BookmarksContent(state, viewModel.menu, events, width, bar)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun BookmarksContent(library: Library, state: BookmarksUiState, events: BookmarkEvents, width: Dp, bar: SectionBar) {
+private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, events: BookmarkEvents, width: Dp, bar: SectionBar) {
     val player = LocalPlayerUi.current
     val groups = state.groups
     val channels = state.channels
@@ -101,10 +101,10 @@ private fun BookmarksContent(library: Library, state: BookmarksUiState, events: 
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
 
-                groups.isEmpty() -> GateOrEmpty(library, StoredList.Bookmarks) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
+                groups.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
 
                 state.byChannel -> {
-                    val d = rememberDensity(library.prefs, LayoutScreen.PLAYLISTS)
+                    val d = state.density
                     val gridState = rememberLazyGridState()
                     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size
@@ -119,7 +119,7 @@ private fun BookmarksContent(library: Library, state: BookmarksUiState, events: 
                     MediaGrid(listLayout, gridState) {
                         groups.forEach { g ->
                             item(key = "item/${g.item.source}/${g.item.itemId}", span = { GridItemSpan(maxLineSpan) }, contentType = "item") {
-                                MediaEntry(g.item, { player.open(g.item) }, listLayout)
+                                MediaEntry(state.items[g.key] ?: MediaItemUi(g.item), menu, { player.open(g.item) }, listLayout)
                             }
                             items(g.bookmarks.size, key = { "b/${g.bookmarks[it].id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "bookmark" }) { i ->
                                 val b = g.bookmarks[i]

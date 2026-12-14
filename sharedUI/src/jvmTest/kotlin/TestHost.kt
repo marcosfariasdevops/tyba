@@ -121,7 +121,7 @@ internal fun testFixture(
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
+internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel(library, handle)
 
 /** The book reader's ViewModel for [item] over [library], as Koin builds it at the destination (docs/ui.md). */
 internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
@@ -204,7 +204,7 @@ internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage:
 )
 
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
-internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
+internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel(library, handle)
 
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {

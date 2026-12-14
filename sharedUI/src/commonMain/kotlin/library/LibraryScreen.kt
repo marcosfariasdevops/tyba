@@ -153,18 +153,17 @@ internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE
 
 // why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
+// why: App's route still passes the library; it leaves with the last Library-taking forms (#1031)
 internal fun LibraryScreen(
-    library: Library,
+    @Suppress("UNUSED_PARAMETER") library: Library,
     onPlay: (PlayItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
 ) {
-    // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
-    val start = rememberPref(library.prefs, StartSectionPref).value
     val state by viewModel.uiState.collectAsState()
     val tracked = tracking.uiState.collectAsState().value.rows.orEmpty()
-    val section = state.picked ?: start
+    val section = state.picked ?: state.start
     val trackStatus = state.trackStatus
     val trackTag = state.trackTag
     val sectionState = rememberSaveableStateHolder()
@@ -181,9 +180,9 @@ internal fun LibraryScreen(
             list = {
                 Column(Modifier.fillMaxSize()) {
                     val nav = LocalShell.current.nav
-                    val openBookFile = rememberBookFilePicker(library) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
+                    val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
                     AppBar(stringResource(Res.string.nav_library)) {
-                        SfwAction(library)
+                        SfwAction(state.sfw, viewModel::setSfw)
                         OverflowAction { close ->
                             OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
                                 close()
@@ -200,13 +199,13 @@ internal fun LibraryScreen(
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
-                        LibrarySection.TRACKING -> TrackingScreen(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
-                        LibrarySection.UPDATES -> UpdatesScreen(library, onPlay, width, bar)
-                        LibrarySection.QUEUE -> QueueScreen(library, width, bar)
-                        LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
-                        LibrarySection.BOOKMARKS -> BookmarksScreen(library, width, bar)
-                        LibrarySection.PLAYLISTS -> PlaylistsScreen(library, onPlay, width, bar)
-                        LibrarySection.DOWNLOADS -> DownloadsScreen(library, onPlay, width, bar)
+                        LibrarySection.TRACKING -> TrackingScreen(trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
+                        LibrarySection.UPDATES -> UpdatesScreen(onPlay, width, bar)
+                        LibrarySection.QUEUE -> QueueScreen(width, bar)
+                        LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
+                        LibrarySection.BOOKMARKS -> BookmarksScreen(width, bar)
+                        LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
+                        LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
                     }
                 }
             },
@@ -257,7 +256,7 @@ private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
 /** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
-/** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
+/** [importBookFile] over [library]'s local books, for the callers that still hold the library; it goes with the other Library-taking forms (#1031). */
 internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = importBookFile(library.localBooks, bytes, fileName)
 
 /** Imports [bytes] (a file named [fileName]) into [books] and says how it went, as [rememberBookFilePicker] tells it; a ViewModel's import. */

@@ -34,14 +34,13 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
@@ -70,6 +69,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryMeta
@@ -77,13 +78,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.rememberMatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarSearch
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
@@ -118,16 +115,24 @@ import kotlin.time.Clock
 /**
  * Library › History (docs/ui.md): the entries by day, filtered by the search and the device chips, with Stats as a page under it. Its state is [viewModel]'s.
  */
-// why: library still feeds the parts History shares with other screens (the View button and layout, installed sources and their icons, copies, the content gate);
-// they leave it as those features get their own ViewModels and PrefStore (#716, #943)
 @Composable
-internal fun HistoryScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: HistoryViewModel = koinViewModel()) {
+internal fun HistoryScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: HistoryViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     HistoryContent(
         state,
         viewModel.query,
-        HistoryEvents(viewModel::search, viewModel::selectDevice, viewModel::showStats, viewModel::selectPeriod, viewModel::toggleRun, viewModel::remove, viewModel::clear),
-        library,
+        HistoryEvents(
+            viewModel::search,
+            viewModel::selectDevice,
+            viewModel::showStats,
+            viewModel::selectPeriod,
+            viewModel::toggleRun,
+            viewModel::remove,
+            viewModel::clear,
+            viewModel::setDensity,
+            viewModel::turnSfwOff,
+            viewModel.menu,
+        ),
         onPlay,
         width,
         bar,
@@ -143,20 +148,23 @@ internal class HistoryEvents(
     val onToggleRun: (String) -> Unit,
     val onRemove: (List<HistoryEntry>) -> Unit,
     val onClear: () -> Unit,
+    val onDensity: (FeedDensity) -> Unit,
+    val onSfwOff: () -> Unit,
+    val menu: ItemMenuEvents,
 )
 
 @Composable
-private fun HistoryContent(state: HistoryUiState, query: String, events: HistoryEvents, library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
+private fun HistoryContent(state: HistoryUiState, query: String, events: HistoryEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val search = rememberBarSearch(query, events.onQuery)
     val showStats = state.showStats
     val entries = state.entries
-    val density = rememberDensity(library.prefs, LayoutScreen.HISTORY)
+    val density = state.density
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { TimeZone.currentSystemDefault() }
     val gridState = rememberLazyGridState()
-    val installed = rememberInstalled(library).orEmpty()
-    val icons = rememberSourceIcons(library)
-    val matches = rememberMatchIndex(library)
+    val installed = state.sources.installed.orEmpty()
+    val icons = state.sources.sourceIcons
+    val matches = state.matches
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
@@ -169,7 +177,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
             scroll = scroll,
         ) {
             if (!showStats) {
-                ViewAction(library, LayoutScreen.HISTORY, density, width)
+                ViewAction(LayoutScreen.HISTORY, density, width, events.onDensity)
                 IconAction(Icons.Outlined.Insights, stringResource(Res.string.history_tab_stats), { events.onStats(true) })
             }
             OverflowAction { close ->
@@ -197,7 +205,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            entries.isEmpty() && query.isBlank() -> GateOrEmpty(library, StoredList.History) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
+            entries.isEmpty() && query.isBlank() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
 
             entries.isEmpty() -> EmptyState(Icons.Default.History, stringResource(Res.string.history_no_matches))
 
@@ -212,7 +220,8 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                         val shown = rows.flatMap { r -> if (r is HistoryRow.Run && runKey(r) in expanded) listOf(r) + r.entries.map { HistoryRow.Single(it) } else listOf(r) }
                         items(shown, key = { r -> if (r is HistoryRow.Run) runKey(r) else "${r.latest.source}/${r.latest.itemId}" }, contentType = { "item" }) { r ->
                             val e = r.latest
-                            val item = remember(e) { e.toPlayItem() }
+                            val ui = remember(e, state.items) { state.items["${e.source}/${e.itemId}"] ?: MediaItemUi(e.toPlayItem()) }
+                            val item = ui.item
                             val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
                             val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
                                 events.onRemove(if (r is HistoryRow.Run) r.entries else listOf(e))
@@ -221,7 +230,8 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                                 val key = runKey(r)
                                 val open = key in expanded
                                 MediaEntry(
-                                    item,
+                                    ui,
+                                    events.menu,
                                     { onPlay(item) },
                                     layout,
                                     meta = e.entry?.seriesTitle,
@@ -236,7 +246,8 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                                 )
                             } else {
                                 MediaEntry(
-                                    item,
+                                    ui,
+                                    events.menu,
                                     { onPlay(item) },
                                     layout,
                                     meta = historyMeta(e, extras.copies),

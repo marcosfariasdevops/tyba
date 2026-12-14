@@ -6,12 +6,32 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +55,8 @@ internal fun interface HistoryPaused {
 /**
  * What History draws (docs/ui.md). [entries] is null until the first query answers, so the first frame is a skeleton and not "nothing watched";
  * [device] is the chip picked, back to All once its device has gone; [stats] is null while Stats is closed or loading; [expanded] holds the keys of the open chapter runs.
+ * [items] is each entry's item state by "source/itemId", [sources] the installed extensions and their icons, [matches] every matched copy for the "also on" badges,
+ * [density] the layout of the list and [hiddenBy] the setting that hides every entry, when one does.
  */
 internal data class HistoryUiState(
     val entries: List<HistoryEntry>? = null,
@@ -45,6 +67,11 @@ internal data class HistoryUiState(
     val period: StatsPeriod = StatsPeriod.WEEK,
     val stats: WatchStats? = null,
     val expanded: Set<String> = emptySet(),
+    val items: Map<String, MediaItemUi> = emptyMap(),
+    val sources: InstalledSources = InstalledSources(),
+    val matches: MatchIndex = MatchIndex.EMPTY,
+    val density: FeedDensity = LayoutScreen.HISTORY.default,
+    val hiddenBy: HiddenBy? = null,
 )
 
 /**
@@ -52,7 +79,23 @@ internal data class HistoryUiState(
  * open chapter runs. The query, device, page, period and open runs live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class HistoryViewModel(private val history: HistoryRepository, paused: HistoryPaused, private val handle: SavedStateHandle) : ViewModel() {
+internal class HistoryViewModel(
+    private val history: HistoryRepository,
+    paused: HistoryPaused,
+    private val handle: SavedStateHandle,
+    private val prefs: PrefStore,
+    items: ItemStatusUseCase,
+    installed: InstalledSourcesUseCase,
+    mediaLinks: MediaLinkRepository,
+    layout: LayoutDensityUseCase,
+    gate: ContentGateUseCase,
+    actions: ItemActions,
+) : ViewModel() {
+    /** What an item's menu does on the entries. */
+    val menu: ItemMenuEvents = actions.menuEvents()
+
+    private val density = layout.density(LayoutScreen.HISTORY)
+
     private val queryFlow = handle.getMutableStateFlow(QUERY, "")
 
     /** The search query. */
@@ -83,9 +126,21 @@ internal class HistoryViewModel(private val history: HistoryRepository, paused: 
 
     private val page = combine(showStats, period, stats, expanded.map { it.toSet() }) { open, p, s, e -> Page(open, periodOf(p), s, e) }
 
-    val uiState: StateFlow<HistoryUiState> = combine(entries, devices, filter, paused.observe(), page) { list, choices, f, isPaused, p ->
+    private val list = combine(entries, devices, filter, paused.observe(), page) { list, choices, f, isPaused, p ->
         HistoryUiState(list, choices, f, isPaused, p.showStats, p.period, p.stats, p.expanded)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState())
+    }
+
+    private val chrome = combine(items.statuses(), installed.sources(), mediaLinks.matchIndex(), density, gate.hiddenBy(StoredList.History), ::Chrome)
+
+    val uiState: StateFlow<HistoryUiState> = combine(list, chrome) { s, c ->
+        s.copy(
+            items = s.entries.orEmpty().associate { "${it.source}/${it.itemId}" to c.statuses.of(it.toPlayItem()) },
+            sources = c.sources,
+            matches = c.matches,
+            density = c.density,
+            hiddenBy = c.hiddenBy,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value))
 
     fun search(text: String) {
         query = text
@@ -119,6 +174,18 @@ internal class HistoryViewModel(private val history: HistoryRepository, paused: 
     fun clear() {
         viewModelScope.launch { history.clear() }
     }
+
+    /** Stores the layout the View button picked. */
+    fun setDensity(d: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.HISTORY.pref, d) }
+    }
+
+    /** Turns SFW mode off, the way out of a list it emptied. */
+    fun turnSfwOff() {
+        viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
+    private class Chrome(val statuses: ItemStatuses, val sources: InstalledSources, val matches: MatchIndex, val density: FeedDensity, val hiddenBy: HiddenBy?)
 
     private data class Page(val showStats: Boolean, val period: StatsPeriod, val stats: WatchStats?, val expanded: Set<String>)
 

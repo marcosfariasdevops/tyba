@@ -76,12 +76,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
@@ -102,7 +99,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
@@ -287,7 +283,7 @@ private val TrackSort.label: StringResource get() = when (this) {
  * With a [tag] (docs/backup.md): the works with that tag instead, status chips next to the type chips, and Rename and Delete; [onTag] moves to the renamed tag, or back to [status] (null) once the tag is gone.
  */
 @Composable
-internal fun TrackingScreen(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
+internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val rows = state.rows
     val onTagNow by rememberUpdatedState(onTag)
@@ -297,8 +293,7 @@ internal fun TrackingScreen(library: Library, status: TrackStatus, tag: String?,
         onDispose {}
     }
     val scope = rememberCoroutineScope()
-    val scales = ScoreScaleTypes.associateWith { rememberPref(library.prefs, scoreScalePref(it)).value }
-    fun scaleOf(t: ContentType) = scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
+    fun scaleOf(t: ContentType) = state.scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
     val all = rows.orEmpty().let { r -> if (tag == null) r else r.filter { tag in it.tagList } }
     // why: the picked status belongs to the tag it was picked in, so another tag (or none) starts at All
     val tagStatus = state.tagStatusName?.takeIf { state.tagStatusTag == tag }?.let { TrackStatus.valueOf(it) }

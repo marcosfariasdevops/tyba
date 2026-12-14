@@ -1,9 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -22,17 +30,27 @@ class LibraryViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    private val library = testLibrary()
+
+    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, library.prefs, sectionContentGate(library), library.localBooks).also { made += it }
 
     @Test fun startsOnTheStartSectionWithTheDetailShown() {
-        val s = LibraryViewModel(SavedStateHandle()).uiState.value
+        val s = libraryViewModel().uiState.value
         assertNull(s.picked)
         assertTrue(s.onSection)
         assertEquals(TrackStatus.CURRENT, s.trackStatus)
     }
 
     @Test fun pickingAStatusOpensTrackingAndClearsTheTag() = runTest {
-        val vm = LibraryViewModel(SavedStateHandle())
+        val vm = libraryViewModel()
         vm.pickTag("fav")
         vm.showList()
         vm.pickStatus(TrackStatus.COMPLETED)
@@ -46,12 +64,25 @@ class LibraryViewModelTest {
 
     @Test fun theStateIsRestoredFromTheSavedState() {
         val handle = SavedStateHandle()
-        val vm = LibraryViewModel(handle)
+        val vm = libraryViewModel(handle)
         vm.select(LibrarySection.QUEUE)
         vm.showList()
         val restored = SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null)
-        val s = LibraryViewModel(restored).uiState.value
+        val s = libraryViewModel(restored).uiState.value
         assertEquals(LibrarySection.QUEUE, s.picked)
         assertEquals(false, s.onSection)
+    }
+
+    @Test fun theStoredStartSectionIsOnTheFirstFrame() = runTest {
+        library.prefs.set(StartSectionPref, LibrarySection.DOWNLOADS)
+        assertEquals(LibrarySection.DOWNLOADS, libraryViewModel().uiState.value.start)
+    }
+
+    @Test fun theSfwSwitchIsStoredAndFollowsTheAgeLimit() = runTest {
+        library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        val vm = libraryViewModel()
+        vm.setSfw(true)
+        assertEquals(SfwToggle(offered = true, on = true), vm.uiState.first { it.sfw.on }.sfw)
+        assertTrue(library.prefs.pref(SfwModePref).first { it })
     }
 }

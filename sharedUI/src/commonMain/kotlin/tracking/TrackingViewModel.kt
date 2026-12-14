@@ -4,9 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +36,7 @@ internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
 
 /**
  * What the Tracking section and its status list draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing tracked";
- * [covers] holds the custom covers by source and work id. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
+ * [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
  */
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
@@ -43,13 +48,14 @@ internal data class TrackingUiState(
     val stats: Boolean = false,
     val renaming: Boolean = false,
     val deleting: Boolean = false,
+    val scales: Map<ContentType, ScoreScale> = ScoreScaleTypes.associateWith { scoreScalePref(it).default },
 )
 
 /**
  * The Tracking section's state over [tracking] and [artwork] (docs/ui.md): every tracked work, the custom covers, the chips, the sort, the Statistics page and the
  * rename and delete dialogs of a tag. All of it but the rows lives in [handle], so it survives process death. Which status or tag is open stays with Library's selection.
  */
-internal class TrackingViewModel(private val tracking: TrackingRepository, artwork: ArtworkRepository, handle: SavedStateHandle) : ViewModel() {
+internal class TrackingViewModel(private val tracking: TrackingRepository, artwork: ArtworkRepository, handle: SavedStateHandle, prefs: PrefStore) : ViewModel() {
     private val typeName = handle.getMutableStateFlow<String?>(TYPE, null)
     private val tagStatusTag = handle.getMutableStateFlow<String?>(TAG_STATUS_TAG, null)
     private val tagStatusName = handle.getMutableStateFlow<String?>(TAG_STATUS, null)
@@ -62,8 +68,13 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
 
     private val dialogs = combine(stats, renaming, deleting) { s, r, d -> Dialogs(s, r, d) }
 
-    val uiState: StateFlow<TrackingUiState> = combine(tracking.works(), artwork.customCovers(), picks, dialogs) { rows, covers, p, d ->
-        TrackingUiState(rows, Covers(covers), p.type, p.tagStatusTag, p.tagStatus, p.sort, d.stats, d.renaming, d.deleting)
+    // why: prefState holds the stored scales from the first frame, so a score is drawn on its own scale at once and not on the default first
+    private val scaleStates = ScoreScaleTypes.map { prefs.prefState(scoreScalePref(it)) }
+
+    private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
+
+    val uiState: StateFlow<TrackingUiState> = combine(tracking.works(), artwork.customCovers(), picks, dialogs, scales) { rows, covers, p, d, s ->
+        TrackingUiState(rows, Covers(covers), p.type, p.tagStatusTag, p.tagStatus, p.sort, d.stats, d.renaming, d.deleting, s)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -76,6 +87,7 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
             stats = stats.value,
             renaming = renaming.value,
             deleting = deleting.value,
+            scales = ScoreScaleTypes.zip(scaleStates.map { it.value }).toMap(),
         ),
     )
 

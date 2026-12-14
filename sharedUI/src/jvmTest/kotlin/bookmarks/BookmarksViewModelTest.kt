@@ -1,12 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -29,13 +36,30 @@ class BookmarksViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
 
-    private val repo: BookmarkRepository = testLibrary().bookmarkRepository
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    private val library = testLibrary()
+    private val repo: BookmarkRepository = library.bookmarkRepository
 
     private fun item(id: String, channel: String = "c1") = PlayItem("test", id, ContentType.VIDEO, "Title $id", "https://x/$id", creatorId = channel, creatorName = "Chan $channel", durationSeconds = 600)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): BookmarksViewModel = BookmarksViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun bookmarksViewModel(handle: SavedStateHandle = SavedStateHandle()) = BookmarksViewModel(
+        repo,
+        handle,
+        library.prefs,
+        sectionItemStatus(library),
+        sectionDensity(library),
+        sectionContentGate(library),
+        sectionItemActions(library),
+    ).also { made += it }
+
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): BookmarksViewModel = bookmarksViewModel(handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -43,7 +67,7 @@ class BookmarksViewModelTest {
     private suspend fun BookmarksViewModel.loaded() = uiState.first { it.groups != null }
 
     @Test fun groupsAreNullUntilTheFirstQueryAnswers() {
-        assertNull(BookmarksViewModel(repo, SavedStateHandle()).uiState.value.groups)
+        assertNull(bookmarksViewModel().uiState.value.groups)
     }
 
     @Test fun groupsBookmarksByItemAndByChannel() = runTest {
@@ -109,5 +133,12 @@ class BookmarksViewModelTest {
         val state = vm.uiState.first { s -> s.groups?.firstOrNull()?.bookmarks?.firstOrNull()?.note == "remember" }
         assertNull(state.editing)
         assertNotNull(state.groups)
+    }
+
+    @Test fun eachGroupsItemCarriesItsStateByItsKey() = runTest {
+        repo.add(item("a"), 1_000L)
+        val state = viewModel().uiState.first { it.groups?.isNotEmpty() == true }
+        val group = state.groups.orEmpty().single()
+        assertEquals("a", state.items.getValue(group.key).item.itemId)
     }
 }
