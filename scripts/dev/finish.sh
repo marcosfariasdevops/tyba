@@ -1,8 +1,9 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
-# - open: a pull request in conflict with its base (dev, or a milestone's integration branch, ADR 0024) stops it with an error (auto-merge never merges one); otherwise, when it is ready and the latest review by its author's account (the reviewer posts as that account, AGENTS.md, Review)
-#   on its head says "Verdict: approve ... risk low", queues GitHub
-#   auto-merge, which merges once the required check passes; anything else waits for a person, and the script says why
+# - open: a pull request in conflict with its base (dev, or a milestone's integration branch, ADR 0024) stops it with an error (auto-merge never merges one); otherwise, when it is ready and
+#   either its head's review tier is skip (scripts/dev/review-tier.sh, #998) or the latest review by its author's account (the reviewer
+#   posts as that account, AGENTS.md, Review) on its head says "Verdict: approve", queues GitHub auto-merge, which merges once the
+#   required check passes; a "risk high" verdict only labels it risk:high. Anything else stops, and the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
 #   local dev (never switching a checkout) and closes any issue the pull request closes that is still open; into a milestone branch
 #   that includes the issue in the branch name, since GitHub closes issues only on a merge into the default branch
@@ -28,6 +29,8 @@ for arg; do
 done
 [ -n "$pr" ] || [ -n "$sweep" ] || pr=$(gh pr view --json number | jq -r .number)
 caller=$(pwd -P)
+# why: resolved before the cd below, so the review tier comes from this checkout's copy of the script
+here=$(cd "$(dirname "$0")" && pwd)
 # why: run from the main checkout, since the worktree it may remove can be the current directory
 cd "$(git rev-parse --path-format=absolute --git-common-dir)/.."
 main=$(pwd)
@@ -117,10 +120,19 @@ if [ "$state" = OPEN ]; then
     # why: only the author's account posts the reviewer's verdict; a review by anyone else must not open the merge
     verdict=$(printf '%s' "$json" | jq -r '.headRefOid as $head | .author.login as $me | ([.reviews[] | select(.author.login == $me)] | last) // {}
         | select(.commit.oid == $head) | .body | split("\n")[0]')
+    # why: a diff that cannot be read counts as code, so it never skips the review
+    tier=$(sh "$here/review-tier.sh" --pr "$pr" 2> /dev/null | sed -n 's/^tier=//p')
+    [ -n "$tier" ] || tier=standard
     case $verdict in
-        "Verdict: approve"*"risk low"*) ;;
-        "") echo "finish.sh: #$pr has no review of its head; run the reviewer first" >&2; exit 1 ;;
-        *) echo "finish.sh: #$pr waits for a person: $verdict" >&2; exit 1 ;;
+        "Verdict: approve"*) ;;
+        "Verdict: request changes"*) echo "finish.sh: #$pr has findings to fix first: $verdict" >&2; exit 1 ;;
+        "") [ "$tier" = skip ] || { echo "finish.sh: #$pr has no review of its head; run the reviewer its tier names (sh scripts/dev/review-tier.sh --pr $pr)" >&2; exit 1; } ;;
+        *) echo "finish.sh: #$pr has a review whose first line is not a verdict: $verdict" >&2; exit 1 ;;
+    esac
+    # why: risk no longer holds the merge for a person, since one person makes every change; the label shows it in the list
+    case $verdict in
+        *"risk high"*) gh pr edit "$pr" --add-label risk:high > /dev/null 2>&1 || echo "finish.sh: could not label #$pr risk:high" >&2 ;;
+        *"risk low"*) gh pr edit "$pr" --remove-label risk:high > /dev/null 2>&1 || true ;;
     esac
     conflict
     # why: auto-merge stays queued across pushes; tying it to the reviewed head keeps a later, unreviewed push from merging
