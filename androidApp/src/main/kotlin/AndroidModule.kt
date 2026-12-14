@@ -1,14 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloadHost
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.androidSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.androidTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -35,7 +38,9 @@ internal val androidCoreModule: Module = module {
 internal val androidModule: Module = module {
     includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
-    single { AndroidDownloads.newLibrary(getKoin(), androidContext()) }
+    single<SyncHost> { androidSyncHost(androidContext()) }
+    single<Tunnel> { androidTunnel(androidContext()) }
+    single { AndroidStart(androidContext(), get(), get(), get(), get(), get(), get()) }
     single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
