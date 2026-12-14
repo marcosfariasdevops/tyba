@@ -2,6 +2,7 @@
 name: reviewer
 description: Reviews the pull request of the current branch against its issue and the repository rules, then posts the review on GitHub with `gh`. Give it the worktree path, the pull request number and the round number; it reports the verdict and its findings.
 model: sonnet
+effort: high
 tools: Read, Grep, Glob, Bash, Write
 hooks:
   PreToolUse:

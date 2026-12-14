@@ -24,12 +24,12 @@ expected_deny() {
         }' .antigravityignore | sort -u
 }
 
-# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, tools, hook), added here
+# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hook), added here
 claude_agent() {
     awk '
         NR == 1 && $0 == "---" { infront = 1; next }
         infront && $0 == "---" { infront = 0; body = 1
-            print "---"; print name; print description; print model; print tools
+            print "---"; print name; print description; print model; if (effort != "") print effort; print tools
             matcher = (guard == "read-only" || guard == "reviewer") ? "Bash|Write|Edit|MultiEdit|NotebookEdit" : "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"
             print "hooks:"; print "  PreToolUse:"; print "    - matcher: \"" matcher "\""; print "      hooks:"; print "        - type: command"
             print "          command: sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh\" " guard
@@ -37,6 +37,7 @@ claude_agent() {
         infront && /^name:/ { name = $0 }
         infront && /^description:/ { description = $0 }
         infront && /^model:/ { model = $0 }
+        infront && /^effort:/ { effort = $0 }
         infront && /^tools:/ { tools = $0 }
         infront && /^guard:/ { guard = $2 }
         body { print }
