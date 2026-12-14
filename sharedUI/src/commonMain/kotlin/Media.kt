@@ -706,8 +706,8 @@ internal fun ItemMenu(
         }
     }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
-    if (variantsOpen) ThumbnailVariantsDialog(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
+    if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
+    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
 }
 
 private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
@@ -1152,7 +1152,7 @@ internal fun MediaCard(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
-    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
 }
 
 /** One fact about an item, shown behind its [icon] on a line of its own (a comic chapter's place and page). */
@@ -1325,7 +1325,7 @@ internal fun MediaRow(
         }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
-    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
+    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
 }
 
 @Composable
