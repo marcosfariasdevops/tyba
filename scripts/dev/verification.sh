@@ -17,7 +17,8 @@ cd "$(git rev-parse --show-toplevel)"
 gradle=./gradlew
 command -v tyba-gradle >/dev/null && gradle=tyba-gradle
 ktlint=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-[ -n "$ktlint" ] || { echo "verification.sh: no ktlint version in gradle/libs.versions.toml" >&2; exit 1; }
+compose=$(sed -n 's/^compose = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+[ -n "$ktlint" ] && [ -n "$compose" ] || { echo "verification.sh: no ktlint or compose version in gradle/libs.versions.toml" >&2; exit 1; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -31,23 +32,31 @@ gradle.taskGraph.whenReady { graph ->
         try { t.inputs.files.files } catch (Exception e) { println "verification.sh: could not read the inputs of ${t.path}: ${e.message}" }
     }
 }
-// why: Spotless resolves ktlint in a detached configuration of its own only when its task runs or the configuration cache stores it,
-// neither of which happens here; the same coordinates resolved here give the same artifacts
+// resolveDetached: what plugins and other runners resolve in configurations no project holds, at the coordinates they use
+// - ktlint: Spotless resolves it in a detached configuration of its own only when its task runs or the configuration cache stores it,
+//   neither of which happens here
+// - Compose for Desktop on Windows and macOS: compose.desktop.currentOs picks the artifacts of the OS Gradle runs on, and
+//   .github/workflows/desktop.yml packages on Windows and macOS runners
 rootProject {
-    tasks.register('resolveSpotlessKtlint') {
+    tasks.register('resolveDetached') {
         notCompatibleWithConfigurationCache('resolves at execution')
         doLast {
-            def ktlint = project.dependencies.create("com.pinterest.ktlint:ktlint-cli:${project.property('verification.ktlint')}")
-            def c = project.configurations.detachedConfiguration(ktlint)
-            // why: the attributes Spotless asks with; without them Gradle cannot pick the JVM variant of ktlint's multiplatform dependencies
-            c.attributes {
-                attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, Usage.JAVA_RUNTIME))
-                attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.LIBRARY))
-                attribute(Bundling.BUNDLING_ATTRIBUTE, project.objects.named(Bundling, Bundling.EXTERNAL))
-                attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, project.objects.named(LibraryElements, LibraryElements.JAR))
-                attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, project.objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+            def compose = project.property('verification.compose')
+            def modules = ["com.pinterest.ktlint:ktlint-cli:${project.property('verification.ktlint')}"] +
+                ['windows-x64', 'macos-arm64', 'macos-x64'].collect { "org.jetbrains.compose.desktop:desktop-jvm-$it:$compose" }
+            modules.each { m ->
+                def c = project.configurations.detachedConfiguration(project.dependencies.create(m))
+                // why: the attributes a JVM runtime classpath asks with; without them Gradle cannot pick the JVM variant of a multiplatform
+                // dependency
+                c.attributes {
+                    attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, Usage.JAVA_RUNTIME))
+                    attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.LIBRARY))
+                    attribute(Bundling.BUNDLING_ATTRIBUTE, project.objects.named(Bundling, Bundling.EXTERNAL))
+                    attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, project.objects.named(LibraryElements, LibraryElements.JAR))
+                    attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, project.objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+                }
+                c.files
             }
-            c.files
         }
     }
 }
@@ -94,8 +103,8 @@ resolve() {
     # why: the init script resolves configurations at execution time, which neither the configuration cache nor Isolated Projects
     # allow; --no-parallel keeps one project's resolution from creating tasks in another while that one resolves
     "$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" "$@" \
-        -Pverification.ktlint="$ktlint" --write-verification-metadata pgp,sha256 --export-keys --continue \
-        resolveAllDependencies resolveSpotlessKtlint :build-logic:convention:resolveAllDependencies
+        -Pverification.ktlint="$ktlint" -Pverification.compose="$compose" --write-verification-metadata pgp,sha256 --export-keys --continue \
+        resolveAllDependencies resolveDetached :build-logic:convention:resolveAllDependencies
     rm -f gradle/verification-keyring.gpg
     # why: a dry run of what CI, the nightly and the release run plans those graphs without running a task, and the init script reads
     # the planned tasks' inputs; in dry-run mode Gradle writes the merged result to the .dryrun files
@@ -103,9 +112,7 @@ resolve() {
         --write-verification-metadata pgp,sha256 --export-keys --dry-run \
         check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
         :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
-        :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS \
-        :desktopApp:portableJars-windows-x64 :desktopApp:portableJars-macos-arm64 :desktopApp:portableJars-macos-x64 \
-        :desktopApp:portableRuntime-windows-x64 :desktopApp:portableRuntime-macos-arm64 :desktopApp:portableRuntime-macos-x64
+        :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS
     mv gradle/verification-metadata.dryrun.xml gradle/verification-metadata.xml
     mv gradle/verification-keyring.dryrun.keys gradle/verification-keyring.keys
     rm -f gradle/verification-keyring.dryrun.gpg
