@@ -28,15 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnailRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setPinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeThumbnailVariants
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storedThumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -64,7 +60,7 @@ private class ThumbnailChoice(
     val label: String?,
     val localBytes: ByteArray? = null,
 ) {
-    /** Key used in [storedThumbnails] and grid item keys; non-null even for the source's own image. */
+    /** Key used in [ArtworkRepository.storedThumbnails] and grid item keys; non-null even for the source's own image. */
     val storageKey: String get() = id ?: OWN_VARIANT_KEY
 
     /** The variant's largest image URL, fetched when no [localBytes] are on disk. */
@@ -133,8 +129,8 @@ internal fun ThumbnailVariantsDialog(
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     val fetch: suspend (String) -> ByteArray? = fetchImage ?: { url -> fetchThumbnailBytes(library, url) }
-    val pinned by remember(item.source, item.itemId) { library.pinnedThumbnailRow(item.source, item.itemId) }.collectAsState(null)
-    val stored by remember(item.source, item.itemId) { library.storedThumbnails(item.source, item.itemId) }.collectAsState(emptyMap())
+    val pinned by remember(item.source, item.itemId) { library.artwork.pinnedThumbnailRow(item.source, item.itemId) }.collectAsState(null)
+    val stored by remember(item.source, item.itemId) { library.artwork.storedThumbnails(item.source, item.itemId) }.collectAsState(emptyMap())
     val deArrowLabel = stringResource(Res.string.dearrow_title)
     val savedLabel = stringResource(Res.string.thumbnails_saved)
     val choices = remember(item, deArrowThumbnail, deArrowLabel, savedLabel, stored, pinned) {
@@ -153,7 +149,7 @@ internal fun ThumbnailVariantsDialog(
                 fetch(url)?.let { put(choice.storageKey, it) }
             }
         }
-        if (images.isNotEmpty()) library.storeThumbnailVariants(item.source, item.itemId, images)
+        if (images.isNotEmpty()) library.artwork.storeThumbnailVariants(item.source, item.itemId, images)
     }
 
     AdaptiveDialog(
@@ -164,7 +160,7 @@ internal fun ThumbnailVariantsDialog(
     ) {
         Column {
             if (pinned != null) {
-                TextButton({ scope.launch { library.clearPinnedThumbnail(item.source, item.itemId) } }) {
+                TextButton({ scope.launch { library.artwork.clearPinnedThumbnail(item.source, item.itemId) } }) {
                     Text(stringResource(Res.string.thumbnails_reset))
                 }
             }
@@ -188,7 +184,7 @@ internal fun ThumbnailVariantsDialog(
                                 try {
                                     val bytes = choice.localBytes ?: choice.best?.let { fetch(it) }
                                     if (bytes != null) {
-                                        library.setPinnedThumbnail(item.source, item.itemId, choice.id, bytes)
+                                        library.artwork.setPinnedThumbnail(item.source, item.itemId, choice.id, bytes)
                                     } else {
                                         notices.show(getString(Res.string.thumbnails_pin_failed))
                                     }

@@ -14,10 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnailRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storedThumbnails
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -78,12 +76,12 @@ class ThumbnailVariantsDialogTest {
         }
         waitUntil { runCatching { onAllNodesWithText("A").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
         onNodeWithText("A").performClick()
-        waitUntil { runBlocking { lib.pinnedThumbnailRow("s", "v").first()?.variantId == "a" } }
+        waitUntil { runBlocking { lib.artwork.pinnedThumbnailRow("s", "v").first()?.variantId == "a" } }
         onNodeWithText("Pinned").assertExists()
 
         onNodeWithText("Use the source image").performClick()
-        waitUntil { runBlocking { lib.pinnedThumbnailRow("s", "v").first() == null } }
-        assertNull(runBlocking { lib.pinnedThumbnailRow("s", "v").first() })
+        waitUntil { runBlocking { lib.artwork.pinnedThumbnailRow("s", "v").first() == null } }
+        assertNull(runBlocking { lib.artwork.pinnedThumbnailRow("s", "v").first() })
     }
 
     @Test fun saveVariantsStoresAndShowsDroppedVariantsOffline() = runDesktopComposeUiTest(1000, 800) {
@@ -104,13 +102,13 @@ class ThumbnailVariantsDialogTest {
                 }
             }
         }
-        waitUntil { runBlocking { setOf("a", "b").all { it in lib.storedThumbnails("s", "v").first() } } }
+        waitUntil { runBlocking { setOf("a", "b").all { it in lib.artwork.storedThumbnails("s", "v").first() } } }
 
         dropped = true
         waitUntil { runCatching { onAllNodesWithText("Saved variant").fetchSemanticsNodes().size >= 2 }.isSuccess }
         onAllNodesWithText("Saved variant")[0].performClick()
-        waitUntil { runBlocking { lib.pinnedThumbnailRow("s", "v").first() != null } }
-        val pinned = runBlocking { lib.pinnedThumbnailRow("s", "v").first() }!!
+        waitUntil { runBlocking { lib.artwork.pinnedThumbnailRow("s", "v").first() != null } }
+        val pinned = runBlocking { lib.artwork.pinnedThumbnailRow("s", "v").first() }!!
         assertEquals("a", pinned.variantId)
         assertContentEquals(byteArrayOf(20), pinned.image)
     }

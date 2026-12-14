@@ -16,10 +16,10 @@ class StoredThumbnailTest {
         val bytesB2 = byteArrayOf(7, 8, 9)
         val bytesC = byteArrayOf(10, 11, 12)
 
-        l.storeThumbnailVariants("s", "v", mapOf("a" to bytesA, "b" to bytesB))
-        l.storeThumbnailVariants("s", "v", mapOf("b" to bytesB2, "c" to bytesC))
+        l.artwork.storeThumbnailVariants("s", "v", mapOf("a" to bytesA, "b" to bytesB))
+        l.artwork.storeThumbnailVariants("s", "v", mapOf("b" to bytesB2, "c" to bytesC))
 
-        val stored = l.storedThumbnails("s", "v").first()
+        val stored = l.artwork.storedThumbnails("s", "v").first()
         assertEquals(setOf("a", "b", "c"), stored.keys)
         assertContentEquals(bytesA, stored["a"])
         assertContentEquals(bytesB2, stored["b"])
@@ -30,13 +30,13 @@ class StoredThumbnailTest {
         val l = Library(testDatabase())
         val bytes = byteArrayOf(9, 8, 7)
 
-        assertNull(l.pinnedThumbnail("s", "v").first())
-        l.setPinnedThumbnail("s", "v", "a", bytes)
-        assertEquals("a", l.pinnedThumbnailRow("s", "v").first()?.variantId)
-        assertContentEquals(bytes, l.pinnedThumbnail("s", "v").first())
+        assertNull(l.artwork.pinnedThumbnail("s", "v").first())
+        l.artwork.setPinnedThumbnail("s", "v", "a", bytes)
+        assertEquals("a", l.artwork.pinnedThumbnailRow("s", "v").first()?.variantId)
+        assertContentEquals(bytes, l.artwork.pinnedThumbnail("s", "v").first())
 
-        l.clearPinnedThumbnail("s", "v")
-        assertNull(l.pinnedThumbnailRow("s", "v").first())
-        assertNull(l.pinnedThumbnail("s", "v").first())
+        l.artwork.clearPinnedThumbnail("s", "v")
+        assertNull(l.artwork.pinnedThumbnailRow("s", "v").first())
+        assertNull(l.artwork.pinnedThumbnail("s", "v").first())
     }
 }

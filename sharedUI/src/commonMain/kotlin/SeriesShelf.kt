@@ -106,9 +106,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -528,7 +525,7 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? {
     val library = LocalPlayerUi.current.library
     val custom = v.custom
-    val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
+    val own by remember(library, custom?.id) { custom?.let { library.artwork.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
     return own
 }
 
@@ -577,7 +574,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
+    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
@@ -617,7 +614,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
+    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()

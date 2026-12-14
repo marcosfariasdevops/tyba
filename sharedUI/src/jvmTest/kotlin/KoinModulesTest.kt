@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
@@ -85,6 +86,7 @@ class KoinModulesTest {
             assertSame(f.library.updates, koin.get<UpdatesRepository>())
             assertSame(f.library.backup, koin.get<BackupRepository>())
             assertSame(f.library.streams, koin.get<StreamRepository>())
+            assertSame(f.library.artwork, koin.get<ArtworkRepository>())
         } finally {
             koin.close()
             f.close()
