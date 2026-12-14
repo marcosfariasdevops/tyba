@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -19,7 +20,7 @@ import kotlin.test.assertTrue
 
 class SecretKeysTest {
     private val secret: Set<String> = (
-        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password")) +
+        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID)) +
             TrackerService.entries.map(::trackerAccountPref)
         ).map { it.key }.toSet()
 
@@ -46,6 +47,8 @@ class SecretKeysTest {
     @Test fun theFamiliesMatchAnyIdButNothingAround() {
         assertTrue(isSecretKey("device.trackers.anilist.account"))
         assertTrue(isSecretKey("device.ext.some-ext.secret.apiKey"))
+        assertTrue(isSecretKey("device.ext.some-ext.webview.cookies"))
+        assertFalse(isSecretKey("device.ext.some-ext.webview.userAgent"))
         assertFalse(isSecretKey("device.trackers.anilist.pushed"))
         assertFalse(isSecretKey("device.net.proxy"))
         assertFalse(isSecretKey("device.net.tunnel.servers.x"))

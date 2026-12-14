@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
@@ -25,6 +27,8 @@ import kotlin.test.assertTrue
 
 class SecretSettingsTest {
     private val extensionSecret = extensionSecretPref(SAMPLE_ID, "password")
+    private val cookies = webViewCookiesPref(SAMPLE_ID)
+    private val session = listOf(WebViewCookie("sid", "c00kie", "example.org"))
     private val fast = KdfParams(iterations = 1, memoryKiB = 8, parallelism = 1)
 
     private suspend fun Library.raw(key: String): String? = db.settings().get(key)
@@ -49,10 +53,13 @@ class SecretSettingsTest {
         lib.set(ProxyPasswordPref, "hunter2")
         lib.set(extensionSecret, "s3cret")
         lib.set(IdentityPref, "identity-key")
+        lib.set(cookies, session)
         lib.assertSealed(ProxyUserPref.key, "alice")
         lib.assertSealed(ProxyPasswordPref.key, "hunter2")
         lib.assertSealed(extensionSecret.key, "s3cret")
         lib.assertSealed(IdentityPref.key, "identity-key")
+        lib.assertSealed(cookies.key, "c00kie")
+        assertEquals(session, lib.prefValue(cookies))
         assertEquals("hunter2", lib.prefValue(ProxyPasswordPref))
         assertEquals("hunter2", lib.pref(ProxyPasswordPref).first())
         assertEquals("s3cret", lib.prefValue(extensionSecret))
@@ -90,7 +97,10 @@ class SecretSettingsTest {
         val vault = FakeSecretVault()
         val lib = testLibrary(secretVault = vault)
         lib.set(ProxyPasswordPref, "hunter2")
+        lib.set(cookies, session)
         vault.loseKey()
+        assertEquals(emptyList(), lib.prefValue(cookies))
+        lib.set(cookies, emptyList())
         assertEquals("", lib.prefValue(ProxyPasswordPref))
         assertEquals("", lib.pref(ProxyPasswordPref).first())
         assertEquals(SecretState(SecretStore.SEALED, setOf(ProxyPasswordPref.key)), lib.secretState.first())
@@ -127,10 +137,13 @@ class SecretSettingsTest {
         val before = testLibrary(db = db)
         before.set(ProxyPasswordPref, "hunter2")
         before.set(extensionSecret, "s3cret")
+        before.set(cookies, session)
         before.set(CommentsBelowPref, !CommentsBelowPref.default)
         val lib = testLibrary(db = db, secretVault = FakeSecretVault())
-        assertEquals(2, lib.sealPlainSecrets())
+        assertEquals(3, lib.sealPlainSecrets())
         lib.assertSealed(ProxyPasswordPref.key, "hunter2")
+        lib.assertSealed(cookies.key, "c00kie")
+        assertEquals(session, lib.prefValue(cookies))
         lib.assertSealed(extensionSecret.key, "s3cret")
         assertEquals("hunter2", lib.prefValue(ProxyPasswordPref))
         assertEquals("s3cret", lib.prefValue(extensionSecret))
