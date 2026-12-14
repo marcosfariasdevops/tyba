@@ -10,6 +10,7 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.attribute.UserPrincipal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -135,6 +136,29 @@ class DesktopMigrationTest {
         assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
         assertEquals("database", File(target, "tyba.db").readText())
         assertFalse(legacy.exists())
+    }
+
+    @Test fun aLockThatStaysHeldStopsTheStartInsteadOfOpeningTheLegacyLibrary() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        val held = java.nio.channels.FileChannel.open(File(root, "Tyba.migrate.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
+        held.use {
+            it.lock()
+            assertFailsWith<DataDirLockedException> { dataDirToUse(legacy, target, defaultCopy, lockWaitMillis = 200) }
+        }
+        assertTrue(File(legacy, "tyba.db").exists())
+        assertFalse(target.exists())
+    }
+
+    @Test fun aLegacyFolderWithOnlyBooksIsKeptInUseAfterAFailedMove() {
+        val root = tmp()
+        val legacy = File(root, "legacy").also { File(it, "books").mkdirs() }
+        File(legacy, "books/a.epub").writeText("book")
+        val target = File(root, "Tyba")
+        assertEquals(legacy, dataDirToUse(legacy, target, { _, _ -> throw IOException("disk full") }))
+        assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
+        assertEquals("book", File(target, "books/a.epub").readText())
     }
 
     @Test fun cacheFolderInTheTargetDoesNotBlockTheMigration() {
