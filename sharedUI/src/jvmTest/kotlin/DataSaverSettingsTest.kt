@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -68,10 +67,10 @@ class DataSaverSettingsTest {
         val library = testLibrary()
         show(library, SettingsSection.METERED)
         pick("metered-video", str(Res.string.datasaver_video), "360p")
-        waitUntil { runBlocking { library.pref(MeteredQualityPref).first() } == Quality.Max(360) }
+        waitUntil { runBlocking { library.prefs.pref(MeteredQualityPref).first() } == Quality.Max(360) }
         onNodeWithTag("metered-images-off").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("metered-images-off")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.pref(MeteredImagesOffPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(MeteredImagesOffPref).first() } }
     }
 
     @Test
@@ -79,6 +78,6 @@ class DataSaverSettingsTest {
         val library = testLibrary()
         show(library, SettingsSection.QUALITY)
         pick("audio-quality", str(Res.string.playback_audio_quality), str(Res.string.appearance_quality_low))
-        waitUntil { runBlocking { library.pref(AudioQualityPref).first() } == AudioQuality.LOW }
+        waitUntil { runBlocking { library.prefs.pref(AudioQualityPref).first() } == AudioQuality.LOW }
     }
 }
