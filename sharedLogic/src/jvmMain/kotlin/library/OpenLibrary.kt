@@ -38,10 +38,10 @@ private fun hostName(): String = System.getenv("HOSTNAME")?.takeIf { it.isNotBla
 public fun desktopCacheDir(): File = currentDesktopDirs().cache
 
 /** The platform data dir; see [desktopDirs]. */
-public fun desktopDataDir(): File = currentDesktopDirs().data
+public fun desktopDataDir(): File = chosenDataDir ?: currentDesktopDirs().data
 
-/** Moves data kept by an earlier version into [desktopDataDir], once; call before anything opens the data dir. A no-op on Linux. */
+/** Moves data kept by an earlier version into the platform data dir, once, and fixes which folder [desktopDataDir] returns (the old one if the move failed); call before anything opens the data dir. A no-op on Linux. */
 public fun migrateDesktopData() {
     val dirs = currentDesktopDirs()
-    migrateLegacyData(dirs.legacyData, dirs.data)
+    chosenDataDir = dataDirToUse(dirs.legacyData, dirs.data)
 }

@@ -89,7 +89,7 @@ EOF
 c="\$(cd "\$(dirname "\$0")/.." && pwd)"
 brew=\$( [ -d /opt/homebrew/lib ] && echo /opt/homebrew/lib || echo /usr/local/lib )
 # why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (docs/performance.md)
-nmt=; [ -f "\${XDG_DATA_HOME:-\$HOME/.local/share}/tyba/diagnostics/native-tracking" ] && nmt=-XX:NativeMemoryTracking=summary
+nmt=; [ -f "\$HOME/Library/Application Support/Tyba/diagnostics/native-tracking" ] && nmt=-XX:NativeMemoryTracking=summary
 exec "\$c/runtime/bin/java" \$nmt -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+UseCompactObjectHeaders "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" "-Dtyba.wireproxy=\$c/MacOS/wireproxy" -cp "\$c/app/*" $MAIN
 EOF
       chmod +x "$app/MacOS/tyba"
