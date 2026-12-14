@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
@@ -7,9 +7,59 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Fetched
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUGGEST_ITEMS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nameCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSuggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.suggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.withCachedSeriesRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -112,9 +162,23 @@ public interface MediaLinkRepository {
     public suspend fun dismissLinkSuggestion(s: LinkSuggestion)
 }
 
-// why: takes Library for what is not a media link row: the subscriptions and series a member follows, the extension calls and page cache of an unfollowed member, the distractions, prefs and history a page reads
-internal class RoomMediaLinkRepository(private val library: Library) : MediaLinkRepository {
-    private val db get() = library.db
+/**
+ * Media links over their tables, with what is not a media link row from its own owner: the subscriptions and series a member follows, the
+ * extension calls and page cache of an unfollowed member, the distractions and the prefs a page reads. Koin builds it in `repositoryModule`.
+ */
+internal class RoomMediaLinkRepository(
+    private val db: TybaDatabase,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    private val copies: Copies,
+    private val channelRepository: ChannelRepository,
+    private val seriesRepository: SeriesRepository,
+    private val subscriptionRepository: SubscriptionRepository,
+    private val sourceCalls: SourceCalls,
+    private val prefs: PrefStore,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val defaultDispatcher: CoroutineDispatcher,
+) : MediaLinkRepository {
 
     override fun mediaLinks(): Flow<MediaLinks> = combine(db.linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
 
@@ -124,12 +188,12 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         tx.immediateTransaction {
             require(a.key != b.key) { "Cannot link a member with itself" }
             val id = db.mediaLinks().insert(
-                MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = library.clock()),
+                MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = clock()),
             )
             db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
-            db.rememberUrlId(library.clock, a.key, a.url)
-            db.rememberUrlId(library.clock, b.key, b.url)
-            library.copies.rematchMediaLinks(listOf(id))
+            db.rememberUrlId(clock, a.key, a.url)
+            db.rememberUrlId(clock, b.key, b.url)
+            copies.rematchMediaLinks(listOf(id))
             id
         }
     }
@@ -141,8 +205,8 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 val members = db.mediaLinks().members(id)
                 if (members.any { it.key == member.key }) return@immediateTransaction
                 db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
-                db.rememberUrlId(library.clock, member.key, member.url)
-                library.copies.rematchMediaLinks(listOf(id))
+                db.rememberUrlId(clock, member.key, member.url)
+                copies.rematchMediaLinks(listOf(id))
             }
         }
     }
@@ -152,7 +216,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             tx.immediateTransaction {
                 db.mediaLinks().removeMember(id, key.source, key.kind, key.refId)
                 db.mediaLinks().prune()
-                library.copies.rematchMediaLinks(listOf(id))
+                copies.rematchMediaLinks(listOf(id))
             }
         }
     }
@@ -180,7 +244,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         db.mediaLinks().setAvatar(id, key.source, key.kind, key.refId)
     }
 
-    override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), library.channels.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
+    override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), channelRepository.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
@@ -204,10 +268,10 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 if (series.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(series.map { (key, type) -> library.seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
                 }
             }
-        combine(link, mediaLinkUploads(id), fetched, library.channels.distractions(), sourceOrder(), continues) { args ->
+        combine(link, mediaLinkUploads(id), fetched, channelRepository.distractions(), sourceOrder(), continues) { args ->
             @Suppress("UNCHECKED_CAST")
             val view = args[0] as MediaLinkView?
 
@@ -241,26 +305,26 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     private suspend fun fetchChannel(member: MediaLinkMember): Fetched {
-        val info = library.channels.info(member.source, member.refId, member.name)
+        val info = channelRepository.info(member.source, member.refId, member.name)
         if (info.error == null) refreshMember(member, info.name, info.avatar)
-        val page = library.sourceCalls.read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
-            ?: library.channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
+        val page = sourceCalls.read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
+            ?: channelRepository.tab(member.source, member.refId, CreatorTab.VIDEOS)
         val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
-        val now = library.clock()
+        val now = clock()
         return Fetched(page.items.map { it.toFeedItem(sub, now) }, null)
     }
 
     private suspend fun fetchSeries(member: MediaLinkMember): Fetched {
-        val info = library.seriesRepository.info(member.source, member.refId)
+        val info = seriesRepository.info(member.source, member.refId)
         val series = info.series
         if (info.error == null) refreshMember(member, series.title, series.poster)
         val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
-        val page = library.sourceCalls.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
-            ?.withCachedSeriesRating(series.contentRating, library.prefs.prefValue(MaxContentRatingPref))
-            ?: library.seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
+        val page = sourceCalls.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
+            ?.withCachedSeriesRating(series.contentRating, prefs.prefValue(MaxContentRatingPref))
+            ?: seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
         val title = series.title.ifBlank { member.name }
         val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
-        val now = library.clock()
+        val now = clock()
         val ref = EntryRef(series.id, series.title, section.id, section.number)
         return Fetched(page.items.map { it.withEntry(ref).toFeedItem(sub, now).copy(creatorName = title) }, null)
     }
@@ -277,19 +341,19 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         val member = requireNotNull(db.mediaLinks().members(id).firstOrNull { it.key == key }) { "No member $key in media link $id" }
         when (key.kind) {
             SubscriptionKind.CHANNEL -> {
-                val name = member.name.ifBlank { library.channels.info(key.source, key.refId).name }
-                library.subscriptions.subscribe(key.source, CreatorRef(key.refId, name, member.avatar), emptySet())
+                val name = member.name.ifBlank { channelRepository.info(key.source, key.refId).name }
+                subscriptionRepository.subscribe(key.source, CreatorRef(key.refId, name, member.avatar), emptySet())
             }
 
             SubscriptionKind.SERIES -> {
-                val info = library.seriesRepository.info(key.source, key.refId)
+                val info = seriesRepository.info(key.source, key.refId)
                 // why: a failed call with nothing cached hands back a placeholder named after the id; the member row knows better
                 val series = if (info.error != null && info.series.url.isEmpty() && info.series.title == key.refId) {
                     Series(key.refId, member.name, member.url.orEmpty(), poster = member.avatar, type = member.type ?: ContentType.VIDEO)
                 } else {
                     info.series
                 }
-                library.seriesRepository.followSeries(key.source, series, emptySet())
+                seriesRepository.followSeries(key.source, series, emptySet())
             }
         }
     }
@@ -297,7 +361,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     override suspend fun unfollowMember(id: Long, key: MemberKey) {
         if (key.isReference) return
         if (db.subscriptions().get(key.source, key.refId)?.kind != key.kind) return
-        library.subscriptions.remove(key.source, key.refId)
+        subscriptionRepository.remove(key.source, key.refId)
     }
 
     override suspend fun channelCopies(source: String, itemId: String): List<FeedItem> = db.matches().copiesOf(source, itemId)
@@ -306,10 +370,10 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
 
     override fun matchIndex(linkId: Long): Flow<MatchIndex> = db.matches().observeFor(linkId).map(::MatchIndex)
 
-    override fun sourceOrder(): Flow<List<String>> = combine(library.prefs.pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
+    override fun sourceOrder(): Flow<List<String>> = combine(prefs.pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
 
     override suspend fun setSourceOrder(order: List<String>) {
-        library.prefs.set(SourceOrderPref, order.distinct())
+        prefs.set(SourceOrderPref, order.distinct())
         rematchAll()
     }
 
@@ -317,22 +381,15 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 db.mediaLinks().setPreferredSource(id, source)
-                library.copies.rematchMediaLinks(listOf(id))
+                copies.rematchMediaLinks(listOf(id))
             }
         }
     }
 
-    override suspend fun rematchAll() {
-        db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                db.matches().deleteAll()
-                library.copies.rematchMediaLinks(db.mediaLinks().list().map { it.id })
-            }
-        }
-    }
+    override suspend fun rematchAll(): Unit = copies.rematchAll()
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), library.prefs.pref(DismissedLinksPref), library.copies.feedChanges()) { subs, (c, m), dismissed, _ ->
+    override fun linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), db.linkRows(), prefs.pref(DismissedLinksPref), copies.feedChanges()) { subs, (c, m), dismissed, _ ->
         Triple(subs, mediaLinks(c, m, subs), dismissed)
     }.mapLatest { (subs, links, dismissed) ->
         val cache = HashMap<SubKey, List<FeedItem>>()
@@ -344,7 +401,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
         }
         (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
-    }.flowOn(library.defaultDispatcher)
+    }.flowOn(defaultDispatcher)
 
     override suspend fun seriesTypeOf(key: MemberKey): ContentType? {
         if (key.kind != SubscriptionKind.SERIES || key.isReference) return null
@@ -353,6 +410,6 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     override suspend fun dismissLinkSuggestion(s: LinkSuggestion) {
-        library.prefs.set(DismissedLinksPref, library.prefs.prefValue(DismissedLinksPref) + s.key)
+        prefs.set(DismissedLinksPref, prefs.prefValue(DismissedLinksPref) + s.key)
     }
 }

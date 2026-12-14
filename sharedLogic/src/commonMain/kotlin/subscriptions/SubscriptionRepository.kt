@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
@@ -24,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

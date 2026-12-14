@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
@@ -7,12 +7,97 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupTriedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_PASSWORD_MIN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupTables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_KDF
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExportRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDomains
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ResolvedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.absoluteLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupsToPrune
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPath
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.displayTitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encryptBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opmlKeyOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFreeTube
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseTakeout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScheme
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.writeOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
@@ -89,9 +174,25 @@ public interface BackupRepository {
     public suspend fun importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult
 }
 
-// why: takes Library for what is not a backup row: every table a backup reads and writes, prefs, the clock, the extensions a Mihon import calls and the subscriptions an import adds
-internal class RoomBackupRepository(private val library: Library) : BackupRepository {
-    private val db get() = library.db
+/**
+ * Backup and restore over the tables, with what is not a backup row from its own owner: the prefs, the clock, the extensions a Mihon import calls,
+ * the playlists a restore recreates and the subscriptions an import adds. Koin builds it in `repositoryModule`.
+ */
+internal class RoomBackupRepository(
+    private val db: TybaDatabase,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    private val prefs: PrefStore,
+    private val sourceCalls: SourceCalls,
+    private val playlists: PlaylistRepository,
+    private val subscriptions: SubscriptionRepository,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val defaultDispatcher: CoroutineDispatcher,
+    // why: lazy, and the one Library left here: BackupTables exports and restores every domain's rows through the library's members, and the
+    // library hands out this repository, until each table reaches its rows through its own repository (#951)
+    tables: Lazy<Library>,
+) : BackupRepository {
+    private val tables: Library by tables
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = export(sections, password, DEFAULT_KDF)
 
@@ -100,36 +201,36 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
         require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
         val gzip = encodeBackup(read(sections))
-        return if (password == null) gzip else withContext(library.defaultDispatcher) { encryptBackup(gzip, password, kdf) }
+        return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
     }
 
     // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
     private suspend fun read(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
         tx.deferredTransaction {
             val run = ExportRun()
-            Backup(BACKUP_VERSION, library.clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(library, run) })
+            Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(tables, run) })
         }
     }
 
     override suspend fun autoBackupIfDue(folder: AutoBackupFolder): Boolean {
-        if (library.prefs.prefValue(AutoBackupFolderPref) == null) return false
-        val interval = library.prefs.prefValue(AutoBackupIntervalPref).millis
-        val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { library.prefs.prefValue(it)?.toLongOrNull() }.maxOrNull()
-        if (recent != null && library.clock() - recent < interval) return false
+        if (prefs.prefValue(AutoBackupFolderPref) == null) return false
+        val interval = prefs.prefValue(AutoBackupIntervalPref).millis
+        val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefs.prefValue(it)?.toLongOrNull() }.maxOrNull()
+        if (recent != null && clock() - recent < interval) return false
         try {
-            folder.write(backupFileName(library.clock()), export(library.prefs.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
+            folder.write(backupFileName(clock()), export(prefs.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            library.prefs.set(AutoBackupTriedPref, library.clock().toString())
+            prefs.set(AutoBackupTriedPref, clock().toString())
             CrashReports.error("autobackup", e)
             throw e
         }
-        library.prefs.set(AutoBackupLastPref, library.clock().toString())
+        prefs.set(AutoBackupLastPref, clock().toString())
         // why: pruning comes after the write so a failed write never costs an old copy
         try {
-            backupsToPrune(folder.list(), library.prefs.prefValue(AutoBackupKeepPref)).forEach { name ->
+            backupsToPrune(folder.list(), prefs.prefValue(AutoBackupKeepPref)).forEach { name ->
                 try {
                     folder.delete(name)
                 } catch (e: CancellationException) {
@@ -142,7 +243,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         return true
     }
 
-    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(library.defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, db.compareRepos(it.repos)) }
+    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, db.compareRepos(it.repos)) }
 
     override suspend fun restore(bytes: ByteArray, mode: RestoreMode): RestoreResult = restore(previewRestore(bytes), mode = mode)
 
@@ -154,21 +255,21 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         val todo = b.tables.filter { it.table.section in pick }
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                for (p in todo) p.restore(library, replace, run)
+                for (p in todo) p.restore(tables, replace, run)
             }
         }
-        library.playlistRepository.ensureBuiltins()
-        for (p in todo) p.afterCommit(library, replace, run)
+        playlists.ensureBuiltins()
+        for (p in todo) p.afterCommit(tables, replace, run)
         return RestoreResult(run.droppedGrants, run.extensions, run.skippedSecrets)
     }
 
-    override suspend fun importTakeout(csv: String): ImportResult = parseTakeout(csv).let { library.subscriptions.importAll(it.subs, it.groups, it.skipped) }
+    override suspend fun importTakeout(csv: String): ImportResult = parseTakeout(csv).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
-    override suspend fun importFreeTube(text: String): ImportResult = parseFreeTube(text).let { library.subscriptions.importAll(it.subs, it.groups, it.skipped) }
+    override suspend fun importFreeTube(text: String): ImportResult = parseFreeTube(text).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
     override suspend fun importNewPipe(bytes: ByteArray): ImportResult {
         val zip = bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
-        return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { library.subscriptions.importAll(it.subs, it.groups, it.skipped) }
+        return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
     }
 
     override suspend fun importOpml(xml: String): ImportResult {
@@ -180,16 +281,16 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
             Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
         }
         val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::opmlKeyOf) }
-        return library.subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
+        return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
     }
 
-    override suspend fun exportOpml(): String = library.db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = try {
         when {
             isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
 
-            isEncryptedBackup(bytes) -> ImportOutcome.Locked(library, bytes)
+            isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
 
             // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
             bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
@@ -216,7 +317,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
         return ImportOutcome.Imported(result)
     }
 
-    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(library.defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
+    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
 
     override suspend fun matchMihonSources(preview: MihonPreview, hosts: SourceHosts?): Map<Long, SourcePick?> {
         val exts = db.extensions().list().mapNotNull { e ->
@@ -254,7 +355,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
                 null
             } else {
                 try {
-                    library.sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
+                    sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
                 } catch (e: CancellationException) {
                     throw e
                 } catch (ignored: Exception) {
@@ -268,7 +369,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
             resolved += ResolvedWork(ext.id, id, link, m)
         }
 
-        val now = library.clock()
+        val now = clock()
         var added = 0
         var merged = 0
         var pendingChapters = 0
@@ -346,7 +447,7 @@ internal class RoomBackupRepository(private val library: Library) : BackupReposi
 
         // why: only the rows are written; the next refresh round loads each followed series, so the import never waits on a source
         val followed = if (mapping.follow && resolved.isNotEmpty()) {
-            library.subscriptions.importAll(
+            subscriptions.importAll(
                 resolved.map { w ->
                     Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
                 },

@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
@@ -13,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadCadence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
