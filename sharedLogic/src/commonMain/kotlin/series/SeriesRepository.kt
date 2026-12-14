@@ -9,11 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Candidate
