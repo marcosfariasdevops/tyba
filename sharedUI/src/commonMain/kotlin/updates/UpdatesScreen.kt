@@ -32,12 +32,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_mark_all_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel

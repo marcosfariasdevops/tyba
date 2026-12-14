@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
