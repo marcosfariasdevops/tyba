@@ -26,6 +26,9 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
                     single { library }
                     single<HistoryRepository> { library.history }
                     single { library.prefs }
+                    // why: sharedLogic's syncModule and watchModule, which this graph leaves out
+                    single { library.deviceSync }
+                    single { library.watchTogether }
                     single { player }
                     single { library.startup }
                     single { TrackerConfig(null, null, loopback = false) }

@@ -116,7 +116,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -348,7 +348,7 @@ class ChapterTest {
 
     private val outside = Files.createTempDirectory("chouter").toFile().also { it.deleteOnExit() }
 
-    private fun store(t: ChapterEnv) = DownloadStore(t.lib, t.host)
+    private fun store(t: ChapterEnv) = DownloadStore(t.lib.prefs, t.host)
     private fun folderRow(path: String) = DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, pagesDone = 1, pageCount = 1, createdAtMillis = 1)
     private fun folder(parent: File, name: String, withIndex: Boolean) = File(parent, name).apply {
         mkdirs()

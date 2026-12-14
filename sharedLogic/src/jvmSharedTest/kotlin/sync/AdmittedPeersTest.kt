@@ -32,12 +32,12 @@ import kotlin.test.assertTrue
 private class Peers(val id: String, members: List<String> = emptyList()) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
     val store = SyncStore(library.db)
-    val records = PeerRecords(library, store)
+    val records = PeerRecords(library.db, library.prefs, library.clock, store)
     val dialed = CopyOnWriteArrayList<Pair<String, Int>>()
     val opened = CopyOnWriteArrayList<Socket>()
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
-    val selection = SyncSelection(library, store) { members }
-    val admitted = AdmittedPeers(library, store, selection, records, flowOf(null), tunnelDial = { h, p ->
+    val selection = SyncSelection(library.prefs, library.clock, store) { members }
+    val admitted = AdmittedPeers(library.db, library.prefs, library.syncHost, library.clock, store, selection, records, flowOf(null), tunnelDial = { h, p ->
         dialed += h to p
         val s = Socket(InetAddress.getLoopbackAddress(), server.localPort).also { opened += it }
         server.accept()
@@ -160,7 +160,7 @@ class AdmittedPeersTest {
         val p = peers("me")
         p.member("peer")
         p.library.prefs.set(RelayOnPref, true)
-        val refusing = AdmittedPeers(p.library, p.store, SyncSelection(p.library, p.store) { emptyList() }, p.records, flowOf(null), tunnelDial = { _, _ -> throw TunnelException(BYE_REFUSED) })
+        val refusing = AdmittedPeers(p.library.db, p.library.prefs, p.library.syncHost, p.library.clock, p.store, SyncSelection(p.library.prefs, p.library.clock, p.store) { emptyList() }, p.records, flowOf(null), tunnelDial = { _, _ -> throw TunnelException(BYE_REFUSED) })
         val pipe = Pipe()
         refusing.serveTunnel("peer", Message.Tunnel("127.0.0.1", 443), pipe.b, admit = {}) { error("no bridge") }
         assertEquals(listOf<Message>(Message.Bye(BYE_REFUSED)), pipe.fromB.toList())

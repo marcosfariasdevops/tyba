@@ -36,7 +36,7 @@ private class Player(name: String, val scope: CoroutineScope, now: AtomicLong, p
     val controller = PlayerController(library, engine, scope)
     val events = MutableStateFlow<List<HandoffEvent>>(emptyList())
     val handed = MutableStateFlow<List<String>>(emptyList())
-    private val handoff = if (feed == null) Handoff(library, controller) else Handoff(library, controller, feed.consumeAsFlow())
+    private val handoff = if (feed == null) Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, controller) else Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, controller, feed.consumeAsFlow())
     init {
         controller.unplayable = UnplayableSink { id -> handed.update { it + id.itemId } }
     }

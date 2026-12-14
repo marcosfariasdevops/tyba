@@ -6,12 +6,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -30,14 +29,13 @@ class RepositoryModuleTest {
         val dir = Files.createTempDirectory("repositories").toFile().also { it.deleteOnExit() }
         val koin = koinApplication {
             modules(
-                coreModule,
-                repositoryModule,
-                module {
-                    single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
-                    single(CacheDir) { dir.resolve("cache").toOkioPath() }
-                    single(BooksDir) { dir.resolve("books").toOkioPath() }
-                    single { getKoin().newLibrary(SyncHost(), null) }
-                },
+                sharedLogicModules +
+                    module {
+                        single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
+                        single(CacheDir) { dir.resolve("cache").toOkioPath() }
+                        single(BooksDir) { dir.resolve("books").toOkioPath() }
+                        single { SyncHost() }
+                    },
             )
         }.koin
         try {
@@ -48,8 +46,6 @@ class RepositoryModuleTest {
             assertSame(koin.get<GroupRepository>(), library.groups)
             assertSame(koin.get<PlaylistRepository>(), library.playlistRepository)
         } finally {
-            // why: newLibrary routes the process's requests through its tunnel control; the other tests expect none
-            AppNetwork.tunnelHooks = null
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.get<TybaDatabase>().close()
             koin.close()

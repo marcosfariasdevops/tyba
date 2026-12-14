@@ -5,10 +5,12 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.androidCoreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -35,21 +37,20 @@ class AndroidRoomTest {
         Class.forName("androidx.sqlite.db.SupportSQLiteDatabase")
     }
 
-    @Test fun openLibraryCreatesTheDatabaseFileAndKeepsAPref() = runBlocking {
+    @Test fun theCoreGraphCreatesTheDatabaseFileAndKeepsAPref() = runBlocking {
         val koin = koinApplication {
             androidContext(app)
             modules(coreModule, androidCoreModule)
         }.koin
-        val library = koin.openLibrary(app)
+        val prefs = koin.get<PrefStore>()
         try {
-            library.prefs.set(BookCustomFontPref, "Atkinson")
-            assertEquals("Atkinson", library.prefs.prefValue(BookCustomFontPref))
+            prefs.set(BookCustomFontPref, "Atkinson")
+            assertEquals("Atkinson", prefs.prefValue(BookCustomFontPref))
             assertTrue(app.getDatabasePath("tyba.db").exists())
         } finally {
-            // why: Library keeps its database internal and has no close (the app holds it for the process), so the test stops only its
-            // jobs; Robolectric resets the ConnectivityManager shadow and gives each test a new Application and data dir, and the
-            // open tyba.db connection goes with the test JVM
-            library.scope.cancel()
+            // why: the app holds the database for the process, so the test stops only the graph's jobs; Robolectric gives each test a new
+            // Application and data dir, and the open tyba.db connection goes with the test JVM
+            koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.close()
         }
     }
