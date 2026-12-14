@@ -182,6 +182,15 @@ for p in $narrow; do
         }
     done
 done
+# why: the group names come from cache directory names and go into XML unescaped; a name outside the Maven group alphabet is
+# refused (checked here, in the main shell, since the loop above runs in a pipeline subshell where an exit would not stop the script)
+while read -r _ _ g; do
+    case $g in *[!A-Za-z0-9._-]*)
+        echo "verification.sh: group name '$g' has characters outside A-Za-z0-9._-; not written to $f" >&2
+        exit 1
+        ;;
+    esac
+done < "$tmp/signed"
 sort -u "$tmp/signed" | awk '
     FNR == NR { groups[$1 SUBSEP $2] = groups[$1 SUBSEP $2] " " $3; next }
     match($0, /<trusted-key id="[0-9A-F]+"/) { k = substr($0, RSTART + 17, RLENGTH - 18) }
