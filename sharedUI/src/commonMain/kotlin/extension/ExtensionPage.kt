@@ -127,7 +127,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.launch
