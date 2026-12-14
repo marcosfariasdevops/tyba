@@ -9,7 +9,6 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,12 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
@@ -164,30 +157,6 @@ internal fun testSettingsViewModel(library: Library): SettingsViewModel = Settin
 
 /** The pages' [SettingsModel] over [library]. */
 internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
-
-/** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
-
-/** The Groups ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testGroupsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): GroupsViewModel = GroupsViewModel(library.groups, library.prefs, handle)
-
-/** The Failed subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testFailedSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): FailedSubscriptionsViewModel = FailedSubscriptionsViewModel(library.subscriptions, library.feed, handle)
-
-/** The Channel ViewModel of [route] over [library], as Koin builds it at the destination (docs/ui.md): Navigation puts the route's arguments in the saved state. */
-internal fun testChannelViewModel(library: Library, route: ChannelRoute, handle: SavedStateHandle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))): ChannelViewModel = ChannelViewModel(library.subscriptions, library.channels, library.mediaLinkRepository, library.feed, library.prefs, handle)
-
-/** The editor of group [groupId] (a new one when null) over [library], with a draft of its own, as Groups draws it. */
-@Composable
-internal fun TestGroupEditor(library: Library, groupId: Long?, onDone: () -> Unit) = TestGroupEditor(library, remember { GroupDraft(groupId) }, onDone)
-
-/** The editor of [draft] over [library], as Groups draws it. */
-@Composable
-internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit) {
-    val grouped by remember { library.groups.grouped() }.collectAsState(null)
-    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
-    GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
-}
 
 /** The comic reader's ViewModel over [library] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
 internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(

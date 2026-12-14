@@ -121,10 +121,11 @@ class ChipChannelsDialogTest {
             val id = library.groups.create("Lofi", members = listOf(lofi.key))
             library.groups.grouped().first().groups.first { it.id == id }
         }
+        val grouped = runBlocking { library.groups.grouped().first() }
         var managed: GroupsFocus? = null
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                ChipChannelsDialog(library, ChipInspect.UserGroup(group), onDismiss = {}, onManage = { managed = it })
+                ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = {}, onManage = { managed = it })
             }
         }
         waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
@@ -142,9 +143,11 @@ class ChipChannelsDialogTest {
             db.groups().addMembers(listOf(GroupMember(id, lofi.source, lofi.creatorId)))
             library.groups.grouped().first().groups.first { it.id == id }
         }
+        val grouped = runBlocking { library.groups.grouped().first() }
+        val categoriesOf = runBlocking { library.groups.channelCategories().first() }
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
-                ChipChannelsDialog(library, ChipInspect.AutoCategory(group.autoCategory!!), onDismiss = {}, onManage = {})
+                ChipChannelsDialog(grouped, categoriesOf, ChipInspect.AutoCategory(group.autoCategory!!), onDismiss = {}, onManage = {})
             }
         }
         waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
@@ -160,10 +163,11 @@ class ChipChannelsDialogTest {
             val id = library.groups.create("Lofi", members = listOf(lofi.key))
             library.groups.grouped().first().groups.first { it.id == id }
         }
+        val grouped = runBlocking { library.groups.grouped().first() }
         val opened = mutableListOf<ChannelRoute>()
         setContent {
             TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
-                ChipChannelsDialog(library, ChipInspect.UserGroup(group), onDismiss = {}, onManage = {})
+                ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = {}, onManage = {})
             }
         }
         waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }

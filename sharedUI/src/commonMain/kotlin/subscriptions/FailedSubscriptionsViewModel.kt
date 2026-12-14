@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,24 +17,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What Failed subscriptions draws: [failed] is null until loaded; [retrying] holds the keys being retried; [unsubFor] is the open question. */
+/** What Failed subscriptions draws: [failed] is null until loaded; [retrying] holds the keys being retried; [unsubFor] is the open question; [sources] names each source. */
 internal data class FailedSubscriptionsUiState(
     val failed: List<Subscription>? = null,
     val retrying: Set<String> = emptySet(),
     val unsubFor: Subscription? = null,
+    val sources: InstalledSources = InstalledSources(),
 )
 
 /** The subscriptions whose last refresh failed (docs/library.md), each retried or unsubscribed from. The open question is in [handle]. */
 internal class FailedSubscriptionsViewModel(
     private val subscriptions: SubscriptionRepository,
     private val feed: FeedRepository,
+    installedSources: InstalledSourcesUseCase,
     handle: SavedStateHandle,
 ) : ViewModel() {
     private val retrying = MutableStateFlow(emptySet<String>())
     private val unsubFor = handle.getMutableStateFlow<String?>(UNSUB_FOR, null)
 
-    val uiState: StateFlow<FailedSubscriptionsUiState> = combine(subscriptions.failed(), retrying, unsubFor) { list, busy, unsub ->
-        FailedSubscriptionsUiState(list, busy, unsub?.let { u -> list.firstOrNull { it.key.toString() == u } })
+    val uiState: StateFlow<FailedSubscriptionsUiState> = combine(subscriptions.failed(), retrying, unsubFor, installedSources.sources()) { list, busy, unsub, sources ->
+        FailedSubscriptionsUiState(list, busy, unsub?.let { u -> list.firstOrNull { it.key.toString() == u } }, sources)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), FailedSubscriptionsUiState())
 
     /** Refreshes [sub] again; [onResult] gets the error message, or null on success. */

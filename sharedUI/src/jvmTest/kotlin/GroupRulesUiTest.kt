@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -101,7 +102,9 @@ class GroupRulesUiTest {
         val db = testDatabase()
         val library = testLibrary(db)
         val rule = runBlocking { library.groups.create("Beats", rule = GroupRule(name, "beats")) }
-        setContent { TestHost(library) { SubscribeDialog(library, "none.ext", CreatorRef("c", "Lofi Beats"), onDismiss = {}) } }
+        val model = runBlocking { library.groups.grouped().first() }
+        val creator = CreatorRef("c", "Lofi Beats")
+        setContent { TestHost(library) { SubscribeDialog(model, "none.ext", creator, onDismiss = {}) { ticked, pending -> library.subscriptions.subscribe("none.ext", creator, ticked, pending) } } }
         waitUntil { onAllNodesWithTag("group-tick").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("group-tick").assertIsOn()
         onNodeWithText(s(Res.string.groups_reason_matched)).assertExists()
