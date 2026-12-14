@@ -8,8 +8,9 @@
 # of every project of the root build and of build-logic (an init script registers resolveAllDependencies in each), the build script
 # classpaths and the settings plugins included. A key in gradle/verification-keyring.keys is read from there; a new key is fetched from
 # the key servers. An artifact whose signer's key no key server has, or that is not signed, gets its SHA-256 instead of the key.
-# Runs through tyba-gradle (one Gradle at a time on the machine, scripts/dev/setup.sh) when it is installed. Takes 3 to 15 minutes,
-# most of it fetching keys; commit both files.
+# It resolves from the repositories of the settings files, as a local build does; CI's mirror of Maven Central serves the same files
+# (scripts/ci/maven-central-mirror.init.gradle). Runs through tyba-gradle (one Gradle at a time on the machine, scripts/dev/setup.sh)
+# when it is installed. Takes 3 to 15 minutes, most of it fetching keys; commit both files.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -88,25 +89,42 @@ cat > gradle/verification-metadata.xml <<'EOF'
 </verification-metadata>
 EOF
 
-# why: the init script resolves configurations at execution time, which neither the configuration cache nor Isolated Projects allow;
-# --no-parallel keeps one project's resolution from creating tasks in another while that one resolves
-"$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" \
-    -Pverification.ktlint="$ktlint" --write-verification-metadata pgp,sha256 --export-keys --continue \
-    resolveAllDependencies resolveSpotlessKtlint :build-logic:convention:resolveAllDependencies
-rm -f gradle/verification-keyring.gpg
-# why: a dry run of what CI, the nightly and the release run plans those graphs without running a task, and the init script reads the
-# planned tasks' inputs; in dry-run mode Gradle writes the merged result to the .dryrun files
-"$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" \
-    --write-verification-metadata pgp,sha256 --export-keys --dry-run \
-    check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
-    :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
-    :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS \
-    :desktopApp:portableJars-windows-x64 :desktopApp:portableJars-macos-arm64 :desktopApp:portableJars-macos-x64 \
-    :desktopApp:portableRuntime-windows-x64 :desktopApp:portableRuntime-macos-arm64 :desktopApp:portableRuntime-macos-x64
-mv gradle/verification-metadata.dryrun.xml gradle/verification-metadata.xml
-mv gradle/verification-keyring.dryrun.keys gradle/verification-keyring.keys
-rm -f gradle/verification-keyring.dryrun.gpg
+# resolve [<gradle argument>...]: both passes below, with the arguments added; each merges into what the file already holds
+resolve() {
+    # why: the init script resolves configurations at execution time, which neither the configuration cache nor Isolated Projects
+    # allow; --no-parallel keeps one project's resolution from creating tasks in another while that one resolves
+    "$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" "$@" \
+        -Pverification.ktlint="$ktlint" --write-verification-metadata pgp,sha256 --export-keys --continue \
+        resolveAllDependencies resolveSpotlessKtlint :build-logic:convention:resolveAllDependencies
+    rm -f gradle/verification-keyring.gpg
+    # why: a dry run of what CI, the nightly and the release run plans those graphs without running a task, and the init script reads
+    # the planned tasks' inputs; in dry-run mode Gradle writes the merged result to the .dryrun files
+    "$gradle" --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" "$@" \
+        --write-verification-metadata pgp,sha256 --export-keys --dry-run \
+        check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
+        :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
+        :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS \
+        :desktopApp:portableJars-windows-x64 :desktopApp:portableJars-macos-arm64 :desktopApp:portableJars-macos-x64 \
+        :desktopApp:portableRuntime-windows-x64 :desktopApp:portableRuntime-macos-arm64 :desktopApp:portableRuntime-macos-x64
+    mv gradle/verification-metadata.dryrun.xml gradle/verification-metadata.xml
+    mv gradle/verification-keyring.dryrun.keys gradle/verification-keyring.keys
+    rm -f gradle/verification-keyring.dryrun.gpg
+}
+
+# why: Gradle remembers for a day that a key server lacked a key; asking again keeps a key it now has from turning into checksums
+resolve --refresh-keys
 
 f=gradle/verification-metadata.xml
+# why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,
+# the ignored entry wins, and the artifacts it signed fail. Drop such entries
+awk '
+    FNR == NR { if (match($0, /<trusted-key id="[0-9A-F]+"/)) trusted = trusted " " substr($0, RSTART + 17, RLENGTH - 18); next }
+    /<ignored-key id="[0-9A-F]+" reason="Key couldn.t be downloaded from any key server"\/>/ {
+        match($0, /id="[0-9A-F]+"/)
+        if (trusted ~ (substr($0, RSTART + 4, RLENGTH - 5) "( |$)")) next
+    }
+    { print }
+' "$f" "$f" > "$tmp/metadata.xml"
+mv "$tmp/metadata.xml" "$f"
 echo "verification.sh: $(grep -c '<trusted-key ' "$f") trusted keys, $(grep -c '<component ' "$f") components listed by SHA-256" \
     "($(grep -c 'reason="Artifact is not signed"' "$f") artifacts unsigned, $(grep -c "reason=\"A key couldn't be downloaded\"" "$f") signed by a key no key server has)"
