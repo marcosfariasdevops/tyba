@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
@@ -47,7 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remoteSyncPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePositionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shareHistoryWithCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.shareHistoryWithCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within

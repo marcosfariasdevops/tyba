@@ -18,7 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_KEY_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryListPref

@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -22,10 +24,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RoomMediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.withNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.RoomSeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
@@ -108,10 +117,12 @@ public class Library(
     // queueRepository keep it for consistency with the other repositories, though playlists() and queue() are now repository methods
 
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
-    public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
+    public val seriesRepository: SeriesRepository by lazy {
+        graph.get<SeriesRepository>()
+    }
 
     /** The feed read of a followed series and the imported progress it settles; the feed refresh and [seriesRepository] share it. */
-    internal val seriesFeed: SeriesFeed by lazy { SeriesFeed(this) }
+    internal val seriesFeed: SeriesFeed by lazy { graph.get<SeriesFeed>() }
 
     /** Bookmarks: the instance Koin builds, for the screens not yet on ViewModels (#716). */
     public val bookmarkRepository: BookmarkRepository by lazy { graph.get<BookmarkRepository>() }
@@ -126,7 +137,9 @@ public class Library(
     public val queueRepository: QueueRepository by lazy { graph.get<QueueRepository>() }
 
     /** Media links; Koin hands the same instance to whoever asks for a [MediaLinkRepository]. */
-    public val mediaLinkRepository: MediaLinkRepository by lazy { RoomMediaLinkRepository(this) }
+    public val mediaLinkRepository: MediaLinkRepository by lazy {
+        graph.get<MediaLinkRepository>()
+    }
 
     /** Tracking statuses, scores and tags: the instance Koin builds, for the screens not yet on ViewModels (#716). */
     public val tracking: TrackingRepository by lazy { graph.get<TrackingRepository>() }
@@ -138,7 +151,9 @@ public class Library(
     public val updates: UpdatesRepository by lazy { graph.get<UpdatesRepository>() }
 
     /** Backup and restore; Koin hands the same instance to whoever asks for a [BackupRepository]. */
-    public val backup: BackupRepository by lazy { RoomBackupRepository(this) }
+    public val backup: BackupRepository by lazy {
+        graph.get<BackupRepository>()
+    }
 
     /** Resolving what an item plays: the instance Koin builds, for the screens not yet on ViewModels (#716). */
     public val streams: StreamRepository by lazy { graph.get<StreamRepository>() }
@@ -153,7 +168,7 @@ public class Library(
     internal val feedReads: FeedReads by lazy { FeedReads(this) }
 
     /** The media links' match groups: their rebuilds, sharing history with an item's copies and keeping only the first copy as news. */
-    internal val copies: Copies by lazy { Copies(this) }
+    internal val copies: Copies by lazy { graph.get<Copies>() }
 
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }

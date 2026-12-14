@@ -1,7 +1,32 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MATCH_INPUTS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.forCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchGroups
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.preferredCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -64,22 +89,37 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: Histor
     }
 }
 
-/** The match groups and what reads or shares through them, held by [Library.copies]. */
-internal class Copies(private val library: Library) {
-    private val db get() = library.db
-
-    private suspend fun sourceOrderNow(): List<String> = sourceOrder(library.prefs.prefValue(SourceOrderPref), db.extensions().idsByInstall())
+/**
+ * The match groups and what reads or shares through them. Koin builds it in `repositoryModule`; [RoomMediaLinkRepository] rebuilds the groups through it
+ * rather than the other way round, so the two do not need each other.
+ */
+internal class Copies(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val tracking: TrackingRepository,
+) {
+    private suspend fun sourceOrderNow(): List<String> = sourceOrder(prefs.prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
     /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
     suspend fun rematchAfterSync(tables: Set<String>) {
         if (tables.none { it in MATCH_INPUTS }) return
         try {
-            library.mediaLinkRepository.rematchAll()
+            rematchAll()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             CrashReports.error("matches", e)
             // why: stale groups only show a copy twice until the next feed write rebuilds them
+        }
+    }
+
+    /** Rebuilds the groups of every media link from scratch; a change to links, the source order or a sync batch calls it. */
+    suspend fun rematchAll() {
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                db.matches().deleteAll()
+                rematchMediaLinks(db.mediaLinks().list().map { it.id })
+            }
         }
     }
 
@@ -117,7 +157,7 @@ internal class Copies(private val library: Library) {
      * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
      * number) gets only a finished mark, as a row at position 0 when it has none.
      */
-    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), library.tracking)
+    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
 
     /**
      * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])

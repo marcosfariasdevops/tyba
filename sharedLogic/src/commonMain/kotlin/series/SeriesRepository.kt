@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
@@ -8,12 +8,45 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterVisit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesGrouping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSections
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractionsNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.inLanguageOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberSeriesIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagsText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -151,21 +184,35 @@ private fun Subscription.toSeries() = Series(creatorId, name, url.orEmpty(), pos
 /** How many entries [SeriesRepository.nextUnreadEntry] passes over at most, so a long finished run costs a bounded number of section reads. */
 private const val SKIP_READ_MAX_STEPS = 200
 
-// why: takes Library for what is not a series row: the source cache, the extensions it calls, prefs, the feed store, local books, groups and the Distractions rules
-internal class RoomSeriesRepository(private val library: Library) : SeriesRepository {
-    private val db get() = library.db
+/**
+ * Series over their tables, with what is not a series row from its own owner: the source calls and their cache, the prefs, the work's languages, the
+ * feed store, local books, groups and downloaded pages. Koin builds it in `repositoryModule`.
+ */
+internal class RoomSeriesRepository(
+    private val db: TybaDatabase,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    private val sourceCalls: SourceCalls,
+    private val prefs: PrefStore,
+    private val languagesOfWork: WorkLanguages,
+    private val seriesFeed: SeriesFeed,
+    private val feedWrites: FeedWrites,
+    private val localBooks: LocalBookRepository,
+    private val groups: GroupRepository,
+    private val streams: StreamRepository,
+) : SeriesRepository {
 
     override suspend fun info(source: String, seriesId: String): SeriesInfo {
-        if (source == LOCAL_SOURCE) return SeriesInfo(source, library.localBooks.series(seriesId), followed = false)
+        if (source == LOCAL_SOURCE) return SeriesInfo(source, localBooks.series(seriesId), followed = false)
         val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
         val entry = CacheEntry.series(source, seriesId)
-        val cached = library.sourceCalls.read(entry)
+        val cached = sourceCalls.read(entry)
         if (cached?.fresh == true) return SeriesInfo(source, cached.value, sub != null)
         return try {
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
-            val s = library.sourceCalls.callSource(source) { it.series(seriesId, languages) }
-            library.sourceCalls.write(entry, s)
-            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(library.clock, source, s, seriesId)
+            val s = sourceCalls.callSource(source) { it.series(seriesId, languages) }
+            sourceCalls.write(entry, s)
+            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
         } catch (e: CancellationException) {
             throw e
@@ -177,36 +224,36 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? {
         if (source == LOCAL_SOURCE) return localEntries(seriesId)
-        val page = library.sourceCalls.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
-        val work = series ?: library.sourceCalls.read(CacheEntry.series(source, seriesId))?.value
-        val rated = page.withCachedSeriesRating(work?.contentRating, library.prefs.prefValue(MaxContentRatingPref))
+        val page = sourceCalls.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
+        val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        val rated = page.withCachedSeriesRating(work?.contentRating, prefs.prefValue(MaxContentRatingPref))
         return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
     }
 
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
         if (source == LOCAL_SOURCE) return localEntries(seriesId)
-        val work = series ?: library.sourceCalls.read(CacheEntry.series(source, seriesId))?.value
+        val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
         val languages = workLanguages(source, seriesId, work?.languages.orEmpty())
-        val page = library.sourceCalls.callSource(source) { it.section(seriesId, sectionId, cursor, languages, seriesRating = work?.contentRating) }
-        if (cursor == null) library.sourceCalls.write(CacheEntry.section(source, seriesId, sectionId), page)
-        library.seriesFeed.applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
+        val page = sourceCalls.callSource(source) { it.section(seriesId, sectionId, cursor, languages, seriesRating = work?.contentRating) }
+        if (cursor == null) sourceCalls.write(CacheEntry.section(source, seriesId, sectionId), page)
+        seriesFeed.applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
         return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages.orEmpty())))
     }
 
-    private suspend fun localEntries(hash: String): Page<Item> = Page(if (library.localBooks.hasCopy(hash)) listOf(library.localBooks.entry(hash)) else emptyList())
+    private suspend fun localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
     override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
         require(source != LOCAL_SOURCE) { "a book on this device cannot be followed" }
         val row = Subscription(
-            source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = library.clock(),
+            source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
             description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
         )
-        val created = library.groups.addSubscription(row, groupIds, newGroups)
+        val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
-        db.rememberSeriesIds(library.clock, source, series)
-        val now = library.clock()
+        db.rememberSeriesIds(clock, source, series)
+        val now = clock()
         val error = try {
-            library.sourceCalls.callSource(source) { rt -> library.feedWrites.store(library.seriesFeed.items(rt, sub, now, series)) }
+            sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series)) }
             null
         } catch (e: CancellationException) {
             throw e
@@ -246,13 +293,13 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     override fun progress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
 
-    override suspend fun browsesTags(source: String): Boolean = library.sourceCalls.callSourceOrNull(source) { it.hasTagged() } ?: false
+    override suspend fun browsesTags(source: String): Boolean = sourceCalls.callSourceOrNull(source) { it.hasTagged() } ?: false
 
-    override suspend fun tagged(source: String, tagId: String, cursor: String?): Page<Item> = library.sourceCalls.callSource(source) { it.tagged(tagId, cursor) }
+    override suspend fun tagged(source: String, tagId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.tagged(tagId, cursor) }
 
-    override suspend fun nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? = SectionWalk(library, source, ref).load(currentId).next(currentId, visit)
+    override suspend fun nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? = SectionWalk(this, source, ref).load(currentId).next(currentId, visit)
 
-    override suspend fun previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? = SectionWalk(library, source, ref).load(currentId).previous(currentId, visit)
+    override suspend fun previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? = SectionWalk(this, source, ref).load(currentId).previous(currentId, visit)
 
     override suspend fun nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? {
         var at = currentId
@@ -268,7 +315,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     /** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
     private suspend fun chapterVisit(source: String, seriesId: String): ChapterVisit {
-        val rules = library.prefs.distractionsNow()
+        val rules = prefs.distractionsNow()
         return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
     }
 
@@ -279,8 +326,8 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
 
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, chapterVisit(source, ref.seriesId))
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else library.streams.localPages(source, itemId)) ?: library.sourceCalls.cachedOrFetch(CacheEntry.pages(source, itemId)) {
-        library.sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else streams.localPages(source, itemId)) ?: sourceCalls.cachedOrFetch(CacheEntry.pages(source, itemId)) {
+        sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
     }
 
     override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
@@ -291,7 +338,7 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val all = dao.list(source, seriesId)
-                val now = library.clock()
+                val now = clock()
                 val moving = itemIds.toSet()
                 all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
                 val made = CustomVolume(source, seriesId, Uuid.random().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
@@ -301,12 +348,12 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
         }
     }
 
-    override suspend fun updateCustomVolume(volume: CustomVolume): Unit = db.customVolumes().upsert(volume.copy(updatedAtMillis = library.clock()))
+    override suspend fun updateCustomVolume(volume: CustomVolume): Unit = db.customVolumes().upsert(volume.copy(updatedAtMillis = clock()))
 
     override suspend fun moveToCustomVolume(source: String, seriesId: String, volumeId: String, itemIds: List<String>) {
         val dao = db.customVolumes()
         val moving = itemIds.toSet()
-        val now = library.clock()
+        val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 for (v in dao.list(source, seriesId)) {
@@ -322,42 +369,36 @@ internal class RoomSeriesRepository(private val library: Library) : SeriesReposi
     override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
 
     override suspend fun allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s ->
-        SectionWalk(library, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
+        SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
     }
 
     override fun grouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observe(source, seriesId)
 
     override suspend fun setGrouping(source: String, seriesId: String, blockSize: Int, overSource: Boolean) {
-        db.seriesGrouping().upsert(SeriesGrouping(source, seriesId, blockSize.coerceIn(GroupSizeRange), overSource, library.clock()))
+        db.seriesGrouping().upsert(SeriesGrouping(source, seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
     }
 
     override suspend fun clearGrouping(source: String, seriesId: String): Unit = db.seriesGrouping().delete(source, seriesId)
 
-    override suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>?): List<String>? {
-        val pick = library.prefs.prefValue(workLanguagesPref(source, seriesId))
-        val listed = seriesLanguages ?: library.sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.languages.orEmpty()
-        if (pick.isBlank() && listed.isEmpty()) return null
-        val global = readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
-        return effectiveWorkLanguages(pick, global, listed)
-    }
+    override suspend fun workLanguages(source: String, seriesId: String, seriesLanguages: List<String>?): List<String>? = languagesOfWork.of(source, seriesId, seriesLanguages)
 
-    override suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>?): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(library.prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
+    override suspend fun languageOrder(source: String, seriesId: String, seriesLanguages: List<String>?): List<String> = languagesOfWork.order(source, seriesId, seriesLanguages)
 
     override suspend fun pickWorkLanguages(source: String, seriesId: String, tags: List<String>) {
-        library.prefs.set(workLanguagesPref(source, seriesId), tags.joinToString(","))
+        prefs.set(workLanguagesPref(source, seriesId), tags.joinToString(","))
         db.channelCache().deleteSections(source, seriesId)
     }
 
     override fun sections(scope: CoroutineScope, source: String, seriesId: String, chosenSection: String?, chosenVolume: String?, selectable: Boolean): SeriesSections = SeriesSections(
         scope,
-        library,
+        this,
         source,
         chosenSection,
         chosenVolume,
-        cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(library, source, ref, it.items, it.nextCursor) } },
+        cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
         progressOf = { progress(source, it) },
         shelfOf = { s, series, volume -> shelf(s, source, series, volume, selectable) },
     )
 
-    override fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String?, selectable: Boolean): SeriesShelf = SeriesShelf(scope, library, source, series, chosen, selectable)
+    override fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String?, selectable: Boolean): SeriesShelf = SeriesShelf(scope, this, prefs, source, series, chosen, selectable)
 }

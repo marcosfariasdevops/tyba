@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -17,14 +18,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionReposit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
@@ -38,6 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -100,10 +100,7 @@ class KoinModulesTest {
             assertIs<RoomBrowseRepository>(koin.get<BrowseRepository>())
             assertIs<RoomExtensionRepository>(koin.get<ExtensionRepository>())
             assertSame(f.library.channels, koin.get<ChannelRepository>())
-            assertSame(f.library.seriesRepository, koin.get<SeriesRepository>())
             assertSame(f.library.playlistRepository, koin.get<PlaylistRepository>())
-            assertSame(f.library.mediaLinkRepository, koin.get<MediaLinkRepository>())
-            assertSame(f.library.backup, koin.get<BackupRepository>())
             assertIs<RoomStreamRepository>(koin.get<StreamRepository>())
             assertSame(f.library.deviceSync, koin.get<SyncService>())
             assertSame(f.library.sourceRelay, koin.get<SourceRelay>())
@@ -121,6 +118,9 @@ class KoinModulesTest {
             assertSame(koin.get<QueueRepository>(), koin.get<QueueRepository>())
             assertSame(koin.get<TrackingRepository>(), koin.get<TrackingRepository>())
             assertSame(koin.get<UpdatesRepository>(), koin.get<UpdatesRepository>())
+            assertSame(koin.get<SeriesRepository>(), koin.get<SeriesRepository>())
+            assertSame(koin.get<MediaLinkRepository>(), koin.get<MediaLinkRepository>())
+            assertSame(koin.get<BackupRepository>(), koin.get<BackupRepository>())
         } finally {
             koin.close()
             f.close()
