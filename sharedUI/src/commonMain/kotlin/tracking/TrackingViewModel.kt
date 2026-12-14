@@ -64,7 +64,20 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
 
     val uiState: StateFlow<TrackingUiState> = combine(tracking.works(), artwork.customCovers(), picks, dialogs) { rows, covers, p, d ->
         TrackingUiState(rows, Covers(covers), p.type, p.tagStatusTag, p.tagStatus, p.sort, d.stats, d.renaming, d.deleting)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TrackingUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        // why: the first frame already shows what the handle restored, before the rows answer
+        TrackingUiState(
+            typeName = typeName.value,
+            tagStatusTag = tagStatusTag.value,
+            tagStatusName = tagStatusName.value,
+            sort = TrackSort.valueOf(sort.value),
+            stats = stats.value,
+            renaming = renaming.value,
+            deleting = deleting.value,
+        ),
+    )
 
     /** Picks the type chip [name], or All (null). */
     fun pickType(name: String?) {
