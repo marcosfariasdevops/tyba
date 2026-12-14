@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
@@ -99,7 +98,7 @@ class LinkedTextTest {
         val code = """globalThis.extension = { $handleFn async resolveUrl(url) { const m = /claims\.test\/c\/(\w+)/.exec(url); if (m) return { kind: "creator", id: m[1] }; const v = /claims\.test\/v\/(\w+)/.exec(url); return v ? { kind: "item", id: v[1] } : null; },
           async detail(id) { return { item: { id, type: "video", title: "Video " + id, url: "https://claims.test/v/" + id } }; } };"""
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["claims.test"],"capabilities":["creator","detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("claims.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("claims.test")) }
         return lib
     }
 

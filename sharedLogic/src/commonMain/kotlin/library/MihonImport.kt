@@ -5,7 +5,6 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -51,30 +50,6 @@ public suspend fun Library.previewMihon(bytes: ByteArray): MihonPreview = withCo
 /** Base URL of each source id the fetched indexes list; [failed]: repos whose index could not be read. */
 public data class SourceHosts(val baseUrls: Map<Long, String>, val failed: List<String>)
 
-private const val INDEX_MAX = 8 * 1024 * 1024
-
-/** Fetches each repo's index.min.json (data only, docs/backup.md); asked for by the user each time. */
-public suspend fun Library.fetchMihonSourceHosts(repos: List<MihonRepo>): SourceHosts {
-    val urls = LinkedHashMap<Long, String>()
-    val failed = mutableListOf<String>()
-    for (repo in repos) {
-        val url = mihonIndexUrl(repo.url)
-        if (url == null) {
-            failed += repo.url
-            continue
-        }
-        // why: the index is read as data only and nothing from the repo is run (docs/backup.md)
-        try {
-            urls.putAll(parseMihonIndex(http.getLimited(url, INDEX_MAX).decodeToString()))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            failed += repo.url
-        }
-    }
-    return SourceHosts(urls, failed)
-}
-
 /** How a source found its extension. */
 public enum class SourceMatch { DOMAIN, NAME, PICKED }
 
@@ -83,9 +58,6 @@ public data class SourcePick(val extensionId: String, val match: SourceMatch)
 
 /** An installed extension a source can go to. */
 public data class ImportExtension(val id: String, val name: String)
-
-/** The installed extensions a source can go to, by name; local ones too. */
-public suspend fun Library.importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
 /** Each source's match: by the host of its base URL in [hosts], else by name, else null. */
 public suspend fun Library.matchMihonSources(preview: MihonPreview, hosts: SourceHosts?): Map<Long, SourcePick?> {
@@ -119,7 +91,7 @@ public sealed interface CategoryTarget {
 /** Every category as a new tag of the same name (docs/backup.md). */
 public fun MihonPreview.defaultCategoryTargets(): Map<Long, CategoryTarget> = categories.associate { it.order to CategoryTarget.Tag(it.name) }
 
-/** [sources]: Mihon source id to extension id, null or absent to skip. [baseUrls]: from [fetchMihonSourceHosts]. */
+/** [sources]: Mihon source id to extension id, null or absent to skip. [baseUrls]: from [ExtensionRepository.fetchMihonSourceHosts]. */
 public data class MihonMapping(
     val categories: Map<Long, CategoryTarget>,
     val sources: Map<Long, String?>,

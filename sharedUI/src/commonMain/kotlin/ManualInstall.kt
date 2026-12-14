@@ -29,7 +29,6 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -117,7 +116,7 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, {
                     pending = pending.drop(1)
                     r.run {
-                        library.installUnsigned(ext, approved = m.domains.toSet())
+                        library.extensions.installUnsigned(ext, approved = m.domains.toSet())
                         done = done + m.name
                     }
                 })

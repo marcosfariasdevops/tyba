@@ -60,10 +60,10 @@ class ApiV16Test {
 
     @Test fun prefsRoundTrip() = runTest {
         val lib = testLibrary()
-        assertEquals(ImageQuality.MEDIUM, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.MEDIUM, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
         lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.ORIGINAL)
-        assertEquals(ImageQuality.ORIGINAL, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.ORIGINAL, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
         lib.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
-        assertEquals(ImageQuality.MEDIUM, lib.imagePrefs().first()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.MEDIUM, lib.extensions.imagePrefs().first()[ImageKind.THUMBNAIL])
     }
 }
