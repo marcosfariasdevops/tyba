@@ -22,10 +22,9 @@ class AndroidModuleTest {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
             // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
-            // constructor is internal, which verify() does not check; Library, DownloadManager, PlayerController and PlayerUi take only
-            // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
-            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel, and Library's graph
-            // is the Koin that builds it (newLibrary).
+            // and AndroidStart's constructors are internal, which verify() does not check; Library takes the graph itself (Koin);
+            // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
+            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
             // pass to Koin
             extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class, SmartEditorStart::class, PlayItem::class),

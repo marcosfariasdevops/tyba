@@ -7,12 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,8 +60,8 @@ internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<
 /**
  * The app's infrastructure, the same on every platform (ADR 0002): the database and its DAOs, the HTTP clients, the background scope,
  * the clock, the dispatchers, the settings ([PrefStore]), the platform's [DeviceState] and the [NetworkPolicy] over them, the extensions' pacers,
- * chat connector and store write queue. The platform module binds [AppScope], [DatabaseFile], [CacheDir], [BooksDir] and the `Library`,
- * whose `SyncHost` this module hands out.
+ * chat connector and store write queue. The platform module binds [AppScope], [DatabaseFile], [CacheDir], [BooksDir] and the platform's
+ * `SyncHost`.
  */
 public val coreModule: Module = coreModule()
 
@@ -103,7 +101,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single<HttpFetcher> { KtorFetcher() }
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }
-    // why: process-wide like the Library it serves, so nothing cancels it; tests that build a graph cancel it themselves
+    // why: process-wide, so nothing cancels it; tests that build a graph cancel it themselves
     single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
     single<() -> Long>(Clock) { { System.currentTimeMillis() } }
     single { Pacers() }
@@ -112,7 +110,5 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { StoreWrites(get(BackgroundScope), get(IoDispatcher)) }
     single { PrefStore(get(), get(BackgroundScope)) }
     single { DeviceState() }
-    // why: the platform builds its sync host with the library (`newLibrary`), so the graph takes that one
-    single<SyncHost> { get<Library>().syncHost }
     single { NetworkPolicy(get(), get(), get(), get(Clock), get()) }
 }

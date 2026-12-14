@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,6 +25,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -56,7 +60,7 @@ globalThis.extension = {
     }
 
     private fun ComposeUiTest.open(lib: Library) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch 0$n", substring = true)

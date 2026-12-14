@@ -221,10 +221,10 @@ class SeriesTest {
 
     @Test fun walkLoadsAPageAtATimeAndStopsWhereTheEntryIs() = runBlocking<Unit> {
         val l = library()
-        val first = SectionWalk(l, SOURCE, ref("s2")).load()
+        val first = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertEquals(listOf("e21", "e22"), first.items.map { it.id })
         assertEquals("p2", first.cursor)
-        assertEquals(listOf("e21", "e22"), SectionWalk(l, SOURCE, ref("s2")).load("e21").items.map { it.id }, "the entry is on page one")
+        assertEquals(listOf("e21", "e22"), SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load("e21").items.map { it.id }, "the entry is on page one")
         val all = first.more()
         assertEquals(listOf("e21", "e22", "e23"), all.items.map { it.id })
         assertNull(all.cursor)
@@ -234,7 +234,7 @@ class SeriesTest {
 
     @Test fun walkCrossesAPageBoundaryBothWays() = runBlocking<Unit> {
         val l = library()
-        val first = SectionWalk(l, SOURCE, ref("s2")).load()
+        val first = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertEquals("e23", first.next("e22")!!.id)
         assertEquals("e22", first.more().previous("e23")!!.id)
         l.scope.cancel()
@@ -243,24 +243,24 @@ class SeriesTest {
     @Test fun walkHopsToTheNextAndPreviousSectionSkippingEmptyOnes() = runBlocking<Unit> {
         val l = library()
         // why: sections order is s1, s3 (empty), s2
-        val s1 = SectionWalk(l, SOURCE, ref("s1")).load()
+        val s1 = SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load()
         val hopped = s1.next("e12")!!
         assertEquals("e21", hopped.id)
         assertEquals(EntryRef("sr", "Show", "s2", 2, 1.0), hopped.entry)
-        assertEquals("e12", SectionWalk(l, SOURCE, ref("s2")).load().previous("e21")!!.id)
+        assertEquals("e12", SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load().previous("e21")!!.id)
         assertNull(s1.previous("e11"))
         l.scope.cancel()
     }
 
     @Test fun walkKnowsTheLastEntryOfTheSeries() = runBlocking<Unit> {
         val l = library()
-        val s2 = SectionWalk(l, SOURCE, ref("s2")).load()
+        val s2 = SectionWalk(l.seriesRepository, SOURCE, ref("s2")).load()
         assertFalse(s2.isLast("e22"), "not the last loaded")
         assertFalse(s2.isLast("e21"))
         val all = s2.more()
         assertTrue(all.isLast("e23"))
         assertNull(all.next("e23"))
-        assertFalse(SectionWalk(l, SOURCE, ref("s1")).load().isLast("e12"), "a later section follows")
+        assertFalse(SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load().isLast("e12"), "a later section follows")
         assertFalse(all.isLast("unknown"))
         l.scope.cancel()
     }
@@ -269,7 +269,7 @@ class SeriesTest {
         val l = library()
         val bare = Item("e21", ContentType.VIDEO, "S2E1", "https://example.org/e21")
         val own = bare.copy(id = "e22", entry = ref("s9"))
-        val walk = SectionWalk(l, SOURCE, ref("s2"), listOf(bare, own, bare))
+        val walk = SectionWalk(l.seriesRepository, SOURCE, ref("s2"), listOf(bare, own, bare))
         assertEquals(listOf("e21", "e22"), walk.items.map { it.id }, "repeats are dropped")
         assertEquals(ref("s2"), walk.items[0].entry)
         assertEquals(ref("s9"), walk.items[1].entry, "a source's own entry is kept")
@@ -278,9 +278,9 @@ class SeriesTest {
 
     @Test fun walkReadsOnlyAFewPagesOfALongSection() = runBlocking<Unit> {
         val l = library(LONG_SECTION_BUNDLE)
-        assertEquals(5, SectionWalk(l, SOURCE, ref("s1")).load("e19").items.size, "the page cap")
+        assertEquals(5, SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e19").items.size, "the page cap")
         assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e19"), "an entry past the cap is not found")
-        assertEquals("e16", SectionWalk(l, SOURCE, ref("s1")).load("e15").next("e15")!!.id, "the entry after the last page read comes from the page after it")
+        assertEquals("e16", SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e15").next("e15")!!.id, "the entry after the last page read comes from the page after it")
         l.scope.cancel()
     }
 

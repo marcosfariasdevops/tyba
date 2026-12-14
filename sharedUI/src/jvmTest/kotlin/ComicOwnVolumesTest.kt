@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -25,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.sectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_empty_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -64,7 +67,7 @@ globalThis.extension = {
     }
 
     private fun ComposeUiTest.open(lib: Library) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)
@@ -116,7 +119,7 @@ globalThis.extension = {
 
     @Test fun oneVolumeOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
         val lib = library(count = 8)
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
         waitFor(hasTestTag("volume-panes"))
     }
 

@@ -5,6 +5,7 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 ## One network for the app
 
 - `AppNetwork` holds the app's routing and DNS settings in common code. Ktor callers, including Coil and the extension runtime, use `appHttpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route. Media3 uses `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
+- Each app applies the stored settings before its first request: `startAppNetwork` (from the desktop's `Main.kt` and Android's `AndroidStart`) hands `AppNetwork` the `TunnelControl` hooks, starts the tunnel control, applies the stored proxy and DoH (`NetworkPreferences.applyStored`) and then follows their changes (`NetworkPreferences.watch`).
 - The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, [ADR 0004](adr/0004-extension-trust.md)). Address checks run on the common `IpAddress`.
 - Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
 - Device sync, mDNS, relay connections and watch together sessions go straight to the peer (on the LAN or at a manual or VPN address) and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
@@ -94,7 +95,7 @@ How a custom DoH URL from a peer or a restore waits for the user (a URL typed on
 ```mermaid
 sequenceDiagram
     participant P as Peer or restore
-    participant L as Library prefs
+    participant L as PrefStore
     participant W as NetworkPreferences.watch<br/>resolveDoh
     participant U as Settings Network
     P->>L: net.doh is CUSTOM and net.doh.url is the new URL
@@ -175,7 +176,7 @@ How the provider server list is fetched, and how a Mullvad device takes and free
 ```mermaid
 sequenceDiagram
     participant U as Settings Network
-    participant L as Library
+    participant L as TunnelProviders
     participant T as TunnelControl
     participant M as Mullvad API
     participant P as Provider server list
@@ -217,8 +218,8 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - Two synced settings under Settings > Updates > Smart updates: **Reuse pages for** (Never, 15 min, 30 min default, 1 h, 3 h) covers channel tab first pages (with their cursor) and Explore section first pages; **Reuse channel headers for** (Never, 6 h, 1 day default, 1 week) covers channel headers and Explore's section list. Never means always ask the source.
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
-- Rebuildable files go to the platform cache dir (`Library.cacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- At start and then once a day (`Library.pruneCaches`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
+- Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
+- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 
 How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
@@ -238,7 +239,7 @@ flowchart TD
     AGE -- "yes" --> SERVE["Serve the row, no call to the source"]
     AGE -- "no: older, Never, or stamped ahead of the clock" --> DRAW["Draw the cached row<br/>Cached.fresh is false"]
     DRAW --> SRC
-    SRC --> STORE["write: channel_cache put with Library.clock"]
+    SRC --> STORE["write: channel_cache put with the Clock"]
     STORE --> SHOW["Replace the drawn page in place"]
 ```
 
@@ -251,7 +252,7 @@ Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-r
 - A sealed row is `sealed:1:` and the Base64 of what the vault sealed; the number is the format's version. `SecretSettings` seals on write and opens on read, and keeps opened values in memory by key and sealed text, so `prefRows` does not call the store again on every settings change.
 - Start-up (`sealPlainSecrets`, first in `AppStartup.start`) seals the plain secret rows and sets `device.secrets.scrubPending` in one write transaction. While that mark is set it scrubs: `PRAGMA wal_checkpoint(TRUNCATE)`, `VACUUM` and the checkpoint again, so neither `tyba.db` nor its `-wal` keeps a plain copy. A checkpoint reports a reader holding the WAL as busy in its row rather than failing; then, or on a crash or an error, the mark stays and the next start scrubs again. Without a vault nothing is sealed.
 - A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.
-- `Library.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal, until a seal or an open succeeds again, or sealed rows exist and this device has no store), and `unreadable`, the keys whose sealed value does not open.
+- `PrefStore.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal, until a seal or an open succeeds again, or sealed rows exist and this device has no store), and `unreadable`, the keys whose sealed value does not open.
 - A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. Setting the default still deletes the row. A Secrets restore skips only the keys it cannot seal again and names them in `RestoreResult.skippedSecrets`. The WebView session writes its cookies through the same path; a seal that fails there is logged and nothing is written.
 
 How a secret setting is read and written:

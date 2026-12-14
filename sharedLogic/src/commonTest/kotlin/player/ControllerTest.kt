@@ -322,7 +322,7 @@ class ControllerTest {
     @Test fun anInterruptedNextKeepsThePointerOnThePlayingItem() = runTest {
         val items = listOf(rss("a"), rss("b"), rss("c"))
         val source = GatedSource(items, pointer = 0).also { it.gateAdvance = true }
-        val c = PlayerController(testLibrary(), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testLibrary()), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         val next = backgroundScope.launch { c.next() }
         source.moved.await()
@@ -339,7 +339,7 @@ class ControllerTest {
         val items = listOf(rss("a"), rss("b"))
         val source = GatedSource(items, pointer = -1).also { it.gateRetreat = true }
         val e = FakeEngine()
-        val c = PlayerController(testLibrary(), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testLibrary()), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         c.play(items[1])
         val first = backgroundScope.launch { c.previous() }

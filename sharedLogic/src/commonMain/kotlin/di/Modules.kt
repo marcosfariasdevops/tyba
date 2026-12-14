@@ -35,14 +35,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RoomMediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.RoomPlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -57,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.RoomSubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
@@ -69,9 +71,8 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). Koin builds the ones that
- * left `Library` from their own dependencies, and `Library` returns those instances; the others still live on the platform's `Library`
- * while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
+ * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002), built from their own
+ * dependencies. `Library` hands the same instances to the screens not yet on ViewModels (#716).
  */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
 // (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's repositories to the next
@@ -120,10 +121,7 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
-    single<LocalBookRepository> {
-        // why: SourceRelay has no definition of its own until #946 lands; this is the one SourceCalls routes through, to replace with get() then
-        RoomLocalBookRepository(get(), get(), get(), get<SourceCalls>().relay, get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock))
-    }
+    single<LocalBookRepository> { RoomLocalBookRepository(get(), get(), get(), get(), get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock)) }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
     single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
@@ -146,19 +144,38 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
-    single<SourceCalls> { get<Library>().sourceCalls }
-    single<ContentGatekeeper> { get<Library>().gatekeeper }
-    single<ThisDevice> { get<Library>().thisDevice }
+    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(Clock)) }
+    // why: lazy, since the feed's reads go through the channels, which read the gate
+    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), inject()) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
     single { RefreshState() }
-    // why: Refresh still takes Library (device sync and the other domains still on it), and Library takes the repositories below from
-    // the graph lazily, so neither waits on the other when the graph builds them
-    single { Refresh(get(), get()) }
+    single {
+        Refresh(
+            db = get(),
+            prefs = get(),
+            device = get(),
+            pacers = get(),
+            sourceCalls = get(),
+            gatekeeper = get(),
+            networkPolicy = get(),
+            deviceSync = get(),
+            copies = get(),
+            feedWrites = get(),
+            updates = get(),
+            groups = get(),
+            seriesFeed = get(),
+            refreshState = get(),
+            scope = get(BackgroundScope),
+            clock = get(Clock),
+            feed = inject(),
+            mediaLinks = inject(),
+        )
+    }
     single { FeedWrites(get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get()) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
@@ -166,21 +183,44 @@ public val repositoryModule: Module get() = module {
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
+    single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
+}
+
+/** The screens' [Library] over this graph, while they move to ViewModels (#716). */
+public val libraryModule: Module = module {
+    single { Library(getKoin()) }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
 public val downloadModule: Module = module {
-    single { DownloadManager(get(), get()) }
+    single {
+        DownloadManager(
+            db = get(),
+            prefs = get(),
+            device = get(),
+            gatekeeper = get(),
+            sourceCalls = get(),
+            sourceRelay = get(),
+            streamRepository = get(),
+            seriesRepository = get(),
+            thisDevice = get(),
+            workReader = get(),
+            clock = get(Clock),
+            host = get(),
+            scope = get(BackgroundScope),
+        )
+    }
 }
 
 /** The player controller over the platform's `PlayerEngine`, on [AppScope]. */
 public val playerModule: Module = module {
+    single { PlayerParts(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock)) }
     single { PlayerController(get(), get(), get(AppScope)) }
 }
 
 /**
  * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
- * their feature packages and [startupModule] for the app's start-up. `Library` (built over [coreModule] with `newLibrary`), the
+ * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` where there is one, the
  * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
 public val sharedLogicModules: List<Module> = listOf(
@@ -193,7 +233,9 @@ public val sharedLogicModules: List<Module> = listOf(
     integrationsModule,
     titlesModule,
     readerModule,
+    lockModule,
     startupModule,
+    libraryModule,
     downloadModule,
     playerModule,
 )

@@ -110,7 +110,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Scrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -177,6 +176,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource

@@ -76,7 +76,7 @@ class SectionWalkTest {
 
     @Test fun toEndStopsAtACursorItAlreadyFollowed() = runBlocking<Unit> {
         val l = library(CYCLE_BUNDLE)
-        val walk = SectionWalk(l, SRC, ref).toEnd()
+        val walk = SectionWalk(l.seriesRepository, SRC, ref).toEnd()
         assertEquals(listOf("c1", "c2", "c3", "c4"), walk.items.map { it.id })
         assertNull(walk.cursor)
         l.scope.cancel()
@@ -84,7 +84,7 @@ class SectionWalkTest {
 
     @Test fun toEndStopsAtItsPageCap() = runBlocking<Unit> {
         val l = library(ENDLESS_BUNDLE)
-        val walk = SectionWalk(l, SRC, ref).toEnd(maxPages = 3)
+        val walk = SectionWalk(l.seriesRepository, SRC, ref).toEnd(maxPages = 3)
         assertEquals(listOf("c1", "c2", "c3"), walk.items.map { it.id })
         assertNotNull(walk.cursor)
         l.scope.cancel()
@@ -92,7 +92,7 @@ class SectionWalkTest {
 
     @Test fun moreStopsAtACursorItAlreadyFollowed() = runBlocking<Unit> {
         val l = library(CYCLE_BUNDLE)
-        var walk = SectionWalk(l, SRC, ref).load()
+        var walk = SectionWalk(l.seriesRepository, SRC, ref).load()
         var steps = 0
         while (walk.cursor != null) {
             assertTrue(++steps <= 10, "the walk did not end")
@@ -118,7 +118,7 @@ class SectionWalkTest {
 
     @Test fun anEntryWithoutSectionIdGetsTheWalksSection() = runBlocking<Unit> {
         val l = library(NO_SECTION_ID_BUNDLE)
-        val items = SectionWalk(l, SRC, ref).load().items.associateBy { it.id }
+        val items = SectionWalk(l.seriesRepository, SRC, ref).load().items.associateBy { it.id }
         val a = items.getValue("a").entry!!
         assertEquals("s1", a.sectionId)
         assertEquals(7, a.section)

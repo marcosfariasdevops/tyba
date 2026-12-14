@@ -1,0 +1,165 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.tag
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHidden
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** The works a source lists under one of its tags (docs/library.md). */
+@Serializable
+internal data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
+
+/**
+ * A series' genres and tags as chips (docs/library.md). A tag with an id opens its works when [browsable] (the source implements `tagged`);
+ * the others only name the genre.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = Modifier, open: (Tag) -> Unit) {
+    if (tags.isEmpty()) return
+    FlowRow(modifier.testTag("series-tags"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        tags.forEach { t ->
+            if (browsable && t.id.isNotEmpty()) {
+                val label = stringResource(Res.string.series_tag_open, t.name)
+                AssistChip({ open(t) }, { Text(t.name) }, Modifier.semantics { contentDescription = label })
+            } else {
+                Surface(
+                    Modifier.padding(vertical = Spacing.sm).height(32.dp),
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(Modifier.padding(horizontal = Spacing.lg), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(t.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// why: library still feeds the parts Tag shares with other screens (the View button and layout, the content gate); they leave it as those features get their own ViewModels (#716, #943)
+@Composable
+internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    TagContent(state, library, route, onBack, viewModel::refresh, viewModel::loadMore)
+}
+
+@Composable
+private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onBack: () -> Unit, onRefresh: () -> Unit, onMore: () -> Unit) {
+    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
+    val player = LocalPlayerUi.current
+    val items = state.items
+    val cursor = state.cursor
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val scroll = rememberBarScroll(BarKind.Small)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(route.name, onBack = onBack, scroll = scroll) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
+            LoadingBar(state.busy)
+            val d = density
+            val layout = gridLayout(d, width)
+            val shownItems = items?.withoutHidden({ route.source }, { it.contentRating })
+            RefreshBox(state.busy, onRefresh) {
+                MediaGrid(layout) {
+                    state.error?.let { msg ->
+                        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(Res.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    val list = shownItems
+                    when {
+                        list == null -> loadingSkeletons(layout)
+
+                        list.isEmpty() -> if (state.error == null) {
+                            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                GateOrEmpty(library, LocalContentGate.current.emptiedBy(items.orEmpty(), { route.source }, { it.contentRating })) {
+                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                                }
+                            }
+                        }
+
+                        else -> items(list, key = { it.id }, contentType = { "item" }) {
+                            val play = it.toPlayItem(route.source)
+                            MediaEntry(play, { player.open(play) }, layout, portrait = it.type.portraitArt)
+                        }
+                    }
+                    cursor?.let { more ->
+                        if (items != null) {
+                            item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                                DisposableEffect(more) {
+                                    onMore()
+                                    onDispose {}
+                                }
+                                Box(Modifier.fillMaxWidth().height(48.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

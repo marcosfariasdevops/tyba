@@ -68,6 +68,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -221,7 +223,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     }
 
     mihon?.let { preview ->
-        MihonImportDialog(library, preview, { mihon = null }) { result, reposAdded ->
+        MihonImportDialog(preview, { mihon = null }, onDone = { result, reposAdded ->
             mihon = null
             if (result.notImported.isNotEmpty()) mihonResult = result
             scope.launch {
@@ -232,7 +234,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     ).joinToString(". "),
                 )
             }
-        }
+        })
     }
     mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
     locked?.let { l ->

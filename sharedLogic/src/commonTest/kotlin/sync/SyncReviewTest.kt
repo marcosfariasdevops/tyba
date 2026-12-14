@@ -24,7 +24,7 @@ private class Reviewing(db: TybaDatabase? = null, members: List<String> = listOf
     val now = AtomicLong(1_000_000)
     val library: Library = if (db == null) testLibrary(clock = { now.get() }) else testLibrary(db = db, clock = { now.get() })
     val store = SyncStore(library.db)
-    val selection = SyncSelection(library, store) { members }
+    val selection = SyncSelection(library.prefs, library.clock, store) { members }
 
     /** Turns playlists off past the tombstone lifetime and back on. */
     suspend fun longOff() {

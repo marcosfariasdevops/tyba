@@ -3,15 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -81,11 +77,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.UpdatesSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
@@ -122,12 +116,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.UpdatesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -204,7 +200,7 @@ internal fun LibraryScreen(
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
                         LibrarySection.TRACKING -> TrackingScreen(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
-                        LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
+                        LibrarySection.UPDATES -> UpdatesScreen(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueScreen(library, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(library, width, bar)

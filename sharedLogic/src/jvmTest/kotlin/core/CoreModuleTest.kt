@@ -1,16 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
@@ -58,11 +57,12 @@ class CoreModuleTest {
         val koin = koinApplication {
             modules(
                 coreModule,
+                libraryModule,
                 module {
                     single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
                     single(CacheDir) { dir.resolve("cache").toOkioPath() }
                     single(BooksDir) { dir.resolve("books").toOkioPath() }
-                    single { getKoin().newLibrary(host, null) }
+                    single { host }
                 },
             )
         }.koin
@@ -72,8 +72,6 @@ class CoreModuleTest {
             assertSame(koin.get<NetworkPolicy>(), library.networkPolicy)
             assertSame(host, koin.get<SyncHost>())
         } finally {
-            // why: newLibrary routes the process's requests through its tunnel control; the other tests expect none
-            AppNetwork.tunnelHooks = null
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.get<TybaDatabase>().close()
             koin.close()
@@ -84,16 +82,13 @@ class CoreModuleTest {
         val dir = Files.createTempDirectory("core").toFile().also { it.deleteOnExit() }
         val koin = koinApplication {
             modules(
-                coreModule,
-                repositoryModule,
-                syncModule,
-                titlesModule,
-                module {
-                    single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
-                    single(CacheDir) { dir.resolve("cache").toOkioPath() }
-                    single(BooksDir) { dir.resolve("books").toOkioPath() }
-                    single { getKoin().newLibrary(SyncHost(), null) }
-                },
+                sharedLogicModules +
+                    module {
+                        single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
+                        single(CacheDir) { dir.resolve("cache").toOkioPath() }
+                        single(BooksDir) { dir.resolve("books").toOkioPath() }
+                        single { SyncHost() }
+                    },
             )
         }.koin
         try {
@@ -102,8 +97,6 @@ class CoreModuleTest {
             assertSame(koin.get<MediaLinkRepository>(), library.mediaLinkRepository)
             assertSame(koin.get<BackupRepository>(), library.backup)
         } finally {
-            // why: newLibrary routes the process's requests through its tunnel control; the other tests expect none
-            AppNetwork.tunnelHooks = null
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.get<TybaDatabase>().close()
             koin.close()

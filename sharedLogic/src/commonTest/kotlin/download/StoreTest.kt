@@ -27,7 +27,7 @@ class StoreTest {
     private val outside = File(dir, "elsewhere").apply { mkdirs() }
 
     private val lib = Library(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
-    private fun store() = DownloadStore(lib, host)
+    private fun store() = DownloadStore(lib.prefs, host)
     private fun row(path: String?, subs: List<Subtitle> = emptyList()) = DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
 
     @Test fun managedContainment() {

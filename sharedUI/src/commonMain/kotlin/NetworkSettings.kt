@@ -54,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.MullvadAccount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderAdd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderFailure
@@ -182,7 +181,7 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     val proxyPassword = rememberPref(library.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
     val doh = rememberPref(library.prefs, DohPref).value
-    val networkPrefs = remember(library) { NetworkPreferences(library) }
+    val networkPrefs = library.networkPreferences
     val dohUrl = rememberPref(library.prefs, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
     var editUrl by remember { mutableStateOf(false) }
@@ -270,7 +269,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = TunnelProviders(library).addWindscribe(file.readBytes().decodeToString()) as? ProviderAdd.Failed
+                addFailure = TunnelProviders(library.prefs, library.http, library.clock).addWindscribe(file.readBytes().decodeToString()) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -427,7 +426,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = TunnelProviders(library).addMullvad(number) as? ProviderAdd.Failed
+                addFailure = TunnelProviders(library.prefs, library.http, library.clock).addMullvad(number) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -439,7 +438,7 @@ internal fun WireGuardRows(library: Library) {
             onConfirm = {
                 confirmRemove = false
                 removeFailed = false
-                scope.launch { if (!TunnelProviders(library).remove()) removeFailed = true }
+                scope.launch { if (!TunnelProviders(library.prefs, library.http, library.clock).remove()) removeFailed = true }
             },
             onDismiss = { confirmRemove = false },
             text = stringResource(Res.string.net_tunnel_provider_remove_text) +

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,6 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +33,7 @@ class LocalBookUiTest {
     private fun import(lib: Library, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib, bytes) }
 
     private fun ComposeUiTest.open(lib: Library, hash: String) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(LOCAL_SOURCE, hash), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(LOCAL_SOURCE, hash), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(LOCAL_SOURCE, hash)) }) } }
     }
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)

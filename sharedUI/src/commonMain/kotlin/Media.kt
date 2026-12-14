@@ -244,6 +244,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -507,7 +508,7 @@ private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.e
 @Composable
 internal fun rememberItemActions(): ItemActions {
     val player = LocalPlayerUi.current
-    return remember(player) { ItemActions(player.library, player.downloads) }
+    return remember(player) { player.library.let { l -> ItemActions(l.history, l.channels, l.playlistRepository, l.queueRepository, player.downloads) } }
 }
 
 private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {

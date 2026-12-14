@@ -47,7 +47,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
-import io.gitlab.marcosfariasdev.tyba.sharedui.AddToMediaLinkPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
@@ -68,8 +67,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources

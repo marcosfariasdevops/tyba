@@ -24,22 +24,12 @@ class DesktopModuleTest {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), "test") { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
-            // (from the build's ids) and loopback (the literal true). Library, DownloadManager, PlayerController and PlayerUi take only
-            // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
-            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel, and Library's graph
-            // is the Koin that builds it (newLibrary).
+            // (from the build's ids) and loopback (the literal true). Library takes the graph itself (Koin); DownloadManager,
+            // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
+            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
             // pass to Koin
-            extraTypes = listOf(
-                HttpClientEngine::class,
-                Function0::class,
-                TrackerClient::class,
-                Boolean::class,
-                SavedStateHandle::class,
-                Koin::class,
-                SmartEditorStart::class,
-                PlayItem::class,
-            ),
+            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, Koin::class, SmartEditorStart::class, PlayItem::class),
         )
     }
 }
