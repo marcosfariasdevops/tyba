@@ -300,7 +300,7 @@ internal class DownloadsEvents(
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    val d = rememberDensity(library, LayoutScreen.DOWNLOADS)
+    val d = rememberDensity(library.prefs, LayoutScreen.DOWNLOADS)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
     val selected = state.selected

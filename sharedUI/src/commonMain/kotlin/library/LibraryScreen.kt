@@ -154,7 +154,7 @@ internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE
 
 // why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
-fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, viewModel: LibraryViewModel = koinViewModel()) {
+internal fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, viewModel: LibraryViewModel = koinViewModel()) {
     // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
     val start = rememberPref(library.prefs, StartSectionPref).value
     val state by viewModel.uiState.collectAsState()

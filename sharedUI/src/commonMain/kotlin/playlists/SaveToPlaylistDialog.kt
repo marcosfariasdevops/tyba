@@ -86,7 +86,7 @@ private fun saveToPlaylistViewModel(item: PlayItem): SaveToPlaylistViewModel {
 
 /** The picker that saves [item] to playlists: a grid of the user's playlists to tick, a search past [PICKER_SEARCH_AFTER] and a card to start a new one. Its state is [viewModel]'s. */
 @Composable
-internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), onDismiss: () -> Unit, viewModel: SaveToPlaylistViewModel = saveToPlaylistViewModel(item)) {
+internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), viewModel: SaveToPlaylistViewModel = saveToPlaylistViewModel(item), onDismiss: () -> Unit) {
     // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
     AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding -> PickerBody(viewModel, columns = if (wide) 3 else 2, onDismiss, padding) }
 }

@@ -166,7 +166,7 @@ internal fun SmartPlaylistEditor(
             }
             item {
                 SectionHeader(stringResource(Res.string.smart_channels))
-                SwitchRow(stringResource(Res.string.smart_all_channels), stringResource(Res.string.smart_all_channels_hint), state.allChannels, viewModel::setAllChannels)
+                SwitchRow(stringResource(Res.string.smart_all_channels), stringResource(Res.string.smart_all_channels_hint), state.allChannels) { viewModel.setAllChannels(it) }
             }
             if (!state.allChannels) {
                 items(state.subscriptions.orEmpty(), key = { "${it.source}/${it.creatorId}" }) { sub ->
