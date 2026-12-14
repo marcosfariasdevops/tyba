@@ -1,0 +1,228 @@
+package io.gitlab.marcosfariasdev.tyba.testing
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okio.FileSystem
+import okio.Path
+import org.koin.core.Koin
+import org.koin.core.qualifier.Qualifier
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import kotlin.random.Random
+
+/**
+ * The production Koin graph over an in-memory database and the test's parts, with each part looked up by type when first read. A test passes
+ * only the parts it pins (`testGraph(clock = ...)`) and reads the repositories and services it checks; the graph is never closed, since it
+ * holds only singles over these parts, which the test that made it owns and closes.
+ */
+public class TestGraph(public val koin: Koin) {
+    /** A part of the graph that this class does not name. */
+    public inline fun <reified T : Any> get(qualifier: Qualifier? = null): T = koin.get<T>(qualifier)
+
+    /** [library]. */
+    public val db: TybaDatabase by lazy { koin.get() }
+    public val http: HttpClient by lazy { koin.get() }
+    public val extensionHttp: HttpFetcher by lazy { koin.get() }
+
+    /** [BackgroundScope]. */
+    public val scope: CoroutineScope by lazy { koin.get(BackgroundScope) }
+
+    /** [Clock]. */
+    public val clock: () -> Long by lazy { koin.get(Clock) }
+    public val chatConnector: ChatConnector by lazy { koin.get() }
+    public val pacers: Pacers by lazy { koin.get() }
+
+    /** [CacheDir]. */
+    public val cacheDir: Path by lazy { koin.get(CacheDir) }
+
+    /** [BooksDir]. */
+    public val booksDir: Path by lazy { koin.get(BooksDir) }
+
+    /** [IoDispatcher]. */
+    public val ioDispatcher: CoroutineDispatcher by lazy { koin.get(IoDispatcher) }
+    public val prefs: PrefStore by lazy { koin.get() }
+    public val device: DeviceState by lazy { koin.get() }
+    public val syncHost: SyncHost by lazy { koin.get() }
+    public val networkPolicy: NetworkPolicy by lazy { koin.get() }
+    public val networkPreferences: NetworkPreferences by lazy { koin.get() }
+    public val tunnelControl: TunnelControl by lazy { koin.get() }
+    public val sourceRelay: SourceRelay by lazy { koin.get() }
+    public val sourceCalls: SourceCalls by lazy { koin.get() }
+    public val gatekeeper: ContentGatekeeper by lazy { koin.get() }
+    public val browse: BrowseRepository by lazy { koin.get() }
+    public val extensions: ExtensionRepository by lazy { koin.get() }
+    public val channels: ChannelRepository by lazy { koin.get() }
+    public val seriesRepository: SeriesRepository by lazy { koin.get() }
+    public val bookmarkRepository: BookmarkRepository by lazy { koin.get() }
+    public val localBooks: LocalBookRepository by lazy { koin.get() }
+    public val playlistRepository: PlaylistRepository by lazy { koin.get() }
+    public val queueRepository: QueueRepository by lazy { koin.get() }
+    public val mediaLinkRepository: MediaLinkRepository by lazy { koin.get() }
+    public val tracking: TrackingRepository by lazy { koin.get() }
+    public val updates: UpdatesRepository by lazy { koin.get() }
+    public val backup: BackupRepository by lazy { koin.get() }
+    public val streams: StreamRepository by lazy { koin.get() }
+    public val feed: FeedRepository by lazy { koin.get() }
+    public val subscriptions: SubscriptionRepository by lazy { koin.get() }
+    public val titles: TitlesReload by lazy { koin.get() }
+    public val history: HistoryRepository by lazy { koin.get() }
+    public val groups: GroupRepository by lazy { koin.get() }
+    public val artwork: ArtworkRepository by lazy { koin.get() }
+    public val branding: BrandingCache by lazy { koin.get() }
+    public val trackerLogin: TrackerLogin by lazy { koin.get() }
+    public val deviceSync: SyncService by lazy { koin.get() }
+    public val thisDevice: ThisDevice by lazy { koin.get() }
+    public val watchTogether: WatchTogether by lazy { koin.get() }
+    public val startup: AppStartup by lazy { koin.get() }
+    public val workReader: WorkReaderSettings by lazy { koin.get() }
+    public val lockSecrets: LockSecrets by lazy { koin.get() }
+    public val linkResolver: LinkResolver by lazy { koin.get() }
+}
+
+/**
+ * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`), except
+ * the directories, which go to the temp dir.
+ */
+public fun TestGraph(
+    db: TybaDatabase,
+    http: HttpClient = appClient(),
+    extensionHttp: HttpFetcher = KtorFetcher(),
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    clock: () -> Long = { System.currentTimeMillis() },
+    chatConnector: ChatConnector = KtorChatConnector(),
+    pacers: Pacers = Pacers(),
+    relayPeers: RelayPeers? = null,
+    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
+    booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
+    syncHost: SyncHost = SyncHost(),
+    tunnel: Tunnel? = null,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    webView: WebViewBackend? = null,
+    secretVault: SecretVault? = null,
+): TestGraph {
+    val prefs = PrefStore(db, scope, secretVault)
+    val device = DeviceState().apply { this.webView = webView }
+    // why: the modules are fresh per graph (getters), since Koin keeps a single's instance in its module
+    return TestGraph(
+        koinApplication {
+            modules(
+                coreModule(ioDispatcher, defaultDispatcher),
+                repositoryModule,
+                syncModule,
+                watchModule,
+                networkModule,
+                trackersModule,
+                integrationsModule,
+                titlesModule,
+                readerModule,
+                lockModule,
+                startupModule,
+                module {
+                    single<TybaDatabase> { db }
+                    single<HttpClient> { http }
+                    single<HttpFetcher> { extensionHttp }
+                    single<CoroutineScope>(BackgroundScope) { scope }
+                    single<() -> Long>(Clock) { clock }
+                    single<ChatConnector> { chatConnector }
+                    single { pacers }
+                    single { prefs }
+                    single(CacheDir) { cacheDir }
+                    single(BooksDir) { booksDir }
+                    single { device }
+                    single { syncHost }
+                    tunnel?.let { t -> single<Tunnel> { t } }
+                    relayPeers?.let { r -> single<RelayPeers> { r } }
+                },
+            )
+        }.koin,
+    )
+}
+
+/** A [TestGraph] with a mock HTTP client that answers 404, a clock fixed at [now] and a fresh in-memory database and books directory. */
+public fun testGraph(
+    http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
+    extensionHttp: HttpFetcher = HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
+    now: Long = 1_000_000L,
+    db: TybaDatabase = testDatabase(),
+    clock: () -> Long = { now },
+    syncHost: SyncHost = SyncHost(),
+    tunnel: Tunnel? = null,
+    dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    booksDir: Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books-${Random.nextLong().toULong()}").also { systemFileSystem().createDirectories(it) },
+    webView: WebViewBackend? = null,
+    secretVault: SecretVault? = null,
+): TestGraph = TestGraph(db, http, extensionHttp, CoroutineScope(dispatcher), clock, syncHost = syncHost, tunnel = tunnel, booksDir = booksDir, webView = webView, secretVault = secretVault)
