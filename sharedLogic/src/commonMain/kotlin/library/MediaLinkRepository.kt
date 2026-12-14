@@ -63,7 +63,7 @@ public interface MediaLinkRepository {
 
     /**
      * Follows member [key] of media link [id] with no groups ticked: a channel through [SubscriptionRepository.subscribe], a series through
-     * [seriesInfo] and [followSeries]. Throws [IllegalArgumentException] for a reference member or one not in the link.
+     * [SeriesRepository.info] and [SeriesRepository.followSeries]. Throws [IllegalArgumentException] for a reference member or one not in the link.
      */
     public suspend fun followMember(id: Long, key: MemberKey)
 
@@ -199,7 +199,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 if (series.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(series.map { (key, type) -> library.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+                    combine(series.map { (key, type) -> library.seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
                 }
             }
         combine(link, mediaLinkUploads(id), fetched, library.channels.distractions(), sourceOrder(), continues) { args ->
@@ -232,14 +232,14 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
             }
 
             SubscriptionKind.SERIES -> {
-                val info = library.seriesInfo(key.source, key.refId)
+                val info = library.seriesRepository.info(key.source, key.refId)
                 // why: a failed call with nothing cached hands back a placeholder named after the id; the member row knows better
                 val series = if (info.error != null && info.series.url.isEmpty() && info.series.title == key.refId) {
                     Series(key.refId, member.name, member.url.orEmpty(), poster = member.avatar, type = member.type ?: ContentType.VIDEO)
                 } else {
                     info.series
                 }
-                library.followSeries(key.source, series, emptySet())
+                library.seriesRepository.followSeries(key.source, series, emptySet())
             }
         }
     }

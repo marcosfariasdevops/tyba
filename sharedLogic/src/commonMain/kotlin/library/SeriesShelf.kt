@@ -150,13 +150,13 @@ public class SeriesShelf internal constructor(
                 .distinctUntilChanged()
                 .collect { o -> raw.update { it.copy(languages = o) } }
         }
-        scope.launch { library.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
+        scope.launch { library.seriesRepository.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
         scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
-        scope.launch { library.seriesGrouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
-        scope.launch { library.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
-        scope.launch { library.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
+        scope.launch { library.seriesRepository.grouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
+        scope.launch { library.seriesRepository.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
+        scope.launch { library.seriesRepository.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
         scope.launch {
-            raw.map { r -> knownIds(r) }.distinctUntilChanged().flatMapLatest { ids -> library.seriesProgress(source, ids) }
+            raw.map { r -> knownIds(r) }.distinctUntilChanged().flatMapLatest { ids -> library.seriesRepository.progress(source, ids) }
                 .collect { p -> raw.update { it.copy(progress = p) } }
         }
         scope.launch { raw.map { needsWalk(it) }.distinctUntilChanged().collect { needed -> if (needed) startWalk() else stopWalk() } }
@@ -252,7 +252,7 @@ public class SeriesShelf internal constructor(
         raw.update { if (it.walked != null) it.copy(walkError = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null) }
         val job = scope.launch {
             try {
-                val all = library.allChapters(source, series)
+                val all = library.seriesRepository.allChapters(source, series)
                 raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null) }
             } catch (e: CancellationException) {
                 throw e
@@ -281,7 +281,7 @@ public class SeriesShelf internal constructor(
         val job = scope.launch {
             val empty = SectionWalk(library, source, refOf(section), series = series)
             if (raw.value.pages[section.id] == null) {
-                library.cachedSectionEntries(source, series.id, section.id, series)?.let { c ->
+                library.seriesRepository.cachedSectionEntries(source, series.id, section.id, series)?.let { c ->
                     setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor, series), -1, null))
                 }
             }
@@ -354,9 +354,3 @@ public class SeriesShelf internal constructor(
         )
     }
 }
-
-/**
- * The shelf of [series] (a comic or a video series) on [source], living in [scope]. [chosen]: a volume the user picked before (a saved id); [selectable]: the page
- * can act on picked chapters (the series page can, a media link's tab cannot).
- */
-public fun Library.seriesShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf = SeriesShelf(scope, this, source, series, chosen, selectable)

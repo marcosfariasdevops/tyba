@@ -30,10 +30,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -214,15 +212,15 @@ class SyncStoreTest {
     @Test fun aWorksGroupingTravels() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        a.library.setSeriesGrouping("rss", "s", 15, false)
+        a.library.seriesRepository.setGrouping("rss", "s", 15, false)
         pull(b, a)
         assertEquals(15, b.library.db.seriesGrouping().listAll().single().blockSize)
 
-        b.library.setSeriesGrouping("rss", "s", 20, true)
+        b.library.seriesRepository.setGrouping("rss", "s", 20, true)
         pull(a, b)
         assertEquals(20 to true, a.library.db.seriesGrouping().listAll().single().let { it.blockSize to it.overSource })
 
-        a.library.clearSeriesGrouping("rss", "s")
+        a.library.seriesRepository.clearGrouping("rss", "s")
         pull(b, a)
         assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
     }

@@ -129,14 +129,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerPrevious
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
@@ -258,7 +254,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
         value = try {
-            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), startPage ?: library.history.resumePage(chapter))
+            ChapterLoad.Ready(library.seriesRepository.chapterPages(chapter.source, chapter.itemId), startPage ?: library.history.resumePage(chapter))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: PagesUnsupported) {
@@ -270,7 +266,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
     }
     val ref = chapter.entry
     // why: the work's reading-mode hint and its terms come with the series; a chapter with no series has neither, and needs no wait
-    val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesInfo(chapter.source, it.seriesId).series } }
+    val series by produceState<Series?>(null, ref?.seriesId) { value = ref?.let { library.seriesRepository.info(chapter.source, it.seriesId).series } }
     val seriesKnown = ref == null || series != null
     val mode by remember(ref?.seriesId, series) {
         if (ref == null) library.pref(ReadingModePref) else library.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
@@ -281,8 +277,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
             Around(known = true)
         } else {
             Around(
-                previous = neighbour { library.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour { library.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
+                previous = neighbour { library.seriesRepository.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
+                next = neighbour { library.seriesRepository.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
                 known = true,
             )
         }
@@ -458,7 +454,7 @@ private fun Pages(
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect
-        val upcoming = neighbour { library.chapterPages(next.source, next.itemId) } ?: return@LaunchedEffect
+        val upcoming = neighbour { library.seriesRepository.chapterPages(next.source, next.itemId) } ?: return@LaunchedEffect
         upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers)) }
     }
     val nextNow by rememberUpdatedState(next)

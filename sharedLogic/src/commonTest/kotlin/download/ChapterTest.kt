@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -119,7 +118,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -326,11 +325,11 @@ class ChapterTest {
         assertEquals(listOf<Int?>(800, null), local.images.map { it.width })
         assertEquals(listOf<Int?>(1200, null), local.images.map { it.height })
         assertEquals(emptyMap(), local.headers)
-        assertEquals(local, t.lib.chapterPages(SOURCE, "c1"))
+        assertEquals(local, t.lib.seriesRepository.chapterPages(SOURCE, "c1"))
         assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
         assertNull(t.lib.localMedia(SOURCE, "c1"))
         t.lib.set(ReusePagesPref, ReusePages.OFF)
-        val remote = t.lib.chapterPages(SOURCE, "c1", forDownload = true)
+        val remote = t.lib.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
         assertEquals(2, t.sourceCalls.get())
     }

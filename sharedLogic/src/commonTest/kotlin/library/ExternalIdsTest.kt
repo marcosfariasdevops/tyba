@@ -95,7 +95,7 @@ class ExternalIdsTest {
         l.db.subscriptions().upsert(Subscription("c.ext", "ch1", "Chan"))
         l.db.subscriptions().upsert(Subscription("c.ext", "show", "Show", kind = SubscriptionKind.SERIES))
         l.channels.info("c.ext", "ch1")
-        l.seriesInfo("c.ext", "show")
+        l.seriesRepository.info("c.ext", "show")
         assertEquals(listOf(listOf("youtube", UC_EXT, ExternalIdOrigin.EXTENSION, false)), l.ids(LocalKeys.member(MemberKey("c.ext", SubscriptionKind.CHANNEL, "ch1"))).brief())
         assertEquals(listOf(listOf("mal", "7", ExternalIdOrigin.EXTENSION, false)), l.ids(LocalKeys.member(MemberKey("c.ext", SubscriptionKind.SERIES, "show"))).brief())
     }
