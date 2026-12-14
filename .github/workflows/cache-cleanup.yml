@@ -1,0 +1,38 @@
+name: cache-cleanup
+
+# Closed PR refs cannot warm the integration branch's cache. Free their storage when the PR closes.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  cache-cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      # why: pull_request_target covers forks. Only use the event's PR number and the base repository.
+      - name: delete-closed-pr-cache
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          state=$(gh pr view "$PR_NUMBER" --json state --jq .state)
+          case "$state" in
+            CLOSED|MERGED)
+              gh cache delete --all --ref "refs/pull/$PR_NUMBER/merge" --succeed-on-no-caches
+              ;;
+            OPEN)
+              echo "PR #$PR_NUMBER is open; retaining its caches"
+              ;;
+            *)
+              echo "Unexpected state for PR #$PR_NUMBER: $state" >&2
+              exit 1
+              ;;
+          esac
