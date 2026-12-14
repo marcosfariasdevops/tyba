@@ -20,9 +20,11 @@ internal data class LibraryUiState(
     val trackTag: String? = null,
 )
 
-// why: the same lifetime as the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the section, pane and tracking list persist while the entry is on the back stack (leaving and returning to the tab) and across process death, and reset when the entry is popped
-
-/** Library's section navigation as state over a [SavedStateHandle], so the section, the pane and the tracking list survive process death. */
+/**
+ * Library's section navigation as state over a [SavedStateHandle], so the section, the pane and the tracking list survive process death. It has the lifetime of
+ * the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the state persists while the entry is on the back stack (leaving
+ * and returning to the tab) and resets when the entry is popped.
+ */
 internal class LibraryViewModel(private val handle: SavedStateHandle) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 

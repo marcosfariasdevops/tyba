@@ -18,12 +18,9 @@ import kotlinx.coroutines.launch
 internal enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
 
 /**
- * What the Tracking section and its status list draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing tracked";
- * [covers] holds the custom covers by source and work id. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
+ * The custom covers by source and work id. A ByteArray compares by reference, so a plain map would make every re-query look like a change in the state;
+ * this compares the bytes.
  */
-
-/** The custom covers by source and work id. */
-// why: a ByteArray compares by reference, so the state's equality would see every re-query as a change; this compares the bytes, and the state's flow stays distinct
 internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
     operator fun get(key: Pair<String, String>): ByteArray? = bytes[key]
 
@@ -32,6 +29,10 @@ internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
     override fun hashCode(): Int = bytes.entries.fold(0) { h, (k, v) -> h + 31 * k.hashCode() + v.contentHashCode() }
 }
 
+/**
+ * What the Tracking section and its status list draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing tracked";
+ * [covers] holds the custom covers by source and work id. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
+ */
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
     val covers: Covers = Covers(emptyMap()),
