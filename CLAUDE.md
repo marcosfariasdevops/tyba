@@ -6,11 +6,11 @@ The rest of this file applies to Claude Code only. `AGENTS.md`, imported above, 
 
 ## Delegation
 
-The main session plans, coordinates and checks results. It delegates work that would fill its context with file dumps or logs, and work that can run in parallel. The table is the instruction for which agent, model and reasoning effort each kind of work gets: pass `model` and `effort` on the Agent call as listed, without asking.
+Delegate when it pays: when the work's output (file dumps, logs, a web page) would fill the session, when units can run in parallel, or when a role must not see something (TDD, review). Otherwise do it in the session: a specialist's fact-finding that the session then repeats costs more than doing it once. When you delegate, the table gives the default agent, model and effort; pass `model` and `effort` on the Agent call without asking, and pick another row when the work fits it better.
 
 | Work | Agent | Model | Effort |
 |---|---|---|---|
-| Find where something lives across many files; map a feature before changing it | `Explore` | its own (haiku) | its own (low) |
+| Sweep many files when only the conclusion matters (where something lives, every caller of an API) | `Explore` | its own (haiku) | its own (low) |
 | Read a web page or external docs | `web-fetch`; Claude Code questions: `claude-code-guide` | default | default |
 | Mechanical change from an exact spec: rename, move files to a feature package, update docs, fix a lint finding | `general-purpose` | haiku | low |
 | Bounded change in one area with a known interface: a screen on an existing ViewModel, a repository over a DAO, a script fix | `general-purpose` | sonnet | medium |
@@ -20,11 +20,12 @@ The main session plans, coordinates and checks results. It delegates work that w
 | Plan a feature or an ADR before writing code | `Plan` | opus | high |
 | Two or more issues at once | the `parallel-issues` skill | per unit, from this table | per unit |
 
-- Do not delegate a lookup whose file you already know, a change of a few tool calls, or an edit whose context is already in the session.
+- Keep in the session a lookup whose file you already know, mapping code you are about to change yourself, a change of a few tool calls, and an edit whose context is already in the session.
 - A subagent knows only its prompt and these files. Give it the issue number, the worktree path, the files or directories in scope, what is already ruled out, how to check the result (the draft pull request's CI, `sh scripts/dev/ci.sh <n>`) and what to report back.
 - An agent that writes files works in its own worktree (`sh scripts/dev/start.sh <n>`), never in a checkout another agent uses.
 - Independent agents start in one message, so they run in parallel. Keep CI in mind: every push runs it, so batch a unit's fixes into one push.
-- When an agent fails the same task twice, run it again one row up (sonnet to opus, effort one level higher) instead of a third try at the same level.
+- When an agent fails the same task twice, or its work looks shallow, run it again one row up (sonnet to opus, effort one level higher) instead of adding instructions or a third try at the same level.
+- Tell an agent whether to finish fast or to use the time it needs, and the real limit if there is one (a CI slot, a deadline); do not invent a budget.
 - A multi-agent Workflow runs only when the person asks for one.
 
 ## Long jobs
