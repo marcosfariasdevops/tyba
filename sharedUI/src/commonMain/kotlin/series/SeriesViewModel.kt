@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +77,8 @@ internal class SeriesViewModel(
     private val artwork: ArtworkRepository,
     private val localBooks: LocalBookRepository,
     private val handle: SavedStateHandle,
+    /** Where the local copy's file check runs. */
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val route = handle.toRoute<SeriesRoute>()
     private val source = route.source
@@ -104,7 +107,7 @@ internal class SeriesViewModel(
         flow { emit(seriesRepository.browsesTags(source)) }.onStart { emit(false) },
         artwork.customCover(source, seriesId).map { bytes -> bytes?.let(::CustomCover) }.onStart<CustomCover?> { emit(null) },
         // why: a file check, so off the main thread
-        copyChanges.map { !isLocal || withContext(Dispatchers.Default) { localBooks.hasCopy(seriesId) } }.onStart { emit(true) },
+        copyChanges.map { !isLocal || withContext(defaultDispatcher) { localBooks.hasCopy(seriesId) } }.onStart { emit(true) },
         reloads,
         refreshing,
     ) { browses, cover, copy, reload, busy -> Extras(browses, cover, copy, reload, busy) }
@@ -219,6 +222,9 @@ internal class SeriesViewModel(
     fun restoreVolumes() {
         viewModelScope.launch { seriesRepository.clearCustomVolumes(source, seriesId) }
     }
+
+    /** The volume dialogs' changes. */
+    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::restoreVolumes)
 
     private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
 

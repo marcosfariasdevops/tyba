@@ -36,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -235,7 +234,10 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val state by viewModel.uiState.collectAsState()
     // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
-    LaunchedEffect(titles) { if (titles > 0) viewModel.reload() }
+    DisposableEffect(titles) {
+        if (titles > 0) viewModel.reload()
+        onDispose {}
+    }
     val info = state.info
     val sub = state.subscription
     val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)

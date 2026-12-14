@@ -233,7 +233,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val info = state.info
     // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
-    LaunchedEffect(titles) { if (titles > 0) viewModel.reload() }
+    DisposableEffect(titles) {
+        if (titles > 0) viewModel.reload()
+        onDispose {}
+    }
     val sub = state.subscription
     val followed = state.followed
     // why: the installed extensions, the player and the pickers come from the platform and the content gate, which read the Library until those features move
@@ -428,7 +431,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         }
     }
 
-    VolumeDialogs(viewModel, body, volumeDialog) { volumeDialog = it }
+    VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
     if (state.shows(SeriesDialog.COVER)) {
         CoverViewer(
             cover,

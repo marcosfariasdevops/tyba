@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -112,6 +113,8 @@ private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onB
     val player = LocalPlayerUi.current
     val items = state.items
     val cursor = state.cursor
+    // why: onMore is a lambda parameter; the footer's effect calls the latest one
+    val loadMore by rememberUpdatedState(onMore)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -151,7 +154,7 @@ private fun TagContent(state: TagUiState, library: Library, route: TagRoute, onB
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                                 DisposableEffect(more) {
-                                    onMore()
+                                    loadMore()
                                     onDispose {}
                                 }
                                 Box(Modifier.fillMaxWidth().height(48.dp))
