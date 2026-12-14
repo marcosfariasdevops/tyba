@@ -22,8 +22,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
@@ -118,8 +116,8 @@ class NetworkSettingsTest {
 
     private fun windscribe(): Library = tunnelLibrary().also { l ->
         runBlocking {
-            l.set(TunnelProviderPref, WindscribeAccount(key(3), listOf("100.64.0.2/32"), key(4), 443, listOf("10.255.255.1")))
-            l.set(
+            l.prefs.set(TunnelProviderPref, WindscribeAccount(key(3), listOf("100.64.0.2/32"), key(4), 443, listOf("10.255.255.1")))
+            l.prefs.set(
                 TunnelRelaysPref,
                 ProviderRelays(
                     1,
@@ -189,7 +187,7 @@ class NetworkSettingsTest {
     @Test
     fun theSourceRowSwitchesTheSource() = runComposeUiTest {
         val library = windscribe()
-        runBlocking { library.set(TunnelSourcePref, TunnelSource.PROVIDER) }
+        runBlocking { library.prefs.set(TunnelSourcePref, TunnelSource.PROVIDER) }
         network(library)
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
@@ -265,7 +263,7 @@ class NetworkSettingsTest {
     @Test
     fun theSwitchIsEnabledForAProviderSourceWithoutFiles() = runComposeUiTest {
         val library = windscribe()
-        runBlocking { library.set(TunnelSourcePref, TunnelSource.PROVIDER) }
+        runBlocking { library.prefs.set(TunnelSourcePref, TunnelSource.PROVIDER) }
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().assertIsEnabled()
     }
@@ -292,8 +290,8 @@ class NetworkSettingsTest {
         val library = seeded()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onAllNodesWithContentDescription(str(Res.string.net_tunnel_remove))[0].performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelServersPref) }.size == 1 }
-        assertEquals("two", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(TunnelServersPref) }.size == 1 }
+        assertEquals("two", runBlocking { library.prefs.prefValue(TunnelServersPref) }.single().name)
     }
 
     @Test
@@ -301,8 +299,8 @@ class NetworkSettingsTest {
         val library = seeded()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelOnPref) } }
-        assertEquals(true, runBlocking { library.prefValue(TunnelOnPref) })
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(TunnelOnPref) } }
+        assertEquals(true, runBlocking { library.prefs.prefValue(TunnelOnPref) })
     }
 
     private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) = setContent {
@@ -322,8 +320,8 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf(conf("qr.example")))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelServersPref) }.isNotEmpty() }
-        assertEquals("qr.example", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(TunnelServersPref) }.isNotEmpty() }
+        assertEquals("qr.example", runBlocking { library.prefs.prefValue(TunnelServersPref) }.single().name)
     }
 
     @Test
@@ -331,7 +329,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf("[Interface]\n[Peer]\n"))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
+        assertEquals(0, runBlocking { library.prefs.prefValue(TunnelServersPref) }.size)
     }
 
     @Test
@@ -346,7 +344,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         val result = runBlocking { library.tunnelControl.importServer("bad.conf", "hello") }
         assertEquals(TunnelImport.Invalid(ConfigProblem.NO_INTERFACE), result)
-        assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
+        assertEquals(0, runBlocking { library.prefs.prefValue(TunnelServersPref) }.size)
     }
 
     @Test
@@ -359,8 +357,8 @@ class NetworkSettingsTest {
         onNodeWithTag("proxy-host").performTextInput("127.0.0.1")
         onNodeWithTag("proxy-port").performTextInput("9050")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(ProxyPref) } != null }
-        assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), runBlocking { library.prefValue(ProxyPref) })
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(ProxyPref) } != null }
+        assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), runBlocking { library.prefs.prefValue(ProxyPref) })
     }
 
     @Test
@@ -374,9 +372,9 @@ class NetworkSettingsTest {
         onNodeWithTag("proxy-user").performTextInput("ana")
         onNodeWithTag("proxy-password").performTextInput("s3cret")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(ProxyPasswordPref) } == "s3cret" }
-        assertEquals(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128), runBlocking { library.prefValue(ProxyPref) })
-        assertEquals("ana", runBlocking { library.prefValue(ProxyUserPref) })
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(ProxyPasswordPref) } == "s3cret" }
+        assertEquals(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128), runBlocking { library.prefs.prefValue(ProxyPref) })
+        assertEquals("ana", runBlocking { library.prefs.prefValue(ProxyUserPref) })
     }
 
     @Test
@@ -387,11 +385,11 @@ class NetworkSettingsTest {
         // why: the choice dialog stops at its height cap, so the last option can sit below the fold of its list
         onNodeWithTag("choice-list").performScrollToNode(hasText(str(Res.string.net_doh_custom)))
         onNodeWithText(str(Res.string.net_doh_custom)).performClick()
-        assertEquals(DohProvider.OFF, runBlocking { library.prefValue(DohPref) })
+        assertEquals(DohProvider.OFF, runBlocking { library.prefs.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.CUSTOM }
-        assertEquals("https://dns.example/dns-query", runBlocking { library.prefValue(DohUrlPref) })
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(DohPref) } == DohProvider.CUSTOM }
+        assertEquals("https://dns.example/dns-query", runBlocking { library.prefs.prefValue(DohUrlPref) })
     }
 
     @Test
@@ -408,10 +406,10 @@ class NetworkSettingsTest {
     private val evil = "https://evil.example/dns-query"
 
     private suspend fun Library.cloudflareThenEvilArrives() {
-        set(DohPref, DohProvider.CLOUDFLARE)
+        prefs.set(DohPref, DohProvider.CLOUDFLARE)
         NetworkPreferences(this).applyStored()
-        set(DohPref, DohProvider.CUSTOM)
-        set(DohUrlPref, evil)
+        prefs.set(DohPref, DohProvider.CUSTOM)
+        prefs.set(DohUrlPref, evil)
         NetworkPreferences(this).applyStored()
     }
 
@@ -425,7 +423,7 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_doh_pending, evil)).assertExists()
         onNodeWithTag("doh-pending-use").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(evil, runBlocking { library.prefValue(DohTrustedUrlPref) })
+        assertEquals(evil, runBlocking { library.prefs.prefValue(DohTrustedUrlPref) })
         onNodeWithTag("doh-pending").assertDoesNotExist()
         AppNetwork.apply(NetworkSettings())
     }
@@ -438,7 +436,7 @@ class NetworkSettingsTest {
         waitForIdle()
         onNodeWithTag("doh-pending-keep").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(DohProvider.CLOUDFLARE, runBlocking { library.prefValue(DohPref) })
+        assertEquals(DohProvider.CLOUDFLARE, runBlocking { library.prefs.prefValue(DohPref) })
         onNodeWithTag("doh-pending").assertDoesNotExist()
         AppNetwork.apply(NetworkSettings())
     }

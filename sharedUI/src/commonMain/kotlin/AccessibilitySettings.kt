@@ -71,7 +71,7 @@ private fun animationLabels() = listOf(
 
 @Composable
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
-    val contrast = rememberPref(library, HighContrastPref)
+    val contrast = rememberPref(library.prefs, HighContrastPref)
     val os = systemColorCorrection(library.ioDispatcher)
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
@@ -89,8 +89,8 @@ private fun OsCorrectionType.asCorrection(): CorrectionType = when (this) {
 
 @Composable
 internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolean, highContrast: Boolean, openSystem: () -> Boolean) {
-    val type = rememberPref(library, ColorCorrectionPref)
-    val intensity = rememberPref(library, ColorCorrectionIntensityPref)
+    val type = rememberPref(library.prefs, ColorCorrectionPref)
+    val intensity = rememberPref(library.prefs, ColorCorrectionIntensityPref)
     var picking by remember { mutableStateOf(false) }
     Box(Modifier.testTag("cc-type")) {
         SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })

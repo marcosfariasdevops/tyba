@@ -8,8 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.withContext
 import kotlin.io.encoding.Base64
 
@@ -95,10 +93,10 @@ public sealed interface Attempt {
 /** The desktop lock's PIN or password, its recovery code and the failure count (ADR 0012), stored in [library]'s device settings. */
 public class LockSecrets(private val library: Library) {
     /** Null while no PIN or password is set. */
-    public suspend fun kind(): SecretKind? = if (library.prefValue(LockSecretPref) == null) null else library.prefValue(LockSecretKindPref)
+    public suspend fun kind(): SecretKind? = if (library.prefs.prefValue(LockSecretPref) == null) null else library.prefs.prefValue(LockSecretKindPref)
 
     /** When the next try is allowed; in the past when it is allowed now. */
-    public suspend fun retryAt(): Long = library.prefValue(LockRetryAtPref)
+    public suspend fun retryAt(): Long = library.prefs.prefValue(LockRetryAtPref)
 
     /** Stores [secret] and a new recovery code, replacing both, and returns the code to show once (formatted). */
     public suspend fun setSecret(kind: SecretKind, secret: String): String = setSecret(kind, secret, PBKDF2_ITERATIONS)
@@ -107,47 +105,47 @@ public class LockSecrets(private val library: Library) {
         require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
         val code = newRecoveryCode()
         val (secretHash, codeHash) = withContext(library.defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
-        library.set(LockSecretPref, secretHash)
-        library.set(LockSecretKindPref, kind)
-        library.set(LockRecoveryPref, codeHash)
-        library.set(LockFailuresPref, 0)
-        library.set(LockRetryAtPref, 0L)
+        library.prefs.set(LockSecretPref, secretHash)
+        library.prefs.set(LockSecretKindPref, kind)
+        library.prefs.set(LockRecoveryPref, codeHash)
+        library.prefs.set(LockFailuresPref, 0)
+        library.prefs.set(LockRetryAtPref, 0L)
         return formatRecoveryCode(code)
     }
 
     public suspend fun check(input: String): Attempt {
-        val stored = library.prefValue(LockSecretPref)
+        val stored = library.prefs.prefValue(LockSecretPref)
         return attempt { verifySecret(input, stored) }
     }
 
     /** Ok means the user may set a new PIN; the old one and this code stay valid until [setSecret]. */
     public suspend fun checkRecoveryCode(input: String): Attempt {
-        val stored = library.prefValue(LockRecoveryPref)
+        val stored = library.prefs.prefValue(LockRecoveryPref)
         return attempt { verifySecret(normalizeRecoveryCode(input), stored) }
     }
 
     /** Turns the lock off and forgets the secret and the recovery code. */
     public suspend fun disableLock() {
-        library.set(AppLockPref, false)
-        for (p in listOf(LockSecretPref, LockRecoveryPref)) library.set(p, null)
-        library.set(LockFailuresPref, 0)
-        library.set(LockRetryAtPref, 0L)
+        library.prefs.set(AppLockPref, false)
+        for (p in listOf(LockSecretPref, LockRecoveryPref)) library.prefs.set(p, null)
+        library.prefs.set(LockFailuresPref, 0)
+        library.prefs.set(LockRetryAtPref, 0L)
     }
 
     // why: the PIN and the recovery code share one failure count, so the code is no way around the wait
     private suspend fun attempt(check: () -> Boolean): Attempt {
-        val retryAt = library.prefValue(LockRetryAtPref)
+        val retryAt = library.prefs.prefValue(LockRetryAtPref)
         if (library.clock() < retryAt) return Attempt.Wait(retryAt)
         if (withContext(library.defaultDispatcher) { check() }) {
-            library.set(LockFailuresPref, 0)
-            library.set(LockRetryAtPref, 0L)
+            library.prefs.set(LockFailuresPref, 0)
+            library.prefs.set(LockRetryAtPref, 0L)
             return Attempt.Ok
         }
-        val failures = library.prefValue(LockFailuresPref) + 1
+        val failures = library.prefs.prefValue(LockFailuresPref) + 1
         val wait = waitAfter(failures)
         val next = if (wait > 0) library.clock() + wait else 0L
-        library.set(LockFailuresPref, failures)
-        library.set(LockRetryAtPref, next)
+        library.prefs.set(LockFailuresPref, failures)
+        library.prefs.set(LockRetryAtPref, next)
         return Attempt.Wrong(next)
     }
 }

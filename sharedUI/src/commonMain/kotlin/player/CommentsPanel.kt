@@ -37,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
@@ -107,7 +105,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     val sorts by produceState<List<CommentSort>?>(null, library, source, sourceId, belowOn) {
         value = if (source != null && belowOn) library.streams.commentSorts(source, sourceId) else emptyList()
     }
-    val order by remember(library) { library.pref(CommentOrderPref) }.collectAsState(CommentOrder.LIKED)
+    val order by remember(library) { library.prefs.pref(CommentOrderPref) }.collectAsState(CommentOrder.LIKED)
     val offered = sorts.orEmpty()
     val sort = sourceSortFor(order, offered)
     val setScope = rememberCoroutineScope()
@@ -120,7 +118,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
     }
     return CommentsUi(
         chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
-        order = order, onOrder = { o -> setScope.launch { library.set(CommentOrderPref, o) } }, offered = offered,
+        order = order, onOrder = { o -> setScope.launch { library.prefs.set(CommentOrderPref, o) } }, offered = offered,
         belowPending = n != null && (known == null || (belowOn && sorts == null)),
         belowOff = known?.below?.off,
     )
@@ -203,7 +201,7 @@ private fun CommentRow(c: TimedComment, surface: Color, seekLabel: String, onSee
 
 /** Remembers the mode on this device (applies to chat and time-synced comments). */
 internal fun saveCommentsMode(scope: CoroutineScope, library: Library, mode: CommentsMode) {
-    scope.launch { library.set(CommentsModePref, mode) }
+    scope.launch { library.prefs.set(CommentsModePref, mode) }
 }
 
 internal fun commentsModeLabel(m: CommentsMode) = when (m) {

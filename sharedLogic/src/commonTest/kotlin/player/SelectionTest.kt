@@ -6,8 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -157,10 +155,10 @@ class SelectionTest {
 
     @Test fun qualitySetting() = runTest {
         val lib = testLibrary()
-        assertEquals(DEFAULT_QUALITY, lib.pref(QualityPref).first())
+        assertEquals(DEFAULT_QUALITY, lib.prefs.pref(QualityPref).first())
         for (q in listOf(Quality.Auto, Quality.Max(480))) {
-            lib.set(QualityPref, q)
-            assertEquals(q, lib.pref(QualityPref).first())
+            lib.prefs.set(QualityPref, q)
+            assertEquals(q, lib.prefs.pref(QualityPref).first())
         }
         assertEquals(DEFAULT_QUALITY, decodeQuality("junk"))
         assertEquals(DEFAULT_QUALITY, decodeQuality(null))

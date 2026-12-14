@@ -111,7 +111,7 @@ internal fun ServerSettingField(title: String, hint: String?, stored: String?, t
 
 @Composable
 internal fun SecretSettingField(library: Library, extensionId: String, spec: SettingSpec, title: String, hint: String?, cleartextHost: String?) {
-    val secret = rememberPref(library, extensionSecretPref(extensionId, spec.key))
+    val secret = rememberPref(library.prefs, extensionSecretPref(extensionId, spec.key))
     var draft by remember { mutableStateOf("") }
     val stored = secret.value != null
     SettingFieldRow(
@@ -129,6 +129,6 @@ internal fun SecretSettingField(library: Library, extensionId: String, spec: Set
 
 @Composable
 internal fun rememberCleartextServer(library: Library, extensionId: String, specs: List<SettingSpec>): String? {
-    val values = specs.filter { it.type == SETTING_SERVER }.map { spec -> key(spec.key) { rememberPref(library, extensionSettingPref(extensionId, spec.key)).value } }
+    val values = specs.filter { it.type == SETTING_SERVER }.map { spec -> key(spec.key) { rememberPref(library.prefs, extensionSettingPref(extensionId, spec.key)).value } }
     return values.firstOrNull { it != null && sendsSecretInClear(it) }?.substringAfter("://")?.substringBefore('/')
 }

@@ -45,7 +45,7 @@ class TrackingTest {
 
     @Test fun theSettingTurnsAutomaticTrackingOff() = runBlocking {
         val l = lib()
-        l.set(TrackSeriesPref, false)
+        l.prefs.set(TrackSeriesPref, false)
         l.finish(1)
         assertNull(l.row())
     }
@@ -141,10 +141,10 @@ class TrackingTest {
 
     @Test fun firstRunSeedsFromHistoryAndFollowedSeries() = runBlocking {
         val l = lib()
-        l.set(TrackSeriesPref, false)
+        l.prefs.set(TrackSeriesPref, false)
         (1..3).forEach { l.finish(it) }
         l.db.subscriptions().insertIgnore(listOf(Subscription("x", "s2", "Other", kind = SubscriptionKind.SERIES)))
-        l.set(TrackSeriesPref, true)
+        l.prefs.set(TrackSeriesPref, true)
         l.tracking.seedOnce(utc)
         assertEquals(TrackStatus.COMPLETED, l.row()!!.status)
         assertEquals(TrackStatus.PLANNED, l.db.tracked().get("x", "s2")!!.status)

@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,16 +70,16 @@ public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
 ) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
 
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
-public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
+public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefs.prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
 
 /**
  * The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load
  * (as the fetch does). Read from the settings held in memory, so a list of cards runs no query per card (#434).
  */
-public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(prefRows.filterNotNull(), metered) { rows, m -> thumbnailQuality(rows, m, source) }.distinctUntilChanged()
+public fun PrefStore.thumbnailQuality(source: String, metered: Flow<Boolean>): Flow<ImageQuality> = combine(prefRows.filterNotNull(), metered) { rows, m -> thumbnailQuality(rows, m, source) }.distinctUntilChanged()
 
 /** [thumbnailQuality] without waiting, for a card's first frame: the default until the settings have loaded. */
-public fun Library.thumbnailQualityNow(source: String): ImageQuality = thumbnailQuality(prefRows.value, metered.value, source)
+public fun PrefStore.thumbnailQualityNow(source: String, metered: Boolean): ImageQuality = thumbnailQuality(prefRows.value, metered, source)
 
 private fun thumbnailQuality(rows: Map<String, String>?, metered: Boolean, source: String): ImageQuality {
     val q = (if (metered) rows.read(meteredImagePref(ImageKind.THUMBNAIL)) else null) ?: rows.read(imageQualityPref(ImageKind.THUMBNAIL))

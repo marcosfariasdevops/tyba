@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -79,7 +78,7 @@ class InterfaceSettingsTest {
         onNodeWithTag("ui-layout").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
-        waitUntil { runBlocking { library.pref(UiLayoutPref).first() } == UiLayout.PHONE }
+        waitUntil { runBlocking { library.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
 
     @Test
@@ -88,13 +87,13 @@ class InterfaceSettingsTest {
         show(library, SettingsSection.GESTURES)
         Gesture.entries.forEach { onNodeWithTag("gesture-${it.name}").assertExists() }
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-DRAG_VOLUME")), useUnmergedTree = true).performScrollTo().performClick()
-        waitUntil { runBlocking { !library.gestures().first().on(Gesture.DRAG_VOLUME) } }
-        assertTrue(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+        waitUntil { runBlocking { !library.prefs.gestures().first().on(Gesture.DRAG_VOLUME) } }
+        assertTrue(runBlocking { library.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-all")), useUnmergedTree = true).performScrollTo().performClick()
-        waitUntil { runBlocking { !library.gestures().first().enabled } }
+        waitUntil { runBlocking { !library.prefs.gestures().first().enabled } }
         waitForIdle()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-SWIPE_UP_FULLSCREEN")), useUnmergedTree = true).assertIsNotEnabled()
-        assertFalse(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+        assertFalse(runBlocking { library.prefs.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
     }
 
     @Test
@@ -114,8 +113,8 @@ class InterfaceSettingsTest {
         onNodeWithTag("gestures-volume-scope").assertExists()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
         onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
-        waitUntil { runBlocking { library.pref(SystemBrightnessPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(SystemBrightnessPref).first() } }
         assertEquals(1, levels.asked)
-        assertFalse(runBlocking { library.pref(SystemVolumePref).first() })
+        assertFalse(runBlocking { library.prefs.pref(SystemVolumePref).first() })
     }
 }

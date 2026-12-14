@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.test.runTest
@@ -231,8 +230,8 @@ class ApiV39Test {
             val snap1 = lib.extensions.openInteractiveWebView(m1.id)
             assertFalse(snap1.cancelled)
             assertEquals("https://example.org/login", fake.interactiveCalls.single().url)
-            assertEquals(listOf(WebViewCookie("session", "abc", "example.org", secure = true)), lib.prefValue(webViewCookiesPref(m1.id)))
-            assertEquals("InteractiveUA/1.0", lib.prefValue(webViewUserAgentPref(m1.id)))
+            assertEquals(listOf(WebViewCookie("session", "abc", "example.org", secure = true)), lib.prefs.prefValue(webViewCookiesPref(m1.id)))
+            assertEquals("InteractiveUA/1.0", lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
 
             // Verify backupSectionOf excludes WebView cookies/UA from backups and sync
             assertNull(backupSectionOf(webViewCookiesPref(m1.id).key))
@@ -250,24 +249,24 @@ class ApiV39Test {
             cancelNext = true
             nextCookies = emptyList()
             lib.extensions.openInteractiveWebView(m1.id)
-            assertEquals(1, lib.prefValue(webViewCookiesPref(m1.id)).size)
+            assertEquals(1, lib.prefs.prefValue(webViewCookiesPref(m1.id)).size)
 
             // Clearing cookies inside interactive WebView removes them from the jar
             cancelNext = false
             nextCookies = emptyList()
             nextUa = "InteractiveUA/2.0"
             lib.extensions.openInteractiveWebView(m1.id)
-            assertTrue(lib.prefValue(webViewCookiesPref(m1.id)).isEmpty())
-            assertEquals("InteractiveUA/2.0", lib.prefValue(webViewUserAgentPref(m1.id)))
+            assertTrue(lib.prefs.prefValue(webViewCookiesPref(m1.id)).isEmpty())
+            assertEquals("InteractiveUA/2.0", lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
 
             // clearWebViewSession & uninstall wipe everything
             lib.extensions.clearWebViewSession(m1.id)
-            assertNull(lib.prefValue(webViewUserAgentPref(m1.id)))
+            assertNull(lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
             assertTrue(m1.id in fake.clearedIds)
 
             lib.extensions.uninstall(m2.id)
             assertTrue(m2.id in fake.clearedIds)
-            assertTrue(lib.prefValue(webViewCookiesPref(m2.id)).isEmpty())
+            assertTrue(lib.prefs.prefValue(webViewCookiesPref(m2.id)).isEmpty())
 
             // Null opts on webview.load does not throw TypeError, and default FakeWebViewBackend handles headless/interactive calls
             val defaultFake = FakeWebViewBackend()

@@ -245,8 +245,8 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     }
 
     override suspend fun setCategoryHidden(category: String, hidden: Boolean) {
-        val now = library.prefValue(HiddenCategoriesPref)
-        library.set(HiddenCategoriesPref, if (hidden) now + category else now - category)
+        val now = library.prefs.prefValue(HiddenCategoriesPref)
+        library.prefs.set(HiddenCategoriesPref, if (hidden) now + category else now - category)
     }
 
     override suspend fun copyCategoryToGroup(categoryId: Long, baseName: String?): Group = db.useWriterConnection { tx ->
@@ -277,11 +277,11 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
                 db.subscriptions().clearCategories()
             }
         }
-        library.set(HiddenCategoriesPref, emptySet())
+        library.prefs.set(HiddenCategoriesPref, emptySet())
     }
 
     override suspend fun splitCategoriesOnce(): Boolean {
-        if (library.prefValue(CategoriesSplitPref)) return false
+        if (library.prefs.prefValue(CategoriesSplitPref)) return false
         val kept = db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val subs = db.subscriptions().list()
@@ -303,7 +303,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
                 kept
             }
         }
-        library.set(CategoriesSplitPref, true)
+        library.prefs.set(CategoriesSplitPref, true)
         return kept
     }
 
@@ -327,11 +327,11 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     override suspend fun setVideoCategories(on: Boolean): Unit = setCategorySwitch(VideoCategoriesPref, on)
 
     private suspend fun setCategorySwitch(p: Pref<Boolean>, on: Boolean) {
-        library.set(p, on)
+        library.prefs.set(p, on)
         if (on) categorizeLater()
     }
 
-    override fun categoryMode(): Flow<CategoryMode> = combine(library.pref(AutoCategoryPref), library.pref(VideoCategoriesPref)) { channel, video ->
+    override fun categoryMode(): Flow<CategoryMode> = combine(library.prefs.pref(AutoCategoryPref), library.prefs.pref(VideoCategoriesPref)) { channel, video ->
         when {
             video -> CategoryMode.VIDEO
             channel -> CategoryMode.CHANNEL
@@ -361,7 +361,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
         when (mode) {
             CategoryMode.VIDEO -> feedCategories()
 
-            CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), library.pref(HiddenCategoriesPref)) { byKey, hidden ->
+            CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), library.prefs.pref(HiddenCategoriesPref)) { byKey, hidden ->
                 byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
             }
 
@@ -391,8 +391,8 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     }
 
     override suspend fun categorizePending(): Int = categorizing.withLock {
-        val channels = library.prefValue(AutoCategoryPref)
-        val videos = library.prefValue(VideoCategoriesPref)
+        val channels = library.prefs.prefValue(AutoCategoryPref)
+        val videos = library.prefs.prefValue(VideoCategoriesPref)
         if (!channels && !videos) return 0
         val writes = CategoryWrites(library)
         val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE && it.kind == SubscriptionKind.CHANNEL }

@@ -244,7 +244,7 @@ flowchart TD
 
 ## Secrets at rest
 
-Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `pref`, `prefState`, `prefValue` and `set` read and write them as before.
+Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `PrefStore`'s `pref`, `prefState`, `prefValue` and `set` read and write them as before.
 
 - Secret keys (`isSecretKey`, the one list): `device.net.tunnel.servers`, `device.net.tunnel.provider`, `device.net.proxy.user`, `device.net.proxy.password`, `device.trackers.<service>.account`, `device.ext.<id>.secret.<key>`, the extensions' WebView cookies `device.ext.<id>.webview.cookies` (a value that does not open reads as no cookies, so the user signs in to the site again) and `device.sync.identity`. `SecretKeysTest` fails a setting whose key has a credential word in it (password, secret, token, account, identity, user, provider...) unless it is on the list or exempted there with a reason; the lock's PBKDF2 hash is exempt.
 - `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. The app hands its vault to `Library(secretVault = ...)`; none is wired yet, so every platform runs on plain text.

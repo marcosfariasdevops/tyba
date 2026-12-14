@@ -68,8 +68,8 @@ class RefreshTest {
 
     private suspend fun leaseLibrary(syncOn: Boolean): Library {
         val l = sourceLibrary { 200 }
-        l.set(SyncOnPref, syncOn)
-        l.set(SyncType.FEED.onPref, true)
+        l.prefs.set(SyncOnPref, syncOn)
+        l.prefs.set(SyncType.FEED.onPref, true)
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1)))
         return l
     }

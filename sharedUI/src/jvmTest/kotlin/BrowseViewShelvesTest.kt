@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -56,7 +55,7 @@ class BrowseViewShelvesTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.firstWidth(tag: String): Dp = onAllNodesWithTag(tag, useUnmergedTree = true)[0].getBoundsInRoot().let { it.right - it.left }
 
-    private fun set(lib: Library, density: FeedDensity) = runBlocking { lib.set(LayoutScreen.BROWSE.pref, density) }
+    private fun set(lib: Library, density: FeedDensity) = runBlocking { lib.prefs.set(LayoutScreen.BROWSE.pref, density) }
 
     @Test fun homeShelvesFollowTheViewChoice() = runDesktopComposeUiTest(400, 800) {
         val lib = testLibrary()

@@ -169,6 +169,6 @@ class LinkResolverTest {
         assertTrue(lib.gatekeeper.isTrustedLink("https://www.example.com/x"))
         assertFalse(lib.gatekeeper.isTrustedLink("https://docs.example.com/x"))
         lib.gatekeeper.setLinkDomainTrusted("example.com", false)
-        assertEquals(setOf("b.test"), lib.pref(TrustedLinkDomains).first())
+        assertEquals(setOf("b.test"), lib.prefs.pref(TrustedLinkDomains).first())
     }
 }

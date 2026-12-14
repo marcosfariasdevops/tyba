@@ -62,65 +62,65 @@ class ContentRatingRowsTest {
 
     @Test fun theFeedAndHistoryShowEverythingUnderTheTopLimit() = runBlocking {
         val l = library(*mixed)
-        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(listOf("ero", "safe"), l.feedIds())
         assertEquals(listOf("ero", "safe"), l.historyIds())
     }
 
     @Test fun theLimitLeavesOutStoredRowsAboveItFromFeedAndHistory() = runBlocking {
         val l = library(*mixed)
-        l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(listOf("safe"), l.feedIds())
         assertEquals(listOf("safe"), l.historyIds())
     }
 
     @Test fun sfwModeInTheHideStyleLeavesOutStoredRows() = runBlocking {
         val l = library(*mixed)
-        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
-        l.set(SfwModePref, true)
-        l.set(SfwStylePref, SfwStyle.HIDE)
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(SfwModePref, true)
+        l.prefs.set(SfwStylePref, SfwStyle.HIDE)
         assertEquals(listOf("safe"), l.feedIds())
         assertEquals(listOf("safe"), l.historyIds())
     }
 
     @Test fun sfwModeInTheBlurStyleKeepsStoredRows() = runBlocking {
         val l = library(*mixed)
-        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
-        l.set(SfwModePref, true)
-        l.set(SfwStylePref, SfwStyle.BLUR)
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(SfwModePref, true)
+        l.prefs.set(SfwStylePref, SfwStyle.BLUR)
         assertEquals(listOf("ero", "safe"), l.feedIds())
         assertEquals(listOf("ero", "safe"), l.historyIds())
     }
 
     @Test fun turningSfwModeOffBringsHiddenRowsBack() = runBlocking {
         val l = library(*mixed)
-        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
-        l.set(SfwStylePref, SfwStyle.HIDE)
-        l.set(SfwModePref, true)
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(SfwStylePref, SfwStyle.HIDE)
+        l.prefs.set(SfwModePref, true)
         assertEquals(listOf("safe"), l.feedIds())
-        l.set(SfwModePref, false)
+        l.prefs.set(SfwModePref, false)
         assertEquals(listOf("ero", "safe"), l.feedIds())
     }
 
     @Test fun theLibraryGateFollowsThePrefs() = runBlocking {
         val l = testLibrary()
-        l.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(ContentVisibility.SHOW, l.gatekeeper.contentGate().first().visibility("s", ContentRating.PORNOGRAPHIC))
-        l.set(SfwModePref, true)
+        l.prefs.set(SfwModePref, true)
         assertEquals(ContentVisibility.BLUR, l.gatekeeper.contentGate().first().visibility("s", ContentRating.EROTICA))
-        l.set(SfwStylePref, SfwStyle.HIDE)
+        l.prefs.set(SfwStylePref, SfwStyle.HIDE)
         assertEquals(ContentVisibility.HIDE, l.gatekeeper.contentGate().first().visibility("s", ContentRating.EROTICA))
-        l.set(SfwModePref, false)
-        l.set(MaxContentRatingPref, ContentRating.SAFE)
+        l.prefs.set(SfwModePref, false)
+        l.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
         assertEquals(ContentVisibility.HIDE, l.gatekeeper.contentGate().first().visibility("s", ContentRating.SUGGESTIVE))
     }
 
     private fun playItem(id: String, rating: ContentRating?) = PlayItem(RSS_SOURCE, id, ContentType.COMIC, id, "u", contentRating = rating)
 
     private suspend fun Library.hideEroticaForSfw() {
-        set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
-        set(SfwStylePref, SfwStyle.HIDE)
-        set(SfwModePref, true)
+        prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        prefs.set(SfwStylePref, SfwStyle.HIDE)
+        prefs.set(SfwModePref, true)
     }
 
     @Test fun historyReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
@@ -143,7 +143,7 @@ class ContentRatingRowsTest {
 
     @Test fun historyReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
         val l = library("ero" to ContentRating.EROTICA)
-        l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(HiddenBy.AGE_LIMIT, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
@@ -151,7 +151,7 @@ class ContentRatingRowsTest {
         val l = library("ero" to ContentRating.EROTICA)
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.gatekeeper.hiddenBy(StoredList.History).first())
-        l.set(SfwModePref, false)
+        l.prefs.set(SfwModePref, false)
         assertEquals(null, l.gatekeeper.hiddenBy(StoredList.History).first())
     }
 
@@ -166,7 +166,7 @@ class ContentRatingRowsTest {
         val l = testLibrary()
         val id = l.playlistRepository.createPlaylist("Mix")
         l.playlistRepository.addToPlaylist(id, playItem("ero", ContentRating.EROTICA))
-        l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(HiddenBy.AGE_LIMIT, l.gatekeeper.hiddenBy(StoredList.Playlist(id)).first())
     }
 

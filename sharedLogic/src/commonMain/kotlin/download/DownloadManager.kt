@@ -30,10 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
@@ -114,14 +111,14 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), library.prefs.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
         rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
     }.distinctUntilChanged()
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
 
-    private suspend fun defaultHeight(): Int? = (library.downloadQuality().first() as? Quality.Max)?.height
+    private suspend fun defaultHeight(): Int? = (library.prefs.downloadQuality().first() as? Quality.Max)?.height
 
     /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
@@ -204,7 +201,7 @@ public class DownloadManager(
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
-        if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
+        if (library.prefs.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         val plan = library.streams.archivePlan(item, height, audioOnly) ?: return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
         kick()
@@ -212,7 +209,7 @@ public class DownloadManager(
 
     /** The 30 s rule: archive() only when "Archive as you go" is on (grill §4). */
     public suspend fun archiveWatched(item: PlayItem, height: Int?, audioOnly: Boolean) {
-        if (library.pref(ArchivePref).first()) archive(item, height, audioOnly)
+        if (library.prefs.pref(ArchivePref).first()) archive(item, height, audioOnly)
     }
 
     public suspend fun pause(source: String, itemId: String) {
@@ -251,7 +248,7 @@ public class DownloadManager(
     private suspend fun rememberRemoved(removed: List<RemovedDownload>) {
         val newest = removed.asReversed()
         val keys = newest.map { it.key }.toSet()
-        library.set(RemovedDownloadsPref, (newest + library.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
+        library.prefs.set(RemovedDownloadsPref, (newest + library.prefs.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -348,7 +345,7 @@ public class DownloadManager(
     /** Marks the oldest runnable row RUNNING and registers it, or null. [limit]: free slots required (null for inline runs). */
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
         if (moving || (limit != null && running.size >= limit)) return null
-        val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
+        val wifiOnly = library.prefs.pref(ArchiveWifiOnlyPref).first()
         val now = library.clock()
         for (e in dao.runnable(now)) {
             if (e.key in running || (e.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) continue
@@ -372,7 +369,7 @@ public class DownloadManager(
 
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
-        val cap = library.pref(ArchiveCapPref).first()
+        val cap = library.prefs.pref(ArchiveCapPref).first()
         // why: nothing is evicted under the cap, so the common case reads one sum and no rows
         if (dao.archiveUsedBytes() <= cap) return
         val watched = library.db.history().downloadWatches().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
@@ -395,7 +392,7 @@ public class DownloadManager(
                 e.type,
                 e.height,
                 e.audioOnly,
-                pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()),
+                pickAudio(streams, library.prefs.playbackPrefs(library.metered.value).savedAudio, systemLanguage()),
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
@@ -488,7 +485,7 @@ public class DownloadManager(
         val names = parts.mapIndexed { i, part ->
             finishedChapterFile(temp, i, count)?.name ?: run {
                 val streams = library.sourceCalls.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
-                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()), host.manifests != null)
+                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.prefs.playbackPrefs(library.metered.value).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                     return
@@ -589,8 +586,8 @@ public class DownloadManager(
     internal suspend fun readAlong(row: HistoryEntry) {
         val ref = row.entry ?: return
         if (!row.type.paged) return
-        val count = library.prefValue(DownloadAheadPref)
-        val deleteRead = library.prefValue(DeleteReadPref)
+        val count = library.prefs.prefValue(DownloadAheadPref)
+        val deleteRead = library.prefs.prefValue(DeleteReadPref)
         if (count == 0 && !deleteRead) return
         val ahead = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else emptyList()
         if (deleteRead) {
@@ -601,7 +598,7 @@ public class DownloadManager(
             readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
         }
         if (ahead.isEmpty()) return
-        val removed = library.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
+        val removed = library.prefs.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
         for (item in ahead) {
             val key = downloadKey(row.source, item.id)
             if (!item.type.paged || key in removed || dao.get(row.source, item.id) != null) continue
@@ -620,7 +617,7 @@ public class DownloadManager(
         val subs = library.db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.keys().toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
+        alwaysArchiveCandidates(subs, feed, dao.keys().toSet() + library.prefs.prefValue(RemovedDownloadsPref).map { it.key })
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

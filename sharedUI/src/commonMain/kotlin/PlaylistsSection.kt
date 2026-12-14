@@ -207,8 +207,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         if (folder != null && folders.none { it.folder.id == folder }) folder = null
         onDispose {}
     }
-    val d = rememberDensity(library, LayoutScreen.PLAYLISTS)
-    val contentsDensity = rememberDensity(library, LayoutScreen.PLAYLIST)
+    val d = rememberDensity(library.prefs, LayoutScreen.PLAYLISTS)
+    val contentsDensity = rememberDensity(library.prefs, LayoutScreen.PLAYLIST)
     val layout = gridLayout(contentsDensity, width)
 
     if (creatingSmart || editingSmart != null) {

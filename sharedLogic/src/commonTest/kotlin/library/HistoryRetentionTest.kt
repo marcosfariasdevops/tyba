@@ -39,9 +39,9 @@ class HistoryRetentionTest {
         lib.db.partProgress().upsert(PartProgress("a", "stale", "p1", 5, 10, false, 1))
         lib.db.partProgress().upsert(PartProgress("a", "fresh", "p1", 5, 10, false, 1))
         lib.db.watchSessions().insertAll(listOf(WatchSession("a", "stale", ContentType.VIDEO, "t", "c", "n", startedAtMillis = 1, endedAtMillis = 2, watchedMillis = 30_000)))
-        lib.set(HistoryKeepPref, Retention.DAYS_30)
-        lib.set(historyKeepPref("b"), Retention.DAYS_90)
-        lib.set(historyKeepPref("c"), Retention.FOREVER)
+        lib.prefs.set(HistoryKeepPref, Retention.DAYS_30)
+        lib.prefs.set(historyKeepPref("b"), Retention.DAYS_90)
+        lib.prefs.set(historyKeepPref("c"), Retention.FOREVER)
 
         assertEquals(2, lib.history.prune(lib.clock()))
 
@@ -53,7 +53,7 @@ class HistoryRetentionTest {
 
     @Test fun recordOffStopsNewRowsForThatSourceOnly() = runTest {
         val lib = testLibrary(now = now)
-        lib.set(historyRecordPref("a"), false)
+        lib.prefs.set(historyRecordPref("a"), false)
         lib.history.recordProgress(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
         lib.history.recordProgress(PlayItem("b", "v", ContentType.VIDEO, "V", "u"), 50_000, 100_000, live = false)
         lib.history.recordWatch(PlayItem("a", "v", ContentType.VIDEO, "V", "u"), 1, 60_000)

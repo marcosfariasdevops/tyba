@@ -96,7 +96,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
                 groups.isEmpty() -> GateOrEmpty(library, StoredList.Bookmarks) { EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty)) }
 
                 byChannel -> {
-                    val d = rememberDensity(library, LayoutScreen.PLAYLISTS)
+                    val d = rememberDensity(library.prefs, LayoutScreen.PLAYLISTS)
                     val gridState = rememberLazyGridState()
                     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size

@@ -128,7 +128,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     override suspend fun seedOnce(zone: TimeZone) {
-        if (library.prefValue(TrackingSeededPref)) return
+        if (library.prefs.prefValue(TrackingSeededPref)) return
         val now = library.clock()
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
         val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
@@ -166,20 +166,20 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
                 ),
             )
         }
-        library.set(TrackingSeededPref, true)
+        library.prefs.set(TrackingSeededPref, true)
     }
 
     override suspend fun seedScoreScales() {
         val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
         val legacy = LegacyScoreScalePref.decode(raw)
         if (legacy != null) {
-            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.set(scoreScalePref(t), legacy)
+            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.prefs.set(scoreScalePref(t), legacy)
         }
         db.settings().delete(LegacyScoreScalePref.key)
     }
 
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
-        val account = checkNotNull(library.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
+        val account = checkNotNull(library.prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
         return when (service) {
             TrackerService.ANILIST -> AniListClient(library.http).search(query, comic, account.token)
             TrackerService.MAL -> MalClient(library.http, account.clientId).search(query, comic, account.token)
@@ -218,7 +218,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
+        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefs.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 

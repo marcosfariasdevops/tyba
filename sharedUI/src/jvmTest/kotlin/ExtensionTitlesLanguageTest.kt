@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -41,11 +40,11 @@ class ExtensionTitlesLanguageTest {
         onNodeWithText("Titles language").performClick()
         onNodeWithText("Original").performClick()
         waitForIdle()
-        assertEquals(ORIGINAL_TEXT, runBlocking { library.prefValue(sourceTitlesLanguagePref("e")) })
+        assertEquals(ORIGINAL_TEXT, runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) })
         onNodeWithText("Titles language").performClick()
         onNodeWithText("Use default", substring = true).performClick()
         waitForIdle()
-        assertEquals("", runBlocking { library.prefValue(sourceTitlesLanguagePref("e")) })
+        assertEquals("", runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) })
     }
 
     @Test fun aSourceThatPublishesInJapaneseOffersItRomanized() = page {

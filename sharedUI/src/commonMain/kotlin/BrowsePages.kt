@@ -86,7 +86,7 @@ internal fun rememberShelfEnv(library: Library, width: androidx.compose.ui.unit.
     // why: by source key; a plain extension id also resolves, for items listed without a source id
     val names = installed.associate { it.id to it.name } + browse.associate { it.key to texts.of(it.extensionId, it.name) }
     val subs by remember { library.subscriptions.all() }.collectAsState(emptyList())
-    val density = rememberDensity(library, LayoutScreen.BROWSE)
+    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     return ShelfEnv(width, subs, names, icons, density, onSubscribe)
 }
 

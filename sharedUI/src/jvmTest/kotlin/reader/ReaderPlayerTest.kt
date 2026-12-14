@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
@@ -65,11 +64,11 @@ class ReaderPlayerTest {
         runBlocking { ui.controller.play(song) }
         onNodeWithTag("reader-player").performCustomAccessibilityActionWithLabel("Tuck the player away")
         waitForIdle()
-        assertEquals(ReaderPlayerTuck.END, runBlocking { ui.library.pref(ReaderPlayerTuckPref).first() })
+        assertEquals(ReaderPlayerTuck.END, runBlocking { ui.library.prefs.pref(ReaderPlayerTuckPref).first() })
         assertEquals(0, onAllNodesWithTagCount("reader-player"))
         onNodeWithContentDescription("Show the player").performClick()
         waitForIdle()
-        assertEquals(ReaderPlayerTuck.SHOWN, runBlocking { ui.library.pref(ReaderPlayerTuckPref).first() })
+        assertEquals(ReaderPlayerTuck.SHOWN, runBlocking { ui.library.prefs.pref(ReaderPlayerTuckPref).first() })
         onNodeWithTag("reader-player").assertExists()
     }
 

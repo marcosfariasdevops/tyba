@@ -27,7 +27,7 @@ private class UploadsFx {
 
     suspend fun setUp(refreshedBefore: Boolean = true, on: Boolean = true) {
         lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = if (refreshedBefore) NOW - HOUR else null)))
-        lib.set(NewUploadsPref, on)
+        lib.prefs.set(NewUploadsPref, on)
         lib.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
     }
 
@@ -62,7 +62,7 @@ class NewUploadsTest {
         f.setUp(on = false)
         f.entries += "a" to NOW - HOUR
         assertEquals(emptyList(), f.round())
-        f.lib.set(NewUploadsPref, true)
+        f.lib.prefs.set(NewUploadsPref, true)
         f.lib.subscriptions.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.NEVER)
         f.entries += "b" to NOW - HOUR
         assertEquals(emptyList(), f.round())
@@ -75,14 +75,14 @@ class NewUploadsTest {
         val f = UploadsFx()
         f.setUp()
         suspend fun sub() = f.lib.db.subscriptions().list().single()
-        f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
+        f.lib.prefs.set(NotifyForPref, NotifyFor.CHOSEN)
         f.entries += "a" to NOW - HOUR
         assertEquals(emptyList(), f.round())
         f.lib.subscriptions.setNotify(sub(), NotifyMode.ALWAYS)
         f.entries += "b" to NOW - HOUR
         assertEquals(listOf(listOf("b")), f.round())
         f.lib.subscriptions.setNotify(sub(), NotifyMode.DEFAULT)
-        f.lib.set(NotifyForPref, NotifyFor.OFTEN)
+        f.lib.prefs.set(NotifyForPref, NotifyFor.OFTEN)
         f.entries += "c" to NOW - HOUR
         assertEquals(emptyList(), f.round())
         f.lib.db.history().upsert(HistoryEntry(source = RSS_SOURCE, itemId = "w", type = ContentType.VIDEO, title = "w", url = "https://x/w", creatorId = FEED, lastWatchedAtMillis = NOW - HOUR))

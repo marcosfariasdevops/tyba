@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
@@ -24,9 +25,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import okio.Path
 import org.koin.core.Koin
 
@@ -53,6 +51,8 @@ public class Library(
     public val ioDispatcher: CoroutineDispatcher,
     /** [DefaultDispatcher]. */
     internal val defaultDispatcher: CoroutineDispatcher,
+    /** The settings; the same [PrefStore] Koin hands out, while the screens still reach it through the library (#724). */
+    public val prefs: PrefStore,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
@@ -61,11 +61,7 @@ public class Library(
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
     /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
     @Volatile public var webView: WebViewBackend? = null,
-    /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
-    secretVault: io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault? = null,
 ) {
-    internal val secrets: SecretSettings = SecretSettings(db.settings(), secretVault)
-
     /** The WireGuard tunnel's state and route (ADR 0009). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
@@ -163,11 +159,6 @@ public class Library(
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
-    // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
-    internal val prefRows: StateFlow<Map<String, String>?> by lazy {
-        secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
-    }
-
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
@@ -211,6 +202,7 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     booksDir = get(BooksDir),
     ioDispatcher = get(IoDispatcher),
     defaultDispatcher = get(DefaultDispatcher),
+    prefs = get(),
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork()

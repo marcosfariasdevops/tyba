@@ -25,7 +25,7 @@ class SourceCacheTest {
     @Test fun aFreshRowStandsInForTheSourceAndAStaleOneIsFetchedAgain() = runBlocking<Unit> {
         var now = 1_000_000L
         val l = testLibrary(clock = { now })
-        l.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
+        l.prefs.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
         var calls = 0
         suspend fun get() = l.sourceCalls.cachedOrFetch(ENTRY) {
             calls++
@@ -94,7 +94,7 @@ class SourceCacheTest {
 
     @Test fun reuseOffAlwaysAsksTheSource() = runBlocking<Unit> {
         val l = testLibrary()
-        l.set(ReuseHeadersPref, ReuseHeaders.OFF)
+        l.prefs.set(ReuseHeadersPref, ReuseHeaders.OFF)
         l.sourceCalls.write(ENTRY, SECTIONS)
         assertFalse(l.sourceCalls.read(ENTRY)!!.fresh)
         var calls = 0
@@ -136,8 +136,8 @@ class SourceCacheTest {
     @Test fun headersAndPagesUseTheirOwnWindow() = runBlocking<Unit> {
         var now = 1_000_000L
         val l = testLibrary(clock = { now })
-        l.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
-        l.set(ReusePagesPref, ReusePages.MIN_15)
+        l.prefs.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
+        l.prefs.set(ReusePagesPref, ReusePages.MIN_15)
         l.sourceCalls.write(CacheEntry.channelHeader("src", "c1"), Creator("c1", "C", "u"))
         l.sourceCalls.write(CacheEntry.channelTab("src", "c1", CreatorTab.VIDEOS), TabPage())
         now += 20 * 60_000L

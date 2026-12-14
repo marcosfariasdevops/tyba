@@ -112,12 +112,12 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         library.channels.autoload(AutoloadList.EXPLORE),
         library.channels::sourceBusy,
         library.mediaLinkRepository.sourceOrder(),
-        library.pref(BrowseShelvesPref),
-        { library.set(BrowseShelvesPref, it) },
-        library.pref(BrowseShelfLabelsPref),
-        { library.set(BrowseShelfLabelsPref, it) },
+        library.prefs.pref(BrowseShelvesPref),
+        { library.prefs.set(BrowseShelvesPref, it) },
+        library.prefs.pref(BrowseShelfLabelsPref),
+        { library.prefs.set(BrowseShelfLabelsPref, it) },
         library.titles.changed,
-        combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
+        combine(library.extensions.installed(), library.prefs.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }
@@ -133,21 +133,21 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         return library.sourceCalls.callSource(ext, sid) { it.suggestions(query) }
     }
 
-    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
+    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.prefs.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
 
-    override fun searchHistory(): Flow<List<String>> = combine(library.pref(SearchHistoryPref), library.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
+    override fun searchHistory(): Flow<List<String>> = combine(library.prefs.pref(SearchHistoryPref), library.prefs.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
 
     override suspend fun recordSearch(query: String) {
         val q = query.trim()
-        if (q.isEmpty() || !library.prefValue(SearchHistoryPref)) return
-        library.set(SearchHistoryListPref, withSearch(library.prefValue(SearchHistoryListPref), q))
+        if (q.isEmpty() || !library.prefs.prefValue(SearchHistoryPref)) return
+        library.prefs.set(SearchHistoryListPref, withSearch(library.prefs.prefValue(SearchHistoryListPref), q))
     }
 
     override suspend fun removeSearch(query: String) {
-        library.set(SearchHistoryListPref, library.prefValue(SearchHistoryListPref).filterNot { it == query })
+        library.prefs.set(SearchHistoryListPref, library.prefs.prefValue(SearchHistoryListPref).filterNot { it == query })
     }
 
-    override suspend fun clearSearchHistory(): Unit = library.set(SearchHistoryListPref, emptyList())
+    override suspend fun clearSearchHistory(): Unit = library.prefs.set(SearchHistoryListPref, emptyList())
 
     override fun searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
@@ -223,7 +223,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
     internal fun extensionSettingsChanged(): Flow<String> = flow {
         var previous: Map<String, Map<String, String>>? = null
-        combine(library.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
+        combine(library.prefs.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
             val byExtension = mutableMapOf<String, MutableMap<String, String>>()
             rows.forEach { (key, value) ->
                 val ext = extensionIdFromSettingKey(key) ?: return@forEach

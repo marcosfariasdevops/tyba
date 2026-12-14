@@ -67,7 +67,7 @@ private fun ImageRows(library: Library) {
 @Composable
 private fun MeteredRows(library: Library) {
     val metered by library.metered.collectAsState()
-    val imagesOff = rememberPref(library, MeteredImagesOffPref)
+    val imagesOff = rememberPref(library.prefs, MeteredImagesOffPref)
     SettingNote(stringResource(if (metered) Res.string.datasaver_metered_now else Res.string.datasaver_metered_hint))
     Box(Modifier.testTag("metered-video")) {
         ChoiceRow(Setting.datasaverVideo, library, withSame(qualityOptions()))

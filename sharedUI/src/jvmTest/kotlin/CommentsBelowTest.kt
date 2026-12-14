@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
@@ -99,7 +98,7 @@ class CommentsBelowTest {
 
     @Test fun withAutoloadOffEveryPageWaitsForTheButton() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        runBlocking { library.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
         setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it) } } }
         waitForIdle()
         onNodeWithText("first comment").assertDoesNotExist()

@@ -35,7 +35,7 @@ import kotlin.time.Instant
 internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
     val rounds by remember { library.updates.rounds() }.collectAsState(null)
-    val density = rememberDensity(library, LayoutScreen.HISTORY)
+    val density = rememberDensity(library.prefs, LayoutScreen.HISTORY)
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
