@@ -42,8 +42,8 @@ class BackupTest {
         lib.hideChannel(HiddenChannel("youtube", "UCx", "Noisy"))
         lib.db.history().upsert(HistoryEntry("rss", "h1", ContentType.VIDEO, "Hist", "http://h", positionMillis = 20_000, durationMillis = 60_000, lastWatchedAtMillis = 9, finished = false, partId = "p2", partIndex = 2, partCount = 3, partsKind = "parts"))
         lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
-        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
-        lib.addBookmark(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
+        lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
+        lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
         lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
         val mix = lib.createPlaylist("Mix")
         lib.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
@@ -161,7 +161,7 @@ class BackupTest {
 
     @Test fun restoreReplacesBookmarks() = runTest {
         val src = testLibrary()
-        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
+        src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
         val dst = testLibrary()
         fill(dst)
         dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
@@ -171,7 +171,7 @@ class BackupTest {
     @Test fun backupKeepsTheEntryOfABookmark() = runTest {
         val src = testLibrary()
         val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
-        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
+        src.bookmarkRepository.add(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
         val dst = testLibrary()
         dst.restoreBackup(src.exportBackup())
         assertEquals(ref, dst.db.bookmarks().list().single().entry)

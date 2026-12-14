@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
@@ -246,7 +245,7 @@ internal class PlayerScreenState(
     /** Saves a bookmark on [item] at [atMillis] with [note]; the dialog closes on its own. */
     fun saveBookmark(item: PlayItem, atMillis: Long, note: String) {
         scope.launch {
-            player.library.addBookmark(item, atMillis, note)
+            player.library.bookmarkRepository.add(item, atMillis, note)
             own.emit(PlayerSnack.BookmarkSaved(atMillis))
         }
     }

@@ -23,8 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOK_BOOKMARK_SPAN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBookBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_bookmarks_empty
@@ -52,9 +50,9 @@ internal class BookBookmarks(val marks: State<List<Bookmark>>, private val toggl
 
 @Composable
 internal fun rememberBookBookmarks(library: Library, item: PlayItem, length: Int): BookBookmarks {
-    val marks = remember(library, item) { library.bookmarksOf(item) }.collectAsState(emptyList())
+    val marks = remember(library, item) { library.bookmarkRepository.of(item) }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
-    return remember(library, item, length) { BookBookmarks(marks) { at -> scope.launch { library.toggleBookBookmark(item, at, length) } } }
+    return remember(library, item, length) { BookBookmarks(marks) { at -> scope.launch { library.bookmarkRepository.toggleBook(item, at, length) } } }
 }
 
 /** The Bookmarks tab of the contents sheet: a row per bookmark with the chapter, the percent and the note; a tap goes there through [onPick]. */

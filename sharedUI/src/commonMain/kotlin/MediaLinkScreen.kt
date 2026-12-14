@@ -86,7 +86,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
@@ -160,7 +159,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val loaded by remember(route.id) { library.mediaLinkPage(route.id) }.collectAsState(Unit)
     val page = loaded as? MediaLinkPage
     val link = page?.link
-    val totals by remember(route.id) { library.mediaLinkTotals(route.id) }.collectAsState(null)
+    val totals by remember(route.id) { library.history.mediaLinkTotals(route.id) }.collectAsState(null)
     val density = rememberDensity(library, LayoutScreen.CHANNEL)
     val extensions = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
