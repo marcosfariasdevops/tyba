@@ -233,6 +233,7 @@ internal class SettingsViewModel(
 
     override fun hasFrequentChannels(): Flow<Boolean> = feed.hasFrequentChannels()
 
+    // why: a page only asks for a round; the Job the feed hands back is its own to track, so it is not returned
     override fun refreshLater() {
         feed.refreshLater()
     }
