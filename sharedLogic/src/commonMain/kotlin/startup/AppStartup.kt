@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
@@ -11,12 +12,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.ktor.client.HttpClient
@@ -60,7 +64,33 @@ public fun Library(
 ): Library {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
-    return Library(
+    val storeWrites = lazy { StoreWrites(scope, ioDispatcher) }
+    val networkPolicy = lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) }
+    // why: the repositories Koin builds in the app are built here from the same dependencies; they reach the services the library still
+    // holds through it, so they are made lazily, after it
+    lateinit var library: Library
+    val extensions = lazy {
+        RoomExtensionRepository(
+            db, http, extensionHttp, prefs, device, networkPolicy.value, library.sourceRelay, storeWrites.value, pacers, chatConnector, cacheDir, clock,
+        )
+    }
+    val history = lazy {
+        RoomHistoryRepository(
+            db, prefs, library.thisDevice, library.deviceSync, library.tracking, library.mediaLinkRepository, library.gatekeeper, library.sourceCalls, scope, clock,
+        )
+    }
+    val browse = lazy {
+        RoomBrowseRepository(
+            db.settings(), db.extensions(), prefs, library.sourceCalls, library.channels, library.mediaLinkRepository, extensions.value, library.titles, clock,
+        )
+    }
+    val streams = lazy {
+        RoomStreamRepository(
+            db.feed(), db.extensions(), db.mediaLinks(), db.downloads(), prefs, library.sourceCalls, history.value, library.tracking, library.channels,
+            extensions.value, http, ioDispatcher, cacheDir, clock,
+        )
+    }
+    library = Library(
         db,
         http,
         extensionHttp,
@@ -68,18 +98,23 @@ public fun Library(
         clock,
         chatConnector,
         pacers,
-        lazy { StoreWrites(scope, ioDispatcher) },
+        storeWrites,
         cacheDir,
         booksDir,
         ioDispatcher,
         defaultDispatcher,
         prefs,
         device,
-        lazy { NetworkPolicy(device, prefs, db.subscriptions(), clock, syncHost) },
-        relayPeers,
-        syncHost,
-        tunnel,
+        networkPolicy,
+        extensions = extensions,
+        browse = browse,
+        streams = streams,
+        history = history,
+        relayPeers = relayPeers,
+        syncHost = syncHost,
+        tunnel = tunnel,
     )
+    return library
 }
 
 public fun testLibrary(

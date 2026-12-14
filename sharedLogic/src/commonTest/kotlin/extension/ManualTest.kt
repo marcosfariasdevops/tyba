@@ -103,7 +103,7 @@ class ManualTest {
             }
         }
         held.await()
-        DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
+        DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites).set("seen", "1")
         val flushed = async { l.storeWrites.await() }
         try {
             // why: the write cannot finish while the transaction holds the writer, so the wait must not either
@@ -206,7 +206,7 @@ class ManualTest {
     }
 
     @Test fun anExtensionStoreHasATotalCap() = runBlocking<Unit> {
-        val store = DbExtensionStore("test.ext", emptyList(), testLibrary())
+        val store = testLibrary().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
         val chunk = "a".repeat(1024 * 1024)
         repeat(7) { store.set("k$it", chunk) }
         assertFailsWith<ExtensionRejected> { repeat(3) { store.set("j$it", chunk) } }

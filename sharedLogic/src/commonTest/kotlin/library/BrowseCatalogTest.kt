@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
@@ -551,7 +552,7 @@ class BrowseCatalogTest {
         assertNull(extensionIdFromSettingKey("browse.shelves"))
 
         val lib = testLibrary()
-        RoomBrowseRepository(lib).extensionSettingsChanged().test {
+        (lib.browse as RoomBrowseRepository).extensionSettingsChanged().test {
             expectNoEvents()
             lib.prefs.set(extensionSettingPref("a", "server"), "https://nas.local")
             assertEquals("a", awaitItem())

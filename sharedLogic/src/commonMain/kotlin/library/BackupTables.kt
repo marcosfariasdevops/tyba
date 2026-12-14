@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reinstallExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref

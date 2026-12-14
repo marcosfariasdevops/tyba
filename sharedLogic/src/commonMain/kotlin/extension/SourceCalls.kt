@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats

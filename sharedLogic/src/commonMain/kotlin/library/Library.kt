@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -11,16 +12,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.withNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
@@ -59,6 +63,12 @@ public class Library(
     /** The platform's state; the same [DeviceState] Koin hands out, while the screens still reach it through the library (#724). */
     public val device: DeviceState,
     networkPolicy: Lazy<NetworkPolicy>,
+    // why: lazy, since Koin builds these repositories over services this library still holds (the source relay, the source calls); the same
+    // instances Koin hands out, for the screens not yet on ViewModels (#716)
+    extensions: Lazy<ExtensionRepository>,
+    browse: Lazy<BrowseRepository>,
+    streams: Lazy<StreamRepository>,
+    history: Lazy<HistoryRepository>,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
@@ -80,11 +90,11 @@ public class Library(
     /** The content gate, the lists it empties and the trusted link domains; Koin hands the same instance to whoever asks for [ContentGatekeeper]. */
     public val gatekeeper: ContentGatekeeper by lazy { ContentGatekeeper(db, prefs, lazy { feedReads }) }
 
-    /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
-    public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
+    /** Browse and search: the [BrowseRepository] Koin builds. */
+    public val browse: BrowseRepository by browse
 
-    /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
-    public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
+    /** Extensions, their repos and trust: the [ExtensionRepository] Koin builds. */
+    public val extensions: ExtensionRepository by extensions
 
     // why: lazy, as before Koin built it, since the queue starts its loop on [scope] when it is made
     internal val storeWrites: StoreWrites by storeWrites
@@ -129,8 +139,8 @@ public class Library(
     /** Backup and restore; Koin hands the same instance to whoever asks for a [BackupRepository]. */
     public val backup: BackupRepository by lazy { RoomBackupRepository(this) }
 
-    /** Resolving what an item plays; Koin hands the same instance to whoever asks for a [StreamRepository]. */
-    public val streams: StreamRepository by lazy { RoomStreamRepository(this) }
+    /** Resolving what an item plays: the [StreamRepository] Koin builds. */
+    public val streams: StreamRepository by streams
 
     /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
     public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
@@ -150,8 +160,8 @@ public class Library(
     /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md); Koin hands the same instance to whoever asks for a [TitlesReload]. */
     public val titles: TitlesReload by lazy { TitlesReload(this) }
 
-    /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
-    public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
+    /** History and resume points: the [HistoryRepository] Koin builds. */
+    public val history: HistoryRepository by history
 
     /** Groups and categories; Koin hands the same instance to whoever asks for a [GroupRepository]. */
     public val groups: GroupRepository by lazy { RoomGroupRepository(this) }
@@ -184,7 +194,7 @@ public class Library(
 
     /** Start-up and its notices; Koin hands the same instance to whoever asks for an [AppStartup]. */
     public val startup: AppStartup by lazy {
-        AppStartup(this, prefs, this.networkPolicy, history, extensions, groups, tracking, localBooks, feed, playlistRepository, backup, deviceSync, titles)
+        AppStartup(this, prefs, networkPolicy, history, extensions, groups, tracking, localBooks, feed, playlistRepository, backup, deviceSync, titles)
     }
 
     /** The per-work reader settings; Koin hands the same instance to whoever asks for a [WorkReaderSettings]. */
@@ -208,6 +218,10 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     prefs = get(),
     device = get(),
     networkPolicy = inject(),
+    extensions = inject(),
+    browse = inject(),
+    streams = inject(),
+    history = inject(),
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork()

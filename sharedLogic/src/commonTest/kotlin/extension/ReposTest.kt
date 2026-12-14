@@ -73,7 +73,7 @@ class ReposTest {
     }
 
     @Test fun storeRefusesOversizedEntries() = runBlocking<Unit> {
-        val store = DbExtensionStore("test.ext", emptyList(), lib())
+        val store = lib().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
         assertFailsWith<ExtensionRejected> { store.set("k".repeat(257), "v") }
         assertFailsWith<ExtensionRejected> { store.set("k", "v".repeat(1024 * 1024 + 1)) }
         repeat(1000) { store.set("k$it", "v") }

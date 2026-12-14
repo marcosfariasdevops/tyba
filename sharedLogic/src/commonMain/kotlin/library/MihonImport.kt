@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+
 /** A category of a Mihon backup: [order] is its id in the backup, [works] how many library works are in it. */
 public data class MihonCategory(val order: Long, val name: String, val works: Int)
 

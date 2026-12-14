@@ -1,36 +1,44 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -38,16 +46,21 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). They live on the
- * platform's `Library` while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
+ * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). The extension, browse, stream
+ * and history repositories are built here from their dependencies; the others live on the platform's `Library` while the split from it
+ * goes on. Either way a repository taken from Koin and one reached through `Library` are the same.
  */
 public val repositoryModule: Module = module {
-    single<HistoryRepository> { get<Library>().history }
+    single<HistoryRepository> {
+        RoomHistoryRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock))
+    }
     single<GroupRepository> { get<Library>().groups }
     single<SubscriptionRepository> { get<Library>().subscriptions }
     single<FeedRepository> { get<Library>().feed }
-    single<BrowseRepository> { get<Library>().browse }
-    single<ExtensionRepository> { get<Library>().extensions }
+    single<BrowseRepository> { RoomBrowseRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<ExtensionRepository> {
+        RoomExtensionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(CacheDir), get(Clock))
+    }
     single<ChannelRepository> { get<Library>().channels }
     single<SeriesRepository> { get<Library>().seriesRepository }
     single<BookmarkRepository> { get<Library>().bookmarkRepository }
@@ -58,7 +71,9 @@ public val repositoryModule: Module = module {
     single<TrackingRepository> { get<Library>().tracking }
     single<UpdatesRepository> { get<Library>().updates }
     single<BackupRepository> { get<Library>().backup }
-    single<StreamRepository> { get<Library>().streams }
+    single<StreamRepository> {
+        RoomStreamRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock))
+    }
     single<ArtworkRepository> { get<Library>().artwork }
     single<SourceCalls> { get<Library>().sourceCalls }
     single<ContentGatekeeper> { get<Library>().gatekeeper }
