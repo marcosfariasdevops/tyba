@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App

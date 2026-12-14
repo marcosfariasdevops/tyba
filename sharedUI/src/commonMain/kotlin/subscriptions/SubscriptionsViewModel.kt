@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
