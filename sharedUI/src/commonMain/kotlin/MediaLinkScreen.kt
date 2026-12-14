@@ -83,8 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -184,7 +182,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     }
     val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) {
         key(memberKey) {
-            val info by produceState<SeriesInfo?>(null, memberKey, reload) { value = library.seriesInfo(memberKey.source, memberKey.refId) }
+            val info by produceState<SeriesInfo?>(null, memberKey, reload) { value = library.seriesRepository.info(memberKey.source, memberKey.refId) }
             rememberSeriesBody(library, memberKey.source, memberKey.refId, info, reload, selected.view.member.type)
         }
     } else {
@@ -404,7 +402,7 @@ private fun ContinueRow(library: Library, continues: List<MemberContinue>, inset
         FlowRow(Modifier.padding(top = Spacing.xs).testTag("link-continue"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             continues.forEach { c ->
                 val item = c.next.item
-                val progress by remember(c.key, item.itemId) { library.seriesProgress(c.key.source, listOf(item.itemId)) }.collectAsState(emptyMap())
+                val progress by remember(c.key, item.itemId) { library.seriesRepository.progress(c.key.source, listOf(item.itemId)) }.collectAsState(emptyMap())
                 val type = c.type ?: item.type
                 val label = listOfNotNull(
                     memberTypeLabel(SubscriptionKind.SERIES, type),

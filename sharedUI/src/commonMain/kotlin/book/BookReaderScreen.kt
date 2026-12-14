@@ -130,7 +130,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
@@ -376,7 +375,7 @@ private fun rememberNextBookEntry(library: Library, item: PlayItem): PlayItem? {
         value = if (ref == null || item.source == LOCAL_SOURCE) {
             null
         } else {
-            bookNeighbour { library.readerNext(item.source, ref, item.itemId, skipRead) }?.toPlayItem(item.source)
+            bookNeighbour { library.seriesRepository.readerNext(item.source, ref, item.itemId, skipRead) }?.toPlayItem(item.source)
         }
     }
     return next

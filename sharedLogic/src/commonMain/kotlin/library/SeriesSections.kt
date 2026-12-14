@@ -207,22 +207,3 @@ public class SeriesSections internal constructor(
         job.cancel()
     }
 }
-
-/** The sections holder of series [seriesId] on [source]; it does nothing until [SeriesSections.show] gives it the series. */
-public fun Library.seriesSections(
-    scope: CoroutineScope,
-    source: String,
-    seriesId: String,
-    chosenSection: String? = null,
-    chosenVolume: String? = null,
-    selectable: Boolean = false,
-): SeriesSections = SeriesSections(
-    scope,
-    this,
-    source,
-    chosenSection,
-    chosenVolume,
-    cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
-    progressOf = { seriesProgress(source, it) },
-    shelfOf = { s, series, volume -> seriesShelf(s, source, series, volume, selectable) },
-)
