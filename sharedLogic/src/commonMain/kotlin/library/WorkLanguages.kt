@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.languageCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 
+// why: a work's own language list (workLanguages, pickWorkLanguages) lives on SeriesRepository; this file keeps the ordering helpers built on it
 /** The languages a work's calls are ordered by (docs/library.md): its effective list, else the global one. */
 internal suspend fun Library.languageOrder(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String> = seriesRepository.workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
 
