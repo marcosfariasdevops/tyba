@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -18,7 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -51,7 +51,7 @@ private class Side(
     // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
     val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
 ) {
-    val library: Library = testLibrary(clock = { now.get() })
+    val library: TestGraph = testGraph(clock = { now.get() })
     val store = SyncStore(library.db, clock = { now.get() })
     val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)

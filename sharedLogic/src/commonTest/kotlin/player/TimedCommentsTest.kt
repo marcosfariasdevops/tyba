@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -92,7 +92,7 @@ class TimedCommentsTest {
     }
 
     @Test fun commentsModeDefaultsToPanelAndRoundTrips() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(CommentsMode.PANEL, lib.prefs.pref(CommentsModePref).first())
         lib.prefs.set(CommentsModePref, CommentsMode.OVERLAY)
         assertEquals(CommentsMode.OVERLAY, lib.prefs.pref(CommentsModePref).first())

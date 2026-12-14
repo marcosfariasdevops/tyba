@@ -1,0 +1,245 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
+
+import app.cash.turbine.test
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Builtin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Download
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ItemActionsTest {
+    private fun item(type: ContentType = ContentType.VIDEO, creator: String? = "c") = PlayItem("s", "i", type, "T", "u", creator, "Chan")
+
+    private fun row(status: DownloadStatus, error: String? = null) = DownloadEntry(
+        "s", "i", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = status, error = error, createdAtMillis = 1,
+    )
+
+    private val menu = ItemContext.Menu()
+    private fun player(live: Boolean = false) = ItemContext.Player(live, offline = false, audioOnly = false, choice = null)
+
+    private fun off() = BuiltinPlaylist.entries.map { Builtin(it, false) }
+
+    private fun actions(lib: TestGraph) = ItemActions(lib, DownloadManager(lib, FakeDownloadHost(Files.createTempDirectory("ia").toFile())))
+
+    @Test fun downloadOfferTable() {
+        val single = DownloadChoice.Single(Stream("u", StreamKind.PROGRESSIVE))
+        val cases = listOf(
+            downloadOffer(null, live = false, offline = false, choice = null) to DownloadOffer.AVAILABLE,
+            downloadOffer(null, live = true, offline = false, choice = null) to null,
+            downloadOffer(row(DownloadStatus.DONE), false, false, null) to DownloadOffer.DONE,
+            downloadOffer(null, false, offline = true, choice = null) to DownloadOffer.DONE,
+            downloadOffer(row(DownloadStatus.QUEUED), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.RUNNING), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.PAUSED), false, false, null) to DownloadOffer.QUEUED,
+            downloadOffer(row(DownloadStatus.FAILED), false, false, null) to DownloadOffer.RETRY,
+            downloadOffer(row(DownloadStatus.MISSING), false, false, null) to DownloadOffer.RETRY,
+            downloadOffer(row(DownloadStatus.FAILED, UNAVAILABLE_ERROR), false, false, null) to DownloadOffer.UNAVAILABLE,
+            downloadOffer(null, false, false, DownloadChoice.Unavailable) to DownloadOffer.UNAVAILABLE,
+            downloadOffer(null, false, false, single) to DownloadOffer.AVAILABLE,
+        )
+        cases.forEachIndexed { i, (got, want) -> assertEquals(want, got, "case $i") }
+    }
+
+    @Test fun menuOffersEverythingInOrder() {
+        assertEquals(
+            listOf(ItemAction.HideChannel) + off() + listOf(
+                ItemAction.SaveToPlaylist,
+                ItemAction.Watched(false),
+                ItemAction.PlayNext,
+                ItemAction.Queue(false),
+                Download(DownloadOffer.AVAILABLE),
+                Download(DownloadOffer.AVAILABLE, audioOnly = true),
+                ItemAction.OpenInBrowser,
+            ),
+            itemActions(item(), menu, ItemState(canHide = true)),
+        )
+    }
+
+    @Test fun aSeriesCardOffersOnlyOpenInBrowser() {
+        assertEquals(listOf(ItemAction.OpenInBrowser), itemActions(item().copy(kind = ItemKind.SERIES), menu, ItemState(canHide = true)))
+    }
+
+    @Test fun liveOffersNoMarkWatchedNorDownload() {
+        assertTrue(itemActions(item(ContentType.LIVE), menu, ItemState()).none { it is ItemAction.Watched || it is Download })
+        assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })
+    }
+
+    @Test fun aComicChapterOffersOneDownloadWithoutAudioOnly() {
+        assertEquals(
+            listOf(Download(DownloadOffer.AVAILABLE)),
+            itemActions(item(ContentType.COMIC), menu, ItemState(downloadKnown = true)).filterIsInstance<Download>(),
+        )
+    }
+
+    @Test fun anAudiobookOffersOneDownloadForTheWholeBook() {
+        assertEquals(
+            listOf(Download(DownloadOffer.AVAILABLE)),
+            itemActions(item(ContentType.AUDIOBOOK), menu, ItemState(downloadKnown = true)).filterIsInstance<Download>(),
+        )
+        val inPlayer = ItemContext.Player(live = false, offline = false, audioOnly = false, choice = null)
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(ContentType.AUDIOBOOK), inPlayer, ItemState(downloadKnown = true)).filterIsInstance<Download>())
+    }
+
+    @Test fun aComicChapterOffersReadingActionsOnly() {
+        assertEquals(
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.Watched(false), Download(DownloadOffer.AVAILABLE), ItemAction.OpenInBrowser),
+            itemActions(item(ContentType.COMIC), menu, ItemState(canHide = true, downloadKnown = true)),
+        )
+    }
+
+    @Test fun aComicChapterHasNoQueueEvenWhenTheMenuAllowsIt() {
+        val actions = itemActions(item(ContentType.COMIC), ItemContext.Menu(queue = true), ItemState(downloadKnown = true))
+        assertTrue(actions.none { it is ItemAction.PlayNext || it is ItemAction.Queue || it is Builtin })
+    }
+
+    @Test fun aBookOffersTheReadingMenuOfAComic() {
+        val actions = itemActions(item(ContentType.BOOK), ItemContext.Menu(queue = true), ItemState(canHide = true, downloadKnown = true))
+        assertEquals(
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.Watched(false), Download(DownloadOffer.AVAILABLE), ItemAction.OpenInBrowser),
+            actions,
+        )
+        assertTrue(actions.none { it is ItemAction.PlayNext || it is ItemAction.Queue || it is Builtin })
+    }
+
+    @Test fun anUnavailableChapterOffersOnlyWhatWorksOnItsPage() {
+        val unavailable = item(ContentType.COMIC).copy(unavailable = "Removed")
+        assertEquals(
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.OpenInBrowser),
+            itemActions(unavailable, menu, ItemState(canHide = true)),
+        )
+    }
+
+    @Test fun downloadedItemOffersNoDownloadInTheMenu() {
+        for (s in listOf(DownloadStatus.DONE, DownloadStatus.QUEUED, DownloadStatus.FAILED)) {
+            assertTrue(itemActions(item(), menu, ItemState(download = row(s))).none { it is Download }, "$s")
+        }
+        assertEquals(
+            listOf(Download(DownloadOffer.DONE)),
+            itemActions(item(), player(), ItemState(download = row(DownloadStatus.DONE))).filterIsInstance<Download>(),
+        )
+        assertFalse(Download(DownloadOffer.DONE).enabled)
+    }
+
+    @Test fun hideOnlyOnAHideableLinkedChannel() {
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), menu, ItemState(canHide = false)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(creator = null), menu, ItemState(canHide = true)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), ItemContext.Menu(channel = false), ItemState(canHide = true)))
+        assertTrue(ItemAction.HideChannel !in itemActions(item(), player(), ItemState(canHide = true)))
+    }
+
+    @Test fun stateFlowsIntoToggles() {
+        val got = itemActions(item(), menu, ItemState(builtins = setOf(BuiltinPlaylist.LIKED), queued = true, watched = true))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, true) in got && Builtin(BuiltinPlaylist.DISLIKED, false) in got)
+        assertTrue(ItemAction.Queue(true) in got && ItemAction.Watched(true) in got)
+        assertTrue(itemActions(item(), ItemContext.Menu(queue = false), ItemState()).none { it is ItemAction.Queue || it == ItemAction.PlayNext })
+    }
+
+    @Test fun playerDownloadUsesTheChosenStreams() = runTest {
+        val a = actions(testGraph())
+        val manifestOnly = a.player(NowPlaying(item(), streams = Streams(listOf(Stream("m", StreamKind.HLS)))))
+        assertEquals(DownloadChoice.Unavailable, manifestOnly.choice)
+        assertEquals(off() + listOf(ItemAction.SaveToPlaylist, Download(DownloadOffer.UNAVAILABLE)), itemActions(item(), manifestOnly, ItemState()))
+        val audio = a.player(NowPlaying(item(), audioOnly = true, streams = Streams(listOf(Stream("p", StreamKind.PROGRESSIVE)))))
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(), audio, ItemState()).filterIsInstance<Download>())
+    }
+
+    @Test fun performDownloadsAndReports() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        assertEquals(ItemFeedback.DownloadAdded, a.perform(item(), Download(DownloadOffer.AVAILABLE, audioOnly = true)))
+        assertEquals(true, lib.db.downloads().get("s", "i")?.audioOnly)
+        assertNull(a.perform(item(), Download(DownloadOffer.QUEUED)))
+    }
+
+    @Test fun likeTogglesAndReports() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        assertEquals(ItemFeedback.Saved(BuiltinPlaylist.LIKED), a.perform(item(), Builtin(BuiltinPlaylist.LIKED, false)))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, true) in a.offered(item(), menu).first())
+        assertNull(a.perform(item(), Builtin(BuiltinPlaylist.LIKED, true)))
+        assertTrue(Builtin(BuiltinPlaylist.LIKED, false) in a.offered(item(), menu).first())
+    }
+
+    @Test fun queueTogglesToRemoveAndUndoes() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        val added = assertIs<ItemFeedback.Queued>(a.perform(item(), ItemAction.Queue(false)))
+        assertEquals(QueueChange.ADDED, added.change)
+        assertTrue(ItemAction.Queue(true) in a.offered(item(), menu).first())
+        val again = assertIs<ItemFeedback.Queued>(a.perform(item(), ItemAction.Queue(false)))
+        assertEquals(QueueChange.ALREADY_QUEUED, again.change)
+        assertNull(again.undo)
+        assertNotNull(added.undo).invoke()
+        assertTrue(ItemAction.Queue(false) in a.offered(item(), menu).first())
+        a.perform(item(), ItemAction.Queue(false))
+        assertNull(a.perform(item(), ItemAction.Queue(true)))
+        assertTrue(lib.queueRepository.queue().first().isEmpty())
+    }
+
+    @Test fun hideReportsTheChannel() = runTest {
+        val a = actions(testGraph())
+        assertTrue(ItemAction.HideChannel in a.offered(item(), menu).first())
+        assertEquals(ItemFeedback.ChannelHidden("Chan"), a.perform(item(), ItemAction.HideChannel))
+        assertTrue(ItemAction.HideChannel !in a.offered(item(), menu).first())
+    }
+
+    @Test fun watchedToggles() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        assertNull(a.perform(item(), ItemAction.Watched(false)))
+        assertTrue(ItemAction.Watched(true) in a.offered(item(), menu).first { ItemAction.Watched(true) in it })
+        a.perform(item(), ItemAction.Watched(true))
+        assertTrue(ItemAction.Watched(false) in a.offered(item(), menu).first { ItemAction.Watched(false) in it })
+    }
+
+    @Test fun nowOffersNoDownloadUntilTheRowIsRead() {
+        val a = actions(testGraph())
+        assertTrue(a.offeredNow(item(), menu).none { it is Download || it == ItemAction.HideChannel })
+        assertEquals(off() + ItemAction.SaveToPlaylist, a.offeredNow(item(), player()))
+    }
+
+    @Test fun stateFollowsLibrary() = runTest {
+        val lib = testGraph()
+        actions(lib).state(item(), ItemContext.Menu(channel = false)).test {
+            assertEquals(ItemState(), awaitItem())
+            lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item())
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED)), awaitItem())
+            lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED)), awaitItem())
+            ensureAllEventsConsumed()
+        }
+    }
+}

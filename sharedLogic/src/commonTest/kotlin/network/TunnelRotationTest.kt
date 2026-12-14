@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -44,9 +44,9 @@ class TunnelRotationTest {
 
     private fun conf(host: String) = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = $host:51820\n"
 
-    private suspend fun lib(tunnel: Tunnel, files: Boolean = false, before: suspend (Library) -> Unit = {}): Library {
+    private suspend fun lib(tunnel: Tunnel, files: Boolean = false, before: suspend (TestGraph) -> Unit = {}): TestGraph {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
-        val lib = Library(testDatabase(), http = http, tunnel = tunnel)
+        val lib = TestGraph(testDatabase(), http = http, tunnel = tunnel)
         lib.prefs.set(TunnelProviderPref, account)
         lib.prefs.set(TunnelRelaysPref, ProviderRelays(Long.MAX_VALUE / 2, listOf(ca1, ca2, de1)))
         lib.prefs.set(TunnelSourcePref, if (files) TunnelSource.FILES else TunnelSource.PROVIDER)
