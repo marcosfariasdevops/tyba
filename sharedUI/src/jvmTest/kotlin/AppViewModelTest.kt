@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
@@ -8,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -24,9 +27,15 @@ class AppViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
 
-    private fun viewModel(lib: Library) = AppViewModel(lib.prefs, lib.streams, lib.updates, HandoffParts(lib.deviceSync, lib.watchTogether, testPlayerUi(lib).controller, lib.clock))
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(lib: Library) = AppViewModel(lib.prefs, lib.streams, lib.updates, HandoffParts(lib.deviceSync, lib.watchTogether, testPlayerUi(lib).controller, lib.clock)).also { made += it }
 
     @Test fun theStoredAnchorIsThereBeforeAnyCollection() = runTest {
         val lib = testLibrary()

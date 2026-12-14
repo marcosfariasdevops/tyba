@@ -452,7 +452,10 @@ private fun Pages(
     var atEnd by remember { mutableStateOf(false) }
 
     val seenNow by rememberUpdatedState(seen)
-    LaunchedEffect(seen) { events.seen(seen) }
+    DisposableEffect(seen) {
+        events.seen(seen)
+        onDispose {}
+    }
     // why: leaving inside the wait would lose the last page, so it is written once more as the chapter goes
     DisposableEffect(Unit) { onDispose { events.leave(seenNow) } }
     val next = around.next

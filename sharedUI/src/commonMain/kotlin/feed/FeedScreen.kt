@@ -218,7 +218,9 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
     LaunchedEffect(gridState) {
-        snapshotFlow { gridState.isScrollInProgress }.filter { !it }.collect {
+        // why: the first item's key is read too, so a jump that starts and ends between two frames (scrollToItem) still lands here; items that land
+        // above keep the same first item (the grid holds its place by key), so they leave it as it was
+        snapshotFlow { gridState.isScrollInProgress to gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key }.filter { (scrolling, _) -> !scrolling }.collect {
             followNewest = gridState.firstVisibleItemIndex <= gridState.layoutInfo.maxSpan
         }
     }

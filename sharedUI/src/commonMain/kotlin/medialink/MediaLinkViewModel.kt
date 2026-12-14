@@ -131,7 +131,8 @@ internal class MediaLinkViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a member that fails to refresh shows on its own tab, so the failure is never fatal here
+                // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
+                println("(tyba.medialink) refresh failed: ${e.errorText()}")
             } finally {
                 refreshing.value = false
             }

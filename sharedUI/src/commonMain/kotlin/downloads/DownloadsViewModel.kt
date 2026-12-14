@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DEFAULT_ARCHIVE_CAP_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads

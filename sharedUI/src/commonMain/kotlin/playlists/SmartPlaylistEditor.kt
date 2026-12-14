@@ -87,7 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
 import kotlin.random.Random
 
@@ -98,12 +98,8 @@ private fun opLabel(op: TitleOp): StringResource = when (op) {
     TitleOp.REGEX -> Res.string.smart_op_regex
 }
 
-// why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the editor takes a key of its own and starts from its playlist and not from the last draft. The key is saved, so a restored editor finds its draft again
-@Composable
-private fun smartEditorViewModel(playlist: Playlist?): SmartPlaylistEditorViewModel {
-    val session = rememberSaveable { Random.nextLong() }
-    return koinViewModel(key = "smart-editor-$session") { parametersOf(SmartEditorStart(playlist)) }
-}
+/** The Koin parameters of the editor's ViewModel for [playlist], which the destination opening the editor passes to koinViewModel. */
+internal fun smartEditorParameters(playlist: Playlist?): ParametersDefinition = { parametersOf(SmartEditorStart(playlist)) }
 
 /** Creates a smart playlist when [playlist] is null, else edits its name and rules; [onDone] gets the playlist's id. The draft is [viewModel]'s. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -112,7 +108,7 @@ internal fun SmartPlaylistEditor(
     playlist: Playlist?,
     onBack: () -> Unit,
     onDone: (Long) -> Unit,
-    viewModel: SmartPlaylistEditorViewModel = smartEditorViewModel(playlist),
+    viewModel: SmartPlaylistEditorViewModel,
 ) {
     val state by viewModel.uiState.collectAsState()
     val dirty = viewModel.dirty

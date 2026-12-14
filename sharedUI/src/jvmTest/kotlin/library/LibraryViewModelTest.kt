@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -29,12 +31,13 @@ class LibraryViewModelTest {
         assertEquals(TrackStatus.CURRENT, s.trackStatus)
     }
 
-    @Test fun pickingAStatusOpensTrackingAndClearsTheTag() {
+    @Test fun pickingAStatusOpensTrackingAndClearsTheTag() = runTest {
         val vm = LibraryViewModel(SavedStateHandle())
         vm.pickTag("fav")
         vm.showList()
         vm.pickStatus(TrackStatus.COMPLETED)
-        val s = vm.uiState.value
+        // why: the state is only live while something collects it, as the screen does
+        val s = vm.uiState.first { it.picked != null }
         assertEquals(LibrarySection.TRACKING, s.picked)
         assertEquals(TrackStatus.COMPLETED, s.trackStatus)
         assertNull(s.trackTag)

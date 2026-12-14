@@ -79,7 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.RestoreDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
@@ -236,7 +236,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     mihon?.let { preview ->
-        MihonImportDialog(preview, { mihon = null }, onDone = { result, reposAdded ->
+        MihonImportScreen(preview, { mihon = null }, onDone = { result, reposAdded ->
             mihon = null
             if (result.notImported.isNotEmpty()) mihonResult = result
             scope.launch {

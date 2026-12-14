@@ -718,27 +718,37 @@ internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> U
     )
 }
 
+/** What the volume dialogs change, as plain functions (docs/ui.md); the series page's [SeriesViewModel] does it. */
+internal class VolumeEvents(
+    /** Makes a volume of [itemIds]; [made] gets its id. */
+    val onAdd: (name: String, from: Double?, to: Double?, itemIds: List<String>, made: (String) -> Unit) -> Unit,
+    val onUpdate: (CustomVolume) -> Unit,
+    val onMove: (volumeId: String, itemIds: List<String>) -> Unit,
+    val onGroup: (size: Int?, overSource: Boolean) -> Unit,
+    val onRestore: () -> Unit,
+)
+
 /** The dialog [dialog] names, if any; [change] opens another or closes with null. */
 @Composable
-internal fun VolumeDialogs(viewModel: SeriesViewModel, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
+internal fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
     val close = { change(null) }
     val words = body.words
     when (dialog) {
         null -> {}
 
         is VolumeDialog.Create -> VolumeForm(words, stringResource(words.new), null, true, { name, from, to ->
-            viewModel.addVolume(name, from, to, dialog.itemIds) { id ->
+            events.onAdd(name, from, to, dialog.itemIds) { id ->
                 body.shelf?.clearSelection()
                 body.shelf?.open("custom:$id")
             }
         }, close)
 
         is VolumeDialog.Edit -> VolumeForm(words, stringResource(words.edit), dialog.volume, true, { name, from, to ->
-            viewModel.updateVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to))
+            events.onUpdate(dialog.volume.copy(title = name, fromNumber = from, toNumber = to))
         }, close)
 
         is VolumeDialog.Rename -> VolumeForm(words, stringResource(words.renameTitle), dialog.volume, false, { name, _, _ ->
-            viewModel.updateVolume(dialog.volume.copy(title = name))
+            events.onUpdate(dialog.volume.copy(title = name))
         }, close)
 
         VolumeDialog.Move -> AlertDialog(
@@ -751,7 +761,7 @@ internal fun VolumeDialogs(viewModel: SeriesViewModel, body: SeriesBody, dialog:
                             { Text(v.title) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
-                                viewModel.moveToVolume(v.id, ids)
+                                events.onMove(v.id, ids)
                                 body.shelf?.clearSelection()
                                 close()
                             },
@@ -773,7 +783,7 @@ internal fun VolumeDialogs(viewModel: SeriesViewModel, body: SeriesBody, dialog:
             OrganizeDialog(
                 words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
                 ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
-                onSave = { size, overSource -> viewModel.group(size, overSource) },
+                onSave = { size, overSource -> events.onGroup(size, overSource) },
                 onNewVolume = { change(VolumeDialog.Create()) },
                 onRestore = { change(VolumeDialog.Restore) },
                 onDismiss = close,
@@ -784,7 +794,7 @@ internal fun VolumeDialogs(viewModel: SeriesViewModel, body: SeriesBody, dialog:
             title = stringResource(words.restore),
             text = stringResource(words.restoreBody),
             confirmLabel = stringResource(Res.string.series_volume_restore_confirm),
-            onConfirm = { viewModel.restoreVolumes() },
+            onConfirm = { events.onRestore() },
             onDismiss = close,
         )
     }

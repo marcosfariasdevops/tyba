@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -33,9 +34,10 @@ class ExtensionTitlesLanguageTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
-        waitForIdle()
+        // why: the extensions load on the ViewModel's scope, which runs on the real Main dispatcher and not the test's clock, so wait for the row and the page
+        waitUntil { onAllNodesWithText("Ext", substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Ext", substring = true).performClick()
-        waitForIdle()
+        waitUntil { onAllNodesWithText("Titles language").fetchSemanticsNodes().isNotEmpty() }
         block(library)
     }
 

@@ -25,8 +25,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What the smart playlist editor starts from: the playlist it edits, or null for a new one. The destination hands it to Koin as a parameter. */
-internal data class SmartEditorStart(val playlist: Playlist?)
+/**
+ * What the smart playlist editor starts from: the playlist it edits, or null for a new one. The destination hands it to Koin as a parameter.
+ */
+// why: public, so the platform modules' Koin checks can name it as the parameter the destination passes
+data class SmartEditorStart(val playlist: Playlist?)
 
 /** One title condition of the draft. */
 internal data class TitleDraft(val op: TitleOp, val text: String, val negate: Boolean)
@@ -76,7 +79,17 @@ internal class SmartPlaylistEditorViewModel(private val playlists: PlaylistRepos
 
     val uiState: StateFlow<SmartEditorUiState> = combine(groups.grouped().map { it.subscriptions }, choices, error, discarding) { subs, (all, picked, kinds), message, discard ->
         SmartEditorUiState(subs, all, picked, kinds, message, discard)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SmartEditorUiState(allChannels = allChannels.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        // why: the first frame already shows what the handle restored, before the channels load
+        SmartEditorUiState(
+            allChannels = allChannels.value,
+            channels = channels.value.map(::decodeChannel).toSet(),
+            types = types.value.map(ContentType::valueOf).toSet(),
+            confirmDiscard = discarding.value,
+        ),
+    )
 
     private fun rules() = SmartRules(
         channels = if (allChannels.value) emptySet() else channels.value.map(::decodeChannel).toSet(),

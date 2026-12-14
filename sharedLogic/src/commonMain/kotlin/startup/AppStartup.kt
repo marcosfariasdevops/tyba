@@ -186,7 +186,9 @@ private suspend fun <T> attempt(block: suspend () -> T): T? = try {
 }
 
 /** Start-up ([AppStartup]) over the repositories it starts. */
-public val startupModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
+// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+public val startupModule: Module get() = module {
     single {
         AppStartup(
             backgroundScope = get(BackgroundScope),

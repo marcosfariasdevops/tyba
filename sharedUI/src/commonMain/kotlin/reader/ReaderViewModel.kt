@@ -52,8 +52,8 @@ internal sealed interface ChapterLoad {
 /** The chapters on either side of the open one; [known] once both were looked up. */
 internal data class Around(val previous: PlayItem? = null, val next: PlayItem? = null, val known: Boolean = false)
 
-/** The chapter [chapter] the reader opens, on [startPage] (null: where history left it). */
-internal data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
+/** The chapter [chapter] the reader opens, on [startPage] (null: where history left it); public, so the platform modules' Koin checks can name it. */
+data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
 
 /**
  * What the comic reader draws for its open chapter (docs/reader.md). [series] is null until the work's header answers (or for a chapter with no work),

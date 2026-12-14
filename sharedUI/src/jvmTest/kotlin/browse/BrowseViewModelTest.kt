@@ -35,40 +35,40 @@ class BrowseViewModelTest {
     @Test fun theQueryAndItsScopeAreRestoredFromTheSavedState() = runTest {
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        vm.only = "a"
-        vm.widened = true
-        vm.query = "cats"
+        vm.field.only = "a"
+        vm.field.widened = true
+        vm.field.query = "cats"
         val back = viewModel(handle.restored())
-        assertEquals("cats", back.query)
-        assertEquals("a", back.only)
-        assertEquals(true, back.widened)
+        assertEquals("cats", back.field.query)
+        assertEquals("a", back.field.only)
+        assertEquals(true, back.field.widened)
     }
 
     @Test fun clearingForgetsTheQueryAndTheScope() = runTest {
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        vm.query = "cats"
-        vm.only = "a"
-        vm.clear()
+        vm.field.query = "cats"
+        vm.field.only = "a"
+        vm.field.clear()
         val back = viewModel(handle.restored())
-        assertEquals("", back.query)
-        assertNull(back.only)
-        assertEquals(false, back.widened)
+        assertEquals("", back.field.query)
+        assertNull(back.field.only)
+        assertEquals(false, back.field.widened)
     }
 
     @Test fun closingTheSearchPutsTheFieldBackToTheSubmittedQuery() = runTest {
         val vm = viewModel()
-        vm.submit("cats")
-        vm.query = "dogs"
-        vm.restoreQuery()
-        assertEquals("cats", vm.query)
+        vm.field.submit("cats")
+        vm.field.query = "dogs"
+        vm.field.restoreQuery()
+        assertEquals("cats", vm.field.query)
     }
 
     @Test fun pickingATypeStoresItAndWidensNoMore() = runTest {
         val vm = viewModel()
-        vm.widened = true
+        vm.field.widened = true
         vm.selectType(ContentType.COMIC)
         assertEquals(ContentType.COMIC, vm.uiState.first { it.type != null }.type)
-        assertEquals(false, vm.widened)
+        assertEquals(false, vm.field.widened)
     }
 }

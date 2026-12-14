@@ -283,7 +283,7 @@ internal fun GroupsScreen(
                 onBack,
                 onEdit = viewModel::openEditor,
                 onDelete = viewModel::askDelete,
-                viewModel = viewModel,
+                events = viewModel.listEvents,
                 focusCategory = (focus as? GroupsFocus.AutoCategory)?.category,
                 onFocusCategoryConsumed = onFocusConsumed,
             )
@@ -320,7 +320,7 @@ private fun GroupsList(
     onBack: () -> Unit,
     onEdit: (Long?) -> Unit,
     onDelete: (Group) -> Unit,
-    viewModel: GroupsViewModel,
+    events: GroupsListEvents,
     focusCategory: String? = null,
     onFocusCategoryConsumed: () -> Unit = {},
 ) {
@@ -342,7 +342,7 @@ private fun GroupsList(
             val all = grouped
             if (all != null) {
                 appliedCategory = target
-                viewModel.showChannels(all.categories.firstOrNull { it.autoCategory == target })
+                events.onShowChannels(all.categories.firstOrNull { it.autoCategory == target })
                 consumeCategoryFocus()
             }
         }
@@ -367,7 +367,7 @@ private fun GroupsList(
                 val own = groups.orEmpty()
                 val to = own.indexOfFirst { groupKey(it) == onto }
                 val id = own.firstOrNull { groupKey(it) == from }?.id
-                if (id != null && to >= 0) viewModel.move(id, to)
+                if (id != null && to >= 0) events.onMove(id, to)
             }
             when {
                 groups == null || mode == null -> {}
@@ -403,9 +403,9 @@ private fun GroupsList(
                             if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
                         ).joinToString(" · ")
                         val edit = { onEdit(g.id) }
-                        val channels = { viewModel.showChannels(g) }
+                        val channels = { events.onShowChannels(g) }
                         val delete = { onDelete(g) }
-                        val move: (Int) -> Unit = { by -> viewModel.move(g.id, i + by) }
+                        val move: (Int) -> Unit = { by -> events.onMove(g.id, i + by) }
                         val trailing: @Composable () -> Unit = {
                             DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                             GroupMenu(edit, channels, delete)
@@ -434,11 +434,11 @@ private fun GroupsList(
                             val count = all.countOf(c.id)
                             val name = categoryLabelOrSourceName(c.name)
                             val isHidden = c.autoCategory in hidden
-                            val hide = { viewModel.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
+                            val hide = { events.onSetCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
                             val copy = {
-                                viewModel.copyCategory(c.id, name) { copied -> scope.launch { notices.show(getString(Res.string.groups_category_copied, copied)) } }
+                                events.onCopyCategory(c.id, name) { copied -> scope.launch { notices.show(getString(Res.string.groups_category_copied, copied)) } }
                             }
-                            val channels = { viewModel.showChannels(c) }
+                            val channels = { events.onShowChannels(c) }
                             GroupEntry(
                                 d.list, name, channelsLabel(false, count), if (isHidden) stringResource(Res.string.groups_category_hidden) else "",
                                 all.membersOf(c.id), count, stringResource(Res.string.groups_category_channels), channels,
@@ -460,8 +460,8 @@ private fun GroupsList(
             if (c.autoCategory != null) categoryLabelOrSourceName(c.name) else c.name,
             grouped?.membersOf(c.id).orEmpty(),
             // why: a group of your own changes its channels in its editor; only a category takes a channel out here
-            onRemove = if (c.autoCategory != null) { sub -> viewModel.removeFromCategory(c.id, sub.key) } else null,
-            onDismiss = { viewModel.showChannels(null) },
+            onRemove = if (c.autoCategory != null) { sub -> events.onRemoveFromCategory(c.id, sub.key) } else null,
+            onDismiss = { events.onShowChannels(null) },
         )
     }
 }

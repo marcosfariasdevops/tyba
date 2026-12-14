@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -79,14 +80,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.QueueScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
@@ -120,7 +121,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.UpdatesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.flow.map
@@ -150,10 +152,17 @@ internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE
 
 // why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
-internal fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, viewModel: LibraryViewModel = koinViewModel()) {
+internal fun LibraryScreen(
+    library: Library,
+    onPlay: (PlayItem) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LibraryViewModel = koinViewModel(),
+    tracking: TrackingViewModel = koinViewModel(),
+) {
     // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
     val start = rememberPref(library.prefs, StartSectionPref).value
     val state by viewModel.uiState.collectAsState()
+    val tracked = tracking.uiState.collectAsState().value.rows.orEmpty()
     val section = state.picked ?: start
     val trackStatus = state.trackStatus
     val trackTag = state.trackTag
@@ -181,7 +190,7 @@ internal fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifie
                             }
                         }
                     }
-                    SectionList(library, section, trackStatus, trackTag, margin, select, viewModel::pickStatus, viewModel::pickTag)
+                    SectionList(tracked, section, trackStatus, trackTag, margin, select, viewModel::pickStatus, viewModel::pickTag)
                 }
             },
             detail = { key, pane ->
@@ -190,13 +199,13 @@ internal fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifie
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
-                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
+                        LibrarySection.TRACKING -> TrackingScreen(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
                         LibrarySection.UPDATES -> UpdatesScreen(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueScreen(library, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
-                        LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
-                        LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
-                        LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
+                        LibrarySection.BOOKMARKS -> BookmarksScreen(library, width, bar)
+                        LibrarySection.PLAYLISTS -> PlaylistsScreen(library, onPlay, width, bar)
+                        LibrarySection.DOWNLOADS -> DownloadsScreen(library, onPlay, width, bar)
                     }
                 }
             },
@@ -212,7 +221,7 @@ private val LibraryPaneAnchors = listOf(
 
 @Composable
 private fun SectionList(
-    library: Library,
+    tracked: List<TrackedWork>,
     selected: LibrarySection,
     trackStatus: TrackStatus,
     trackTag: String?,
@@ -227,7 +236,7 @@ private fun SectionList(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
+            TrackingListItems(tracked, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
             LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(s.label)) },

@@ -67,7 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -205,7 +205,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     } else {
         ActionBar(n, offered, perform, likeCount, dislikeCount, modifier)
     }
-    if (saving) SaveToPlaylistDialog(n.item) { saving = false }
+    if (saving) SaveToPlaylistScreen(n.item) { saving = false }
 }
 
 /** Under the title: connected Like | Dislike, Watch later, Save (a playlist), Download with audio only behind its arrow, then the item menu; on a narrow page only counts keep their labels, and the row scrolls if it still does not fit. */

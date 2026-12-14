@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -23,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -44,7 +47,13 @@ class PlayerViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, id, "u")
 
@@ -59,7 +68,10 @@ class PlayerViewModelTest {
         library.history,
         library.watchTogether,
         library.prefs,
-    ).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    ).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     // why: the test library has no source that answers, so the comment calls and the votes come from here; the rest is the library's
     private class TestStreams(base: StreamRepository) : StreamRepository by base {
@@ -67,7 +79,8 @@ class PlayerViewModelTest {
 
         override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flowOf(CommentSurfaces(below = Surface()))
 
-        override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = sorts.getValue(source).await()
+        // why: a source a test gives no sorts offers none, so its comments still load
+        override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = sorts[source]?.await() ?: emptyList()
 
         override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, flowOf(false)) { Page(emptyList()) }
 

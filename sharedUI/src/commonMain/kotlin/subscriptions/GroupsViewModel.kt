@@ -35,6 +35,17 @@ internal data class GroupsUiState(
     val confirmDiscard: Boolean = false,
 )
 
+/** What the groups and categories list changes, as plain functions (docs/ui.md); [GroupsViewModel] does it. */
+internal class GroupsListEvents(
+    /** Opens the channels of a group or category; null closes them. */
+    val onShowChannels: (Group?) -> Unit,
+    val onMove: (id: Long, toIndex: Int) -> Unit,
+    val onSetCategoryHidden: (category: String, hide: Boolean) -> Unit,
+    /** Copies a category into a group of your own; the last function gets the new group's name. */
+    val onCopyCategory: (id: Long, name: String, onCopied: (String) -> Unit) -> Unit,
+    val onRemoveFromCategory: (id: Long, key: SubKey) -> Unit,
+)
+
 /** The group id [GroupsUiState.selected] holds for a group not saved yet. */
 internal const val NEW_GROUP = -1L
 
@@ -117,6 +128,9 @@ internal class GroupsViewModel(private val groups: GroupRepository, prefs: PrefS
     fun removeFromCategory(id: Long, key: SubKey) {
         viewModelScope.launch { groups.removeFromCategory(id, key) }
     }
+
+    /** The list's changes. */
+    val listEvents: GroupsListEvents = GroupsListEvents(::showChannels, ::move, ::setCategoryHidden, ::copyCategory, ::removeFromCategory)
 
     /** Saves [draft]; false with its error set when the library refuses it. */
     suspend fun save(draft: GroupDraft): Boolean = draft.save(groups)

@@ -17,7 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
@@ -49,7 +49,7 @@ class LayoutSectionsTest {
         }
     }
 
-    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsSection(it, {}, 800.dp, SectionBar("Library", null)) }
+    @Test fun playlists() = check(LayoutScreen.PLAYLISTS, "playlist-card", "playlist-row") { PlaylistsScreen(it, {}, 800.dp, SectionBar("Library", null)) }
 
     @Test fun subscriptions() = check(LayoutScreen.SUBSCRIPTIONS, "channel-cell", "channel-row") { SubscriptionsScreen(it, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(it)) }
 
@@ -58,7 +58,7 @@ class LayoutSectionsTest {
     @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
         val title = runBlocking { getString(Res.string.feed_view) }
-        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
+        setContent { TestHost(lib) { PlaylistsScreen(lib, {}, 800.dp, SectionBar("Library", null)) } }
         waitUntilAtLeastOneExists(hasContentDescription("Road trip", substring = true), 10_000)
         onNode(hasContentDescription("Road trip", substring = true)).performClick()
         waitForIdle()

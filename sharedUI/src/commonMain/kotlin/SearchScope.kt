@@ -34,7 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_suggestion_search
@@ -62,7 +62,7 @@ internal fun rememberSearchSources(library: Library): SearchSources {
 
 /** What the expanded search offers: past searches and the sources' suggestions for the typed text. */
 @Composable
-internal fun SearchOffers(browse: BrowseViewModel, onPick: (String) -> Unit) {
+internal fun SearchOffers(browse: SearchField, onPick: (String) -> Unit) {
     val offered by browse.suggestions.state.collectAsState()
     SearchOffers(offered, browse.highlighted, onPick, browse::forget)
 }

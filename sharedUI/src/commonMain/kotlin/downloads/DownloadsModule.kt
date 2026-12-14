@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManagerDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf

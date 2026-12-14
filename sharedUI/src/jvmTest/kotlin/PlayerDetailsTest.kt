@@ -6,8 +6,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
@@ -44,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -61,9 +67,21 @@ class PlayerDetailsTest {
         val threads = fetch?.let { f -> remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
         val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
+        // why: the channel row's state and its subscribe and unsubscribe, as PlayerViewModel hands them to the player, over the test's library
+        val subscriptions by remember { library.subscriptions.all() }.collectAsState(null)
+        val groups by remember { library.groups.grouped() }.collectAsState(null)
+        var subscribing by remember { mutableStateOf<ChannelTarget?>(null) }
+        val channel = PlayerChannel(
+            subscriptions,
+            subscribing,
+            groups,
+            onSubscribing = { subscribing = it },
+            onSubscribe = { t, ids, new -> library.subscriptions.subscribe(t.source, t.creator, ids, new) },
+            onUnsubscribe = { t -> scope.launch { library.subscriptions.remove(t.source, t.creator.id) } },
+        )
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
-                VideoDetails(now, ui(threads), PlayerChannel(emptyList()), {}, { _, _, _ -> }, {}, page, Modifier)
+                VideoDetails(now, ui(threads), channel, {}, { _, _, _ -> }, {}, page, Modifier)
             }
         }
     }

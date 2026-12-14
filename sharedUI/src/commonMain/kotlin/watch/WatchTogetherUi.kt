@@ -194,21 +194,31 @@ internal fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl
     val join = ui.joining
     val ending = ui.ending?.takeIf { it.active === active }
     when {
-        ending != null -> WatchEndConfirmation(ui, ending)
+        ending != null -> WatchEndConfirmation(ending, ui.working, { ui.confirmEnd(ending) }, ui::cancelEnd)
 
-        link != null -> WatchLinkConfirmation(ui, link)
+        link != null -> WatchLinkConfirmation(link, active, ui.working, ui::join) { ui.link = null }
 
-        ui.enteringLink -> WatchLinkEntry(ui)
+        ui.enteringLink -> WatchLinkEntry({ ui.link = it }) { ui.enteringLink = false }
 
         join != null -> key(join) { WatchJoinDialog(join) { if (ui.joining === join) ui.joining = null } }
 
         host != null && requests.isNotEmpty() -> WatchRequestDialog(host, requests.first())
 
         else -> {
-            ui.invitation?.takeIf { it.first === host }?.let { (owner, invite) -> WatchInviteSheet(ui, owner, invite) }
+            ui.invitation?.takeIf { it.first === host }?.let { (owner, invite) ->
+                WatchInviteSheet(invite, ui.working, { ui.newInvite(owner) }, ui::closeInvite)
+            }
             val current = active
             if (current != null && session != null && session === ui.participants) {
-                WatchParticipantsSheet(ui, session, current)
+                WatchParticipantsSheet(
+                    session,
+                    current,
+                    ui.working,
+                    onCommand = { command -> ui.scope.launch { session.command(command) } },
+                    onNewInvite = ui::newInvite,
+                    onEnd = { ui.requestEnd(current) },
+                    onDismiss = { ui.participants = null },
+                )
             }
         }
     }
@@ -225,11 +235,11 @@ internal fun WatchJoinRow() {
 }
 
 @Composable
-private fun WatchLinkEntry(ui: WatchTogetherViewModel) {
+private fun WatchLinkEntry(onLink: (String) -> Unit, onClose: () -> Unit) {
     val scanner = LocalQrScanner.current
     var text by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    val close = { ui.enteringLink = false }
+    val close = onClose
     AlertDialog(
         onDismissRequest = close,
         title = { WatchDialogTitle(Res.string.watch_join_title) },
@@ -261,7 +271,7 @@ private fun WatchLinkEntry(ui: WatchTogetherViewModel) {
                     invalid = true
                 } else {
                     close()
-                    ui.link = text
+                    onLink(text)
                 }
             }, enabled = text.isNotBlank()) { Text(stringResource(Res.string.watch_continue)) }
         },
@@ -270,12 +280,11 @@ private fun WatchLinkEntry(ui: WatchTogetherViewModel) {
 }
 
 @Composable
-private fun WatchLinkConfirmation(ui: WatchTogetherViewModel, link: String) {
+private fun WatchLinkConfirmation(link: String, active: ActiveWatch?, working: Boolean, onJoin: (WatchInvite) -> Unit, onClose: () -> Unit) {
     val invite = remember(link) { parseWatchInvite(link) }
-    val active by ui.watch.active.collectAsState()
-    val close = { ui.link = null }
+    val close = onClose
     AlertDialog(
-        onDismissRequest = { if (!ui.working) close() },
+        onDismissRequest = { if (!working) close() },
         title = {
             if (invite == null) {
                 WatchDialogTitle(Res.string.watch_invalid_link)
@@ -292,10 +301,10 @@ private fun WatchLinkConfirmation(ui: WatchTogetherViewModel, link: String) {
             if (invite == null) {
                 TextButton(close) { Text(stringResource(Res.string.common_close)) }
             } else {
-                FilledTonalButton({ ui.join(invite) }, enabled = !ui.working) { Text(stringResource(Res.string.watch_join)) }
+                FilledTonalButton({ onJoin(invite) }, enabled = !working) { Text(stringResource(Res.string.watch_join)) }
             }
         },
-        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !ui.working) { Text(stringResource(Res.string.common_cancel)) } }),
+        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !working) { Text(stringResource(Res.string.common_cancel)) } }),
     )
 }
 
@@ -427,12 +436,12 @@ internal fun WatchStartOverflow(onStart: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchInviteSheet(ui: WatchTogetherViewModel, host: WatchHost, invite: WatchInvite) {
+private fun WatchInviteSheet(invite: WatchInvite, working: Boolean, onNewInvite: () -> Unit, onDismiss: () -> Unit) {
     val copy = rememberTextCopier()
     var copied by remember(invite) { mutableStateOf(false) }
     val encoded = remember(invite) { invite.encode() }
     val expiry = remember(invite.expiresAtMillis) { clockTime(invite.expiresAtMillis) }
-    ModalBottomSheet(ui::closeInvite) {
+    ModalBottomSheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -446,7 +455,7 @@ private fun WatchInviteSheet(ui: WatchTogetherViewModel, host: WatchHost, invite
                     copy(encoded)
                     copied = true
                 }) { Text(stringResource(if (copied) Res.string.watch_link_copied else Res.string.watch_copy_link)) }
-                TextButton({ ui.newInvite(host) }, enabled = !ui.working) { Text(stringResource(Res.string.watch_new_invite)) }
+                TextButton(onNewInvite, enabled = !working) { Text(stringResource(Res.string.watch_new_invite)) }
             }
         }
     }
@@ -454,14 +463,22 @@ private fun WatchInviteSheet(ui: WatchTogetherViewModel, host: WatchHost, invite
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchParticipantsSheet(ui: WatchTogetherViewModel, session: SessionControl, active: ActiveWatch) {
+private fun WatchParticipantsSheet(
+    session: SessionControl,
+    active: ActiveWatch,
+    working: Boolean,
+    onCommand: (Command) -> Unit,
+    onNewInvite: (WatchHost) -> Unit,
+    onEnd: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val state by session.state.collectAsState()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
     val creator = (active as? ActiveWatch.Hosting)?.host
     var action by remember(session, snapshot.hostId) { mutableStateOf<WatchParticipantAction?>(null) }
-    val send: (Command) -> Unit = { command -> ui.scope.launch { session.command(command) } }
-    ModalBottomSheet({ ui.participants = null }) {
+    val send = onCommand
+    ModalBottomSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl)) {
             WatchSheetTitle(Res.string.watch_participants, Modifier.padding(horizontal = Spacing.gutter))
             snapshot.participants.forEach { participant ->
@@ -493,11 +510,11 @@ private fun WatchParticipantsSheet(ui: WatchTogetherViewModel, session: SessionC
                 }
             }
             if (creator != null) {
-                TextButton({ ui.newInvite(creator) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !ui.working) {
+                TextButton({ onNewInvite(creator) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !working) {
                     Text(stringResource(Res.string.watch_new_invite))
                 }
             }
-            TextButton({ ui.requestEnd(active) }, Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter), enabled = !ui.working) {
+            TextButton(onEnd, Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter), enabled = !working) {
                 Text(stringResource(if (creator != null) Res.string.watch_end else Res.string.watch_leave))
             }
         }
@@ -511,16 +528,16 @@ private fun WatchSheetTitle(title: StringResource, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun WatchEndConfirmation(ui: WatchTogetherViewModel, request: WatchEndRequest) {
+private fun WatchEndConfirmation(request: WatchEndRequest, working: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val title = if (request.quit == null) Res.string.watch_end else Res.string.watch_end_and_quit
     AlertDialog(
-        onDismissRequest = ui::cancelEnd,
+        onDismissRequest = onCancel,
         title = { WatchDialogTitle(title) },
         text = { Text(stringResource(Res.string.watch_everyone_leaves)) },
         confirmButton = {
-            TextButton({ ui.confirmEnd(request) }, enabled = !ui.working) { Text(stringResource(title)) }
+            TextButton(onConfirm, enabled = !working) { Text(stringResource(title)) }
         },
-        dismissButton = { TextButton(ui::cancelEnd) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
 

@@ -45,8 +45,6 @@ import okio.Path
 import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import java.util.Collections
-import java.util.WeakHashMap
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
@@ -79,7 +77,8 @@ public fun Library(
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
     // why: a library built by hand gets its own graph over the same modules as the app's, with these parts in place of the platform's.
-    // It is never closed: it holds only singles over these parts, which the test that made the library owns and closes
+    // It is never closed: it holds only singles over these parts, which the test that made the library owns and closes. The modules are fresh
+    // per graph (getters), since Koin keeps a single's instance in its module
     val graph = koinApplication {
         modules(
             coreModule(ioDispatcher, defaultDispatcher),
@@ -112,14 +111,17 @@ public fun Library(
             },
         )
     }.koin
-    return graph.get<Library>().also { graphs[it] = graph }
+    return graph.get<Library>().also { rememberGraph(it, graph) }
 }
 
-// why: a shim below with a test's old call needs a part the library keeps internal (its database); the graph built for it has the part
-private val graphs = Collections.synchronizedMap(WeakHashMap<Library, Koin>())
+// why: a shim below with a test's old call needs a part the library keeps internal (its database); the graph built for it has the part.
+// The libraries are held weakly, which only the platform can do
+internal expect fun rememberGraph(library: Library, graph: Koin)
+
+internal expect fun graphOf(library: Library): Koin?
 
 /** The graph [Library] built this library over, for a part the library does not name; only for a library made by this file's builders. */
-public fun Library.testGraph(): Koin = checkNotNull(graphs[this]) { "make the library with Library(db) or testLibrary()" }
+public fun Library.testGraph(): Koin = checkNotNull(graphOf(this)) { "make the library with Library(db) or testLibrary()" }
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
