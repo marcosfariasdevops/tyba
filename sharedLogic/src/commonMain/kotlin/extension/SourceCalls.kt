@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
  * Calls to a source's runtime (docs/extensions.md), the page cache in front of them (docs/network.md) and the source's refresh stats.
  * Koin holds one; the library builds it over its extensions, source relay and titles reload while the split from it goes on (#724).
  */
-public class SourceCalls(
+public class SourceCalls internal constructor(
     @PublishedApi internal val extensions: ExtensionRepository,
     @PublishedApi internal val relay: SourceRelay,
     private val cache: ChannelCacheDao,
