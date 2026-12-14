@@ -10,7 +10,8 @@
 # the key servers. An artifact whose signer's key no key server has, or that is not signed, gets its SHA-256 instead of the key.
 # It resolves from the repositories of the settings files, as a local build does; CI's mirror of Maven Central serves the same files
 # (scripts/ci/maven-central-mirror.init.gradle). Runs through tyba-gradle (one Gradle at a time on the machine, scripts/dev/setup.sh)
-# when it is installed, in an empty Gradle home of its own. Takes about 20 minutes, most of it downloading; commit both files.
+# when it is installed, in an empty Gradle home of its own, and needs gpg. Takes about 20 minutes, most of it downloading; commit both
+# files.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -126,13 +127,19 @@ resolve() {
 home=$tmp/gradle-home
 mkdir -p "$home"
 user_home=${GRADLE_USER_HOME:-$HOME/.gradle}
-[ ! -f "$user_home/gradle.properties" ] || cp "$user_home/gradle.properties" "$home/"
+# why: a lenient or off org.gradle.dependency.verification in your gradle.properties would let the run go on past an artifact that
+# fails verification; the file it writes stays strict, but the run should fail the way every other build does
+[ ! -f "$user_home/gradle.properties" ] ||
+    sed '/^[[:space:]]*\(systemProp[.]\)\{0,1\}org[.]gradle[.]dependency[.]verification[[:space:]]*[=:]/d' \
+        "$user_home/gradle.properties" > "$home/gradle.properties"
 [ ! -d "$user_home/wrapper" ] || ln -s "$user_home/wrapper" "$home/wrapper"
 GRADLE_USER_HOME=$home resolve --no-daemon
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,
-# the ignored entry wins, and the artifacts it signed fail. Drop such entries
+# the ignored entry wins, and the artifacts it signed fail. Drop such entries. An ignored key with another reason stays: "PGP
+# verification failed" (compose-gradle-plugin-1.12.2.module, whose published metadata differs from what was signed) makes Gradle take
+# the artifact's SHA-256 instead of the signature, which fails even though the same key is trusted for the group
 awk '
     FNR == NR { if (match($0, /<trusted-key id="[0-9A-F]+"/)) trusted = trusted " " substr($0, RSTART + 17, RLENGTH - 18); next }
     /<ignored-key id="[0-9A-F]+" reason="Key couldn.t be downloaded from any key server"\/>/ {
@@ -141,6 +148,54 @@ awk '
     }
     { print }
 ' "$f" "$f" > "$tmp/metadata.xml"
+mv "$tmp/metadata.xml" "$f"
+
+# why: a key that signed several groups is trusted for a regex of their common prefix, and for org.apache and com.google that is a
+# whole namespace many independent publishers sign under (one key would then pass any org.apache.* artifact). Such a regex is replaced
+# by the groups the key signed in this run: gpg reads the signer of each signature (.asc) Gradle downloaded into the empty Gradle home
+# under the prefix. Since it runs on every regeneration, the narrowed groups follow the dependencies
+narrow='org.apache com.google'
+mkdir -p "$tmp/gnupg"
+chmod 700 "$tmp/gnupg"
+: > "$tmp/signed"
+for p in $narrow; do
+    re="^$(echo "$p" | sed 's/[.]/[.]/g')(\$|([.].*))"
+    keys=$(awk -v re="$re" '
+        match($0, /<trusted-key id="[0-9A-F]+"/) { k = substr($0, RSTART + 17, RLENGTH - 18) }
+        index($0, "group=\"" re "\" regex=\"true\"") { print k }
+    ' "$f")
+    [ -n "$keys" ] || continue
+    files=$home/caches/modules-2/files-2.1
+    (cd "$files" && find . -mindepth 5 -type f -path "./$p*" -name '*.asc') | while read -r a; do
+        g=${a#./}
+        g=${g%%/*}
+        case $g in "$p" | "$p".*) ;; *) continue ;; esac
+        id=$(gpg --homedir "$tmp/gnupg" --list-packets "$files/$a" 2>/dev/null | sed -n 's/.*keyid \([0-9A-F]*\).*/\1/p' | head -n 1)
+        for k in $keys; do
+            case $k in *"$id") [ -z "$id" ] || echo "$k $re $g" >> "$tmp/signed" ;; esac
+        done
+    done
+    for k in $keys; do
+        grep -q "^$k " "$tmp/signed" || {
+            echo "verification.sh: found no artifact under $p signed by $k; $f keeps its regex, narrow it by hand" >&2
+            exit 1
+        }
+    done
+done
+sort -u "$tmp/signed" | awk '
+    FNR == NR { groups[$1 SUBSEP $2] = groups[$1 SUBSEP $2] " " $3; next }
+    match($0, /<trusted-key id="[0-9A-F]+"/) { k = substr($0, RSTART + 17, RLENGTH - 18) }
+    match($0, /group="[^"]+" regex="true"/) && ((k SUBSEP substr($0, RSTART + 7, RLENGTH - 21)) in groups) {
+        n = split(groups[k SUBSEP substr($0, RSTART + 7, RLENGTH - 21)], gs, " ")
+        if ($0 ~ /<trusting /) { for (i = 1; i <= n; i++) print "            <trusting group=\"" gs[i] "\"/>"; next }
+        if (n == 1) { print "         <trusted-key id=\"" k "\" group=\"" gs[1] "\"/>"; next }
+        print "         <trusted-key id=\"" k "\">"
+        for (i = 1; i <= n; i++) print "            <trusting group=\"" gs[i] "\"/>"
+        print "         </trusted-key>"
+        next
+    }
+    { print }
+' - "$f" > "$tmp/metadata.xml"
 mv "$tmp/metadata.xml" "$f"
 echo "verification.sh: $(grep -c '<trusted-key ' "$f") trusted keys, $(grep -c '<component ' "$f") components listed by SHA-256" \
     "($(grep -c 'reason="Artifact is not signed"' "$f") artifacts unsigned, $(grep -c "reason=\"A key couldn't be downloaded\"" "$f") signed by a key no key server has)"
