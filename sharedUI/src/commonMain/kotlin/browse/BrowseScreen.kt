@@ -40,9 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -67,15 +65,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBrowseSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSearchSources
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type
@@ -107,8 +100,7 @@ import org.jetbrains.compose.resources.stringResource
 // why: the page shows its content or the search results, never both, and its state lives in the session
 @Suppress("ContentSlotReused")
 internal fun BrowseFrame(
-    library: Library,
-    session: SearchField,
+    browse: BrowseViewModel,
     place: BrowsePlace,
     scopeKeys: List<String>,
     hint: String,
@@ -118,15 +110,17 @@ internal fun BrowseFrame(
     header: @Composable () -> Unit = {},
     content: @Composable (ShelfEnv) -> Unit,
 ) {
+    val session = browse.field
+    val ui by browse.uiState.collectAsState()
     // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
     @Suppress("RememberReturnType")
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
-    val installed = rememberInstalled(library)
+    val installed = ui.sources.installed
     val st by session.search.state.collectAsState()
-    val subscribe = rememberSubscribe(library)
+    val subscribe = rememberSubscribe(ui, browse::subscribe)
     val shell = LocalShell.current
-    val ss = rememberSearchSources(library)
+    val ss = rememberSearchSources(ui.sources, ui.keys)
     val everything = ss.sources.map { it.key }
     val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
     // why: a page under another one in the back stack can still be composed while it slides away; only the place that is shown sets what the search asks
@@ -145,7 +139,7 @@ internal fun BrowseFrame(
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            val env = rememberShelfEnv(library, width, subscribe)
+            val env = rememberShelfEnv(ui, browse.menu, width, subscribe)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
                     AppBar(title) { actions(width) }
@@ -170,7 +164,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, { browse.setDensity(LayoutScreen.SEARCH, it) }, ui.hideSubscribed, browse::setHideSubscribed, browse::turnSfwOff) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -179,10 +173,8 @@ internal fun BrowseFrame(
 /** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. */
 @Composable
 internal fun BrowseScreen(session: BrowseViewModel) {
-    // why: the shared bar actions, densities and sources below still read Library until their own features move
-    val library = LocalPlayerUi.current.library
     val state by session.uiState.collectAsState()
-    val browse = rememberBrowseSources(library).orEmpty()
+    val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(session, feedable)
@@ -202,15 +194,17 @@ internal fun BrowseScreen(session: BrowseViewModel) {
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
-    val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     BrowseFrame(
-        library, session.field, BrowsePlace.Home, if (whole) everything else own, hint,
+        session,
+        BrowsePlace.Home,
+        if (whole) everything else own,
+        hint,
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
         title = stringResource(Res.string.nav_browse),
         actions = { width ->
-            SfwAction(library)
+            SfwAction(state.sfw, session::setSfw)
             if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
-            ViewAction(library, LayoutScreen.BROWSE, density, width)
+            ViewAction(LayoutScreen.BROWSE, state.density, width) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             BrowseTypeBar(view.state.types, type, {
@@ -240,7 +234,7 @@ internal fun BrowseScreen(session: BrowseViewModel) {
         }
     }
     if (managing && !view.provisional) {
-        val icons = rememberSourceIcons(library)
+        val icons = state.sources.sourceIcons
         val texts = LocalExtensionTexts.current
         val names = browse.associate { it.key to texts.of(it.extensionId, it.name) }
         ManageShelves(view, names, icons, type) { managing = false }
@@ -252,23 +246,19 @@ internal fun BrowseScreen(session: BrowseViewModel) {
 internal fun SourcedEntry(
     sourced: SourcedItem,
     layout: GridLayout,
-    subs: List<Subscription>,
-    names: Map<String, String>,
-    icons: Map<String, ByteArray>,
-    onSubscribe: (Pair<String, CreatorRef>) -> Unit,
+    env: ShelfEnv,
     portrait: Boolean = false,
     showSource: Boolean = true,
 ) {
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
-    val player = LocalPlayerUi.current
     var linking by remember { mutableStateOf(false) }
     val seriesMember = if (item.kind == ItemKind.SERIES) sourced.asMember() else null
     val creator = item.creator
-    val subscribed = creator != null && subs.any { it.source == source && it.creatorId == creator.id }
+    val subscribed = creator != null && env.subs.any { it.source == source && it.creatorId == creator.id }
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
     MediaEntry(
-        play, { player.open(play) }, layout,
+        env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
         meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
         actions = listOfNotNull(
             creator?.let {
@@ -276,15 +266,15 @@ internal fun SourcedEntry(
                     stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
                     if (subscribed) Icons.Default.Check else Icons.Default.Add,
                     enabled = !subscribed,
-                ) { onSubscribe(source to it) }
+                ) { env.onSubscribe(source to it) }
             },
             seriesMember?.let { ItemAction(stringResource(Res.string.media_link_menu), Icons.Default.Link) { linking = true } },
         ),
-        source = if (showSource) SourceBadge(names[key] ?: source, icons[key]) else null,
-        creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
+        source = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null,
+        creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
         portrait = portrait,
     )
-    if (linking && seriesMember != null) AddToMediaLinkPicker(player.library, seriesMember) { linking = false }
+    if (linking && seriesMember != null) AddToMediaLinkScreen(seriesMember) { linking = false }
 }
 
 /** Items of a section's or a search's list: one card each. */
@@ -295,5 +285,5 @@ internal fun LazyGridScope.sourcedItems(
     portrait: Boolean = false,
     showSource: Boolean = true,
 ) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
-    SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait, showSource)
+    SourcedEntry(sourced, layout, env, portrait, showSource)
 }

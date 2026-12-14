@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
@@ -42,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
-import io.gitlab.marcosfariasdev.tyba.sharedui.HideSubscribedInSearchPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
@@ -54,10 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
@@ -88,16 +85,18 @@ internal fun SearchResults(
     everything: List<String>,
     where: String,
     env: ShelfEnv,
+    density: FeedDensity,
+    onDensity: (FeedDensity) -> Unit,
+    hideSubscribed: Boolean,
+    onHideSubscribed: (Boolean) -> Unit,
+    onSfwOff: () -> Unit,
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsState()
     val more by session.search.more.collectAsState()
     val margin = LocalGridMargin.current
-    val library = LocalPlayerUi.current.library
     val shell = LocalShell.current
-    val density = rememberDensity(library.prefs, LayoutScreen.SEARCH)
     val layout = gridLayout(density, env.width)
-    val hide = rememberPref(library.prefs, HideSubscribedInSearchPref)
     if (st.failed.isNotEmpty()) {
         val issues = st.failed.map { (s, msg) ->
             BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))
@@ -107,9 +106,9 @@ internal fun SearchResults(
     st.error?.let {
         BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
     }
-    val list = st.results?.let { if (hide.value) withoutSubscribed(it, env.subs) else it }
+    val list = st.results?.let { if (hideSubscribed) withoutSubscribed(it, env.subs) else it }
     val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
-    val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hide.value) }.orEmpty()
+    val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hideSubscribed) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
     val widen = {
@@ -139,7 +138,7 @@ internal fun SearchResults(
 
             list == null -> {}
 
-            gateHid != null && channels.isEmpty() -> GateOrEmpty(library, gateHid) {}
+            gateHid != null && channels.isEmpty() -> GateOrEmpty(gateHid, onSfwOff) {}
 
             channelsOnly -> MediaGrid(layout) {
                 item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
@@ -165,10 +164,10 @@ internal fun SearchResults(
                             )
                             Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                                 FilterChip(
-                                    hide.value,
-                                    { hide.set(!hide.value) },
+                                    hideSubscribed,
+                                    { onHideSubscribed(!hideSubscribed) },
                                     { Text(stringResource(Res.string.search_hide_subscribed)) },
-                                    leadingIcon = if (hide.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                                    leadingIcon = if (hideSubscribed) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                                 )
                                 Spacer(Modifier.weight(1f))
                                 if (canWiden) {
@@ -178,7 +177,7 @@ internal fun SearchResults(
                                         Text(stringResource(Res.string.browse_search_everywhere))
                                     }
                                 }
-                                ViewAction(library, LayoutScreen.SEARCH, density, env.width)
+                                ViewAction(LayoutScreen.SEARCH, density, env.width, onDensity)
                             }
                         }
                     }

@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
@@ -70,5 +72,21 @@ class BrowseViewModelTest {
         vm.selectType(ContentType.COMIC)
         assertEquals(ContentType.COMIC, vm.uiState.first { it.type != null }.type)
         assertEquals(false, vm.field.widened)
+    }
+
+    @Test fun theDensityAndHideSubscribedAreStoredAndShownBack() = runTest {
+        val vm = viewModel()
+        vm.setDensity(LayoutScreen.SEARCH, FeedDensity.LIST)
+        vm.setHideSubscribed(true)
+        val s = vm.uiState.first { it.hideSubscribed && it.searchDensity == FeedDensity.LIST }
+        assertEquals(LayoutScreen.BROWSE.default, s.density)
+    }
+
+    @Test fun turningSfwOffStoresIt() = runTest {
+        val vm = viewModel()
+        vm.setSfw(true)
+        vm.uiState.first { it.sfw.on }
+        vm.turnSfwOff()
+        assertEquals(false, vm.uiState.first { !it.sfw.on }.sfw.on)
     }
 }
