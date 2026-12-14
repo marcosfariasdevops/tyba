@@ -329,7 +329,7 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
 private fun WebViewRows(library: Library, extensionId: String, runner: ActionRunner) {
     val notices = LocalNotices.current
     val session by remember(library, extensionId) { library.extensions.observeWebViewSession(extensionId) }.collectAsState(WebViewSessionSummary())
-    val webViewAvailable = library.webView?.available == true
+    val webViewAvailable = library.device.webView?.available == true
     val hint = when {
         !webViewAvailable -> stringResource(Res.string.ext_webview_unavailable)
         session.cookieCount > 0 -> pluralStringResource(Res.plurals.ext_webview_saved, session.cookieCount, session.cookieCount)
