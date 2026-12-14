@@ -1,6 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ParsedFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UPDATES_KEEP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateRound
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupRounds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,36 +41,42 @@ public interface UpdatesRepository {
 
 private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 
-// why: takes Library for what is not an update row: the content gate, the clock, the HTTP client and the settings rows
-internal class RoomUpdatesRepository(private val library: Library) : UpdatesRepository {
-    private val db get() = library.db
+/** [UpdatesRepository] over the Room updates table, with the feed table for an RSS item's first publish time. */
+internal class RoomUpdatesRepository(
+    private val updates: UpdatesDao,
+    private val feed: FeedDao,
+    private val gatekeeper: ContentGatekeeper,
+    private val http: HttpClient,
+    /** [Clock]. */
+    private val clock: () -> Long,
+) : UpdatesRepository {
 
-    override fun rounds(): Flow<List<UpdateRound>> = library.gatekeeper.gated(db.updates().observe()).map(::groupRounds)
+    override fun rounds(): Flow<List<UpdateRound>> = gatekeeper.gated(updates.observe()).map(::groupRounds)
 
-    override fun unread(): Flow<Int> = library.gatekeeper.gated(db.updates().observe()).map { rows -> rows.count { it.readAtMillis == null } }
+    override fun unread(): Flow<Int> = gatekeeper.gated(updates.observe()).map { rows -> rows.count { it.readAtMillis == null } }
 
-    override suspend fun markRead(source: String, itemId: String): Unit = db.updates().markRead(source, itemId, library.clock())
+    override suspend fun markRead(source: String, itemId: String): Unit = updates.markRead(source, itemId, clock())
 
-    override suspend fun markAllRead(): Unit = db.updates().markAllRead(library.clock())
+    override suspend fun markAllRead(): Unit = updates.markAllRead(clock())
 
     override suspend fun fetchFeed(feedUrl: String): ParsedFeed {
-        val xml = requireNotNull(library.http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
-        val now = library.clock()
+        val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
+        val now = clock()
         val parsed = parseFeed(feedUrl, xml, now)
         // why: a future date is clamped to now, and without the stored time it would move to the newest refresh on every fetch
         return parsed.copy(
             items = parsed.items.map { item ->
                 if (item.publishedAtMillis != now) return@map item
-                val first = db.feed().get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
+                val first = feed.get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
                 item.copy(publishedAtMillis = first)
             },
         )
     }
 
     override suspend fun record(items: List<FeedItem>, roundAt: Long) {
-        db.updates().deleteBefore(library.clock() - UPDATES_KEEP_MILLIS)
+        updates.deleteBefore(clock() - UPDATES_KEEP_MILLIS)
         if (items.isEmpty()) return
-        db.updates().insertIgnore(
+        updates.insertIgnore(
             items.map {
                 UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating)
             },
