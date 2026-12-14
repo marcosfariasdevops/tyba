@@ -17,12 +17,13 @@ The call path of one extension request, from `Library` through the QuickJS sandb
 ```mermaid
 sequenceDiagram
     participant L as Library
+    participant X as ExtensionRepository
     participant Q as ExtensionRuntime in QuickJS
     participant A as AllowlistedHttp
     participant R as RateLimitedHttp
     participant K as KtorFetcher
     participant H as Remote host
-    L->>L: openRuntime re-verifies the signature for repo installs
+    L->>X: openRuntime re-verifies the signature for repo installs
     L->>Q: callSource runs search, detail or streams
     Q->>A: http.fetch with a request
     A->>A: isAllowed against domains, grants and server host
@@ -92,7 +93,7 @@ flowchart TD
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
-- Code: `ExtensionRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/library/` holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), installs (`install`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `rateLimitOf`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`), the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`) and of a backup restore (`reinstallExtensions`, `restoreStore`). The trust rules it applies stay in `extension/Trust.kt`, and `extension/Call.kt` calls a source through `openRuntime`.
 
 ## Domains
 
