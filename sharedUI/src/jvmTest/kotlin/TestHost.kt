@@ -14,13 +14,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -49,6 +55,9 @@ internal fun testFixture(
 ): AppFixture = AppFixture(db, newLibrary = newLibrary).also { fixtures[it.library] = it }
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
+
+/** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.pref(HistoryPausedPref) }, handle)
 
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
@@ -81,7 +90,9 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
+    includes(historyModule)
     single { library }
+    single<HistoryRepository> { library.history }
     single { player }
     single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }
@@ -129,11 +140,15 @@ internal fun TestHost(
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
     val player = remember(library) { testPlayerUi(library, levels) }
-    CompositionLocalProvider(
-        LocalPlayerUi provides player,
-        LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
-        LocalDesktop provides desktop,
-        LocalShell provides shell,
-        LocalGridMargin provides shell.window.windowMargin,
-    ) { Surface { content() } }
+    // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
+    val koin = remember(library, player) { koinApplication { modules(testAppModule(library, player)) } }
+    KoinIsolatedContext(koin) {
+        CompositionLocalProvider(
+            LocalPlayerUi provides player,
+            LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
+            LocalDesktop provides desktop,
+            LocalShell provides shell,
+            LocalGridMargin provides shell.window.windowMargin,
+        ) { Surface { content() } }
+    }
 }

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,8 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BucketLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
@@ -63,6 +59,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortDayName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
@@ -130,11 +134,10 @@ private data class Slice(val name: String?, val millis: Long, val percent: Int, 
 
 private data class Bar(val label: String, val description: String, val millis: Long)
 
+/** History's Stats page over [stats] of [period]; blank while [stats] is null, before the first query answers, so it never flashes "nothing watched". */
 @Composable
-internal fun WatchStatsView(library: Library, period: StatsPeriod, device: DeviceFilter) {
+internal fun WatchStatsView(stats: WatchStats?, period: StatsPeriod) {
     val zone = remember { TimeZone.currentSystemDefault() }
-    // why: null until the first query answers, so the first frame is blank and not "nothing watched"
-    val stats by remember(period, device) { library.history.watchStats(period, zone, device) }.collectAsState(null)
     val current = stats ?: return
     if (current.watchedMillis == 0L) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))
