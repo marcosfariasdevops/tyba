@@ -9,14 +9,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
