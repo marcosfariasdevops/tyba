@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.newCategory
 
 public const val AUTO_CATEGORY_SETTING: String = "groups.autoCategory"
 public const val VIDEO_CATEGORY_SETTING: String = "feed.videoCategories"
@@ -23,13 +24,13 @@ internal fun channelCategory(newestFirst: List<String>): String {
 }
 
 // why: categories and filings wait in a write batch and land in one transaction per batch; [cached] covers the ones not written yet
-internal class CategoryWrites(private val lib: Library) {
+internal class CategoryWrites(private val db: TybaDatabase) {
     private sealed interface CategoryRow {
         data class Category(val entry: ItemCategory) : CategoryRow
         data class Filing(val sub: Subscription, val category: String) : CategoryRow
     }
 
-    private val batch = WriteBatch<CategoryRow>(lib, subscriptionOf = { (it as? CategoryRow.Filing)?.sub?.key }) { rows -> write(rows) }
+    private val batch = WriteBatch<CategoryRow>(db, subscriptionOf = { (it as? CategoryRow.Filing)?.sub?.key }) { rows -> write(rows) }
     var filed = 0
         private set
 
@@ -42,11 +43,11 @@ internal class CategoryWrites(private val lib: Library) {
     suspend fun flush() = batch.flush()
 
     private suspend fun write(rows: List<CategoryRow>) {
-        lib.db.useWriterConnection { tx ->
+        db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                lib.db.itemCategories().putAll(rows.filterIsInstance<CategoryRow.Category>().map { it.entry }.associateBy { it.source to it.itemId }.values.toList())
+                db.itemCategories().putAll(rows.filterIsInstance<CategoryRow.Category>().map { it.entry }.associateBy { it.source to it.itemId }.values.toList())
                 for (row in rows) {
-                    if (row is CategoryRow.Filing && lib.db.fileNow(row.sub, row.category)) filed++
+                    if (row is CategoryRow.Filing && db.fileNow(row.sub, row.category)) filed++
                 }
             }
         }

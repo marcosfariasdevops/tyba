@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePlan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
@@ -63,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
