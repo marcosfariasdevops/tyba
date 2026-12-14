@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.languageCovers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 
 // why: a work's own language list and reading order (workLanguages, pickWorkLanguages, languageOrder) live on SeriesRepository; this file keeps the ranking helpers they use
 /** The place of [language] in [languages]: the index of the first tag covering it; [languages]`.size` for a null language or one not listed. */
