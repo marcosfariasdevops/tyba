@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
@@ -89,8 +90,12 @@ class KoinModulesTest {
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
             // at the destination, from the NavBackStackEntry; Library takes the graph itself
             // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin, like ReaderOpen the comic reader's; a Path is a directory the platform module names (CacheDir, BooksDir)
-            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class, ReaderOpen::class, Path::class),
+            // pass to Koin, like ReaderOpen the comic reader's and ChannelListOpening the channel list's; a Path is a directory the platform module names
+            // (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients, which each platform module declares
+            extraTypes = listOf(
+                Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class,
+                SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, Path::class, TrackerConfig::class,
+            ),
         )
     }
 

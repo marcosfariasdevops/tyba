@@ -3,9 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
@@ -37,9 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberRetained
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import okio.Path
 
 /**
  * What the settings pages read and do beyond their own settings (docs/ui.md): each page takes this one narrow interface instead of the whole graph.
@@ -59,6 +65,15 @@ internal interface SettingsModel {
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets
+
+    /** The tracker clients this build signs in with (ADR 0005); a service with none reads as not available. */
+    val trackers: TrackerConfig
+
+    /** Whether the device has a system volume and brightness the player's gestures can change instead of the app's own. */
+    val offersSystemLevels: Boolean
+
+    /** Whether the app may write the system brightness, for the gestures that change it; when not, asks the user for the permission and returns false. */
+    fun requestSystemBrightness(): Boolean
 
     /** The dispatcher the OS colour correction is read on. */
     val ioDispatcher: CoroutineDispatcher
@@ -74,6 +89,21 @@ internal interface SettingsModel {
     fun launchInBackground(block: suspend () -> Unit)
 
     fun restoreRemovedDownload(key: String)
+
+    /** Where downloads can go, the app's own folder first. */
+    fun downloadLocations(): List<DownloadLocation>
+
+    /** Where downloads go now. */
+    suspend fun downloadLocation(): DownloadLocation
+
+    /** Moves the downloads to [to] and keeps new ones there. */
+    suspend fun moveDownloads(to: DownloadLocation)
+
+    /** The file of the imported font [ref] names, or null when this device does not hold it. */
+    fun fontFile(ref: String): Path?
+
+    /** Imports a font file's [bytes] once [loads] can load them, and hands back its ref. */
+    suspend fun importFont(bytes: ByteArray, loads: (Path) -> Boolean): String
 
     fun installedExtensions(): Flow<List<InstalledExtension>>
 
@@ -155,6 +185,10 @@ internal class SettingsViewModel(
     override val networkPreferences: NetworkPreferences,
     override val tunnelProviders: TunnelProviders,
     override val lockSecrets: LockSecrets,
+    override val trackers: TrackerConfig,
+    private val downloads: DownloadManager,
+    private val books: LocalBookRepository,
+    private val platform: PlayerPlatform,
     // why: work a page starts that must outlive it (the downloads move, a restore from the removed list) runs here, not in viewModelScope
     private val background: CoroutineScope,
     private val clock: () -> Long,
@@ -167,6 +201,9 @@ internal class SettingsViewModel(
     override val metered: StateFlow<Boolean> = device.metered
     override val tunnelState: StateFlow<TunnelState> = tunnel.state
     override val updates: StateFlow<UpdatesState> = feed.updates
+    override val offersSystemLevels: Boolean get() = platform.levels.offersSystem
+
+    override fun requestSystemBrightness(): Boolean = platform.levels.requestSystemBrightness()
 
     override fun now(): Long = clock()
 
@@ -177,6 +214,16 @@ internal class SettingsViewModel(
     override fun restoreRemovedDownload(key: String) {
         background.launch { prefs.restoreRemovedDownload(key) }
     }
+
+    override fun downloadLocations(): List<DownloadLocation> = downloads.locations()
+
+    override suspend fun downloadLocation(): DownloadLocation = downloads.currentLocation()
+
+    override suspend fun moveDownloads(to: DownloadLocation) = downloads.moveTo(to)
+
+    override fun fontFile(ref: String): Path? = books.fontFile(ref)
+
+    override suspend fun importFont(bytes: ByteArray, loads: (Path) -> Boolean): String = books.importFont(bytes, loads)
 
     override fun installedExtensions(): Flow<List<InstalledExtension>> = extensions.installed()
 

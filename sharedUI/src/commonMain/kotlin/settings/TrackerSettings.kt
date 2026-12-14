@@ -10,13 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -46,9 +44,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-// why: null where a build has no tracker clients, which reads as "not available".
-internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { null }
-
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
 internal fun TrackerRows(model: SettingsModel) {
@@ -59,8 +54,8 @@ internal fun TrackerRows(model: SettingsModel) {
 
 @Composable
 private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting) {
-    val config = LocalTrackerConfig.current
-    val client = config?.of(service)
+    val config = model.trackers
+    val client = config.of(service)
     val account = rememberPref(model.prefs, trackerAccountPref(service)).value
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()

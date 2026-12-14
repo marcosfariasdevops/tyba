@@ -144,7 +144,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -159,7 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
@@ -184,7 +183,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -335,7 +333,7 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
     val queue = remember(viewModel, state.queue) { viewModel.queueOf(state.queue, scope, player::open) }
     val marks = remember(viewModel, s, bookmarks) { PlayerBookmarks(bookmarks, s::addBookmark, viewModel::setBookmarkNote, viewModel::deleteBookmark) }
     val done = remember(viewModel, state.entryProgress, state.partProgress) { PartsDone(state.entryProgress, state.partProgress, viewModel::markPartHeard) }
-    val channel = PlayerChannel(state.subscriptions, state.subscribing, state.groups, viewModel::showSubscribe, viewModel::subscribe, viewModel::unsubscribe)
+    val channel = PlayerChannel(state.subscriptions, state.channelTargets, state.subscribing, state.groups, viewModel::showSubscribe, viewModel::subscribe, viewModel::unsubscribe)
 
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
@@ -378,7 +376,8 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
     }
 
     val votes = rememberUpdatedState(state.votes)
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, notices) { votes.value } }
+    val upNext = rememberUpdatedState(state.upNext)
+    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
@@ -1109,6 +1108,7 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
 @Composable
 internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerChannel, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
     val subs = channel.subscriptions.orEmpty()
+    val host = LocalPlayerActions.current
     val below = comments.below
     // why: the user's pick wins; until then the description opens by itself only once the item is known to have no comments below
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
@@ -1136,7 +1136,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
         }
         // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
+        val targets = channel.targets
         val primary = targets.singleOrNull()
         // why: while the flow has not emitted the control is hidden, so an already-followed channel never flashes Subscribe
         val isSubscribed = if (primary == null) false else channel.subscriptions?.any { it.source == primary.source && it.creatorId == primary.creator.id }
@@ -1189,7 +1189,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
                 )
             }
         }
-        channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
+        channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
         // why: docs/library.md, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(
@@ -1207,7 +1207,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
                 when {
-                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.player::open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
                     d == null && n.error == null -> DetailsLoading()
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1227,7 +1227,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
                         }
                     } else {
                         CommentsBelow(
-                            below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.player::open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
                             chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
                         )
                     }

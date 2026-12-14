@@ -43,6 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -59,6 +61,9 @@ class CommentsBelowTest {
         Column(Modifier.height(600.dp).verticalScroll(page)) { content(page) }
     }
 
+    // why: the links of a comment as the player's ViewModel hands them over, over a library of their own
+    private fun links(library: Library = testLibrary()) = CommentLinks(testLinkEvents(library), testItemActions(library).menuEvents(), {})
+
     @Composable
     private fun threads(library: Library, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
         val scope = rememberCoroutineScope()
@@ -72,7 +77,7 @@ class CommentsBelowTest {
     )
 
     @Test fun pagesInAndExpandsReplies() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
         onNodeWithText("@alice").assertExists()
         onNodeWithContentDescription("Pinned").assertExists()
@@ -86,12 +91,12 @@ class CommentsBelowTest {
 
     @Test fun aSingleReplyIsSingular() = runComposeUiTest {
         val one = mapOf<String?, Page<Comment>>(null to Page(listOf(Comment("a", "only", CreatorRef("UC1", "@alice"), likes = 3, replies = 1, repliesCursor = "ra"))))
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { one.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { one.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("1 reply").assertExists() }.isSuccess }
     }
 
     @Test fun likesShowInTheMetaRowAndTheCommentsHeadingIsGone() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
         onNodeWithText("1.2K likes").assertExists()
         onNodeWithText("Comments").assertDoesNotExist()
@@ -100,7 +105,7 @@ class CommentsBelowTest {
     @Test fun withAutoloadOffEveryPageWaitsForTheButton() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
-        setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitForIdle()
         onNodeWithText("first comment").assertDoesNotExist()
         onNodeWithText("Load more comments").performClick()
@@ -114,7 +119,7 @@ class CommentsBelowTest {
 
     @Test fun aFailedPageOffersRetry() = runComposeUiTest {
         var fail = true
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { if (fail) error("offline") else pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { if (fail) error("offline") else pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("Comments could not be loaded").assertExists() }.isSuccess }
         fail = false
         onNodeWithText("Retry").performClick()
@@ -125,7 +130,7 @@ class CommentsBelowTest {
         val picked = mutableListOf<CommentOrder>()
         setContent {
             TestHost(testLibrary()) {
-                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
+                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, links(), order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
             }
         }
         onNodeWithText("Most liked").assertExists()
@@ -146,7 +151,7 @@ class CommentsBelowTest {
         setContent {
             TestHost(testLibrary()) {
                 var order by remember { mutableStateOf(CommentOrder.LIKED) }
-                Page { CommentsBelow(threads(testLibrary()) { hearted.getValue(it) }, item, {}, it, order = order, onOrder = { o -> order = o }) }
+                Page { CommentsBelow(threads(testLibrary()) { hearted.getValue(it) }, item, {}, it, links(), order = order, onOrder = { o -> order = o }) }
             }
         }
         waitUntil { runCatching { onNodeWithText("plain one").assertExists() }.isSuccess }
@@ -169,6 +174,7 @@ class CommentsBelowTest {
                 item,
                 onSeek,
                 it,
+                links(),
                 chapters = using,
                 onUseChapters = { c, list -> using = CommentChapters(c.id, c.author?.name.orEmpty(), list) },
                 onStopChapters = { using = null },
@@ -259,7 +265,7 @@ class CommentsBelowTest {
         val library = testLibrary()
         setContent {
             TestHost(library, shell = testShell(openChannel = { opened += it })) {
-                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
         waitUntil { runCatching { onNodeWithText("top comment").assertExists() }.isSuccess }
@@ -297,7 +303,7 @@ class CommentsBelowTest {
         val library = testLibrary()
         setContent {
             TestHost(library, shell = testShell(openChannel = { opened += it })) {
-                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
         waitUntil { runCatching { onNodeWithText("from blank id").assertExists() }.isSuccess }

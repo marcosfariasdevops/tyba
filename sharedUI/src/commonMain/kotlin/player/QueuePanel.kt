@@ -47,6 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
@@ -126,6 +128,7 @@ internal const val PLAYED_ALPHA = 0.6f
 @Composable
 internal fun QueuePanel(
     queue: PlayerQueue,
+    menu: ItemMenuEvents,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
     playing: PlayItem? = null,
@@ -161,7 +164,9 @@ internal fun QueuePanel(
                     Box(Modifier.reorderShift(reorder, e.id)) {
                         SwipeToRemove({ removeWithUndo(queue, notices, e, i, removed, undo) }) {
                             MediaRow(
-                                item, { queue.onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                MediaItemUi(item),
+                                menu,
+                                { queue.onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                 status = if (isNow) {
                                     stringResource(Res.string.queue_now_playing)
                                 } else if (i == pointer + 1 && pointer >= 0) {

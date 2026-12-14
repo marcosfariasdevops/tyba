@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
@@ -20,6 +22,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +73,10 @@ class PlayerViewModelTest {
         library.history,
         library.watchTogether,
         library.prefs,
+        library.mediaLinkRepository,
+        testItemActions(library),
+        LinkTrustUseCase(library.linkResolver, library.gatekeeper),
+        AutoloadUseCase(library.channels),
     ).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
@@ -148,6 +157,16 @@ class PlayerViewModelTest {
         assertEquals(target, vm.uiState.value.subscribing, "the same item, loaded further, keeps the dialog")
         vm.show(NowPlaying(item("b"), loading = false))
         assertNull(vm.uiState.first { it.subscribing == null }.subscribing)
+    }
+
+    @Test fun theItemsChannelsAndWhatPlaysNextFollowTheItemShown() = runTest {
+        val vm = viewModel(testLibrary())
+        val a = item("a").copy(creatorId = "UC1", creatorName = "Alice")
+        vm.show(NowPlaying(a, loading = false, detail = Detail(Item("a", ContentType.VIDEO, "a", "u"), related = listOf(Item("r", ContentType.VIDEO, "r", "u")))))
+        assertEquals(listOf("UC1"), vm.uiState.first { it.channelTargets.isNotEmpty() }.channelTargets.map { it.creator.id })
+        assertEquals(listOf("r"), vm.uiState.first { it.upNext.items.isNotEmpty() }.upNext.items.map { it.id })
+        vm.show(NowPlaying(item("b"), loading = false))
+        vm.uiState.first { it.channelTargets.isEmpty() && it.upNext.items.isEmpty() }
     }
 
     @Test fun settingsReadTheStoreAndWriteToIt() = runTest {

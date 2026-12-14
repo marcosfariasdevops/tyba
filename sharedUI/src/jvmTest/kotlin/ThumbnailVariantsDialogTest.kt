@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
@@ -42,11 +46,20 @@ class ThumbnailVariantsDialogTest {
         thumbnailVariants = variants,
     )
 
+    // why: the chooser's own ViewModel over the test library, with a fake fetcher instead of the network
+    @Composable
+    private fun Chooser(lib: Library, item: PlayItem, deArrowThumbnail: String?, fetch: ThumbnailFetcher) {
+        val vm = remember(item) { ThumbnailVariantsViewModel(item, lib.artwork, lib.prefs, fetch) }
+        val state by vm.uiState.collectAsState()
+        ThumbnailVariantsDialog(item, state, vm.events, deArrowThumbnail, onDismiss = {})
+    }
+
     @Test fun listsTheOwnImageAndEachVariant() = runDesktopComposeUiTest(1000, 800) {
+        val lib = testLibrary()
         val item = sampleItem()
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = null, fetchImage = { null })
+            TestHost(lib, shell = testShell(expanded = true)) {
+                Chooser(lib, item, null, { null })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("Thumbnails").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -55,10 +68,11 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun includesDeArrowVariantWhenProvided() = runDesktopComposeUiTest(1000, 800) {
+        val lib = testLibrary()
         val item = sampleItem()
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = "https://da.test/thumb.jpg", fetchImage = { null })
+            TestHost(lib, shell = testShell(expanded = true)) {
+                Chooser(lib, item, "https://da.test/thumb.jpg", { null })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("DeArrow").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -71,7 +85,7 @@ class ThumbnailVariantsDialogTest {
         val payload = byteArrayOf(1, 2, 3)
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = null, fetchImage = { payload })
+                Chooser(lib, item, null, { payload })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("A").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -96,9 +110,9 @@ class ThumbnailVariantsDialogTest {
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
                 if (!dropped) {
-                    ThumbnailVariantsDialog(sampleItem(), onDismiss = {}, deArrowThumbnail = null, fetchImage = { url -> bytesByUrl[url] })
+                    Chooser(lib, sampleItem(), null, { url -> bytesByUrl[url] })
                 } else {
-                    ThumbnailVariantsDialog(sampleItem(variants = emptyList()), onDismiss = {}, deArrowThumbnail = null, fetchImage = { null })
+                    Chooser(lib, sampleItem(variants = emptyList()), null, { null })
                 }
             }
         }

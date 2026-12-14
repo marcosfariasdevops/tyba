@@ -53,7 +53,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -105,7 +104,7 @@ internal val LocalLock = staticCompositionLocalOf<LockUi?> { null }
 
 // why: ADR 0012, an opaque surface in place of the whole UI; the desktop keeps its title bar so the window can still move and close
 @Composable
-internal fun LockScreen(library: Library, ui: LockUi) = Surface(Modifier.fillMaxSize().testTag("lock-screen"), color = MaterialTheme.colorScheme.background) {
+internal fun LockScreen(secrets: LockSecrets, clock: () -> Long, ui: LockUi) = Surface(Modifier.fillMaxSize().testTag("lock-screen"), color = MaterialTheme.colorScheme.background) {
     Column(Modifier.fillMaxSize()) {
         WindowTitleBar()
         Column(
@@ -118,7 +117,7 @@ internal fun LockScreen(library: Library, ui: LockUi) = Surface(Modifier.fillMax
             Icon(Icons.Default.Lock, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(Res.string.lock_locked), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.titleMedium)
             Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (ui.osAuth != null) OsUnlock(ui.lock, ui.osAuth) else SecretUnlock(library, ui.lock)
+                if (ui.osAuth != null) OsUnlock(ui.lock, ui.osAuth) else SecretUnlock(secrets, clock, ui.lock)
             }
         }
     }
@@ -137,19 +136,20 @@ private fun OsUnlock(lock: AppLock, auth: OsAuth) {
 private enum class UnlockStep { SECRET, RECOVERY, NEW_SECRET }
 
 @Composable
-private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
+private fun ColumnScope.SecretUnlock(secrets: LockSecrets, clock: () -> Long, lock: AppLock) {
     var step by remember { mutableStateOf(UnlockStep.SECRET) }
-    val kind by produceState<SecretKind?>(null) { value = library.lockSecrets.kind() }
+    val kind by produceState<SecretKind?>(null) { value = secrets.kind() }
     when (step) {
         UnlockStep.SECRET -> {
             val pin = kind != SecretKind.PASSWORD
             AttemptField(
-                library,
+                secrets,
+                clock,
                 label = stringResource(if (pin) Res.string.lock_pin else Res.string.lock_password),
                 wrong = stringResource(if (pin) Res.string.lock_wrong_pin else Res.string.lock_wrong_password),
                 keyboard = if (pin) KeyboardType.NumberPassword else KeyboardType.Password,
                 hidden = true,
-                check = library.lockSecrets::check,
+                check = secrets::check,
                 onOk = lock::unlock,
             )
             TextButton({ step = UnlockStep.RECOVERY }) { Text(stringResource(Res.string.lock_forgot)) }
@@ -158,25 +158,27 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
         UnlockStep.RECOVERY -> {
             Text(stringResource(Res.string.lock_recovery_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
             AttemptField(
-                library,
+                secrets,
+                clock,
                 label = stringResource(Res.string.lock_recovery_code),
                 wrong = stringResource(Res.string.lock_wrong_code),
                 keyboard = KeyboardType.Ascii,
                 hidden = false,
                 action = stringResource(Res.string.lock_recovery_use),
-                check = library.lockSecrets::checkRecoveryCode,
+                check = secrets::checkRecoveryCode,
                 onOk = { step = UnlockStep.NEW_SECRET },
             )
             TextButton({ step = UnlockStep.SECRET }) { Text(stringResource(Res.string.lock_back)) }
         }
 
-        UnlockStep.NEW_SECRET -> SecretSetup(library.lockSecrets, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
+        UnlockStep.NEW_SECRET -> SecretSetup(secrets, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
     }
 }
 
 @Composable
 private fun AttemptField(
-    library: Library,
+    secrets: LockSecrets,
+    clock: () -> Long,
     label: String,
     wrong: String,
     keyboard: KeyboardType,
@@ -190,11 +192,11 @@ private fun AttemptField(
     var wrongShown by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { retryAt = library.lockSecrets.retryAt() }
-    val now by produceState(library.clock(), retryAt) {
+    LaunchedEffect(Unit) { retryAt = secrets.retryAt() }
+    val now by produceState(clock(), retryAt) {
         while (value < retryAt) {
             delay(1_000)
-            value = library.clock()
+            value = clock()
         }
     }
     val waiting = now < retryAt

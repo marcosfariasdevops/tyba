@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.langrows_flags
@@ -55,10 +55,22 @@ internal fun LanguageFlags(tags: List<String>, modifier: Modifier = Modifier, ma
     }
 }
 
-/** The item menu's Languages section: one row per translation of [entry], opening the one picked. */
+/** [EntryLanguagesSection] that reads each translation's status itself; a screen on a ViewModel takes the form with the [ItemStatuses]. */
 @Composable
 internal fun ColumnScope.EntryLanguagesSection(entry: EntryTranslations, source: String, comic: Boolean, onDismiss: () -> Unit, onOpen: (PlayItem) -> Unit) {
     val library = LocalPlayerUi.current.library
+    val statuses = entry.translations.associate { t ->
+        t.id to remember(library, source, t.id) { library.history.status(source, t.id) }.collectAsState(library.history.statusNow(source, t.id)).value
+    }
+    EntryLanguagesSection(entry, source, comic, ItemStatuses(statuses.mapKeys { (id, _) -> "$source/$id" }), onDismiss, onOpen)
+}
+
+/**
+ * The item menu's Languages section: one row per translation of [entry], opening the one picked, with a check on those [statuses] (a
+ * ViewModel's `ItemStatusUseCase`) has watched or read.
+ */
+@Composable
+internal fun ColumnScope.EntryLanguagesSection(entry: EntryTranslations, source: String, comic: Boolean, statuses: ItemStatuses, onDismiss: () -> Unit, onOpen: (PlayItem) -> Unit) {
     Text(
         stringResource(Res.string.langrows_languages),
         Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs).semantics { heading() },
@@ -66,7 +78,7 @@ internal fun ColumnScope.EntryLanguagesSection(entry: EntryTranslations, source:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     entry.translations.forEach { t ->
-        val status by remember(library, source, t.id) { library.history.status(source, t.id) }.collectAsState(library.history.statusNow(source, t.id))
+        val status = remember(statuses, source, t.id) { statuses.of(t.toPlayItem(source)).status }
         val label = listOfNotNull(t.language?.let(::languageName), t.group).joinToString(" · ").ifEmpty { t.title }
         DropdownMenuItem(
             text = { Text(label) },

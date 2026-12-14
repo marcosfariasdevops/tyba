@@ -15,9 +15,10 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -45,26 +46,29 @@ internal class OnlyAllowedImages(private val roots: () -> List<Path>) : Intercep
     }
 }
 
-/** Sets the app's image loader. Local files load only from the download folders of [downloads] and the app cache. */
+/**
+ * Sets the app's image loader, which keeps its disk cache in [cacheDir] and decodes on [scope]. Local files load only from the download folders of
+ * [downloads] and [cacheDir]; [network] says when the data saver keeps images off the network.
+ */
 @OptIn(DelicateCoilApi::class)
 @Composable
-internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
-    val blocked = remember(library) { library.networkPolicy.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
+internal fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: CoroutineScope, downloads: DownloadManager) {
+    val blocked = remember(network, scope) { network.networkImagesBlocked().stateIn(scope, SharingStarted.Eagerly, false) }
     // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
     @Suppress("RememberReturnType")
-    remember(library) {
+    remember(network, cacheDir, scope, downloads) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)
                 .components {
                     // why: an extension must not show local files (ADR 0004, #199), so every request is checked here, before any fetcher
-                    add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + library.cacheDir })
+                    add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + cacheDir })
                     add(CacheOnlyWhileBlocked(blocked))
                     add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
-                    addPlatformDecoders(library.scope)
+                    addPlatformDecoders(scope)
                 }
                 .memoryCache { imageMemoryCache(context) }
                 // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)
-                .diskCache { DiskCache.Builder().directory(library.cacheDir / "images").maxSizeBytes(IMAGE_DISK_BYTES).build() }
+                .diskCache { DiskCache.Builder().directory(cacheDir / "images").maxSizeBytes(IMAGE_DISK_BYTES).build() }
                 .build()
         }
     }

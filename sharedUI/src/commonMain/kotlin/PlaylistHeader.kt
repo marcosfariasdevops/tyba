@@ -84,9 +84,13 @@ internal fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit,
     }
 }
 
+/** [playAll] through the player's own queue; a screen on a ViewModel takes the form with the queue's Play next. */
+internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) = playAll(items, { player.library.queueRepository.playNext(it) }, player::open)
+
+/** Plays [items] in order: [open]s the first and puts the rest up next with [playNext] (a ViewModel's `QueueRepository.playNext`). */
 // why: the rest go to Play next in reverse, so they end up queued in playlist order behind the first
-internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) {
+internal suspend fun playAll(items: List<PlayItem>, playNext: suspend (PlayItem) -> Unit, open: (PlayItem) -> Unit) {
     if (items.isEmpty()) return
-    items.drop(1).asReversed().forEach { player.library.queueRepository.playNext(it) }
-    player.open(items.first())
+    items.drop(1).asReversed().forEach { playNext(it) }
+    open(items.first())
 }
