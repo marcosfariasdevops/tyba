@@ -77,10 +77,10 @@ public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(sourc
  * The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load
  * (as the fetch does). Read from the settings held in memory, so a list of cards runs no query per card (#434).
  */
-public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(prefRows.filterNotNull(), metered) { rows, m -> thumbnailQuality(rows, m, source) }.distinctUntilChanged()
+public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(prefRows.filterNotNull(), device.metered) { rows, m -> thumbnailQuality(rows, m, source) }.distinctUntilChanged()
 
 /** [thumbnailQuality] without waiting, for a card's first frame: the default until the settings have loaded. */
-public fun Library.thumbnailQualityNow(source: String): ImageQuality = thumbnailQuality(prefRows.value, metered.value, source)
+public fun Library.thumbnailQualityNow(source: String): ImageQuality = thumbnailQuality(prefRows.value, device.metered.value, source)
 
 private fun thumbnailQuality(rows: Map<String, String>?, metered: Boolean, source: String): ImageQuality {
     val q = (if (metered) rows.read(meteredImagePref(ImageKind.THUMBNAIL)) else null) ?: rows.read(imageQualityPref(ImageKind.THUMBNAIL))

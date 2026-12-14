@@ -237,7 +237,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (url == OFFICIAL_REPO_URL) library.set(OfficialRepoRemovedPref, true)
         for (id in removedIds) {
             val dir = webViewStorageDir(id)
-            library.webView?.clearStorage(id, dir)
+            library.device.webView?.clearStorage(id, dir)
             dir.deleteTree()
         }
     }
@@ -293,7 +293,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
             }
         }
         val dir = webViewStorageDir(id)
-        library.webView?.clearStorage(id, dir)
+        library.device.webView?.clearStorage(id, dir)
         dir.deleteTree()
     }
 
@@ -344,7 +344,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
                 readingLanguages = readingLanguagesFor(library.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
             ),
-            webView = library.webView,
+            webView = library.device.webView,
             webViewSession = webViewSession,
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = library.clock,
@@ -389,7 +389,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         if (Capability.WEBVIEW !in manifest.capabilities) {
             throw ExtensionRejected("$extensionId does not declare webview capability")
         }
-        val backend = library.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
+        val backend = library.device.webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
         val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
@@ -412,7 +412,7 @@ internal class RoomExtensionRepository(private val library: Library) : Extension
         library.set(webViewCookiesPref(extensionId), emptyList())
         library.set(webViewUserAgentPref(extensionId), null)
         val storageDir = webViewStorageDir(extensionId)
-        library.webView?.clearStorage(extensionId, storageDir)
+        library.device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()
     }
 

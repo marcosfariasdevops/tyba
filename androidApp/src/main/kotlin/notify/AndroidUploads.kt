@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -54,9 +55,9 @@ object AndroidUploads {
     /** The activity is on screen: the feed shows the new items, so nothing is posted. */
     @Volatile var inForeground: Boolean = false
 
-    fun attach(context: Context, lib: Library) {
+    fun attach(context: Context, lib: Library, device: DeviceState) {
         val app = context.applicationContext
-        lib.onNewUploads = { items -> if (!inForeground) post(app, items) }
+        device.onNewUploads = { items -> if (!inForeground) post(app, items) }
         MainScope().launch {
             combine(lib.pref(NewUploadsPref), lib.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
@@ -116,7 +117,7 @@ class UploadsWorker(context: Context, params: WorkerParameters) :
         val lib = get<Library>()
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
         if (lib.prefValue(SyncOnPref) && lib.syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
-        lib.onBattery.value = !isCharging(applicationContext)
+        get<DeviceState>().onBattery.value = !isCharging(applicationContext)
         lib.feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
         if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
         return Result.success()

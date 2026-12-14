@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
@@ -104,7 +105,8 @@ fun main() {
     val library = koin.get<Library>()
     // why: a process exit can bypass Compose's window and tray quit actions
     Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { library.endWatchForQuit() } }, "tyba-watch-shutdown"))
-    trackMetered(library, scope)
+    val device = koin.get<DeviceState>()
+    trackMetered(device, scope)
     val platform = koin.get<DesktopPlayerPlatform>()
     val controller = koin.get<PlayerController>()
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
@@ -136,7 +138,7 @@ fun main() {
     val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val devicesRequests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
     // why: a click on a notification brings the window up from the tray or behind others, then opens the item, or the Feed for a summary
-    watchUploads(library, scope, tray, { visibility.looking }) { items ->
+    watchUploads(library, device, scope, tray, { visibility.looking }) { items ->
         scope.launch {
             visibility.raise()
             // why: ADR 0012, an item opened from outside waits for the unlock and is dropped if the app goes away again

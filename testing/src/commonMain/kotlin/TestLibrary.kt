@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -67,10 +68,10 @@ public fun Library(
     booksDir,
     ioDispatcher,
     defaultDispatcher,
+    DeviceState().apply { this.webView = webView },
     relayPeers,
     syncHost,
     tunnel,
-    webView,
     secretVault,
 )
 

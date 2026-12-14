@@ -5,13 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -20,7 +20,6 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -50,14 +49,14 @@ public class Library(
     public val ioDispatcher: CoroutineDispatcher,
     /** [DefaultDispatcher]. */
     internal val defaultDispatcher: CoroutineDispatcher,
+    /** The platform's state; the same [DeviceState] Koin hands out, while the screens still reach it through the library (#724). */
+    public val device: DeviceState,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
-    /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
-    @Volatile public var webView: WebViewBackend? = null,
     /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
     secretVault: io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault? = null,
 ) {
@@ -159,18 +158,6 @@ public class Library(
         secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
 
-    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
-    public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
-    public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    // why: Android sets it from the battery; the desktop counts as plugged in
-    public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    /** The platform posts these; set once at start. See [NewUploadsPref]. */
-    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
-
     /** Device sync (ADR 0007). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { copies.rematchAfterSync(it) })
@@ -199,6 +186,7 @@ public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Libra
     booksDir = get(BooksDir),
     ioDispatcher = get(IoDispatcher),
     defaultDispatcher = get(DefaultDispatcher),
+    device = get(),
     syncHost = syncHost,
     tunnel = tunnel,
 ).withNetwork()

@@ -19,7 +19,7 @@ class DataSaverTest {
         val lib = testLibrary()
         lib.set(QualityPref, Quality.Max(720))
         lib.set(AudioQualityPref, AudioQuality.MEDIUM)
-        lib.metered.value = true
+        lib.device.metered.value = true
         assertEquals(Quality.Max(720), lib.playbackQuality())
         assertEquals(AudioQuality.MEDIUM, lib.playbackAudioQuality())
         assertEquals(ImageQuality.MEDIUM, lib.currentImagePrefs()[ImageKind.THUMBNAIL])
@@ -34,7 +34,7 @@ class DataSaverTest {
         assertEquals(Quality.Max(1080), lib.playbackQuality())
         assertEquals(AudioQuality.HIGH, lib.playbackAudioQuality())
         assertEquals(ImageQuality.MEDIUM, lib.currentImagePrefs()[ImageKind.THUMBNAIL])
-        lib.metered.value = true
+        lib.device.metered.value = true
         assertEquals(Quality.Max(360), lib.playbackQuality())
         assertEquals(AudioQuality.LOW, lib.playbackAudioQuality())
         assertEquals(ImageQuality.LOW, lib.currentImagePrefs()[ImageKind.THUMBNAIL])
@@ -47,7 +47,7 @@ class DataSaverTest {
         val lib = testLibrary()
         lib.set(MeteredImagesOffPref, true)
         assertFalse(lib.networkImagesBlocked().first())
-        lib.metered.value = true
+        lib.device.metered.value = true
         assertTrue(lib.networkImagesBlocked().first())
         lib.set(MeteredImagesOffPref, false)
         assertFalse(lib.networkImagesBlocked().first())

@@ -204,8 +204,8 @@ internal fun ReaderScreen(player: PlayerUi) {
     val library = player.library
     // why: the screen stays on while any chapter is open; one flag for the whole reader, so turning to the next chapter does not drop it
     DisposableEffect(library) {
-        library.reading.value = true
-        onDispose { library.reading.value = false }
+        library.device.reading.value = true
+        onDispose { library.device.reading.value = false }
     }
     val (surface, content) = readerColors(rememberReaderPref(library, ReaderBackgroundPref, chapter).value)
     // why: the window is only taken over while a chapter is open, and handed back when the reader leaves or the setting goes off

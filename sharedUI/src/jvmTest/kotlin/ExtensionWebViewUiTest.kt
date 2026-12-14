@@ -42,7 +42,7 @@ class ExtensionWebViewUiTest {
 
     private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val library = testLibrary(db).apply { this.webView = webView }
+        val library = testLibrary(db, webView = webView)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))

@@ -41,9 +41,9 @@ class HeavyLoadTest {
         val l = testLibrary()
         l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
         l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
-        l.metered.value = true
+        l.device.metered.value = true
         assertEquals(ImageQuality.LOW, l.currentImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
-        l.metered.value = false
+        l.device.metered.value = false
         assertEquals(ImageQuality.MEDIUM, l.currentImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
     }
 
@@ -107,9 +107,9 @@ class HeavyLoadTest {
         val l = testLibrary()
         l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         l.setAndWait(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
-        l.metered.value = true
+        l.device.metered.value = true
         assertEquals(ImageQuality.LOW, l.thumbnailQuality("ext").first())
-        l.metered.value = false
+        l.device.metered.value = false
         assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
     }
 

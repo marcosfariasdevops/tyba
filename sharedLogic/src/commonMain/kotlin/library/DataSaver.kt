@@ -31,13 +31,13 @@ public fun Library.meteredImageQuality(): Flow<Map<ImageKind, ImageQuality>> = c
     ImageKind.entries.zip(qs).mapNotNull { (k, q) -> q?.let { k to it } }.toMap()
 }
 
-public fun Library.networkImagesBlocked(): Flow<Boolean> = combine(metered, pref(MeteredImagesOffPref)) { m, off -> m && off }
+public fun Library.networkImagesBlocked(): Flow<Boolean> = combine(device.metered, pref(MeteredImagesOffPref)) { m, off -> m && off }
 
-public suspend fun Library.playbackQuality(): Quality = (if (metered.value) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
+public suspend fun Library.playbackQuality(): Quality = (if (device.metered.value) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
 
-public suspend fun Library.playbackAudioQuality(): AudioQuality = (if (metered.value) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
+public suspend fun Library.playbackAudioQuality(): AudioQuality = (if (device.metered.value) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
 
 public suspend fun Library.currentImagePrefs(): ImagePrefs {
     val base = extensions.imagePrefs().first()
-    return if (metered.value) ImagePrefs(base.quality + meteredImageQuality().first()) else base
+    return if (device.metered.value) ImagePrefs(base.quality + meteredImageQuality().first()) else base
 }
