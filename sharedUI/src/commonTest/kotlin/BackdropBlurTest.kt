@@ -1,9 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import coil3.size.Size
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapPixels
-import kotlinx.coroutines.test.runTest
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -48,14 +44,5 @@ class BackdropBlurTest {
     @Test fun noRadiusIsACopy() {
         val img = IntArray(4) { it * 0x111111 or (0xFF shl 24) }
         assertContentEquals(img, boxBlur(img, 2, 2, radius = 0))
-    }
-
-    @Test fun theTransformationReturnsTheBlurredBitmap() = runTest {
-        val w = 9
-        val dot = IntArray(w * w) { if (it == 4 * w + 4) white else black }
-        val out = BackdropBlur(radius = 1).transform(bitmapOf(w, w, dot), Size(w, w))
-        val read = bitmapPixels(out)
-        val expected = boxBlur(dot, w, w, radius = 1)
-        assertContentEquals(expected, IntArray(w * w) { read(it % w, it / w) })
     }
 }

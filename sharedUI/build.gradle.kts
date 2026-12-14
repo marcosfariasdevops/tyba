@@ -1,3 +1,5 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -7,6 +9,7 @@ plugins {
 }
 
 kotlin {
+    enableAndroidHostTest()
     android {
         androidResources { enable = true }
     }
@@ -57,6 +60,14 @@ kotlin {
             implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
         }
+        matching { it.name == "androidHostTest" }.configureEach {
+            dependencies {
+                implementation(libs.kotlin.test.junit5)
+                implementation(libs.junit.jupiter)
+                runtimeOnly(libs.junit.platform.launcher)
+                implementation(compose.desktop.currentOs)
+            }
+        }
         jvmTest.dependencies {
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(projects.testing)
@@ -71,6 +82,39 @@ kotlin {
             implementation(libs.sqlite.bundled)
         }
     }
+}
+
+// why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
+// classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main
+// variant already holds them under composeResources/<package>/, the layout that reader expects
+kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
+    // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
+    resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
+}
+
+// why: the host run is a hybrid. Compose, Skiko, Coil, savedstate, lifecycle and navigation resolve to their JVM variants, the only UI host that needs no device or
+// Robolectric, while the androidMain actuals (SystemTheme, SystemMotion, TextCopier, ...) compile against android.jar and run with its stubbed classes
+androidHostTestOnJvmVariants(
+    libraries = setOf(
+        libs.room.runtime.get().module.toString(),
+        "androidx.sqlite:sqlite",
+        libs.sqlite.bundled.get().module.toString(),
+        libs.quickjs.get().module.toString(),
+    ),
+    groups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "androidx.savedstate", "androidx.lifecycle", "androidx.navigation", "org.jetbrains.skiko", "io.coil-kt.coil3"),
+    // why: same as jvmTest, zoomimage's coroutines-swing would make Swing the Main of every test
+    excludes = listOf(
+        "org.jetbrains.kotlinx" to "kotlinx-coroutines-swing",
+        // why: Android-only shims of the lifecycle modules; the JVM variants hold the same classes
+        "androidx.lifecycle" to "lifecycle-runtime-ktx",
+        "androidx.lifecycle" to "lifecycle-viewmodel-ktx",
+        "androidx.lifecycle" to "lifecycle-livedata-ktx",
+    ),
+)
+
+extensions.configure<KoverProjectExtension> {
+    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
+    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
 }
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
@@ -120,24 +164,13 @@ aboutLibraries {
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
 val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
-val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
+val releaseNotes = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
-val aboutFiles = tasks.register("aboutFiles") {
-    val version = project.version.toString()
-    val license = layout.settingsDirectory.file("LICENSE").asFile
-    val out = aboutDir.asFile
-    // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
-    val changelog = changelog
-    inputs.property("version", version)
-    inputs.property("changelog", changelog)
-    inputs.file(license)
-    outputs.files(listOf("CHANGELOG.md", "LICENSE", "version.txt").map(out::resolve))
-    doLast {
-        out.mkdirs()
-        out.resolve("CHANGELOG.md").writeText(changelog.get())
-        license.copyTo(out.resolve("LICENSE"), overwrite = true)
-        out.resolve("version.txt").writeText(version)
-    }
+val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
+    version.set(project.version.toString())
+    changelog.set(releaseNotes)
+    license.set(layout.settingsDirectory.file("LICENSE"))
+    outputDir.set(aboutDir)
 }
 
 // why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
