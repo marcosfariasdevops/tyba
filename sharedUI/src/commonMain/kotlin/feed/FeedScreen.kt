@@ -102,7 +102,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -166,6 +165,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel

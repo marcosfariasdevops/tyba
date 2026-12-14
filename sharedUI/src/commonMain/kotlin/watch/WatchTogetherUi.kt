@@ -63,9 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -127,6 +125,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_participant
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource

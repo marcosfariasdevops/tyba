@@ -19,6 +19,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalTrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertNull
@@ -36,7 +39,7 @@ class TrackerSettingsTest {
     private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
             CompositionLocalProvider(LocalTrackerConfig provides config, LocalUriHandler provides opened) {
-                SettingsScreen(library, SettingsSection.TRACKERS, {}, null)
+                SettingsScreen(SettingsSection.TRACKERS, {}, null)
             }
         }
     }

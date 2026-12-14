@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +46,6 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -85,7 +84,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.CountryFlag
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.decodeQrImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -174,15 +184,15 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
+internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val proxyAddress = rememberPref(library.prefs, ProxyPref).value
-    val proxyUser = rememberPref(library.prefs, ProxyUserPref).value
-    val proxyPassword = rememberPref(library.prefs, ProxyPasswordPref).value
+    val proxyAddress = rememberPref(model.prefs, ProxyPref).value
+    val proxyUser = rememberPref(model.prefs, ProxyUserPref).value
+    val proxyPassword = rememberPref(model.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
-    val doh = rememberPref(library.prefs, DohPref).value
-    val networkPrefs = library.networkPreferences
-    val dohUrl = rememberPref(library.prefs, DohUrlPref).value
+    val doh = rememberPref(model.prefs, DohPref).value
+    val networkPrefs = model.networkPreferences
+    val dohUrl = rememberPref(model.prefs, DohUrlPref).value
     var editProxy by remember { mutableStateOf(false) }
     var editUrl by remember { mutableStateOf(false) }
     SettingNote(stringResource(Res.string.net_hint))
@@ -217,7 +227,7 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
         }
     }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
-    val tunnelOn = rememberPref(library.prefs, TunnelOnPref).value
+    val tunnelOn = rememberPref(model.prefs, TunnelOnPref).value
     NavRow(stringResource(Res.string.net_wireguard_title), stringResource(if (tunnelOn) Res.string.net_on else Res.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
@@ -235,18 +245,18 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
 
 /** Privacy › WireGuard: the tunnel's rows in three groups, Tunnel (on, source, accounts, import), Server (where to connect) and Rotation. */
 @Composable
-internal fun WireGuardRows(library: Library) {
+internal fun WireGuardRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()
-    val proxySet = rememberPref(library.prefs, ProxyPref).value != null
-    val servers = rememberPref(library.prefs, TunnelServersPref).value
-    val current = rememberPref(library.prefs, TunnelCurrentPref).value
-    val on = rememberPref(library.prefs, TunnelOnPref).value
-    val source = rememberPref(library.prefs, TunnelSourcePref).value
-    val account = rememberPref(library.prefs, TunnelProviderPref).value
-    val relays = rememberPref(library.prefs, TunnelRelaysPref).value
-    val filter = rememberPref(library.prefs, TunnelFilterPref).value
-    val freeOnly = rememberPref(library.prefs, TunnelFreeOnlyPref).value
-    val state = library.tunnelControl.state.collectAsState().value
+    val proxySet = rememberPref(model.prefs, ProxyPref).value != null
+    val servers = rememberPref(model.prefs, TunnelServersPref).value
+    val current = rememberPref(model.prefs, TunnelCurrentPref).value
+    val on = rememberPref(model.prefs, TunnelOnPref).value
+    val source = rememberPref(model.prefs, TunnelSourcePref).value
+    val account = rememberPref(model.prefs, TunnelProviderPref).value
+    val relays = rememberPref(model.prefs, TunnelRelaysPref).value
+    val filter = rememberPref(model.prefs, TunnelFilterPref).value
+    val freeOnly = rememberPref(model.prefs, TunnelFreeOnlyPref).value
+    val state = model.tunnelState.collectAsState().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
     var adding by remember { mutableStateOf(false) }
@@ -259,7 +269,7 @@ internal fun WireGuardRows(library: Library) {
         if (!files.isNullOrEmpty()) {
             scope.launch {
                 invalid = files.mapNotNull { f ->
-                    (library.tunnelControl.importServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
+                    (model.importServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
                 }
             }
         }
@@ -269,7 +279,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = TunnelProviders(library.prefs, library.http, library.clock).addWindscribe(file.readBytes().decodeToString()) as? ProviderAdd.Failed
+                addFailure = model.tunnelProviders.addWindscribe(file.readBytes().decodeToString()) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -278,7 +288,7 @@ internal fun WireGuardRows(library: Library) {
     val importText = { text: String ->
         scope.launch {
             val name = qrServerName(text)
-            invalid = ((library.tunnelControl.importServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
+            invalid = ((model.importServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
         }
         Unit
     }
@@ -297,7 +307,7 @@ internal fun WireGuardRows(library: Library) {
 
     SectionHeader(stringResource(Res.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
-        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
+        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable) }
         if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
         val status = when (state) {
             is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
@@ -316,7 +326,7 @@ internal fun WireGuardRows(library: Library) {
             Box(Modifier.testTag("tunnel-source")) {
                 ChoiceRow(
                     Setting.netTunnelSource,
-                    library,
+                    model.prefs,
                     listOf(
                         TunnelSource.FILES to stringResource(Res.string.net_tunnel_source_files),
                         TunnelSource.PROVIDER to stringResource(Res.string.net_tunnel_source_provider, providerName),
@@ -375,29 +385,29 @@ internal fun WireGuardRows(library: Library) {
             val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
             Box(Modifier.testTag("tunnel-country")) {
                 ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country, leading = { code -> if (code != null) CountryFlag(code, height = 16.dp) }) {
-                    scope.launch { library.prefs.set(TunnelFilterPref, ServerFilter(it)) }
+                    scope.launch { model.prefs.set(TunnelFilterPref, ServerFilter(it)) }
                 }
             }
             val cities = countries.firstOrNull { it.code == filter.country }?.cities
             if (filter.country != null && cities != null) {
                 Box(Modifier.testTag("tunnel-city")) {
                     ChoiceRow(Setting.netTunnelCity, listOf<Pair<String?, String>>(null to anyCity) + cities.map { it to it }, filter.city) {
-                        scope.launch { library.prefs.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
+                        scope.launch { model.prefs.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
                     }
                 }
             }
-            if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, library)
+            if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, model.prefs)
         }
         if (servers.isNotEmpty()) {
             Column(Modifier.selectableGroup().testTag("tunnel-servers")) {
                 servers.forEachIndexed { i, server ->
                     TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
                         scope.launch {
-                            library.prefs.set(TunnelCurrentPref, i)
-                            library.prefs.set(TunnelSourcePref, TunnelSource.FILES)
+                            model.prefs.set(TunnelCurrentPref, i)
+                            model.prefs.set(TunnelSourcePref, TunnelSource.FILES)
                         }
                     }) {
-                        scope.launch { library.tunnelControl.removeServer(server.name) }
+                        scope.launch { model.removeServer(server.name) }
                     }
                 }
             }
@@ -407,7 +417,7 @@ internal fun WireGuardRows(library: Library) {
 
     SectionHeader(stringResource(Res.string.net_tunnel_rotation), WireGuardHeaderInset)
     SettingsGroup {
-        Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, library, enabled = !unavailable) }
+        Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, model.prefs, enabled = !unavailable) }
         val every = listOf(
             0 to stringResource(Res.string.net_tunnel_rotate_never),
             15 to stringResource(Res.string.net_tunnel_rotate_minutes, 15),
@@ -416,8 +426,8 @@ internal fun WireGuardRows(library: Library) {
             120 to stringResource(Res.string.net_tunnel_rotate_hours, 2),
             240 to stringResource(Res.string.net_tunnel_rotate_hours, 4),
         )
-        Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, library, every, enabled = !unavailable) }
-        Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, library, enabled = !unavailable) }
+        Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, model.prefs, every, enabled = !unavailable) }
+        Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, model.prefs, enabled = !unavailable) }
     }
 
     if (mullvadDialog) {
@@ -426,7 +436,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = TunnelProviders(library.prefs, library.http, library.clock).addMullvad(number) as? ProviderAdd.Failed
+                addFailure = model.tunnelProviders.addMullvad(number) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -438,7 +448,7 @@ internal fun WireGuardRows(library: Library) {
             onConfirm = {
                 confirmRemove = false
                 removeFailed = false
-                scope.launch { if (!TunnelProviders(library.prefs, library.http, library.clock).remove()) removeFailed = true }
+                scope.launch { if (!model.tunnelProviders.remove()) removeFailed = true }
             },
             onDismiss = { confirmRemove = false },
             text = stringResource(Res.string.net_tunnel_provider_remove_text) +

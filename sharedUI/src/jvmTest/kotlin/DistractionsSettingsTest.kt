@@ -12,6 +12,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -30,8 +34,8 @@ class DistractionsSettingsTest {
         setContent {
             TestHost(library, shell = testShell(expanded = true)) {
                 SettingsPage {
-                    SectionContent(library, SettingsSection.QUALITY, null)
-                    SectionContent(library, SettingsSection.DISTRACTIONS, null)
+                    SectionContent(testSettingsModel(library), SettingsSection.QUALITY, null)
+                    SectionContent(testSettingsModel(library), SettingsSection.DISTRACTIONS, null)
                 }
             }
         }

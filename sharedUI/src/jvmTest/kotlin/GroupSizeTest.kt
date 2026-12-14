@@ -19,6 +19,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -27,8 +30,8 @@ import kotlin.test.assertEquals
 /** ADR 0019: the group size is a preset or a custom number from 5 to 100. */
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest {
-    private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(lib, SettingsSection.READER_READING) } } }
-    private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(lib, SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
+    private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(lib), SettingsSection.READER_READING) } } }
+    private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
     private fun stored(lib: Library) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {

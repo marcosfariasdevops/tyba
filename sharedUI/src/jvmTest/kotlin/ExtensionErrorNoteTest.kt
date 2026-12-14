@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test

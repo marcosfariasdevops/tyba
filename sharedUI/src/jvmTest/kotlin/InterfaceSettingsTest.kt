@@ -30,6 +30,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -58,7 +60,7 @@ class InterfaceSettingsTest {
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null) } }
 
     private class SystemLevels : Levels {
         var asked = 0

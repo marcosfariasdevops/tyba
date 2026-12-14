@@ -21,6 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -44,7 +46,7 @@ class ExtensionSettingFieldsTest {
             if (server != null) library.prefs.set(extensionSettingPref("e", "server"), server)
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, { }, null) } }
         // why: the extensions load on the ViewModel's scope, which runs on the real Main dispatcher and not the test's clock, so wait for the row and the page
         waitUntil { onAllNodesWithText("Ext", substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Ext", substring = true).performClick()

@@ -60,10 +60,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -104,6 +102,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unknown_yet
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_never_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource

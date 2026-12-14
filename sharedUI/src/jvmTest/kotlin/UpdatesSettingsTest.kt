@@ -33,6 +33,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_rate_limit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.channelCadenceLine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -51,7 +54,7 @@ private const val DAY = 24 * 3_600_000L
 class UpdatesSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null) } }
 
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAndAutoload() = assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.LIBRARY.sections.filter { it in listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD) })

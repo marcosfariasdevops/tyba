@@ -34,6 +34,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -49,7 +52,7 @@ class DevicesSettingsTest {
         SettingsCategory.DEVICES.sections,
     )
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test
     fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
@@ -223,7 +226,7 @@ class DevicesSettingsTest {
         }
     }
 
-    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
+    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } } }
 
     @Test
     fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {

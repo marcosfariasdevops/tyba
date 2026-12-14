@@ -56,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
@@ -83,7 +82,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.typeLabel
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.parameter.ParametersDefinition

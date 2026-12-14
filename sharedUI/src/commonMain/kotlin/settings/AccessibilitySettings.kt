@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +40,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.ColorPlate
+import io.gitlab.marcosfariasdev.tyba.sharedui.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.correctionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.correctionMatrix
+import io.gitlab.marcosfariasdev.tyba.sharedui.isMacOs
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberOpenSystemColorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_on
@@ -60,6 +69,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_whole
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.systemColorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.wholeAppOffered
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -70,14 +81,14 @@ private fun animationLabels() = listOf(
 )
 
 @Composable
-internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
-    val contrast = rememberPref(library.prefs, HighContrastPref)
-    val os = systemColorCorrection(library.ioDispatcher)
+internal fun AccessibilitySettings(model: SettingsModel, shown: SettingsSection?) {
+    val contrast = rememberPref(model.prefs, HighContrastPref)
+    val os = systemColorCorrection(model.ioDispatcher)
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
-        SwitchRow(Setting.a11yHighContrast, library)
-        ColorCorrectionRows(library, os, isMacOs(), contrast.value, openSystem)
-        ChoiceRow(Setting.a11yAnimations, library, animationLabels())
+        SwitchRow(Setting.a11yHighContrast, model.prefs)
+        ColorCorrectionRows(model, os, isMacOs(), contrast.value, openSystem)
+        ChoiceRow(Setting.a11yAnimations, model.prefs, animationLabels())
     }
 }
 
@@ -88,9 +99,9 @@ private fun OsCorrectionType.asCorrection(): CorrectionType = when (this) {
 }
 
 @Composable
-internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolean, highContrast: Boolean, openSystem: () -> Boolean) {
-    val type = rememberPref(library.prefs, ColorCorrectionPref)
-    val intensity = rememberPref(library.prefs, ColorCorrectionIntensityPref)
+internal fun ColorCorrectionRows(model: SettingsModel, os: OsCorrection, mac: Boolean, highContrast: Boolean, openSystem: () -> Boolean) {
+    val type = rememberPref(model.prefs, ColorCorrectionPref)
+    val intensity = rememberPref(model.prefs, ColorCorrectionIntensityPref)
     var picking by remember { mutableStateOf(false) }
     Box(Modifier.testTag("cc-type")) {
         SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })
@@ -105,7 +116,7 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
         Box(Modifier.testTag("cc-intensity")) {
             ChoiceRow(
                 Setting.a11yCcIntensity,
-                library,
+                model.prefs,
                 listOf(
                     CorrectionIntensity.LIGHT to stringResource(Res.string.a11y_cc_intensity_light),
                     CorrectionIntensity.MEDIUM to stringResource(Res.string.a11y_cc_intensity_medium),
@@ -118,7 +129,7 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
         Box(Modifier.testTag("cc-scope")) {
             ChoiceRow(
                 Setting.a11yCcScope,
-                library,
+                model.prefs,
                 listOf(
                     CorrectionScope.APP_COLORS to stringResource(Res.string.a11y_cc_scope_app),
                     CorrectionScope.WHOLE_APP to stringResource(Res.string.a11y_cc_scope_whole),

@@ -37,11 +37,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.ReaderDefaultsSettings
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -93,7 +94,7 @@ class BookSettingsTest {
 
     @Test fun settingsReaderBooksChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(library, SettingsSection.READER_BOOKS) } } }
+        setContent { TestHost(library) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(library), SettingsSection.READER_BOOKS) } } }
         onNodeWithText("Theme").performClick()
         onNodeWithText("Dark").performClick()
         waitUntil { runBlocking { library.prefs.pref(BookThemePref).first() } == BookTheme.DARK }

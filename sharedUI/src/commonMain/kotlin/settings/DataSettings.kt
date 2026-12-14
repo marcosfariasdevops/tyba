@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,16 +60,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.AutoBackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackupPasswordDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.RestoreDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -129,21 +142,21 @@ import kotlin.io.encoding.Base64
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-private suspend fun folder(library: Library): PlatformFile? = library.prefs.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
+private suspend fun folder(prefs: PrefStore): PlatformFile? = prefs.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 /** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
 @Composable
 @NonRestartableComposable
-internal fun SubscriptionsSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.SUBSCRIPTIONS, shown)
+internal fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown)
 
 /** Downloads & data › Backup. */
 @Composable
 @NonRestartableComposable
-internal fun BackupSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.BACKUP, shown)
+internal fun BackupSection(model: SettingsModel, shown: SettingsSection?) = DataSettings(model, SettingsSection.BACKUP, shown)
 
 // why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
 @Composable
-private fun DataSettings(library: Library, section: SettingsSection, shown: SettingsSection?) {
+private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val ops = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) }, report = { notices.show(it) })
@@ -154,15 +167,15 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     var mihon by remember { mutableStateOf<MihonPreview?>(null) }
     var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
     var locked by remember { mutableStateOf<ImportOutcome.Locked?>(null) }
-    val folderValue = rememberPref(library.prefs, AutoBackupFolderPref).value
-    val lastValue = rememberPref(library.prefs, AutoBackupLastPref).value
+    val folderValue = rememberPref(model.prefs, AutoBackupFolderPref).value
+    val lastValue = rememberPref(model.prefs, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
-    val interval = rememberPref(library.prefs, AutoBackupIntervalPref).value
-    val keep = rememberPref(library.prefs, AutoBackupKeepPref).value
-    val autoSections = rememberPref(library.prefs, AutoBackupSectionsPref).value
+    val interval = rememberPref(model.prefs, AutoBackupIntervalPref).value
+    val keep = rememberPref(model.prefs, AutoBackupKeepPref).value
+    val autoSections = rememberPref(model.prefs, AutoBackupSectionsPref).value
     var pickingAutoSections by remember { mutableStateOf(false) }
     LaunchedEffect(folderValue) {
-        folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
+        folderName = if (folderValue == null) null else runCatching { folder(model.prefs)?.name }.getOrNull()
     }
 
     fun launchOp(block: suspend () -> String) {
@@ -192,13 +205,13 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         }
     }
     val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) ops.run { show(library.backup.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
+        if (file != null) ops.run { show(model.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) {
             launchOp {
-                file.writeString(library.backup.exportOpml())
+                file.writeString(model.exportOpml())
                 getString(Res.string.data_exported)
             }
         }
@@ -207,7 +220,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         val password = backupPassword.also { backupPassword = null }
         if (file != null) {
             launchOp {
-                file.write(library.backup.export(backupSections, password))
+                file.write(model.export(backupSections, password))
                 getString(Res.string.data_backed_up)
             }
         }
@@ -216,7 +229,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
         if (dir != null) {
             launchOp {
-                library.prefs.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
+                model.prefs.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
                 getString(Res.string.data_folder_set)
             }
         }
@@ -255,7 +268,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
     pendingRestore?.let { preview ->
         RestoreDialog(preview, { pendingRestore = null }) { trusted, sections, mode ->
             launchOp {
-                val r = library.backup.restore(preview, trusted, sections, mode)
+                val r = model.restore(preview, trusted, sections, mode)
                 val failed = r.extensions.filter { !it.installed }
                 listOfNotNull(
                     if (r.droppedGrants == 0) getString(Res.string.data_restored) else getString(Res.string.data_restored_dropped, r.droppedGrants),
@@ -268,20 +281,20 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
             backupSections = picked
             backupPassword = password
-            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), defaultExtension = "gz")
+            backupSaver.launch(backupFileName(model.now()).removeSuffix(".gz"), defaultExtension = "gz")
         }
     }
 
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
-            val mode by remember { library.groups.categoryMode() }.collectAsState(CategoryMode.OFF)
+            val mode by remember { model.categoryMode() }.collectAsState(CategoryMode.OFF)
             val modeHint = when (mode) {
                 CategoryMode.OFF -> Res.string.data_category_off_hint
                 CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
                 CategoryMode.VIDEO -> Res.string.data_category_video_hint
             }
-            val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
+            val failed by remember { model.failed() }.collectAsState(emptyList())
             SettingRow(
                 Setting.failedTitle,
                 hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
@@ -290,7 +303,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
             ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
             var adding by remember { mutableStateOf(false) }
             ActionRow(Setting.dataAddFeed, stringResource(Res.string.data_add_feed_action), !ops.busy) { adding = true }
-            if (adding) AddFeedDialog(library) { adding = false }
+            if (adding) AddFeedDialog(model) { adding = false }
             ActionRow(Setting.dataImport, stringResource(Res.string.data_choose_file), !ops.busy) { importer.launch() }
             ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
             ChoiceRow(
@@ -302,7 +315,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                 ),
                 mode,
                 hint = stringResource(modeHint),
-            ) { scope.launch { library.groups.setCategoryMode(it) } }
+            ) { scope.launch { model.setCategoryMode(it) } }
             var confirmClear by remember { mutableStateOf(false) }
             ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
             if (confirmClear) {
@@ -313,7 +326,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     destructive = true,
                     onConfirm = {
                         launchOp {
-                            library.groups.clearCategories()
+                            model.clearCategories()
                             getString(Res.string.data_categories_cleared)
                         }
                     },
@@ -327,7 +340,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
         AutoBackupSectionsDialog(
             autoSections,
             { pickingAutoSections = false },
-            { picked -> scope.launch { library.prefs.set(AutoBackupSectionsPref, picked) } },
+            { picked -> scope.launch { model.prefs.set(AutoBackupSectionsPref, picked) } },
         )
     }
 
@@ -344,7 +357,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                 secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
                 onSecondary = {
                     launchOp {
-                        library.prefs.set(AutoBackupFolderPref, null)
+                        model.prefs.set(AutoBackupFolderPref, null)
                         getString(Res.string.data_auto_off)
                     }
                 },
@@ -360,7 +373,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     AutoBackupInterval.entries.size - 2,
                     "autobackup-interval",
                     { intervalDrag = it },
-                    { scope.launch { library.prefs.set(AutoBackupIntervalPref, shownInterval) } },
+                    { scope.launch { model.prefs.set(AutoBackupIntervalPref, shownInterval) } },
                 )
                 var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
                 val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
@@ -372,7 +385,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     AUTO_BACKUP_KEEP_MAX - 2,
                     "autobackup-keep",
                     { keepDrag = it },
-                    { scope.launch { library.prefs.set(AutoBackupKeepPref, shownKeep) } },
+                    { scope.launch { model.prefs.set(AutoBackupKeepPref, shownKeep) } },
                 )
             }
             // why: shown before a folder is chosen, so what the automatic backups hold can be picked first
@@ -396,7 +409,7 @@ private val AutoBackupInterval.label: StringResource get() = when (this) {
 }
 
 @Composable
-private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
+private fun AddFeedDialog(model: SettingsModel, onDismiss: () -> Unit) {
     var url by remember { mutableStateOf("") }
     val add = rememberActionRunner()
     AlertDialog(
@@ -424,7 +437,7 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
                 Icons.Default.Add,
                 {
                     add.run {
-                        library.subscriptions.addRssFeed(url.trim())
+                        model.addRssFeed(url.trim())
                         onDismiss()
                     }
                 },
@@ -436,8 +449,8 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
 }
 
 /** The chosen auto-backup folder, reached through FileKit; every call fails when none is set. */
-internal fun autoBackupFolder(library: Library): AutoBackupFolder = object : AutoBackupFolder {
-    private suspend fun dir(): PlatformFile = folder(library) ?: error("no folder")
+internal fun autoBackupFolder(prefs: PrefStore): AutoBackupFolder = object : AutoBackupFolder {
+    private suspend fun dir(): PlatformFile = folder(prefs) ?: error("no folder")
     override suspend fun write(name: String, bytes: ByteArray) {
         (dir() / name).write(bytes)
     }

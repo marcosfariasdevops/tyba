@@ -135,6 +135,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reas
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalTrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.autoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
@@ -224,7 +229,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val trackers = koinInject<TrackerConfig>()
     val startup = koinInject<AppStartup>()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
-        AppLanguage(library) {
+        AppLanguage(library.prefs, library.extensions) {
             DataSaverImageLoader(library, player.downloads)
             val look by remember(library) { library.prefs.appearance() }.collectAsState(Appearance())
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
@@ -250,7 +255,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val search: BrowseViewModel = koinViewModel()
                 val tabs = remember(library) { TabMemories(scope) }
                 DisposableEffect(startup) {
-                    startup.start(backupFolder = autoBackupFolder(library))
+                    startup.start(backupFolder = autoBackupFolder(library.prefs))
                     onDispose {}
                 }
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
@@ -490,7 +495,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                         composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(search, entry.toRoute(), onBack = back) }
                                         composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                         composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
-                                        composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) } }
+                                        composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) } }
                                     }
                                 }
                                 // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)

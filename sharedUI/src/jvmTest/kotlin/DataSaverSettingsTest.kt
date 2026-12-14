@@ -29,6 +29,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -43,7 +46,7 @@ class DataSaverSettingsTest {
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null) } }
 
     private fun ComposeUiTest.pick(tag: String, title: String, option: String) {
         onNodeWithTag(tag).performScrollTo()

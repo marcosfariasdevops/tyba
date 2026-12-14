@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -65,7 +67,7 @@ class ExtensionAudienceUiTest {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
         onNodeWithText("Test extension").performClick()

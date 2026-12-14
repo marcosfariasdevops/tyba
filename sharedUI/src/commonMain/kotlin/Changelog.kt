@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.changelog_type_other
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.changelog_type_performance
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.changelog_type_removed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.changelog_type_security
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.GroupInset
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

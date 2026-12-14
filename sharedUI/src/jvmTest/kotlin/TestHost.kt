@@ -23,6 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -34,11 +37,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -67,6 +74,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
@@ -102,6 +112,33 @@ internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixtu
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = HistoryViewModel(library.history, { library.prefs.pref(HistoryPausedPref) }, handle)
+
+/** Settings' ViewModel over [library], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
+internal fun testSettingsViewModel(library: Library): SettingsViewModel = SettingsViewModel(
+    prefs = library.prefs,
+    feed = library.feed,
+    streams = library.streams,
+    browse = library.browse,
+    channels = library.channels,
+    gatekeeper = library.gatekeeper,
+    backup = library.backup,
+    groups = library.groups,
+    subscriptions = library.subscriptions,
+    extensions = library.extensions,
+    history = library.history,
+    tunnel = library.tunnelControl,
+    trackerLogin = library.trackerLogin,
+    device = library.device,
+    networkPreferences = library.networkPreferences,
+    tunnelProviders = TunnelProviders(library.prefs, library.http, library.clock),
+    lockSecrets = library.lockSecrets,
+    background = library.scope,
+    clock = library.clock,
+    ioDispatcher = library.ioDispatcher,
+)
+
+/** The pages' [SettingsModel] over [library]. */
+internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
 
 /** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
@@ -161,16 +198,25 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule)
     single { library }
     single<HistoryRepository> { library.history }
-    single<SubscriptionRepository> { library.subscriptions }
-    single<GroupRepository> { library.groups }
-    single<FeedRepository> { library.feed }
-    single<ChannelRepository> { library.channels }
-    single<MediaLinkRepository> { library.mediaLinkRepository }
     single<BrowseRepository> { library.browse }
     single<ExtensionRepository> { library.extensions }
+    single<FeedRepository> { library.feed }
+    single<StreamRepository> { library.streams }
+    single<ChannelRepository> { library.channels }
+    single<SubscriptionRepository> { library.subscriptions }
+    single<BackupRepository> { library.backup }
+    single { library.gatekeeper }
+    single { library.tunnelControl }
+    single { library.trackerLogin }
+    single { library.device }
+    single(BackgroundScope) { library.scope }
+    single<() -> Long>(Clock) { library.clock }
+    single(IoDispatcher) { library.ioDispatcher }
+    single<GroupRepository> { library.groups }
+    single<MediaLinkRepository> { library.mediaLinkRepository }
     single<UpdatesRepository> { library.updates }
     single<BookmarkRepository> { library.bookmarkRepository }
     single<SeriesRepository> { library.seriesRepository }
@@ -178,9 +224,11 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<TrackingRepository> { library.tracking }
     single<ArtworkRepository> { library.artwork }
     single<LocalBookRepository> { library.localBooks }
-    single<BackupRepository> { library.backup }
     single<QueueRepository> { library.queueRepository }
     single { library.prefs }
+    single { library.http }
+    single { library.networkPreferences }
+    single { library.lockSecrets }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { library.syncHost }
     single { library.deviceSync }

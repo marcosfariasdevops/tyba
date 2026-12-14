@@ -63,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -102,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_target_tag
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_works
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first

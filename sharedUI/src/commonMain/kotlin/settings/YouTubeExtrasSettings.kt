@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,12 +48,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SponsorBlockCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_color_option
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_thumbnail_server
@@ -89,64 +91,64 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 }
 
 @Composable
-private fun server(library: Library, s: IntegrationServer): String = remember(s) { library.streams.integrationServer(s) }.collectAsState(s.default).value
+private fun server(model: SettingsModel, s: IntegrationServer): String = remember(s) { model.integrationServer(s) }.collectAsState(s.default).value
 
 /** Watching & listening › SponsorBlock, a page of its own. */
 @Composable
-internal fun SponsorBlockSection(library: Library, shown: SettingsSection?) {
-    val sponsorBlock = rememberPref(library.prefs, IntegrationSwitch.SPONSORBLOCK.pref)
+internal fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
+    val sponsorBlock = rememberPref(model.prefs, IntegrationSwitch.SPONSORBLOCK.pref)
     // why: each service sends what it is asked about to its server, so its page says so first
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.SPONSORBLOCK, shown) {
-        SwitchRow(Setting.sponsorblockEnable, library)
-        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
-            library.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
+        SwitchRow(Setting.sponsorblockEnable, model.prefs)
+        ServerField(stringResource(Res.string.integrations_server), server(model, IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
+            model.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
-        SegmentRows(library, SponsorBlockCategories)
+        SegmentRows(model, SponsorBlockCategories)
     }
 }
 
 /** Watching & listening › DeArrow, a page of its own. */
 @Composable
-internal fun DeArrowSection(library: Library, shown: SettingsSection?) {
-    val deArrow = rememberPref(library.prefs, IntegrationSwitch.DEARROW.pref)
-    val deArrowThumbs = rememberPref(library.prefs, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+internal fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
+    val deArrow = rememberPref(model.prefs, IntegrationSwitch.DEARROW.pref)
+    val deArrowThumbs = rememberPref(model.prefs, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.DEARROW, shown) {
-        SwitchRow(Setting.dearrowEnable, library)
-        SwitchRow(Setting.dearrowTitles, library, enabled = deArrow.value)
-        SwitchRow(Setting.dearrowThumbnails, library, enabled = deArrow.value)
-        SwitchRow(Setting.dearrowRandomFrame, library, enabled = deArrow.value && deArrowThumbs.value)
-        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
-            library.streams.setIntegrationServer(IntegrationServer.DEARROW, it)
+        SwitchRow(Setting.dearrowEnable, model.prefs)
+        SwitchRow(Setting.dearrowTitles, model.prefs, enabled = deArrow.value)
+        SwitchRow(Setting.dearrowThumbnails, model.prefs, enabled = deArrow.value)
+        SwitchRow(Setting.dearrowRandomFrame, model.prefs, enabled = deArrow.value && deArrowThumbs.value)
+        ServerField(stringResource(Res.string.integrations_server), server(model, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
+            model.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(library, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
-            library.streams.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
+        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
+            model.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 }
 
 /** Watching & listening › Return YouTube Dislike, a page of its own. */
 @Composable
-internal fun RydSection(library: Library, shown: SettingsSection?) {
-    val ryd = rememberPref(library.prefs, IntegrationSwitch.RYD.pref)
+internal fun RydSection(model: SettingsModel, shown: SettingsSection?) {
+    val ryd = rememberPref(model.prefs, IntegrationSwitch.RYD.pref)
     SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.RYD, shown) {
-        SwitchRow(Setting.rydEnable, library)
+        SwitchRow(Setting.rydEnable, model.prefs)
         SettingNote(stringResource(Res.string.ryd_privacy))
-        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
-            library.streams.setIntegrationServer(IntegrationServer.RYD, it)
+        ServerField(stringResource(Res.string.integrations_server), server(model, IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
+            model.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
 }
 
 @Composable
-internal fun SegmentRows(library: Library, categories: List<SegmentCategory>) {
+internal fun SegmentRows(model: SettingsModel, categories: List<SegmentCategory>) {
     categories.forEach { c ->
         val label = stringResource(segmentLabel(c))
-        val action = rememberPref(library.prefs, segmentActionPref(c))
-        val color = rememberPref(library.prefs, segmentColorPref(c))
+        val action = rememberPref(model.prefs, segmentActionPref(c))
+        val color = rememberPref(model.prefs, segmentColorPref(c))
         SettingRow(label) {
             ColorButton(label, color.value?.let { Color(it) } ?: segmentColor(c)) { picked ->
                 color.set(picked?.toArgb()?.toLong()?.and(0xFFFFFFFFL))

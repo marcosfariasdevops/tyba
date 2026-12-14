@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorDetailsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary
@@ -55,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_need_setup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -27,7 +29,7 @@ class RemovedDownloadsPageTest {
     fun oneTileOpensAPageThatFiltersAndPages() = runComposeUiTest {
         val library = testLibrary(testDatabase())
         runBlocking { library.prefs.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.ARCHIVE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null) } }
         onAllNodesWithText("Video 1").assertCountEquals(0)
         onNodeWithText("60 removed").performScrollTo().performClick()
         onNodeWithText("Video 50").performScrollTo().assertExists()

@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -48,7 +50,7 @@ class ExtensionWebViewUiTest {
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
         waitForIdle()
         onNodeWithText(name, substring = true).performClick()
         waitForIdle()

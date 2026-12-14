@@ -44,6 +44,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.FullWindowPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ScrollingText
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.getString

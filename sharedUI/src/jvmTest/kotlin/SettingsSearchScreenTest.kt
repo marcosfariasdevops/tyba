@@ -27,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -39,7 +41,7 @@ class SettingsSearchScreenTest {
 
     private fun ComposeUiTest.search(wide: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(library, null, onSection, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null) } }
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(query)

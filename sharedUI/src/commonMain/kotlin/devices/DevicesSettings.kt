@@ -75,7 +75,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.FirewallGuide
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
@@ -84,14 +83,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.MDNS_PORT
 import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
-import io.gitlab.marcosfariasdev.tyba.sharedui.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
@@ -170,6 +163,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_receive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_send
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_tunnels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_up_to_date
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchJoinRow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource

@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CategoryGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -72,7 +76,7 @@ class SettingsGroupsTest {
     private fun everySectionOpensOnItsPage(desktop: Boolean) = runDesktopComposeUiTest(1300, 2400) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(library, section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null) } }
         SettingsSection.entries.filter { desktop || !it.desktopOnly }.forEach { s ->
             section = s
             waitForIdle()
