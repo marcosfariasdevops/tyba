@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.reader
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
@@ -37,7 +36,7 @@ public class WorkReaderSettings internal constructor(private val settings: Setti
     private fun workKeys(source: String, seriesId: String) = listOf(workReadingModePref(source, seriesId).key) + WorkReaderPrefs.map { workKey(it, source, seriesId) }
 }
 
-/** The reader's settings; the platform's `Library` holds the instance while the split from it goes on, so both hand out the same one. */
+/** The reader's settings ([WorkReaderSettings]). */
 public val readerModule: Module = module {
-    single { get<Library>().workReader }
+    single { WorkReaderSettings(get(), get()) }
 }

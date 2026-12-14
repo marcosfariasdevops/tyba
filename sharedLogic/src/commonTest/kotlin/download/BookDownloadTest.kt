@@ -77,7 +77,7 @@ private class BookDlEnv(bundle: String = BOOK_DL_BUNDLE) {
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         cacheDir = Files.createTempDirectory("bookdl-cache").toFile().also { it.deleteOnExit() }.toOkioPath(),
     )
-    val m = DownloadManager(
+    val m = downloadManager(
         lib,
         FakeDownloadHost(dir),
         HttpClient(MockEngine { req -> serve(req.url.toString()) }),
@@ -193,7 +193,7 @@ class BookDownloadTest {
         val epub = File(outside, "x.epub").apply { writeText("x") }
         val folder = File(outside, "folder").apply { mkdirs() }
         File(folder, BOOK_INDEX).writeText("{}")
-        val store = DownloadStore(t.lib, FakeDownloadHost(t.dir))
+        val store = DownloadStore(t.lib.prefs, FakeDownloadHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
         store.deleteFiles(row(epub.path), "T", t.a.toOkioPath())
         store.deleteFiles(row(folder.path), "T", t.a.toOkioPath())
@@ -208,7 +208,7 @@ class BookDownloadTest {
         File(folder, BOOK_HTML).writeText("<p>x</p>")
         val bare = File(t.a, "bare").apply { mkdirs() }
         val target = File(t.dir, "target").apply { mkdirs() }
-        val store = DownloadStore(t.lib, FakeDownloadHost(t.dir))
+        val store = DownloadStore(t.lib.prefs, FakeDownloadHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
         val copy = store.copyTo(row(folder.path), target.toOkioPath())!!
         assertEquals("<p>x</p>", File(copy.path!!, BOOK_HTML).readText())

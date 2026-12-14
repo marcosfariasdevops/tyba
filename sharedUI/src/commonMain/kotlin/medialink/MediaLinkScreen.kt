@@ -116,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
@@ -128,7 +127,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
@@ -166,7 +164,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span

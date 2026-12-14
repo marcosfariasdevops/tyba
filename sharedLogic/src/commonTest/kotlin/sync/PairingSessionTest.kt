@@ -27,8 +27,8 @@ class PairingSessionTest {
     private val peerA = PairingPeer(a.id, "A", a.certificate)
     private val pipe = Pipe()
 
-    private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb, { "B" }, answerTimeoutMillis)
-    private val sa = PairingSession(la, { "A" })
+    private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb.db, lb.prefs, lb.clock, { "B" }, answerTimeoutMillis)
+    private val sa = PairingSession(la.db, la.prefs, la.clock, { "A" })
 
     private fun CoroutineScope.dial(): Job = async {
         check(sa.claim())

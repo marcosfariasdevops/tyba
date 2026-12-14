@@ -8,11 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.LibraryNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.RepositoryNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playerParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.delay
@@ -373,12 +374,12 @@ class WatchPlaybackTest {
         val session = FakeSessionControl(if (host) "host" else "guest", clock)
         val active = MutableStateFlow<SessionControl?>(session)
         val controller = PlayerController(
-            library,
+            playerParts(library),
             engine,
             backgroundScope,
             { "en" },
             library.cacheDir,
-            LibraryNavigation(library),
+            RepositoryNavigation(library.queueRepository, library.seriesRepository),
             watchSessions = active,
             watchDispatcher = StandardTestDispatcher(testScheduler),
         )

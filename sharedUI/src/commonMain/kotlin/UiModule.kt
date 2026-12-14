@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
@@ -28,6 +29,6 @@ import org.koin.dsl.module
  * module with its ViewModels (docs/ui.md).
  */
 val uiModule: Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

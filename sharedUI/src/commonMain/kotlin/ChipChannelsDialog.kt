@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 

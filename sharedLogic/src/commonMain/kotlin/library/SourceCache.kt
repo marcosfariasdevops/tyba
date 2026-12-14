@@ -8,9 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import okio.Path
 
 /** How long a cached channel tab or Explore page stands in for the source (docs/network.md); OFF always asks it. */
 public enum class ReusePages(public val minutes: Long) { OFF(0), MIN_15(15), MIN_30(30), HOUR_1(60), HOURS_3(180) }
@@ -87,9 +89,9 @@ internal class CacheEntry<T> private constructor(
 }
 
 /** Deletes cache rows and cache files older than [CACHE_KEEP_MILLIS]. */
-public suspend fun Library.pruneCaches(nowMillis: Long = clock()) {
+public suspend fun pruneCaches(cache: ChannelCacheDao, cacheDir: Path, ioDispatcher: CoroutineDispatcher, nowMillis: Long) {
     val before = nowMillis - CACHE_KEEP_MILLIS
-    db.channelCache().deleteFetchedBefore(before)
+    cache.deleteFetchedBefore(before)
     withContext(ioDispatcher) {
         for (dir in listOf(SUBTITLES_DIR, TRANSCRIPTS_DIR)) {
             val fs = systemFileSystem()

@@ -91,7 +91,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     }
 
     /** Claimed links, cached for the session (ADR 0003). */
-    val links: LinkResolver by lazy { LinkResolver(library) }
+    val links: LinkResolver get() = library.linkResolver
 }
 
 val LocalPlayerUi = staticCompositionLocalOf<PlayerUi> { error("PlayerUi not provided") }

@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
@@ -139,6 +140,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.autoBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.LocalWatchUi
@@ -427,7 +432,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
                     val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
                     LaunchedEffect(player) {
-                        Handoff(library, player.controller).run { e ->
+                        Handoff(library.deviceSync, library.watchTogether, library.prefs, library.clock, player.controller).run { e ->
                             notices.show(
                                 when (e) {
                                     is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)

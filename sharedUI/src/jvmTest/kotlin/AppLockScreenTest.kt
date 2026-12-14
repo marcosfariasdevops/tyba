@@ -78,7 +78,7 @@ class AppLockScreenTest {
     @Test
     fun wrongPinThenRightPinUnlocks() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { LockSecrets(library).setSecret(SecretKind.PIN, "2468") }
+        runBlocking { library.lockSecrets.setSecret(SecretKind.PIN, "2468") }
         val lock = locked(library)
         showLock(library, lock)
         onNodeWithTag("lock-field").performTextInput("1111")
@@ -91,7 +91,7 @@ class AppLockScreenTest {
     @Test
     fun recoveryCodeSetsANewPinAndShowsANewCode() = runComposeUiTest {
         val library = testLibrary()
-        val code = runBlocking { LockSecrets(library).setSecret(SecretKind.PIN, "2468") }
+        val code = runBlocking { library.lockSecrets.setSecret(SecretKind.PIN, "2468") }
         val lock = locked(library)
         showLock(library, lock)
         onNodeWithText(str(Res.string.lock_forgot)).performClick()
@@ -108,8 +108,8 @@ class AppLockScreenTest {
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
         onNodeWithText(str(Res.string.common_done)).performClick()
         waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
-        assertIs<Attempt.Wrong>(runBlocking { LockSecrets(library).check("2468") })
-        assertEquals(Attempt.Ok, runBlocking { LockSecrets(library).check("1357") })
+        assertIs<Attempt.Wrong>(runBlocking { library.lockSecrets.check("2468") })
+        assertEquals(Attempt.Ok, runBlocking { library.lockSecrets.check("1357") })
     }
 
     @Test
@@ -147,7 +147,7 @@ class AppLockScreenTest {
         onNodeWithText(str(Res.string.lock_now)).assertExists()
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { !library.prefs.pref(AppLockPref).first() } }
-        assertNull(runBlocking { LockSecrets(library).kind() })
+        assertNull(runBlocking { library.lockSecrets.kind() })
     }
 
     private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.settings_cat_devices)).fetchSemanticsNodes().isNotEmpty()

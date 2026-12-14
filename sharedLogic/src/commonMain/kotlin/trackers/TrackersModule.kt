@@ -1,10 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-/** Signing in to the trackers ([TrackerLogin], ADR 0005); the platform's `Library` holds each instance while the split from it goes on, so both hand out the same one. */
+/** Signing in to the trackers ([TrackerLogin]) and sending them the tracked works ([TrackerPush]), ADR 0005. */
 public val trackersModule: Module = module {
-    single { get<Library>().trackerLogin }
+    single { TrackerLogin(get(), get(), get(Clock)) }
+    single { TrackerPush(get(), get(), get(), get(Clock), get()) }
 }

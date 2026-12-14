@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
@@ -36,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -48,8 +50,10 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
+import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -63,8 +67,8 @@ import kotlin.test.assertSame
 class KoinModulesTest {
     // why: stands in for androidModule and desktopModule, the one place each platform builds these
     private fun platformFakes(f: AppFixture, scope: CoroutineScope): Module = module {
-        single { f.library }
         single { f.db }
+        single { SyncHost() }
         single(CacheDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache" }
         single(BooksDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books" }
         single<PlayerEngine> { f.engine }
@@ -79,8 +83,8 @@ class KoinModulesTest {
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
-            // at the destination, from the NavBackStackEntry
-            extraTypes = listOf(Library::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class),
+            // at the destination, from the NavBackStackEntry; Library takes the graph itself
+            extraTypes = listOf(Koin::class, SyncHost::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class),
         )
     }
 
@@ -89,7 +93,8 @@ class KoinModulesTest {
         val koin = koinApplication { modules(sharedLogicModules + uiModule + platformFakes(f, backgroundScope)) }.koin
         try {
             val ui = koin.get<PlayerUi>()
-            assertSame(f.library, ui.library)
+            val library = koin.get<Library>()
+            assertSame(library, ui.library)
             assertSame(koin.get<PlayerController>(), ui.controller)
             assertSame(koin.get<DownloadManager>(), ui.downloads)
             assertSame(f.engine, ui.controller.engine)
@@ -97,16 +102,16 @@ class KoinModulesTest {
             assertIs<RoomBrowseRepository>(koin.get<BrowseRepository>())
             assertIs<RoomExtensionRepository>(koin.get<ExtensionRepository>())
             assertIs<RoomStreamRepository>(koin.get<StreamRepository>())
-            assertSame(f.library.deviceSync, koin.get<SyncService>())
-            assertSame(f.library.sourceRelay, koin.get<SourceRelay>())
-            assertSame(f.library.watchTogether, koin.get<WatchTogether>())
-            assertSame(f.library.tunnelControl, koin.get<TunnelControl>())
-            assertSame(f.library.trackerLogin, koin.get<TrackerLogin>())
-            assertSame(f.library.branding, koin.get<BrandingCache>())
-            assertSame(f.library.titles, koin.get<TitlesReload>())
-            assertSame(f.library.workReader, koin.get<WorkReaderSettings>())
-            assertSame(f.library.startup, koin.get<AppStartup>())
-            // why: Koin builds these from their own dependencies (over the fixture's database), not from Library, once each
+            assertSame(koin.get<SyncService>(), library.deviceSync)
+            assertSame(koin.get<SourceRelay>(), library.sourceRelay)
+            assertSame(koin.get<WatchTogether>(), library.watchTogether)
+            assertSame(koin.get<TunnelControl>(), library.tunnelControl)
+            assertSame(koin.get<TrackerLogin>(), library.trackerLogin)
+            assertSame(koin.get<BrandingCache>(), library.branding)
+            assertSame(koin.get<TitlesReload>(), library.titles)
+            assertSame(koin.get<WorkReaderSettings>(), library.workReader)
+            assertSame(koin.get<AppStartup>(), library.startup)
+            // why: Koin builds these from their own dependencies (over the fixture's database), once each
             assertSame(koin.get<ArtworkRepository>(), koin.get<ArtworkRepository>())
             assertSame(koin.get<BookmarkRepository>(), koin.get<BookmarkRepository>())
             assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
@@ -122,6 +127,7 @@ class KoinModulesTest {
             assertSame(koin.get<MediaLinkRepository>(), koin.get<MediaLinkRepository>())
             assertSame(koin.get<BackupRepository>(), koin.get<BackupRepository>())
         } finally {
+            koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.close()
             f.close()
         }

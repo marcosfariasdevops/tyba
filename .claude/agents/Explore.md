@@ -2,6 +2,7 @@
 name: Explore
 description: Read-only search agent for broad fan-out searches — when answering means sweeping many files, directories, or naming conventions and you only need the conclusion, not the file dumps. It locates code; it doesn't review or audit it. Specify search breadth: "quick", "medium", or "very thorough".
 model: haiku
+effort: low
 tools: Read, Grep, Glob, Bash
 hooks:
   PreToolUse:

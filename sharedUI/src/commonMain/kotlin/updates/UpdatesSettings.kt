@@ -133,7 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone

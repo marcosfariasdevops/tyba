@@ -53,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.MullvadAccount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderAdd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderFailure

@@ -9,6 +9,8 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
@@ -74,6 +77,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
@@ -119,9 +129,9 @@ internal fun testSettingsViewModel(library: Library): SettingsViewModel = Settin
     tunnel = library.tunnelControl,
     trackerLogin = library.trackerLogin,
     device = library.device,
-    networkPreferences = NetworkPreferences(library),
-    tunnelProviders = TunnelProviders(library),
-    lockSecrets = LockSecrets(library),
+    networkPreferences = library.networkPreferences,
+    tunnelProviders = TunnelProviders(library.prefs, library.http, library.clock),
+    lockSecrets = library.lockSecrets,
     background = library.scope,
     clock = library.clock,
     ioDispatcher = library.ioDispatcher,
@@ -129,6 +139,30 @@ internal fun testSettingsViewModel(library: Library): SettingsViewModel = Settin
 
 /** The pages' [SettingsModel] over [library]. */
 internal fun testSettingsModel(library: Library): SettingsModel = testSettingsViewModel(library).model
+
+/** The Subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = SubscriptionsViewModel(library.subscriptions, library.groups, library.mediaLinkRepository, handle)
+
+/** The Groups ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testGroupsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): GroupsViewModel = GroupsViewModel(library.groups, library.prefs, handle)
+
+/** The Failed subscriptions ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testFailedSubscriptionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): FailedSubscriptionsViewModel = FailedSubscriptionsViewModel(library.subscriptions, library.feed, handle)
+
+/** The Channel ViewModel of [route] over [library], as Koin builds it at the destination (docs/ui.md): Navigation puts the route's arguments in the saved state. */
+internal fun testChannelViewModel(library: Library, route: ChannelRoute, handle: SavedStateHandle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))): ChannelViewModel = ChannelViewModel(library.subscriptions, library.channels, library.mediaLinkRepository, library.feed, library.prefs, handle)
+
+/** The editor of group [groupId] (a new one when null) over [library], with a draft of its own, as Groups draws it. */
+@Composable
+internal fun TestGroupEditor(library: Library, groupId: Long?, onDone: () -> Unit) = TestGroupEditor(library, remember { GroupDraft(groupId) }, onDone)
+
+/** The editor of [draft] over [library], as Groups draws it. */
+@Composable
+internal fun TestGroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit) {
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
+    GroupEditor(library, grouped, categories, draft, onSave = { draft.save(library.groups) }, onDone = onDone)
+}
 
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
 internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(library.browse, library.prefs, handle)
@@ -164,7 +198,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<BrowseRepository> { library.browse }
@@ -182,26 +216,23 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<() -> Long>(Clock) { library.clock }
     single(IoDispatcher) { library.ioDispatcher }
     single<GroupRepository> { library.groups }
+    single<MediaLinkRepository> { library.mediaLinkRepository }
     single<UpdatesRepository> { library.updates }
     single<BookmarkRepository> { library.bookmarkRepository }
     single<SeriesRepository> { library.seriesRepository }
     single<PlaylistRepository> { library.playlistRepository }
-    single<MediaLinkRepository> { library.mediaLinkRepository }
-    single<SubscriptionRepository> { library.subscriptions }
     single<TrackingRepository> { library.tracking }
     single<ArtworkRepository> { library.artwork }
     single<LocalBookRepository> { library.localBooks }
-    single<FeedRepository> { library.feed }
-    single<BackupRepository> { library.backup }
-    single<BrowseRepository> { library.browse }
-    single<ExtensionRepository> { library.extensions }
-    single<GroupRepository> { library.groups }
-    single<UpdatesRepository> { library.updates }
-    single<BookmarkRepository> { library.bookmarkRepository }
     single<QueueRepository> { library.queueRepository }
     single { library.prefs }
-    // why: coreModule's, which this graph leaves out
+    single { library.http }
+    single { library.networkPreferences }
+    single { library.lockSecrets }
+    // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { library.syncHost }
+    single { library.deviceSync }
+    single { library.watchTogether }
     single { library.networkPolicy }
     single { player }
     single { player.downloads }

@@ -47,7 +47,7 @@ flowchart TD
 - Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The release notes are made from them.
 - Keep a pull request to one change that closes its issue, and merge `dev` into the branch rather than rebasing it.
 
-[AGENTS.md](AGENTS.md) has the rules for each step: the hooks, review, CI and merging.
+[AGENTS.md](AGENTS.md) has the rules, and the [tyba-flow skill](.agents/skills/tyba-flow/SKILL.md) the procedure for each step: the hooks, review, CI and merging.
 
 ## Releases
 

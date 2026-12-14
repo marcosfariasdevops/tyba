@@ -2,6 +2,7 @@
 name: implementer
 description: TDD green step. Makes failing tests pass without seeing them. Give it the behaviour, the interface to implement and the draft pull request number; it reads the failing CI run, writes the code and reports the green run.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
 hooks:
   PreToolUse:

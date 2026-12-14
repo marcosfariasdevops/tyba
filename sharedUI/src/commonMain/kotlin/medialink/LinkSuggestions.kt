@@ -94,7 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.launch

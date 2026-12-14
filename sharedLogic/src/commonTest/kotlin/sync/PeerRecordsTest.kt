@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class PeerRecordsTest {
     private var now = 1_000L
     private val library: Library = testLibrary(clock = { now })
-    private val records = PeerRecords(library, SyncStore(library.db, library.clock))
+    private val records = PeerRecords(library.db, library.prefs, library.clock, SyncStore(library.db, library.clock))
 
     private suspend fun member(id: String = "p") = library.db.sync().putDevice(SyncDevice(id, "Phone", "cert", 1))
     private suspend fun peer(id: String = "p") = records.overview("me").first().single { it.device.id == id }

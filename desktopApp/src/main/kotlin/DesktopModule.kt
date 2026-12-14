@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -12,8 +11,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -35,7 +37,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: String, window: ()
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
-    single { getKoin().openLibrary(appVersion).also { get<DeviceState>().webView = DesktopWebViewBackend(it.cacheDir.toFile()) } }
+    single<SyncHost> { desktopSyncHost(appVersion) }
+    single<Tunnel> { desktopTunnel() }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered) }

@@ -42,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
 import kotlinx.coroutines.runBlocking
@@ -125,7 +126,7 @@ class ContextMenusTest {
             lib.prefs.set(AutoCategoryPref, true)
             db.groups().insert(Group(name = "News", position = 9, autoCategory = "News"))
         },
-        { lib, _ -> GroupsScreen(lib, onBack = {}) },
+        { lib, _ -> GroupsScreen(lib, onBack = {}, viewModel = testGroupsViewModel(lib)) },
         { waitUntilAtLeastOneExists(rows) },
         { onAllNodes(rows).let { if (last) it.onLast() else it.onFirst() } },
         { onAllNodes(hasContentDescription(s(Res.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },

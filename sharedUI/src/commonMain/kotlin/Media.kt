@@ -174,6 +174,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -508,7 +509,7 @@ private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.e
 @Composable
 internal fun rememberItemActions(): ItemActions {
     val player = LocalPlayerUi.current
-    return remember(player) { ItemActions(player.library, player.downloads) }
+    return remember(player) { player.library.let { l -> ItemActions(l.history, l.channels, l.playlistRepository, l.queueRepository, player.downloads) } }
 }
 
 private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {

@@ -177,7 +177,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
         f.library.groups.setCategoryHidden("Travel & Events", true)
         f.library.prefs.set(VideoCategoriesPref, true)
-        f.library.declineArchiveOffer()
+        f.library.prefs.declineArchiveOffer()
     }
 
     /** Likes, dislikes, Watch later, three playlists of the user's and one synced from fake-channel. */

@@ -139,7 +139,7 @@ private enum class UnlockStep { SECRET, RECOVERY, NEW_SECRET }
 @Composable
 private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
     var step by remember { mutableStateOf(UnlockStep.SECRET) }
-    val kind by produceState<SecretKind?>(null) { value = LockSecrets(library).kind() }
+    val kind by produceState<SecretKind?>(null) { value = library.lockSecrets.kind() }
     when (step) {
         UnlockStep.SECRET -> {
             val pin = kind != SecretKind.PASSWORD
@@ -149,7 +149,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
                 wrong = stringResource(if (pin) Res.string.lock_wrong_pin else Res.string.lock_wrong_password),
                 keyboard = if (pin) KeyboardType.NumberPassword else KeyboardType.Password,
                 hidden = true,
-                check = LockSecrets(library)::check,
+                check = library.lockSecrets::check,
                 onOk = lock::unlock,
             )
             TextButton({ step = UnlockStep.RECOVERY }) { Text(stringResource(Res.string.lock_forgot)) }
@@ -164,13 +164,13 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
                 keyboard = KeyboardType.Ascii,
                 hidden = false,
                 action = stringResource(Res.string.lock_recovery_use),
-                check = LockSecrets(library)::checkRecoveryCode,
+                check = library.lockSecrets::checkRecoveryCode,
                 onOk = { step = UnlockStep.NEW_SECRET },
             )
             TextButton({ step = UnlockStep.SECRET }) { Text(stringResource(Res.string.lock_back)) }
         }
 
-        UnlockStep.NEW_SECRET -> SecretSetup(LockSecrets(library), stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
+        UnlockStep.NEW_SECRET -> SecretSetup(library.lockSecrets, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
     }
 }
 
@@ -190,7 +190,7 @@ private fun AttemptField(
     var wrongShown by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { retryAt = LockSecrets(library).retryAt() }
+    LaunchedEffect(Unit) { retryAt = library.lockSecrets.retryAt() }
     val now by produceState(library.clock(), retryAt) {
         while (value < retryAt) {
             delay(1_000)

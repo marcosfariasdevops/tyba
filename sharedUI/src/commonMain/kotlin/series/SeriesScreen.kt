@@ -136,7 +136,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.TrackerLinkDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
@@ -199,7 +198,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.text

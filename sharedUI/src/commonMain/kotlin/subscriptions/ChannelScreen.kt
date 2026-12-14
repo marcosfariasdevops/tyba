@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -89,11 +89,55 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderDescription
+import io.gitlab.marcosfariasdev.tyba.sharedui.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyBellAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.PostCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.hoverTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedui.moreSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.pagedFooter
+import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_playlist_open
@@ -120,14 +164,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_part_of
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.titlesChanges
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
-
-@Serializable
-internal data class ChannelRoute(val source: String, val creatorId: String, val name: String? = null, val avatar: String? = null) : PushedRoute
+import org.koin.compose.viewmodel.koinViewModel
 
 internal fun compactCount(n: Long): String {
     val (div, unit) = when {
@@ -178,47 +227,37 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
     }
 }
 
+/** A channel's page (docs/ui.md): its header, subscription and dialogs are [viewModel]'s; its uploads tabs are [rememberChannelBody]'s, shared with a media link's channel tab. */
+// why: library still feeds the parts the page shares with other screens (the View button and layout, installed sources, the notification bell, media link and subscribe dialogs, the content gate, the tabs);
+// they leave it as those features get their own ViewModels (#716)
 @Composable
-internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
+internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
     // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
-    val info by produceState<ChannelInfo?>(null, route, titles) {
-        value = library.channels.cachedInfo(route.source, route.creatorId)
-        value = library.channels.info(route.source, route.creatorId, route.name)
-    }
-    val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
+    LaunchedEffect(titles) { if (titles > 0) viewModel.reload() }
+    val info = state.info
+    val sub = state.subscription
     val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)
     val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
-    val scope = rememberCoroutineScope()
-    var confirmUnsub by remember { mutableStateOf(false) }
-    var subscribing by remember { mutableStateOf(false) }
-    var linking by remember { mutableStateOf(false) }
-    val linkedIn by remember(route) { library.mediaLinkRepository.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
+    val linkedIn = state.linkedIn
     val shell = LocalShell.current
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
-    val state = body.state
     DisposableEffect(titles) {
         if (titles > 0 && remote) body.holder.refresh()
         onDispose {}
     }
 
-    var refreshingLocal by remember(route) { mutableStateOf(false) }
-    val refreshing = if (remote) state?.loading == true && state.loadingMore.not() else refreshingLocal
+    val tabs = body.state
+    val refreshing = if (remote) tabs?.loading == true && tabs.loadingMore.not() else state.refreshingLocal
     // why: a channel with its own tabs refetches the open tab; one that shows the stored feed refreshes its subscription, which a channel not subscribed to has none of
     val refresh: () -> Unit = {
         if (remote) {
             body.holder.refresh()
-        } else if (sub != null && !refreshingLocal) {
-            scope.launch {
-                refreshingLocal = true
-                try {
-                    library.feed.refreshSubscription(route.source, route.creatorId)
-                } finally {
-                    refreshingLocal = false
-                }
-            }
+        } else if (sub != null) {
+            viewModel.refreshLocal()
         }
     }
 
@@ -234,11 +273,11 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 OverflowAction { close ->
                     OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
                         close()
-                        linking = true
+                        viewModel.showLinking(true)
                     }
                 }
             }
-            LoadingBar(state?.loading == true)
+            LoadingBar(tabs?.loading == true)
             val d = density
             val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
                 val c = info
@@ -248,20 +287,18 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
                 val subButton: @Composable () -> Unit = {
                     if (sub == null) {
-                        FilledTonalButton({ subscribing = true }) {
+                        FilledTonalButton({ viewModel.showSubscribe(true) }) {
                             Text(stringResource(Res.string.channel_subscribe))
                         }
                     } else {
-                        OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                     }
                 }
-                val canHide by remember(route) { library.channels.canHide(route.source, route.creatorId) }.collectAsState(false)
-                val hiddenNow by remember(route) { library.prefs.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
                 val hideButton: @Composable () -> Unit = {
-                    if (canHide) {
-                        TextButton({ scope.launch { library.channels.hide(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
-                    } else if (hiddenNow) {
-                        TextButton({ scope.launch { library.channels.unhide(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                    if (state.canHide) {
+                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                    } else if (state.hidden) {
+                        TextButton({ viewModel.unhide() }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
                     }
                 }
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
@@ -322,17 +359,17 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         }
     }
 
-    if (linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { linking = false }
-    if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
-    if (confirmUnsub) {
+    if (state.linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { viewModel.showLinking(false) }
+    if (state.subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { viewModel.showSubscribe(false) })
+    if (state.confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(
             title = stringResource(Res.string.subs_unsub_title),
             text = stringResource(Res.string.subs_unsub_body, name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.creatorId) } },
-            onDismiss = { confirmUnsub = false },
+            onConfirm = viewModel::unsubscribe,
+            onDismiss = { viewModel.askUnsubscribe(false) },
         )
     }
 }

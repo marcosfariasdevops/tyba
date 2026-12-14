@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -85,10 +86,41 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChipChannelsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChipSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridListItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.MemberIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.NotifyMenuItems
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.RoundRefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupSegment
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
+import io.gitlab.marcosfariasdev.tyba.sharedui.onSecondaryClick
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -120,6 +152,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.delay
@@ -127,44 +161,58 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Subscriptions (docs/ui.md): the channels and media links, narrowed by the scope bar and the media link chip. Its state is [viewModel]'s. */
+// why: library still feeds the parts Subscriptions shares with other screens (the View button and layout, installed sources, notification menu, media link pickers, avatar loading);
+// they leave it as those features get their own ViewModels (#716)
+@Composable
+internal fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SubscriptionsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val events = SubscriptionsEvents(
+        viewModel::setLinksOnly, viewModel::selectScope, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,
+        viewModel::showSuggestions, viewModel::askUnsubscribe, viewModel::unsubscribe, viewModel::toggleAlwaysArchive,
+    )
+    SubscriptionsContent(state, events, library, onManageGroups, onBack, modifier)
+}
+
+/** What Subscriptions asks of its ViewModel; each is one of [SubscriptionsViewModel]'s functions. */
+internal class SubscriptionsEvents(
+    val onLinksOnly: (Boolean) -> Unit,
+    val onScope: (FeedFilter) -> Unit,
+    val onGroups: (List<SubKey>, Long?) -> Unit,
+    val onCloseGroups: () -> Unit,
+    val onSaveGroups: (List<SubKey>, Set<Long>, Long?) -> Unit,
+    val onPickLink: (SubKey?) -> Unit,
+    val onSuggestions: (Boolean) -> Unit,
+    val onAskUnsubscribe: (Subscription?) -> Unit,
+    val onUnsubscribe: (Subscription) -> Unit,
+    val onAlwaysArchive: (Subscription) -> Unit,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun SubscriptionsContent(state: SubscriptionsUiState, events: SubscriptionsEvents, library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier) {
     // why: null until loaded, so the first frame is not "no subscriptions"
-    val loaded by remember { library.subscriptions.all() }.collectAsState(null)
-    val scopeState = rememberLibraryScope(library)
-    val filter = scopeState.scope
+    val loaded = state.subscriptions
+    val filter = state.scope
     val groups = filter.groups
-    val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
-    val memberships by remember { library.groups.bySubscription() }.collectAsState(emptyMap())
+    val memberships = state.memberships
     val extensions = rememberInstalled(library).orEmpty()
-    val grouped by remember { library.groups.grouped() }.collectAsState(null)
-    val categoriesOf by remember(categoryMode) { library.groups.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
-    val scope = rememberCoroutineScope()
+    val grouped = state.grouped
+    val categoriesOf = state.categoriesOf
     val shell = LocalShell.current
-    var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
-    // why: a media link row ticks the media link itself in the groups (ADR 0006), not its members one by one
-    var groupsLink by remember { mutableStateOf<Long?>(null) }
-    var linkFor by remember { mutableStateOf<Subscription?>(null) }
-    val links by remember { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
-    val suggestions by remember { library.mediaLinkRepository.linkSuggestions() }.collectAsState(emptyList())
-    var suggesting by remember { mutableStateOf(false) }
-    var unsubFor by remember { mutableStateOf<Subscription?>(null) }
+    val links = state.links
+    val suggestions = state.suggestions
     val d = rememberDensity(library.prefs, LayoutScreen.SUBSCRIPTIONS)
     val gridState = rememberLazyGridState()
-    var linksOnly by rememberSaveable { mutableStateOf(false) }
+    val linksOnly = state.linksOnly
 
     val subs = loaded.orEmpty()
     val shown = filter.shown(subs, grouped, categoriesOf)
     val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it, unfiltered = shown.size == subs.size) } }
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
     val hasLinks = !links?.links.isNullOrEmpty()
-    // why: the chip is screen-local; with no media link left it must not keep hiding everything
-    DisposableEffect(hasLinks, links) {
-        if (links != null && !hasLinks) linksOnly = false
-        onDispose {}
-    }
     val visible = if (linksOnly) rows?.filterIsInstance<SubscriptionRow.Linked>() else rows
     val latestRows by rememberUpdatedState(visible.orEmpty())
     LaunchedEffect(gridState) {
@@ -196,14 +244,14 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                     ChipSegment(
                                         listOf(
                                             RowChip("links", linksOnly, pinned = true) {
-                                                FilterChip(linksOnly, { linksOnly = !linksOnly }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
+                                                FilterChip(linksOnly, { events.onLinksOnly(!linksOnly) }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
                                             },
                                         ),
                                         divider = true,
                                     )
                                 },
-                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title), onInspect = { inspecting = ChipInspect.UserGroup(it) }) { scopeState.set(filter.selectGroup(it)) },
-                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories), onInspect = { inspecting = ChipInspect.AutoCategory(it) }) { scopeState.set(filter.toggleCategory(it)) },
+                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title), onInspect = { inspecting = ChipInspect.UserGroup(it) }) { events.onScope(filter.selectGroup(it)) },
+                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories), onInspect = { inspecting = ChipInspect.AutoCategory(it) }) { events.onScope(filter.toggleCategory(it)) },
                             ),
                         )
                     }
@@ -230,7 +278,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                 gridState,
                                 contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
                             ) {
-                                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
+                                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { events.onSuggestions(true) } }
                                 items(visible, key = { it.key }) { row ->
                                     var menu by remember { mutableStateOf(false) }
                                     when (row) {
@@ -249,10 +297,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                                     // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
                                                     ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
                                                 }
-                                                ChannelMenu(menu, { menu = false }, sub, {
-                                                    groupsLink = null
-                                                    groupsFor = listOf(sub.key)
-                                                }, { linkFor = sub }, { unsubFor = sub }, library)
+                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, library)
                                             }
                                         }
 
@@ -270,8 +315,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                                         { Text(stringResource(Res.string.subs_groups_menu)) },
                                                         {
                                                             menu = false
-                                                            groupsLink = c.id
-                                                            groupsFor = emptyList()
+                                                            events.onGroups(emptyList(), c.id)
                                                         },
                                                         leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
                                                     )
@@ -289,18 +333,18 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         }
     }
 
-    linkFor?.let { sub -> AddToMediaLinkPicker(library, sub.asMember()) { linkFor = null } }
-    if (suggesting) SuggestedLinksDialog(library, suggestions) { suggesting = false }
+    state.linkFor?.let { key -> subs.firstOrNull { it.key == key }?.let { sub -> AddToMediaLinkPicker(library, sub.asMember()) { events.onPickLink(null) } } }
+    if (state.suggesting) SuggestedLinksDialog(library, suggestions) { events.onSuggestions(false) }
 
-    groupsFor?.let { keys ->
+    state.groupsFor?.let { keys ->
         val model = grouped
         fun matches(g: Group) = model != null && keys.any { k -> k in model.matchedOf(g.id) && g.includes(k.source, true) }
-        val link = groupsLink
+        val link = state.groupsLink
         var selected by remember(keys, link) {
             mutableStateOf(if (link != null) model?.groupsOfMediaLink(link).orEmpty().map { it.id }.toSet() else keys.flatMap { k -> memberships[k].orEmpty().map { it.id } }.toSet())
         }
         AlertDialog(
-            onDismissRequest = { groupsFor = null },
+            onDismissRequest = events.onCloseGroups,
             title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
             text = {
                 if (groups.isNullOrEmpty()) {
@@ -313,24 +357,19 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                     }
                 }
             },
-            confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                    scope.launch { library.groups.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
-                    groupsFor = null
-                })
-            },
-            dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { events.onSaveGroups(keys, selected, link) }) },
+            dismissButton = { TextButton(events.onCloseGroups) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
-    unsubFor?.let { sub ->
+    state.unsubFor?.let { sub ->
         ConfirmDialog(
             title = stringResource(Res.string.subs_unsub_title),
             text = stringResource(Res.string.subs_unsub_body, sub.name),
             confirmLabel = stringResource(Res.string.subs_unsubscribe),
             destructive = true,
-            onConfirm = { scope.launch { library.subscriptions.remove(sub.source, sub.creatorId) } },
-            onDismiss = { unsubFor = null },
+            onConfirm = { events.onUnsubscribe(sub) },
+            onDismiss = { events.onAskUnsubscribe(null) },
         )
     }
 
@@ -362,8 +401,7 @@ internal fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modi
     .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
-private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, library: Library) {
-    val scope = rememberCoroutineScope()
+private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, library: Library) {
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_groups_menu)) },
@@ -385,7 +423,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { Text(stringResource(Res.string.subs_always_archive)) },
             {
                 dismiss()
-                scope.launch { library.subscriptions.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
+                onArchive()
             },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },

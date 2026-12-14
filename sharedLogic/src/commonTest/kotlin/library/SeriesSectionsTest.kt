@@ -47,11 +47,11 @@ private class Rig(
     val shelfScopes = mutableListOf<CoroutineScope>()
     val holder = SeriesSections(
         scope, library.seriesRepository, SECTIONS_SRC, chosenSection, null,
-        cached = { ref -> cached(ref.sectionId!!)?.let { SectionWalk(library, SECTIONS_SRC, ref, it, null) } },
+        cached = { ref -> cached(ref.sectionId!!)?.let { SectionWalk(library.seriesRepository, SECTIONS_SRC, ref, it, null) } },
         load = { w ->
             val id = w.ref.sectionId!!
             loads.update { it + id }
-            SectionWalk(library, SECTIONS_SRC, w.ref, loader(id, loads.value.count { it == id }), cursor)
+            SectionWalk(library.seriesRepository, SECTIONS_SRC, w.ref, loader(id, loads.value.count { it == id }), cursor)
         },
         next = paging,
         progressOf = { ids ->
@@ -185,7 +185,7 @@ class SeriesSectionsTest {
             cursor = "p2",
             paging = { w ->
                 if (fail) throw IllegalStateException("down")
-                SectionWalk(rig.library, SECTIONS_SRC, w.ref, w.items + entry("c3"), "p3")
+                SectionWalk(rig.library.seriesRepository, SECTIONS_SRC, w.ref, w.items + entry("c3"), "p3")
             },
         )
         rig.run {
