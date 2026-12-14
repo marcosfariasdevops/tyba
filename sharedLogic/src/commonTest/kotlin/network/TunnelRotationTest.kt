@@ -137,13 +137,17 @@ class TunnelRotationTest {
         // why: the switch for a new video holds the switch lock while its server starts
         val newVideo = launch { lib.tunnelControl.rotate() }
         withTimeout(5_000) { while (tunnel.started.size < 2) delay(10) }
+        val waiters = lib.tunnelControl.playbackWaiters
+        // why: the timer is due and waits for playback to stop
+        withTimeout(5_000) { waiters.first { it == 1 } }
         lib.tunnelControl.playbackActive(false)
-        // why: the timer is due every 20 ms, so by now it has seen no playback and waits for the lock
-        delay(300)
+        // why: the timer has left the playback wait and is queued on the switch lock
+        withTimeout(5_000) { waiters.first { it == 0 } }
         lib.tunnelControl.playbackActive(true)
         tunnel.hold?.complete(Unit)
         newVideo.join()
-        delay(300)
+        // why: the timer is back waiting for playback to stop, so it has had the lock and decided
+        withTimeout(5_000) { waiters.first { it == 1 } }
         assertEquals(2, tunnel.started.size, "${tunnel.started}")
     }
 
