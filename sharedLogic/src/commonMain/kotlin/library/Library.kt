@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
@@ -101,7 +102,7 @@ public class Library(
     public val tracking: TrackingRepository by lazy { RoomTrackingRepository(this) }
 
     /** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005). */
-    internal val trackerPush: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush(this) }
+    internal val trackerPush: TrackerPush by lazy { TrackerPush(this) }
 
     /** The Updates tab; Koin hands the same instance to whoever asks for an [UpdatesRepository]. */
     public val updates: UpdatesRepository by lazy { RoomUpdatesRepository(this) }

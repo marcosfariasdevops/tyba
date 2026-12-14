@@ -45,10 +45,12 @@ public interface TrackingRepository {
 
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
-     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are. At every call, first
-     * copies a stored user-wide score scale from before #250 onto every type without its own, then deletes it.
+     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
      */
     public suspend fun seedOnce(zone: TimeZone = TimeZone.currentSystemDefault())
+
+    /** At every start: copies a stored user-wide score scale from before #250 onto every type without its own, then deletes it. Does nothing without the old row. */
+    public suspend fun seedScoreScales()
 
     /** Searches [service] for [query] (ADR 0006: only when the user asks, with the text they confirmed); [comic] picks manga over anime. */
     public suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch>
@@ -126,7 +128,6 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     override suspend fun seedOnce(zone: TimeZone) {
-        seedScoreScales()
         if (library.prefValue(TrackingSeededPref)) return
         val now = library.clock()
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
@@ -168,8 +169,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         library.set(TrackingSeededPref, true)
     }
 
-    // why: copies a stored legacy scale onto every type without its own, then deletes it; runs at every start and does nothing without the old row
-    private suspend fun seedScoreScales() {
+    override suspend fun seedScoreScales() {
         val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
         val legacy = LegacyScoreScalePref.decode(raw)
         if (legacy != null) {

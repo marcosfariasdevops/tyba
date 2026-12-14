@@ -26,11 +26,11 @@ class ScoreScaleTest {
     @Test fun anOldGlobalScaleSeedsEveryTypeOnce() = runBlocking {
         val l = testLibrary()
         l.set(LegacyScoreScalePref, ScoreScale.POINT_100)
-        l.tracking.seedOnce()
+        l.tracking.seedScoreScales()
         assertEquals(ScoreScaleTypes.associateWith { ScoreScale.POINT_100 }, l.scales())
         assertNull(l.db.settings().get(LegacyScoreScalePref.key))
         l.set(scoreScalePref(ContentType.MUSIC), ScoreScale.FACES_3)
-        l.tracking.seedOnce()
+        l.tracking.seedScoreScales()
         assertEquals(ScoreScale.FACES_3, l.prefValue(scoreScalePref(ContentType.MUSIC)))
     }
 
@@ -38,7 +38,7 @@ class ScoreScaleTest {
         val l = testLibrary()
         l.set(scoreScalePref(ContentType.COMIC), ScoreScale.FACES_3)
         l.set(LegacyScoreScalePref, ScoreScale.POINT_100)
-        l.tracking.seedOnce()
+        l.tracking.seedScoreScales()
         val s = l.scales()
         assertEquals(ScoreScale.FACES_3, s.getValue(ContentType.COMIC))
         assertEquals(ScoreScale.POINT_100, s.getValue(ContentType.VIDEO))
@@ -48,7 +48,7 @@ class ScoreScaleTest {
 
     @Test fun noOldScaleNoChange() = runBlocking {
         val l = testLibrary()
-        l.tracking.seedOnce()
+        l.tracking.seedScoreScales()
         assertEquals(ScoreScaleTypes.associateWith { scoreScalePref(it).default }, l.scales())
     }
 

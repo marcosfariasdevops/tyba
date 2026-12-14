@@ -68,6 +68,7 @@ public fun Library.start(
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { extensions.seedOfficialRepo() }
         if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { tracking.seedScoreScales() }
         attempt { tracking.seedOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it
         launch { attempt { localBooks.prune() } }
