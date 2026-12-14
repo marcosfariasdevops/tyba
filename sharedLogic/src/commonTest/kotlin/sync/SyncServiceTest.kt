@@ -5,12 +5,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -37,7 +37,7 @@ private class Node(
     clock: () -> Long = { System.currentTimeMillis() },
     dialEveryMillis: Long = 100,
 ) {
-    val library: Library = testLibrary(clock = clock, syncHost = host)
+    val library: TestGraph = testGraph(clock = clock, syncHost = host)
     val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id

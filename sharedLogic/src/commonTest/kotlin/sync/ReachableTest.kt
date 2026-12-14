@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,7 +30,7 @@ class ReachableTest {
     @Test fun reachableIsOffByDefault() = assertFalse(SyncReachablePref.default)
 
     @Test fun aMeteredNetworkStopsSyncAndUnmeteredStartsItAgain() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(SyncOnPref, true)
         val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }
         try {
@@ -46,7 +46,7 @@ class ReachableTest {
     }
 
     @Test fun batterySaverOffScreenStopsSync() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(SyncOnPref, true)
         val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }
         try {
@@ -61,7 +61,7 @@ class ReachableTest {
     }
 
     @Test fun aReachableDeviceKeepsListeningAfterTheAppLeavesTheScreen() = runBlocking {
-        val l = testLibrary()
+        val l = testGraph()
         l.prefs.set(SyncOnPref, true)
         l.prefs.set(SyncReachablePref, true)
         val job = launch(threads.dispatcher) { l.startup.runDeviceSync() }

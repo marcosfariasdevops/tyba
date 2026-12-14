@@ -9,10 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -27,8 +27,8 @@ class CommentSurfacesTest {
     private val withComments = "globalThis.extension = { comments() { return { items: [] }; } };"
     private val without = "globalThis.extension = { search() { return { items: [] }; } };"
 
-    private suspend fun library(id: String = "src", caps: Set<Capability> = full, code: String = withComments): Library {
-        val l = testLibrary()
+    private suspend fun graph(id: String = "src", caps: Set<Capability> = full, code: String = withComments): TestGraph {
+        val l = testGraph()
         val keys = Keys()
         val repo = "https://repo.test/index.json"
         l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
@@ -37,34 +37,34 @@ class CommentSurfacesTest {
         return l
     }
 
-    private suspend fun Library.surfaces(live: Boolean = false, source: String = "src") = streams.commentSurfaces(source, null, live).first()
+    private suspend fun TestGraph.surfaces(live: Boolean = false, source: String = "src") = streams.commentSurfaces(source, null, live).first()
 
     @Test fun onDemandItemGetsBelowAndTimedButNotChat() = runTest {
-        val s = library().surfaces()
+        val s = graph().surfaces()
         assertTrue(s.below.on && s.timed.on)
         assertEquals(SurfaceOff.LIVE, s.chat.off)
     }
 
     @Test fun liveItemGetsChatOnly() = runTest {
-        val s = library().surfaces(live = true)
+        val s = graph().surfaces(live = true)
         assertTrue(s.chat.on)
         assertEquals(SurfaceOff.LIVE, s.below.off)
         assertEquals(SurfaceOff.LIVE, s.timed.off)
     }
 
     @Test fun aSourceThatCannotHasNothingOn() = runTest {
-        val s = library(caps = emptySet(), code = without).surfaces()
+        val s = graph(caps = emptySet(), code = without).surfaces()
         assertEquals(listOf(SurfaceOff.UNSUPPORTED), listOf(s.below.off, s.chat.off, s.timed.off).distinct())
-        assertEquals(SurfaceOff.UNSUPPORTED, library(caps = emptySet(), code = without).surfaces(live = true).chat.off)
+        assertEquals(SurfaceOff.UNSUPPORTED, graph(caps = emptySet(), code = without).surfaces(live = true).chat.off)
     }
 
     @Test fun anUninstalledSourceHasNothing() = runTest {
-        val s = library().surfaces(source = "other")
+        val s = graph().surfaces(source = "other")
         assertEquals(listOf(SurfaceOff.UNSUPPORTED), listOf(s.below.off, s.chat.off, s.timed.off).distinct())
     }
 
     @Test fun theSourceSwitchTurnsOffBelowOnly() = runTest {
-        val l = library()
+        val l = graph()
         l.prefs.set(commentsPref("src"), false)
         val s = l.surfaces()
         assertEquals(SurfaceOff.SOURCE_SWITCH, s.below.off)
@@ -73,7 +73,7 @@ class CommentSurfacesTest {
     }
 
     @Test fun theGlobalSwitchTurnsOffBelowOnly() = runTest {
-        val l = library()
+        val l = graph()
         l.prefs.set(CommentsBelowPref, false)
         val s = l.surfaces()
         assertEquals(SurfaceOff.GLOBAL_SWITCH, s.below.off)
@@ -82,7 +82,7 @@ class CommentSurfacesTest {
     }
 
     @Test fun theGlobalSwitchWinsOverTheSourceSwitchAndRestoresIt() = runTest {
-        val l = library()
+        val l = graph()
         l.prefs.set(commentsPref("src"), false)
         l.prefs.set(CommentsBelowPref, false)
         assertEquals(SurfaceOff.GLOBAL_SWITCH, l.surfaces().below.off)
@@ -93,7 +93,7 @@ class CommentSurfacesTest {
     }
 
     @Test fun theGlobalSwitchLeavesTheSourcesChoiceAlone() = runTest {
-        val l = library()
+        val l = graph()
         l.prefs.set(CommentsBelowPref, false)
         val s = l.surfaces()
         assertTrue(s.sourceSwitch)
@@ -101,7 +101,7 @@ class CommentSurfacesTest {
     }
 
     @Test fun liveBeatsTheSwitches() = runTest {
-        val l = library()
+        val l = graph()
         l.prefs.set(CommentsBelowPref, false)
         assertEquals(SurfaceOff.LIVE, l.surfaces(live = true).below.off)
     }

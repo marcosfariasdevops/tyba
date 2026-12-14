@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 /** docs/library.md: stored variants preserve previously saved losing images, and pins round-trip on the device. */
 class StoredThumbnailTest {
     @Test fun storeThumbnailVariantsPreservesPreviouslySavedVariants() = runBlocking {
-        val l = Library(testDatabase())
+        val l = TestGraph(testDatabase())
         val bytesA = byteArrayOf(1, 2, 3)
         val bytesB = byteArrayOf(4, 5, 6)
         val bytesB2 = byteArrayOf(7, 8, 9)
@@ -29,7 +29,7 @@ class StoredThumbnailTest {
     }
 
     @Test fun pinAndClearThumbnailRoundTrip() = runBlocking {
-        val l = Library(testDatabase())
+        val l = TestGraph(testDatabase())
         val bytes = byteArrayOf(9, 8, 7)
 
         assertNull(l.artwork.pinnedThumbnail("s", "v").first())

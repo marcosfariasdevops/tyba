@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,7 +12,7 @@ class SourceTitlesLanguageTest {
     private fun manifest(id: String) = """{"id":"$id","name":"$id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
 
     @Test fun eachSourceRunsWithItsOwnPickOrTheGlobalOne() = runBlocking<Unit> {
-        val lib = testLibrary()
+        val lib = testGraph()
         listOf("a.ext", "b.ext").forEach { lib.extensions.installUnsigned(parseUnsignedExtension(manifest(it).encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org")) }
         lib.prefs.set(TitlesLanguagePref, "en")
         lib.prefs.set(sourceTitlesLanguagePref("a.ext"), ORIGINAL_TEXT)

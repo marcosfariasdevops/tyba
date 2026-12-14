@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -18,7 +18,7 @@ class BookMarginNotesTest {
     private val item = PlayItem("books", "a", ContentType.BOOK, "Book", "https://example.org/book")
 
     @Test fun aNoteCanBeEditedOrRemovedWithoutChangingTheHighlight() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = lib.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         val original = lib.bookmarkRepository.highlightsOf(item).first().single()
         lib.bookmarkRepository.setHighlightNote(id, "  First idea  ")
@@ -34,8 +34,8 @@ class BookMarginNotesTest {
     }
 
     @Test fun backupRoundTripPreservesNotesAndUnannotatedHighlights() = runTest {
-        val source = testLibrary()
-        val target = testLibrary()
+        val source = testGraph()
+        val target = testGraph()
         val annotated = source.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.BLUE)
         source.bookmarkRepository.setHighlightNote(annotated, "First line\nSecond line")
         source.bookmarkRepository.addHighlight(item, 10, 14, "more", BookHighlightColor.PINK)

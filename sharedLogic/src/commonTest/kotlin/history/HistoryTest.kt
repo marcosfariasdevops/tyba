@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePositionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.today
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
@@ -48,7 +48,7 @@ class HistoryTest {
     }
 
     @Test fun recordAndResume() = runTest {
-        val lib = testLibrary(now = 5)
+        val lib = testGraph(now = 5)
         lib.history.recordProgress(item(), 50_000, 600_000, live = false)
         assertEquals(50_000, lib.history.resumePosition(item()))
         lib.history.recordProgress(item(), 576_000, 600_000, live = false)
@@ -59,7 +59,7 @@ class HistoryTest {
     }
 
     @Test fun pausedRecordsNothing() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.history.recordProgress(item(), 50_000, 100_000, live = false)
         lib.prefs.set(HistoryPausedPref, true)
         assertTrue(lib.prefs.pref(HistoryPausedPref).first())
@@ -72,7 +72,7 @@ class HistoryTest {
     }
 
     @Test fun liveKeepsNoPosition() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val live = item("l", type = ContentType.LIVE)
         lib.history.recordProgress(live, 50_000, 100_000, live = true)
         val row = lib.db.history().get("rss", "l")!!
@@ -82,7 +82,7 @@ class HistoryTest {
     }
 
     @Test fun reRecordUpdatesDisplayFields() = runTest {
-        val lib2 = testLibrary(now = 2)
+        val lib2 = testGraph(now = 2)
         lib2.history.recordProgress(item(title = "Old"), 20_000, 100_000, live = false)
         assertEquals(2, lib2.db.history().get("rss", "a")!!.lastWatchedAtMillis)
         lib2.history.recordProgress(item(title = "New"), 30_000, 100_000, live = false)
@@ -91,7 +91,7 @@ class HistoryTest {
     }
 
     @Test fun searchIsCaseInsensitive() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.history.recordProgress(item("a", "Kotlin Tips"), 0, null, live = false)
         lib.history.recordProgress(item("b", "Other"), 0, null, live = false)
         assertEquals(listOf("a"), lib.history.entries("kOtLiN").first().map { it.itemId })
@@ -108,7 +108,7 @@ class HistoryTest {
     }
 
     @Test fun watchedRemoveClear() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.history.recordProgress(item("a"), 0, null, live = false)
         lib.history.recordProgress(item("b"), 0, null, live = false)
         assertEquals(setOf("rss/a", "rss/b"), lib.history.watched().first().keys)
@@ -119,13 +119,13 @@ class HistoryTest {
     }
 
     @Test fun aPartUnderTheResumeThresholdStartsOver() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.history.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 5_000, 600_000)
         assertEquals(0, lib.history.resumePartPosition(item(), "p1"))
     }
 
     @Test fun partProgress() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val ids = listOf("p1", "p2", "p3")
         lib.history.recordPartProgress(item(), PartRef("p2", 2, 3, "parts"), 50_000, 600_000)
         val row = lib.db.history().get("rss", "a")!!
@@ -146,7 +146,7 @@ class HistoryTest {
     }
 
     @Test fun pausedPartRecordsNothing() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.prefs.set(HistoryPausedPref, true)
         lib.history.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 50_000, 100_000)
         assertTrue(lib.db.history().list().isEmpty())

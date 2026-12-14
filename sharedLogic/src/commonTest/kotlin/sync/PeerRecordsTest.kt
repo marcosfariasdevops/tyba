@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 
 class PeerRecordsTest {
     private var now = 1_000L
-    private val library: Library = testLibrary(clock = { now })
+    private val library: TestGraph = testGraph(clock = { now })
     private val records = PeerRecords(library.db, library.prefs, library.clock, SyncStore(library.db, library.clock))
 
     private suspend fun member(id: String = "p") = library.db.sync().putDevice(SyncDevice(id, "Phone", "cert", 1))

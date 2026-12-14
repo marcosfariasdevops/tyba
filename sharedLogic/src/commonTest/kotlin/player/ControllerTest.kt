@@ -26,19 +26,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -172,13 +172,13 @@ class ControllerTest {
 
     private val sponsor = SegmentCategory.SPONSOR
 
-    private fun TestScope.setup(): Triple<Library, FakeEngine, PlayerController> {
-        val l = testLibrary()
+    private fun TestScope.setup(): Triple<TestGraph, FakeEngine, PlayerController> {
+        val l = testGraph()
         val e = FakeEngine()
         return Triple(l, e, PlayerController(l, e, backgroundScope))
     }
 
-    private suspend fun Library.row(id: String) = db.history().get(RSS_SOURCE, id)
+    private suspend fun TestGraph.row(id: String) = db.history().get(RSS_SOURCE, id)
 
     @Test fun resumeFromHistory() = runTest {
         val (l, e, c) = setup()
@@ -280,16 +280,16 @@ class ControllerTest {
         assertNull(l.row("a"))
     }
 
-    private suspend fun Library.sql(vararg statements: String) = db.useWriterConnection { tx ->
+    private suspend fun TestGraph.sql(vararg statements: String) = db.useWriterConnection { tx ->
         for (statement in statements) tx.usePrepared(statement) { it.step() }
     }
 
-    private suspend fun Library.failHistoryWrites() = sql(
+    private suspend fun TestGraph.failHistoryWrites() = sql(
         "CREATE TRIGGER fail_history_i BEFORE INSERT ON history BEGIN SELECT RAISE(ABORT, 'disk full'); END",
         "CREATE TRIGGER fail_history_u BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT, 'disk full'); END",
     )
 
-    private suspend fun Library.allowHistoryWrites() = sql("DROP TRIGGER fail_history_i", "DROP TRIGGER fail_history_u")
+    private suspend fun TestGraph.allowHistoryWrites() = sql("DROP TRIGGER fail_history_i", "DROP TRIGGER fail_history_u")
 
     // why: the controller's own collector runs onState on the test scheduler; a pause after playing is the tick that records progress
     private fun TestScope.recordingTick(e: FakeEngine, position: Long) {
@@ -322,7 +322,7 @@ class ControllerTest {
     @Test fun anInterruptedNextKeepsThePointerOnThePlayingItem() = runTest {
         val items = listOf(rss("a"), rss("b"), rss("c"))
         val source = GatedSource(items, pointer = 0).also { it.gateAdvance = true }
-        val c = PlayerController(playerParts(testLibrary()), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testGraph()), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         val next = backgroundScope.launch { c.next() }
         source.moved.await()
@@ -339,7 +339,7 @@ class ControllerTest {
         val items = listOf(rss("a"), rss("b"))
         val source = GatedSource(items, pointer = -1).also { it.gateRetreat = true }
         val e = FakeEngine()
-        val c = PlayerController(playerParts(testLibrary()), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testGraph()), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
         c.play(items[0])
         c.play(items[1])
         val first = backgroundScope.launch { c.previous() }
@@ -354,7 +354,7 @@ class ControllerTest {
 
     @Test fun watchSessionCountsPlayingTimeOnly() = runTest {
         var now = 1_000_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         val e = FakeEngine()
         val c = PlayerController(l, e, backgroundScope)
         c.play(rss("a"))
@@ -593,7 +593,7 @@ class ControllerTest {
         assertFalse(e.state.value.playing)
     }
 
-    private suspend fun Library.install(id: String, bundle: String, capabilities: Set<Capability>, segmentSources: List<String> = emptyList()) {
+    private suspend fun TestGraph.install(id: String, bundle: String, capabilities: Set<Capability>, segmentSources: List<String> = emptyList()) {
         val keys = Keys()
         db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(manifest().copy(id = id, capabilities = capabilities, segmentSources = segmentSources))
@@ -604,7 +604,7 @@ class ControllerTest {
 
     @Test fun mediaLoadsWithoutWaitingForSegmentsAndTheyArriveLater() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val l = testLibrary(
+        val l = testGraph(
             http = HttpClient(
                 MockEngine {
                     gate.await()
@@ -632,7 +632,7 @@ class ControllerTest {
 
     @Test fun segmentsOfAnItemTheUserLeftNeverLandOnTheNextOne() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val l = testLibrary(
+        val l = testGraph(
             http = HttpClient(
                 MockEngine { req ->
                     if (req.url.encodedPath.endsWith(hashPrefixOf("aaaaaaaaaaa"))) gate.await()
@@ -660,7 +660,7 @@ class ControllerTest {
     private fun hashPrefixOf(id: String) = io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.hashPrefix(id)
 
     @Test fun loopingAsksSegmentsAgainOnEveryPass() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -694,7 +694,7 @@ class ControllerTest {
                 respond("")
             },
         )
-        val l = testLibrary(http = http)
+        val l = testGraph(http = http)
         val fake = FakeEngine()
         val e = object : PlayerEngine by fake {
             override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>()
@@ -764,7 +764,7 @@ class ControllerTest {
 
     @Test fun aNewItemStartsAFreshSession() = runTest {
         var now = 1_000_000L
-        val l = testLibrary(clock = { now })
+        val l = testGraph(clock = { now })
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -832,7 +832,7 @@ class ControllerTest {
         assertNull(e.state.value.selectedSubtitle)
     }
 
-    private suspend fun Library.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
+    private suspend fun TestGraph.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
         DownloadEntry(
             source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,
             status = DownloadStatus.DONE, path = file.path,
@@ -871,7 +871,7 @@ class ControllerTest {
 
     @Test fun extensionItemSegments() = runTest {
         // Real-time scope: fetchSegments' 10s timeout must not run on the test scheduler's virtual time.
-        val l = testLibrary()
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -882,7 +882,7 @@ class ControllerTest {
         }
     }
 
-    private suspend fun TestScope.extensionItemSegmentsBody(l: Library, e: FakeEngine, c: PlayerController) {
+    private suspend fun TestScope.extensionItemSegmentsBody(l: TestGraph, e: FakeEngine, c: PlayerController) {
         val keys = Keys()
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(
@@ -931,7 +931,7 @@ class ControllerTest {
     }
 
     @Test fun audioAndTranslatedCaptions() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
@@ -971,7 +971,7 @@ class ControllerTest {
 
     @Test fun subtitlesAreMadeReadable() = runTest {
         val body = """{"body":[{"from":1,"to":2,"content":"Hi"}]}"""
-        val l = testLibrary(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
+        val l = testGraph(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
         val e = FakeEngine()
         val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
         val realScope = CoroutineScope(threads.dispatcher + Job())
@@ -994,7 +994,7 @@ class ControllerTest {
     }
 
     @Test fun preferredCaptionsOnlyForOtherLanguages() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
@@ -1048,7 +1048,7 @@ class ControllerTest {
     @Test fun laterOpenWinsOverSlowNext() = runTest {
         val gate = CompletableDeferred<Unit>()
         val fetched = CompletableDeferred<Unit>()
-        val l = testLibrary(
+        val l = testGraph(
             extensionHttp = HttpFetcher { req ->
                 if (req.url.endsWith("/b")) {
                     fetched.complete(Unit)
@@ -1079,7 +1079,7 @@ class ControllerTest {
     }
 
     @Test fun partsPlayInOrder() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -1144,8 +1144,8 @@ class ControllerTest {
 
     private fun entry(id: String, section: Int) = PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
-    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
-        val l = testLibrary()
+    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
+        val l = testGraph()
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -1342,7 +1342,7 @@ class ControllerTest {
 
     @Test fun rotatingTheTunnelOnEachNewVideoSkipsReloadsOfTheSameItem() = runTest {
         val tunnel = FakeTunnel()
-        val l = testLibrary(tunnel = tunnel)
+        val l = testGraph(tunnel = tunnel)
         val c = PlayerController(l, FakeEngine(), backgroundScope)
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
         l.tunnelControl.importServer("s1.conf", conf.format(Locale.ROOT, "s1"))

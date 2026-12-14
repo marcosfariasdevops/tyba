@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import java.io.File
@@ -21,7 +21,7 @@ class LocalBooksTest {
     private fun hex(bytes: ByteArray) = sha256(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     @Test fun importCopiesByHashAndTracksTheWork() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val bytes = testEpub()
         val r = lib.localBooks.importBook(Buffer().write(bytes))
         assertEquals(hex(bytes), r.hash)
@@ -36,7 +36,7 @@ class LocalBooksTest {
     }
 
     @Test fun importingTwiceKeepsOneRowAndItsStatus() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val bytes = testEpub()
         val first = lib.localBooks.importBook(Buffer().write(bytes))
         lib.db.tracked().upsert(lib.db.tracked().get(LOCAL_SOURCE, first.hash)!!.copy(status = TrackStatus.COMPLETED))
@@ -47,7 +47,7 @@ class LocalBooksTest {
     }
 
     @Test fun drmAndFixedLayoutAreRefusedLeavingNothing() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val e = assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write(testEpub(drm = EpubDrm.ENCRYPTED))) }
         assertEquals(BookRejection.DRM, e.reason)
         val f = assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write(testEpub(fixedLayout = true))) }
@@ -57,7 +57,7 @@ class LocalBooksTest {
     }
 
     @Test fun seriesAndEntriesComeFromTheFile() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         val info = lib.seriesRepository.info(LOCAL_SOURCE, hash)
         assertFalse(info.followed)
@@ -70,7 +70,7 @@ class LocalBooksTest {
     }
 
     @Test fun withoutTheCopyTheRowStillNamesTheWork() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         lib.localBooks.removeCopy(hash)
         assertFalse(lib.localBooks.hasCopy(hash))
@@ -82,25 +82,25 @@ class LocalBooksTest {
     }
 
     @Test fun openBookReadsTheCopy() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         lib.localBooks.open(LOCAL_SOURCE, hash).use { assertEquals("A Test Book", it.document.title) }
     }
 
     @Test fun followIsRefused() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFailsWith<IllegalArgumentException> { lib.seriesRepository.followSeries(LOCAL_SOURCE, Series("h", "T", ""), emptySet()) }
         Unit
     }
 
     @Test fun nothingFollowsTheOnlyEntry() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         assertNull(lib.seriesRepository.nextEntry(LOCAL_SOURCE, EntryRef(hash, "A Test Book", "book", 1, 1.0), hash))
     }
 
     @Test fun pruneDeletesOrphansOnly() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val kept = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         val orphan = lib.localBooks.importBook(Buffer().write(testEpub(title = "Other"))).hash
         lib.db.tracked().delete(LOCAL_SOURCE, orphan)

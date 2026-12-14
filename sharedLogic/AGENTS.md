@@ -7,4 +7,4 @@ Rules for work below the UI; the root `AGENTS.md` still applies.
 - Each data type has its repository interface, wired in `repositoryModule` (`di/Modules.kt`); see the module table in [ARCHITECTURE.md](../ARCHITECTURE.md#modules).
 - Persisted and synced data never depends on package names: sync messages carry explicit `@SerialName`s.
 - The topic doc of the area you touch says how it works: [library](../docs/library.md), [player](../docs/player.md), [extensions](../docs/extensions.md), [sync](../docs/sync.md), [downloads](../docs/downloads.md), [network](../docs/network.md), [backup](../docs/backup.md), [watch together](../docs/watch-together.md), [reader](../docs/reader.md).
-- Tests use the fakes and `testLibrary(...)` from `testing`; mutation testing and fuzzing run nightly ([docs/testing.md](../docs/testing.md)).
+- Tests sit in the package of the feature they cover (`src/commonTest/kotlin/<feature>`), build the production Koin graph with `testGraph(...)` (`TestGraph`, from `testing`) or read a repository from it with `get<T>()`, and use the fakes from `testing`; mutation testing and fuzzing run nightly ([docs/testing.md](../docs/testing.md)).

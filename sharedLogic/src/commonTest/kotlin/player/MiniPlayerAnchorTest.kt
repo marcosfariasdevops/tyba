@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -56,7 +56,7 @@ class MiniPlayerAnchorTest {
 
     @Test fun theAnchorIsRememberedOnThisDeviceOnly() = runTest {
         assertTrue(MiniPlayerAnchorPref.deviceOnly)
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals(MiniPlayerAnchor.BOTTOM_RIGHT, lib.prefs.pref(MiniPlayerAnchorPref).first())
         lib.prefs.set(MiniPlayerAnchorPref, MiniPlayerAnchor.TOP_LEFT)
         assertEquals(MiniPlayerAnchor.TOP_LEFT, lib.prefs.pref(MiniPlayerAnchorPref).first())
