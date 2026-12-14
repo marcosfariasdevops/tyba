@@ -3,9 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -29,7 +28,7 @@ class EncryptedBackupTest {
         db.settings().put(Setting("device.net.proxy.user", "u"))
         db.settings().put(Setting("device.net.proxy.password", "p"))
         db.settings().put(Setting("device.lock.enabled", "true"))
-        setLockSecret(SecretKind.PIN, "1234", iterations = 1)
+        LockSecrets(this).setSecret(SecretKind.PIN, "1234", iterations = 1)
     }
 
     @Test fun anEncryptedBackupRestoresWithItsPasswordOnly() = runTest {
@@ -81,7 +80,7 @@ class EncryptedBackupTest {
         assertEquals("u", dst.db.settings().get("device.net.proxy.user"))
         assertEquals("p", dst.db.settings().get("device.net.proxy.password"))
         assertEquals("true", dst.db.settings().get("device.lock.enabled"))
-        assertEquals(Attempt.Ok, dst.checkLockSecret("1234"))
+        assertEquals(Attempt.Ok, LockSecrets(dst).check("1234"))
     }
 
     @Test fun theProxyLoginGoesOnlyOntoTheProxyItWasMadeFor() = runTest {
@@ -92,7 +91,7 @@ class EncryptedBackupTest {
         dst.db.settings().put(Setting("device.net.proxy", "HTTP:proxy.other:8080"))
         dst.restoreBackup(dst.previewRestore(bytes, pw), sections = setOf(BackupSection.SECRETS))
         assertNull(dst.db.settings().get("device.net.proxy.user"))
-        assertEquals(Attempt.Ok, dst.checkLockSecret("1234"))
+        assertEquals(Attempt.Ok, LockSecrets(dst).check("1234"))
     }
 
     @Test fun anExtensionSecretTravelsOnlyInAnEncryptedBackup() = runTest {

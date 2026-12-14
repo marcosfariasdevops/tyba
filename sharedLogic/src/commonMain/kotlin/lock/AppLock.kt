@@ -111,18 +111,20 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         _state.value = LockState.OPEN
         release()
     }
-}
 
-/**
- * An [AppLock] that follows the settings. With [needsSecret] (the desktop) it stays off until a PIN or password is
- * stored, so a lock with no way to open it never shows.
- */
-public fun Library.appLock(scope: CoroutineScope, needsSecret: Boolean): AppLock {
-    val lock = AppLock(scope, clock)
-    scope.launch {
-        combine(pref(AppLockPref), pref(LockTimeoutPref), pref(LockSecretPref)) { on, timeout, secret ->
-            (on && (!needsSecret || secret != null)) to timeout
-        }.collect { (on, timeout) -> lock.configure(on, timeout) }
+    public companion object {
+        /**
+         * An [AppLock] that follows [library]'s settings. With [needsSecret] (the desktop) it stays off until a PIN or password is
+         * stored, so a lock with no way to open it never shows.
+         */
+        public fun following(library: Library, scope: CoroutineScope, needsSecret: Boolean): AppLock {
+            val lock = AppLock(scope, library.clock)
+            scope.launch {
+                combine(library.pref(AppLockPref), library.pref(LockTimeoutPref), library.pref(LockSecretPref)) { on, timeout, secret ->
+                    (on && (!needsSecret || secret != null)) to timeout
+                }.collect { (on, timeout) -> lock.configure(on, timeout) }
+            }
+            return lock
+        }
     }
-    return lock
 }
