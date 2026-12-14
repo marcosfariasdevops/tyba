@@ -7,9 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -527,30 +524,3 @@ internal fun Library.extensionSettingsChanged(): Flow<String> = flow {
         }
     }
 }
-
-/** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (docs/network.md) and keeping the pins in [BrowseShelvesPref]. */
-public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
-    scope,
-    // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (docs/network.md)
-    { key -> cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> feeds(e, s) } } },
-    { key, section, cursor ->
-        val fetch = suspend { parseSourceKey(key).let { (e, s) -> feed(e, section, cursor, s) } }
-        if (cursor != null) fetch() else cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
-    },
-    distractions(),
-    autoload(AutoloadList.EXPLORE),
-    ::sourceBusy,
-    sourceOrder(),
-    pref(BrowseShelvesPref),
-    { set(BrowseShelvesPref, it) },
-    pref(BrowseShelfLabelsPref),
-    { set(BrowseShelfLabelsPref, it) },
-    titlesChanged,
-    combine(installedExtensions(), prefRows.filterNotNull()) { exts, rows ->
-        exts.mapNotNull { ext ->
-            val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
-            ext.id.takeIf { hasUnsetServerSetting(m, rows) }
-        }.toSet()
-    }.distinctUntilChanged(),
-    extensionSettingsChanged(),
-)

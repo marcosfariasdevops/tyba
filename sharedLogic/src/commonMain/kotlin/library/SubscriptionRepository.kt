@@ -3,6 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +56,7 @@ public interface SubscriptionRepository {
     public suspend fun setAlwaysArchive(key: SubKey, on: Boolean)
 }
 
-// why: takes Library for what is not a subscription row yet: the uploads fetch, the groups written in the same transaction, the media links, the feed and the refresh
+// why: takes Library for what is not a subscription row yet: the extension calls and feed store of the uploads fetch, the groups written in the same transaction, the media links, the feed and the refresh
 internal class RoomSubscriptionRepository(private val library: Library) : SubscriptionRepository {
     private val db get() = library.db
     private val importsFlow = MutableStateFlow(0)
@@ -67,8 +71,41 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
 
     override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
         val created = library.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)
-        library.subscribe(source, creator)
+        fetchUploads(source, creator)
         return created
+    }
+
+    // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
+    private suspend fun fetchUploads(source: String, creator: CreatorRef) {
+        val now = library.clock()
+        // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
+        val sub = db.subscriptions().get(source, creator.id) ?: return
+        val details = library.supportsCreator(source)
+        val error = try {
+            library.callSource(source) { rt ->
+                library.storeFeed(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+                if (details) fetchDetails(rt, source, creator.id)
+            }
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            e.errorText()
+        }
+        db.subscriptions().setRefreshed(source, creator.id, now, error)
+        if (error == null) library.categorizeLater()
+    }
+
+    // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
+    private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
+        try {
+            library.storeDetails(source, creatorId, rt.creator(creatorId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ignored: Exception) {
+            return
+        }
     }
 
     override suspend fun remove(source: String, creatorId: String) {

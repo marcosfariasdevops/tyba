@@ -7,7 +7,7 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | Module | What it holds |
 |---|---|
 | `extension-api` | The contract between the app and an extension (`Api.kt`): capabilities, models, API versions. Apache-2.0, so extensions can depend on it. |
-| `sharedLogic` | Everything below the UI. `library` is the Room database, the repositories over it (one per data type, each an interface over its DAOs: `HistoryRepository`, `GroupRepository`, `SubscriptionRepository`, `FeedRepository`) and `Library`, which still holds the domains not yet moved into a repository; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
+| `sharedLogic` | Everything below the UI. `library` is the Room database, the repositories over it (one per data type, each an interface over its DAOs: `HistoryRepository`, `GroupRepository`, `SubscriptionRepository`, `FeedRepository`, `BrowseRepository`) and `Library`, which still holds the domains not yet moved into a repository; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
 | `sharedUI` | Every screen, in Compose with Material 3 Adaptive, reading and writing through `Library`. |
 | `androidApp` | The Android shell: activity, Media3 player engine, foreground services, notifications, QR scanner, background work. |
 | `desktopApp` | The desktop shell: window frame, libmpv player engine, tray, notifications, picture-in-picture, packaging for Flatpak, Windows and macOS. |
@@ -31,8 +31,8 @@ Extensions themselves live in the `tyba-official-extensions` repo, never here ([
 ## How data moves
 
 1. A repo's signed `index.json` lists extensions; an installed extension is a JS bundle run in QuickJS, and its HTTP goes through the app's own client, limited to the hosts it declares or the user grants ([ADR 0003](docs/adr/0003-extensions-are-sandboxed-scripts.md), [ADR 0004](docs/adr/0004-extension-trust.md)).
-2. `FeedRepository` runs the refresh rounds that call extensions (and RSS feeds directly) for the subscriptions' uploads, and `Library` calls them to search and resolve streams; both keep the results in the database.
-3. The UI observes the repositories' flows (history through `HistoryRepository`, groups and categories through `GroupRepository`, subscriptions through `SubscriptionRepository`, the feed and its refresh through `FeedRepository`) and, for the domains not yet split, `Library`'s; `App` takes `Library` from Koin and passes it down, and Koin hands out each repository ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
+2. `FeedRepository` runs the refresh rounds that call extensions (and RSS feeds directly) for the subscriptions' uploads, `BrowseRepository` calls them to search and to page through their sections, and `Library` calls them to resolve streams; they keep the results in the database.
+3. The UI observes the repositories' flows (history through `HistoryRepository`, groups and categories through `GroupRepository`, subscriptions through `SubscriptionRepository`, the feed and its refresh through `FeedRepository`, Browse and search through `BrowseRepository`) and, for the domains not yet split, `Library`'s; `App` takes `Library` from Koin and passes it down, and Koin hands out each repository ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
 4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress through `HistoryRepository`.
 5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md)).
 
@@ -67,7 +67,7 @@ flowchart LR
     main --> sharedLogicModules
     tyba --> uiModule
     main --> uiModule
-    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository, GroupRepository,<br/>SubscriptionRepository, FeedRepository (on Library)"]
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository, GroupRepository,<br/>SubscriptionRepository, FeedRepository,<br/>BrowseRepository (on Library)"]
     sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
     sharedLogicModules --> playerModule["playerModule<br/>PlayerController"]
     uiModule --> playerUi["PlayerUi"]

@@ -23,7 +23,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSearchHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
@@ -74,7 +73,7 @@ private fun SearchPrivacyRows(library: Library) {
             stringResource(Res.string.privacy_search_clear_action),
             onConfirm = {
                 scope.launch {
-                    library.clearSearchHistory()
+                    library.browse.clearSearchHistory()
                     notices.show(getString(Res.string.privacy_search_cleared))
                 }
             },

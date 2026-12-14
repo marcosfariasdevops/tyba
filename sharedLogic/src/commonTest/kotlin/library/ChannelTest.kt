@@ -163,7 +163,7 @@ class ChannelTest {
 
     @Test fun membersOnlyMapping() = runBlocking<Unit> {
         val l = library()
-        l.subscribe("t.ext", CreatorRef("tabs", "T"))
+        l.subscriptions.subscribe("t.ext", CreatorRef("tabs", "T"), emptySet())
         assertTrue(l.db.feed().observeByCreator("t.ext", "tabs").first().single().membersOnly)
         assertTrue(Item("i", ContentType.VIDEO, "t", "https://e/i", membersOnly = true).toPlayItem("s").membersOnly)
     }

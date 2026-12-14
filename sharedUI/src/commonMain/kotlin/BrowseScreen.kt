@@ -43,12 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browseCatalog
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeSearch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searching
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.suggestionsSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -90,15 +86,15 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
 
     /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
     var homeType: ContentType? = null
-    val search = library.searchSession(scope)
+    val search = library.browse.searchSession(scope)
 
     /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
-    val resultsSearch = library.searchSession(scope)
+    val resultsSearch = library.browse.searchSession(scope)
 
     /** The "See all" page [resultsSearch] holds the results of. */
     var resultsFor: BrowseResultsRoute? = null
-    val catalog = library.browseCatalog(scope)
-    val suggestions = library.suggestionsSession(scope)
+    val catalog = library.browse.catalog(scope)
+    val suggestions = library.browse.suggestionsSession(scope)
 
     /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
     var focusRequests by mutableIntStateOf(0)
@@ -168,7 +164,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     }
 
     fun forget(q: String) {
-        scope.launch { library.removeSearch(q) }
+        scope.launch { library.browse.removeSearch(q) }
     }
 
     /** Up and Down move through the offered rows, Enter on one searches it with [pick]; true when the key was used. */
