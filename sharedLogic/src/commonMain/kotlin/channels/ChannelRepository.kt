@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
@@ -6,10 +6,45 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BUSY_GAP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -80,16 +115,24 @@ public interface ChannelRepository {
 
 private fun Creator.toInfo(source: String, avatarFallback: String? = null) = ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
 
-// why: takes Library for what is not a channel row: the source cache, the extensions it calls, the feed store, the content gate, prefs and the source pacers
-internal class RoomChannelRepository(private val library: Library) : ChannelRepository {
-    private val db get() = library.db
+// why: reads the subscription row itself for canHide, since SubscriptionRepository asks this one whether a source opens creator pages
+internal class RoomChannelRepository(
+    private val db: TybaDatabase,
+    private val sourceCalls: SourceCalls,
+    private val feedWrites: FeedWrites,
+    private val gatekeeper: ContentGatekeeper,
+    private val prefs: PrefStore,
+    private val pacers: Pacers,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : ChannelRepository {
 
-    override suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo? = library.sourceCalls.read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
+    override suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo? = sourceCalls.read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
 
-    override suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = library.sourceCalls.read(CacheEntry.channelTab(source, creatorId, tab))?.value
+    override suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = sourceCalls.read(CacheEntry.channelTab(source, creatorId, tab))?.value
 
     override suspend fun tab(source: String, creatorId: String, tab: CreatorTab, cursor: String?): TabPage {
-        val page = library.sourceCalls.callSource(source) { rt ->
+        val page = sourceCalls.callSource(source) { rt ->
             when (tab) {
                 CreatorTab.VIDEOS -> rt.uploads(creatorId, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
                 CreatorTab.SHORTS, CreatorTab.LIVE -> rt.tabItems(creatorId, tab, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
@@ -97,7 +140,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
                 CreatorTab.COMMUNITY -> rt.posts(creatorId, cursor).let { TabPage(posts = it.items, nextCursor = it.nextCursor) }
             }
         }
-        if (cursor == null) library.sourceCalls.write(CacheEntry.channelTab(source, creatorId, tab), page)
+        if (cursor == null) sourceCalls.write(CacheEntry.channelTab(source, creatorId, tab), page)
         if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
         return page
     }
@@ -105,12 +148,12 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     // why: opening a subscribed channel's page always refreshes it (smart updates), so its first uploads page is that check
     private suspend fun countAsCheck(source: String, creatorId: String, items: List<Item>) {
         val sub = db.subscriptions().get(source, creatorId) ?: return
-        val now = library.clock()
-        library.feedWrites.store(items.map { it.toFeedItem(sub, now) })
+        val now = clock()
+        feedWrites.store(items.map { it.toFeedItem(sub, now) })
         db.subscriptions().setRefreshed(source, creatorId, now, null)
     }
 
-    override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = library.sourceCalls.callSource(source) { it.playlist(playlistId, cursor) }
+    override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.playlist(playlistId, cursor) }
 
     override suspend fun supportsCreator(source: String): Boolean {
         if (source == RSS_SOURCE) return false
@@ -130,15 +173,15 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
         if (!supportsCreator(source)) return local
         // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
         val entry = CacheEntry.channelHeader(source, creatorId)
-        val cached = library.sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
+        val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
         if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
         return try {
-            val c = library.sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
-            library.sourceCalls.write(entry, c)
+            val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
+            sourceCalls.write(entry, c)
             if (sub != null) {
-                db.storeDetails(library.clock, source, creatorId, c)
+                db.storeDetails(clock, source, creatorId, c)
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
-                db.rememberCreatorIds(library.clock, source, c, creatorId)
+                db.rememberCreatorIds(clock, source, c, creatorId)
             }
             c.toInfo(source, local.avatar).copy(creatorId = creatorId)
         } catch (e: CancellationException) {
@@ -151,15 +194,15 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
         }
     }
 
-    override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = library.sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
+    override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
 
-    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = library.gatekeeper.gated(db.feed().observeByCreator(source, creatorId))
+    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = gatekeeper.gated(db.feed().observeByCreator(source, creatorId))
 
     override fun visibleLocalItems(source: String, creatorId: String): Flow<List<FeedItem>> = combine(localItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
 
     override fun tabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs = ChannelTabs(
         scope,
-        { library.sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
+        { sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
         { t, c -> tab(source, creatorId, t, c) },
         distractions(),
         autoload(AutoloadList.CHANNEL),
@@ -167,9 +210,9 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     )
 
     override fun distractions(): Flow<Distractions> = combine(
-        combine(library.prefs.pref(HideShortsPref), library.prefs.pref(HideLivesPref), library.prefs.pref(HideUpNextPref), library.prefs.pref(HideExploreFeedsPref), library.prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        library.prefs.pref(HiddenWordsPref),
-        library.prefs.pref(HiddenChannelsPref),
+        combine(prefs.pref(HideShortsPref), prefs.pref(HideLivesPref), prefs.pref(HideUpNextPref), prefs.pref(HideExploreFeedsPref), prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+        prefs.pref(HiddenWordsPref),
+        prefs.pref(HiddenChannelsPref),
         db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
     ) { b, words, hiddenChannels, subscribed ->
         Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
@@ -180,26 +223,26 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     override suspend fun addHiddenWord(word: HiddenWord) {
         val w = word.copy(text = word.text.trim())
         w.validate()
-        val now = library.prefs.prefValue(HiddenWordsPref)
-        if (w !in now) library.prefs.set(HiddenWordsPref, now + w)
+        val now = prefs.prefValue(HiddenWordsPref)
+        if (w !in now) prefs.set(HiddenWordsPref, now + w)
     }
 
-    override suspend fun removeHiddenWord(word: HiddenWord): Unit = library.prefs.set(HiddenWordsPref, library.prefs.prefValue(HiddenWordsPref) - word)
+    override suspend fun removeHiddenWord(word: HiddenWord): Unit = prefs.set(HiddenWordsPref, prefs.prefValue(HiddenWordsPref) - word)
 
     override suspend fun hide(channel: HiddenChannel) {
-        val now = library.prefs.prefValue(HiddenChannelsPref)
-        if (now.none { it.key == channel.key }) library.prefs.set(HiddenChannelsPref, now + channel)
+        val now = prefs.prefValue(HiddenChannelsPref)
+        if (now.none { it.key == channel.key }) prefs.set(HiddenChannelsPref, now + channel)
     }
 
-    override suspend fun unhide(key: SubKey): Unit = library.prefs.set(HiddenChannelsPref, library.prefs.prefValue(HiddenChannelsPref).filterNot { it.key == key })
+    override suspend fun unhide(key: SubKey): Unit = prefs.set(HiddenChannelsPref, prefs.prefValue(HiddenChannelsPref).filterNot { it.key == key })
 
-    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(library.subscriptions.of(source, creatorId), library.prefs.pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
+    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(db.subscriptions().observe().map { subs -> subs.any { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged(), prefs.pref(HiddenChannelsPref)) { subscribed, hidden -> !subscribed && hidden.none { it.key == SubKey(source, creatorId) } }
         .distinctUntilChanged()
 
-    override fun autoload(list: AutoloadList): Flow<Boolean> = library.prefs.pref(autoloadPref(list))
+    override fun autoload(list: AutoloadList): Flow<Boolean> = prefs.pref(autoloadPref(list))
 
     override fun sourceBusy(source: String): Boolean {
         val ext = parseSourceKey(source).first
-        return library.pacers.blockedFor(ext) > 0 || library.pacers.autoGap(ext) >= BUSY_GAP_MILLIS
+        return pacers.blockedFor(ext) > 0 || pacers.autoGap(ext) >= BUSY_GAP_MILLIS
     }
 }

@@ -1,10 +1,30 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,9 +75,18 @@ public interface SubscriptionRepository {
     public suspend fun setAlwaysArchive(key: SubKey, on: Boolean)
 }
 
-// why: takes Library for what is not a subscription row yet: the extension calls and feed store of the uploads fetch, the groups written in the same transaction, the media links, the feed and the refresh
-internal class RoomSubscriptionRepository(private val library: Library) : SubscriptionRepository {
-    private val db get() = library.db
+internal class RoomSubscriptionRepository(
+    private val db: TybaDatabase,
+    private val groupRepository: GroupRepository,
+    private val channelRepository: ChannelRepository,
+    private val feedRepository: FeedRepository,
+    private val updatesRepository: UpdatesRepository,
+    private val sourceCalls: SourceCalls,
+    private val feedWrites: FeedWrites,
+    private val copies: Copies,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : SubscriptionRepository {
     private val importsFlow = MutableStateFlow(0)
 
     override val imports: StateFlow<Int> = importsFlow.asStateFlow()
@@ -69,20 +98,20 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     override fun of(source: String, creatorId: String): Flow<Subscription?> = db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
 
     override suspend fun subscribe(source: String, creator: CreatorRef, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
-        val created = library.groups.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = library.clock()), groupIds, newGroups)
+        val created = groupRepository.addSubscription(Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = clock()), groupIds, newGroups)
         fetchUploads(source, creator)
         return created
     }
 
     // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
     private suspend fun fetchUploads(source: String, creator: CreatorRef) {
-        val now = library.clock()
+        val now = clock()
         // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
         val sub = db.subscriptions().get(source, creator.id) ?: return
-        val details = library.channels.supportsCreator(source)
+        val details = channelRepository.supportsCreator(source)
         val error = try {
-            library.sourceCalls.callSource(source) { rt ->
-                library.feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+            sourceCalls.callSource(source) { rt ->
+                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
@@ -93,13 +122,13 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
-        if (error == null) library.groups.categorizeLater()
+        if (error == null) groupRepository.categorizeLater()
     }
 
     // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
     private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
         try {
-            db.storeDetails(library.clock, source, creatorId, rt.creator(creatorId))
+            db.storeDetails(clock, source, creatorId, rt.creator(creatorId))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {
@@ -113,18 +142,18 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
-                library.copies.rematchMediaLinks(links)
+                copies.rematchMediaLinks(links)
             }
         }
     }
 
     override suspend fun importAll(subs: List<Subscription>, groups: List<Pair<String, List<SubKey>>>, skipped: Int): ImportResult = db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            val now = library.clock()
+            val now = clock()
             val unique = subs.distinctBy { it.key }
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
             val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
-            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> db.rememberUrlId(library.clock, s.memberKey, s.url) }
+            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> db.rememberUrlId(clock, s.memberKey, s.url) }
             val added = inserted.count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
@@ -138,15 +167,15 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     }.also {
         if (it.added > 0) {
             importsFlow.update { n -> n + 1 }
-            library.feed.refreshLater()
-            library.feed.fetchMissingAvatarsLater()
+            feedRepository.refreshLater()
+            feedRepository.fetchMissingAvatarsLater()
         }
     }
 
     override suspend fun addRssFeed(input: String): Subscription {
         val url = normalizeFeedUrl(input)
-        val feed = library.updates.fetchFeed(url)
-        val now = library.clock()
+        val feed = updatesRepository.fetchFeed(url)
+        val now = clock()
         val sub = Subscription(
             RSS_SOURCE,
             url,
@@ -157,12 +186,12 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             lastRefreshMillis = now,
         )
         db.subscriptions().upsert(sub)
-        db.rememberUrlId(library.clock, sub.memberKey, sub.url)
-        library.feedWrites.store(feed.items)
+        db.rememberUrlId(clock, sub.memberKey, sub.url)
+        feedWrites.store(feed.items)
         return sub
     }
 
     override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)
 
-    override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) library.clock() else null)
+    override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)
 }
