@@ -13,8 +13,8 @@ AGP 9 no longer lets the KMP plugin share a module with `com.android.application
 - `sharedLogic` and `sharedUI` group code by feature, one package per feature (`history/`, `feed/`, `subscriptions/`) with its models, DAO, repository, Koin module, ViewModel and screens, and shared code in `core/`; a file moves in the pull request that touches its feature.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
-- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, one in `sharedUI` with each feature's ViewModels (`viewModelOf`), a platform module per app. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
-- Each destination keeps its state in a multiplatform `ViewModel` exposing a `StateFlow` of its UI state, with what must survive process death in its `SavedStateHandle`; it depends on repositories, not on `Library`.
+- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, one in `sharedUI`, a platform module per app. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
+- Destinations keep state in a multiplatform `ViewModel` with a `SavedStateHandle`.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
