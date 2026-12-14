@@ -1,0 +1,138 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.attribute.AclEntryFlag
+import java.nio.file.attribute.AclEntryPermission
+import java.nio.file.attribute.AclEntryType
+import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.attribute.UserPrincipal
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DesktopMigrationTest {
+    private fun tmp(): File = Files.createTempDirectory("tyba-mig").toFile().also { it.deleteOnExit() }
+
+    private fun legacyWithLibrary(root: File): File = File(root, "legacy").also {
+        it.mkdirs()
+        File(it, "tyba.db").writeText("database")
+        File(it, "tyba.db-wal").writeText("wal-bytes")
+    }
+
+    private val defaultCopy: (File, File) -> Unit = { s, d -> s.copyRecursively(d, overwrite = true) }
+
+    @Test fun failedCopyKeepsLegacyInUseAndALaterStartRetries() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        val failing: (File, File) -> Unit = { _, d ->
+            File(d, "tyba.db").also { it.parentFile.mkdirs() }.writeText("dat")
+            throw IOException("disk full")
+        }
+        assertFalse(migrateLegacyData(legacy, target, failing))
+        assertEquals(legacy, dataDirToUse(legacy, target, failing))
+        assertFalse(File(root, "Tyba.migrating").exists())
+        assertFalse(target.exists())
+        assertEquals("database", File(legacy, "tyba.db").readText())
+        assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
+        assertEquals("database", File(target, "tyba.db").readText())
+        assertEquals("wal-bytes", File(target, "tyba.db-wal").readText())
+        assertFalse(legacy.exists())
+    }
+
+    @Test fun copyThatDiffersInContentIsRejected() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        assertFalse(
+            migrateLegacyData(legacy, target) { s, d ->
+                s.copyRecursively(d)
+                File(d, "tyba.db").writeText("DATABASE")
+            },
+        )
+        assertTrue(File(legacy, "tyba.db").exists())
+        assertFalse(target.exists())
+    }
+
+    @Test fun copyWithAnExtraFileIsRejected() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        assertFalse(
+            migrateLegacyData(legacy, target) { s, d ->
+                s.copyRecursively(d)
+                File(d, "extra").writeText("x")
+            },
+        )
+        assertTrue(File(legacy, "tyba.db").exists())
+    }
+
+    @Test fun legacyChangedWhileCopyingIsRejected() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        assertFalse(
+            migrateLegacyData(legacy, target) { s, d ->
+                s.copyRecursively(d)
+                File(s, "tyba.db-wal").appendText("more")
+            },
+        )
+        assertFalse(target.exists())
+        assertTrue(File(legacy, "tyba.db").exists())
+    }
+
+    @Test fun stagingIsOwnerOnlyBeforeFilesAreCopied() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        var mode: String? = null
+        migrateLegacyData(legacy, File(root, "Tyba")) { s, d ->
+            if (d.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) mode = PosixFilePermissions.toString(Files.getPosixFilePermissions(d.toPath()))
+            s.copyRecursively(d)
+        }
+        if (root.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) assertEquals("rwx------", mode)
+    }
+
+    @Test fun crashAfterTheRenameLeavesNoPlaintextCopyBehind() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        // why: simulates a crash after the rename: the target is complete and marked, the legacy folder is still there
+        assertTrue(migrateLegacyData(legacy, target))
+        legacyWithLibrary(root)
+        assertFalse(migrateLegacyData(legacy, target))
+        assertFalse(legacy.exists())
+        assertEquals("database", File(target, "tyba.db").readText())
+    }
+
+    @Test fun cacheFolderInTheTargetDoesNotBlockTheMigration() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        File(target, "Cache").mkdirs()
+        File(target, "Cache/img").writeText("x")
+        assertTrue(migrateLegacyData(legacy, target))
+        assertEquals("database", File(target, "tyba.db").readText())
+    }
+
+    @Test fun existingDataInTheTargetKeepsTheLegacyLibraryInUse() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba").also { it.mkdirs() }
+        File(target, "tyba.db").writeText("other")
+        assertEquals(legacy, dataDirToUse(legacy, target, defaultCopy))
+    }
+
+    @Test fun aclEntryIsOwnerOnlyAndInheritedByFilesAndFolders() {
+        val owner = object : UserPrincipal {
+            override fun getName() = "owner"
+        }
+        val entry = ownerOnlyAclEntry(owner)
+        assertEquals(owner, entry.principal())
+        assertEquals(AclEntryType.ALLOW, entry.type())
+        assertEquals(setOf(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT), entry.flags())
+        assertEquals(AclEntryPermission.entries.toSet(), entry.permissions())
+    }
+}
