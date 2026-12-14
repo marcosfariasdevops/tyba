@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
@@ -56,7 +57,8 @@ class KoinModulesTest {
     @Test
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
-            extraTypes = listOf(Library::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class),
+            // why: Koin hands a ViewModel its SavedStateHandle at the destination, from the NavBackStackEntry, not from the graph
+            extraTypes = listOf(Library::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, SavedStateHandle::class),
         )
     }
 

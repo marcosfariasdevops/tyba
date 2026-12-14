@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba
 
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
@@ -20,7 +21,8 @@ class AndroidModuleTest {
             // TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's constructor is
             // internal, which verify() does not check; DownloadManager, PlayerController and PlayerUi take only graph types, the
             // interface definitions have no constructor, and parameters with defaults are skipped.
-            extraTypes = listOf(TybaDatabase::class, TrackerClient::class, Boolean::class),
+            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
+            extraTypes = listOf(TybaDatabase::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
         )
     }
 }

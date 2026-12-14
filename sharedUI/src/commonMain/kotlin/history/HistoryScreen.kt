@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +27,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -49,14 +45,45 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.CardFact
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.copyExtras
+import io.gitlab.marcosfariasdev.tyba.sharedui.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryMeta
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberMatchIndex
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberSourceIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
@@ -79,42 +106,54 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_expand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_tab_stats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_yesterday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
-import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
+/**
+ * Library › History (docs/ui.md): the entries by day, filtered by the search and the device chips, with Stats as a page under it. Its state is [viewModel]'s.
+ */
+// why: library still feeds the parts History shares with other screens (the View button and layout, installed sources and their icons, copies, the content gate);
+// they leave it as those features get their own ViewModels and PrefStore (#716, #943)
 @Composable
-internal fun dayLabel(day: HistoryDay): String = when (day) {
-    HistoryDay.Today -> stringResource(Res.string.history_today)
-    HistoryDay.Yesterday -> stringResource(Res.string.history_yesterday)
-    is HistoryDay.On -> localizedDate(day.date, TextLength.MEDIUM)
+internal fun HistoryScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: HistoryViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    HistoryContent(
+        state,
+        viewModel.query,
+        HistoryEvents(viewModel::search, viewModel::selectDevice, viewModel::showStats, viewModel::selectPeriod, viewModel::toggleRun, viewModel::remove, viewModel::clear),
+        library,
+        onPlay,
+        width,
+        bar,
+    )
 }
 
+/** What the History section asks of its ViewModel; each is one of [HistoryViewModel]'s functions. */
+internal class HistoryEvents(
+    val onQuery: (String) -> Unit,
+    val onDevice: (DeviceFilter) -> Unit,
+    val onStats: (Boolean) -> Unit,
+    val onPeriod: (StatsPeriod) -> Unit,
+    val onToggleRun: (String) -> Unit,
+    val onRemove: (List<HistoryEntry>) -> Unit,
+    val onClear: () -> Unit,
+)
+
 @Composable
-internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    val search = rememberBarSearch()
-    val query = search.query
-    var showStats by rememberSaveable { mutableStateOf(false) }
-    var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
-    // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
-    var device by remember { mutableStateOf<DeviceFilter>(DeviceFilter.All) }
-    val devices by rememberRetained("history.devices", library, emptyList()) { library.history.deviceChoices() }
-    // why: a chip that went away (a removed device with no entries left) falls back to All
-    val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
-    val entries by rememberRetained("history.entries", query to filter, null) { library.history.entries(query, filter) }
+private fun HistoryContent(state: HistoryUiState, query: String, events: HistoryEvents, library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
+    val search = rememberBarSearch(query, events.onQuery)
+    val showStats = state.showStats
+    val entries = state.entries
     val density = rememberDensity(library, LayoutScreen.HISTORY)
-    val paused = rememberPref(library, HistoryPausedPref).value
-    val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { TimeZone.currentSystemDefault() }
     val gridState = rememberLazyGridState()
-    var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
     val installed = rememberInstalled(library).orEmpty()
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
@@ -125,13 +164,13 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
         // why: stats is a page under History, as in Tracking: its icon opens it and Back returns to the list
         AppBar(
             if (showStats) stringResource(Res.string.history_tab_stats) else bar.title,
-            if (showStats) ({ showStats = false }) else bar.onBack,
+            if (showStats) ({ events.onStats(false) }) else bar.onBack,
             search = if (showStats) null else search.spec(stringResource(Res.string.history_search)),
             scroll = scroll,
         ) {
             if (!showStats) {
                 ViewAction(library, LayoutScreen.HISTORY, density, width)
-                IconAction(Icons.Outlined.Insights, stringResource(Res.string.history_tab_stats), { showStats = true })
+                IconAction(Icons.Outlined.Insights, stringResource(Res.string.history_tab_stats), { events.onStats(true) })
             }
             OverflowAction { close ->
                 OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = !entries.isNullOrEmpty()) {
@@ -140,7 +179,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 }
             }
         }
-        if (paused) {
+        if (state.paused) {
             Text(
                 stringResource(Res.string.history_paused_notice),
                 Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
@@ -148,25 +187,25 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (showStats) PeriodChips(period) { period = it }
-        if (devices.isNotEmpty()) DeviceChips(devices, filter) { device = it }
+        if (showStats) PeriodChips(state.period, events.onPeriod)
+        if (state.devices.isNotEmpty()) DeviceChips(state.devices, state.device, events.onDevice)
         if (showStats) {
-            WatchStatsView(library, period, filter)
+            WatchStatsView(state.stats, state.period)
             return@Column
         }
-        val current = entries
         val layout = gridLayout(density, width)
         when {
-            current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+            entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            current.isEmpty() && query.isBlank() -> GateOrEmpty(library, StoredList.History) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
+            entries.isEmpty() && query.isBlank() -> GateOrEmpty(library, StoredList.History) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
 
-            current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(Res.string.history_no_matches))
+            entries.isEmpty() -> EmptyState(Icons.Default.History, stringResource(Res.string.history_no_matches))
 
             else -> {
-                val days = remember(current) {
-                    groupByDay(current, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
+                val days = remember(entries) {
+                    groupByDay(entries, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
                 }
+                val expanded = state.expanded
                 MediaGrid(layout, gridState) {
                     days.forEach { (day, rows) ->
                         sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -176,7 +215,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             val item = remember(e) { e.toPlayItem() }
                             val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
                             val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
-                                scope.launch { (if (r is HistoryRow.Run) r.entries else listOf(e)).forEach { library.history.remove(it.source, it.itemId) } }
+                                events.onRemove(if (r is HistoryRow.Run) r.entries else listOf(e))
                             }
                             if (r is HistoryRow.Run) {
                                 val key = runKey(r)
@@ -193,7 +232,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                                     primary = ItemAction(
                                         stringResource(if (open) Res.string.history_run_collapse else Res.string.history_run_expand),
                                         if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    ) { expanded = if (open) expanded - key else expanded + key },
+                                    ) { events.onToggleRun(key) },
                                 )
                             } else {
                                 MediaEntry(
@@ -221,7 +260,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             text = stringResource(Res.string.history_clear_body),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.history.clear() } },
+            onConfirm = events.onClear,
             onDismiss = { confirmClear = false },
         )
     }

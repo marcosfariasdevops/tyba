@@ -1,0 +1,150 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.history
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+
+/** Whether history recording is paused (Settings › History), which History says above its list. */
+// why: PrefStore does not exist yet (#943); this one flow is all of the prefs History reads, so the ViewModel takes it and not Library, and it goes once PrefStore does
+internal fun interface HistoryPaused {
+    fun observe(): Flow<Boolean>
+}
+
+/**
+ * What History draws (docs/ui.md). [entries] is null until the first query answers, so the first frame is a skeleton and not "nothing watched";
+ * [device] is the chip picked, back to All once its device has gone; [stats] is null while Stats is closed or loading; [expanded] holds the keys of the open chapter runs.
+ */
+internal data class HistoryUiState(
+    val entries: List<HistoryEntry>? = null,
+    val devices: List<DeviceChoice> = emptyList(),
+    val device: DeviceFilter = DeviceFilter.All,
+    val paused: Boolean = false,
+    val showStats: Boolean = false,
+    val period: StatsPeriod = StatsPeriod.WEEK,
+    val stats: WatchStats? = null,
+    val expanded: Set<String> = emptySet(),
+)
+
+/**
+ * The History section's state over [history] (docs/ui.md): the list filtered by the search query and the device chip, the Stats page and its period, and the
+ * open chapter runs. The query, device, page, period and open runs live in [handle], so they survive process death.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class HistoryViewModel(private val history: HistoryRepository, paused: HistoryPaused, private val handle: SavedStateHandle) : ViewModel() {
+    private val queryFlow = handle.getMutableStateFlow(QUERY, "")
+
+    /** The search query. */
+    // why: a text field must read its text synchronously, so the field reads Compose state; a StateFlow collected in the UI would lag a keystroke and move the cursor
+    var query: String by mutableStateOf(queryFlow.value)
+        private set
+
+    private val picked = handle.getMutableStateFlow(DEVICE, ALL)
+    private val showStats = handle.getMutableStateFlow(STATS, false)
+    private val period = handle.getMutableStateFlow(PERIOD, StatsPeriod.WEEK.name)
+    private val expanded = handle.getMutableStateFlow(EXPANDED, emptyList<String>())
+    private val zone = TimeZone.currentSystemDefault()
+
+    private val devices = history.deviceChoices()
+
+    // why: a chip that went away (a removed device with no entries left) falls back to All
+    private val filter: Flow<DeviceFilter> = combine(picked, devices) { key, list -> decode(key).takeIf { d -> d == DeviceFilter.All || list.any { it.filter == d } } ?: DeviceFilter.All }
+        .distinctUntilChanged()
+
+    // why: no value until the first query answers, so uiState keeps its initial null entries until then
+    private val entries: Flow<List<HistoryEntry>> = combine(queryFlow, filter) { q, f -> q to f }.flatMapLatest { (q, f) -> history.entries(q, f) }
+
+    private val stats: Flow<WatchStats?> = combine(showStats, period, filter) { open, p, f -> Triple(open, p, f) }.flatMapLatest { (open, p, f) ->
+        // why: null until the first query answers, so the page is blank and not "nothing watched"
+        if (open) history.watchStats(StatsPeriod.valueOf(p), zone, f).onStart<WatchStats?> { emit(null) } else flowOf(null)
+    }
+
+    private val page = combine(showStats, period, stats, expanded.map { it.toSet() }) { open, p, s, e -> Page(open, StatsPeriod.valueOf(p), s, e) }
+
+    val uiState: StateFlow<HistoryUiState> = combine(entries, devices, filter, paused.observe(), page) { list, choices, f, isPaused, p ->
+        HistoryUiState(list, choices, f, isPaused, p.showStats, p.period, p.stats, p.expanded)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState())
+
+    fun search(text: String) {
+        query = text
+        queryFlow.value = text
+    }
+
+    fun selectDevice(device: DeviceFilter) {
+        picked.value = encode(device)
+    }
+
+    fun showStats(show: Boolean) {
+        showStats.value = show
+    }
+
+    fun selectPeriod(p: StatsPeriod) {
+        period.value = p.name
+    }
+
+    /** Opens or closes the chapter run under [key]. */
+    fun toggleRun(key: String) {
+        val open = expanded.value
+        // why: an ArrayList, the list type a saved state takes on every platform
+        expanded.value = ArrayList(if (key in open) open - key else open + key)
+    }
+
+    /** Takes [rows] out of history: one item, or every chapter of a run. */
+    fun remove(rows: List<HistoryEntry>) {
+        viewModelScope.launch { rows.forEach { history.remove(it.source, it.itemId) } }
+    }
+
+    fun clear() {
+        viewModelScope.launch { history.clear() }
+    }
+
+    private data class Page(val showStats: Boolean, val period: StatsPeriod, val stats: WatchStats?, val expanded: Set<String>)
+
+    private companion object {
+        const val QUERY = "query"
+        const val DEVICE = "device"
+        const val STATS = "stats"
+        const val PERIOD = "period"
+        const val EXPANDED = "expanded"
+        const val ALL = "all"
+        const val UNKNOWN = "unknown"
+        const val ON = "on:"
+
+        // why: the list keeps running through a configuration change, then stops once nothing reads it
+        const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a saved state holds strings, not the sealed DeviceFilter
+        fun encode(d: DeviceFilter): String = when (d) {
+            DeviceFilter.All -> ALL
+            DeviceFilter.Unknown -> UNKNOWN
+            is DeviceFilter.On -> ON + d.deviceId
+        }
+
+        fun decode(key: String): DeviceFilter = when {
+            key == UNKNOWN -> DeviceFilter.Unknown
+            key.startsWith(ON) -> DeviceFilter.On(key.removePrefix(ON))
+            else -> DeviceFilter.All
+        }
+    }
+}
