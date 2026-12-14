@@ -92,7 +92,7 @@ internal class DbExtensionStore(
  * Extension store and WebView session writes, run one at a time in call order on [scope] with [dispatcher]; a failed write is logged and the
  * next one runs.
  */
-internal class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatcher) {
+public class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatcher) {
     // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
         scope.launch(dispatcher) {
@@ -110,12 +110,12 @@ internal class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatche
     }
 
     /** Queues [write] behind the writes already waiting. */
-    fun trySend(write: suspend () -> Unit) {
+    internal fun trySend(write: suspend () -> Unit) {
         channel.trySend(write)
     }
 
     /** Returns once every write queued before the call is in the database. */
-    suspend fun await() {
+    internal suspend fun await() {
         CompletableDeferred<Unit>().also { done -> channel.send { done.complete(Unit) } }.await()
     }
 }

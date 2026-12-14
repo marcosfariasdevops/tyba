@@ -1,52 +1,61 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import okio.FileSystem
 import okio.Path
+import org.koin.core.Koin
 
+/**
+ * The app's library while its domains move to their own repositories (#724). Koin builds it ([newLibrary]) over the core module's
+ * infrastructure ([coreModule]); the parameters with defaults are the platform's state, which the platform module supplies.
+ */
 public class Library(
     internal val db: TybaDatabase,
-    public val http: HttpClient = appHttpClient {
-        expectSuccess = true
-        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
-    },
-    public val extensionHttp: HttpFetcher = KtorFetcher(),
-    public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    public val clock: () -> Long = { System.currentTimeMillis() },
-    public val chatConnector: ChatConnector = KtorChatConnector(),
-    public val pacers: Pacers = Pacers(),
+    public val http: HttpClient,
+    public val extensionHttp: HttpFetcher,
+    /** [BackgroundScope]. */
+    public val scope: CoroutineScope,
+    /** [Clock]. */
+    public val clock: () -> Long,
+    public val chatConnector: ChatConnector,
+    public val pacers: Pacers,
+    storeWrites: Lazy<StoreWrites>,
+    /** [CacheDir]. */
+    public val cacheDir: Path,
+    /** [BooksDir]. */
+    public val booksDir: Path,
+    /** [IoDispatcher]. */
+    public val ioDispatcher: CoroutineDispatcher,
+    /** [DefaultDispatcher]. */
+    internal val defaultDispatcher: CoroutineDispatcher,
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
-    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (docs/network.md). */
-    public val cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
-    /** The app's own copies of books opened from this device (docs/reader.md); never a downloads location. */
-    public val booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
-    public val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
     @Volatile public var webView: WebViewBackend? = null,
     /** The platform's secret store, which seals secret settings at rest (ADR 0023); null: they stay plain text. */
@@ -68,8 +77,8 @@ public class Library(
     /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
     public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
 
-    // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
-    internal val storeWrites: StoreWrites by lazy { StoreWrites(scope, ioDispatcher) }
+    // why: lazy, as before Koin built it, since the queue starts its loop on [scope] when it is made
+    internal val storeWrites: StoreWrites by storeWrites
 
     /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
     public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
@@ -175,3 +184,21 @@ public class Library(
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
 }
+
+/** The process's [Library] over [coreModule]'s definitions, with the platform's [syncHost] and [tunnel]; the stored proxy and resolver apply before it returns. */
+public fun Koin.newLibrary(syncHost: SyncHost, tunnel: Tunnel?): Library = Library(
+    db = get(),
+    http = get(),
+    extensionHttp = get(),
+    scope = get(BackgroundScope),
+    clock = get(Clock),
+    chatConnector = get(),
+    pacers = get(),
+    storeWrites = inject(),
+    cacheDir = get(CacheDir),
+    booksDir = get(BooksDir),
+    ioDispatcher = get(IoDispatcher),
+    defaultDispatcher = get(DefaultDispatcher),
+    syncHost = syncHost,
+    tunnel = tunnel,
+).withNetwork()

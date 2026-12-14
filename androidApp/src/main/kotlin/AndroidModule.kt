@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloadHost
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
@@ -13,15 +16,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import okio.Path
+import okio.Path.Companion.toOkioPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import java.io.File
+
+/** Where the core module's files live on Android (ADR 0002): the database in the app's database dir, the cache in its cache dir, books in its files dir. */
+internal val androidCoreModule: Module = module {
+    single<Path>(DatabaseFile) { androidContext().getDatabasePath("tyba.db").toOkioPath() }
+    single<Path>(CacheDir) { androidContext().cacheDir.toOkioPath() }
+    single<Path>(BooksDir) { File(androidContext().filesDir, "books").toOkioPath() }
+}
 
 /** Android's platform module (ADR 0002): what the shared modules take from this platform, each built once per process on the application context. */
 internal val androidModule: Module = module {
+    includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
-    single { AndroidDownloads.newLibrary(androidContext()) }
+    single { AndroidDownloads.newLibrary(getKoin(), androidContext()) }
     single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }

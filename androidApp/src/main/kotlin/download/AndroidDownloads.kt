@@ -19,13 +19,14 @@ import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import org.koin.core.Koin
 
 /** The Android hooks of the process's library and download queue, which Koin builds once per process (ADR 0002). */
 object AndroidDownloads {
     private var started = false
 
-    /** Opens the library with its Android hooks attached; Koin's definition of `Library` (`androidModule`). */
-    fun newLibrary(context: Context): Library = openLibrary(context.applicationContext).also {
+    /** Opens the library over [koin]'s core graph with its Android hooks attached; Koin's definition of `Library` (`androidModule`). */
+    fun newLibrary(koin: Koin, context: Context): Library = koin.openLibrary(context.applicationContext).also {
         it.webView = AndroidWebViewBackend(context.applicationContext)
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
