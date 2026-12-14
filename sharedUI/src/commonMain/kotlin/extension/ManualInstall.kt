@@ -31,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.errorSummary

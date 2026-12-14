@@ -31,11 +31,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -65,6 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -121,7 +121,7 @@ internal fun testFixture(
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
 /** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel(library, handle)
+internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(library, handle)
 
 /** The book reader's ViewModel for [item] over [library], as Koin builds it at the destination (docs/ui.md). */
 internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
@@ -204,7 +204,7 @@ internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage:
 )
 
 /** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
-internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel(library, handle)
+internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = sectionBrowseViewModel(library, handle)
 
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
@@ -272,6 +272,7 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { library.syncHost }
     single { library.deviceSync }
+    single { library.sourceRelay }
     single { library.watchTogether }
     single { library.device }
     single { library.workReader }

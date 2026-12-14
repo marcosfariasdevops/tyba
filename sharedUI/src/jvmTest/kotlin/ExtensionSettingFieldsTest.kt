@@ -62,7 +62,7 @@ class ExtensionSettingFieldsTest {
 
     @Test fun aServerAddressIsNormalisedOnSave() = page { library ->
         type("ext-setting-server", "HTTP://NAS:8096/")
-        assertEquals("http://nas:8096", runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) })
+        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "server")) } == "http://nas:8096" }
     }
 
     @Test fun aBadServerAddressShowsTheHintAndSavesNothing() = page { library ->
@@ -73,18 +73,17 @@ class ExtensionSettingFieldsTest {
 
     @Test fun textSavesAndClears() = page { library ->
         type("ext-setting-user", "alice")
-        assertEquals("alice", runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) })
+        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) } == "alice" }
         onNodeWithTag("ext-setting-user-clear").performScrollTo().performClick()
-        waitForIdle()
-        assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) })
+        waitUntil { runBlocking { library.prefs.prefValue(extensionSettingPref("e", "user")) } == null }
     }
 
     @Test fun aSecretIsStoredOnTheDeviceAndNeverShown() = page { library ->
         type("ext-setting-password", "hunter2")
-        assertEquals("hunter2", runBlocking { library.prefs.prefValue(extensionSecretPref("e", "password")) })
+        waitUntil { runBlocking { library.prefs.prefValue(extensionSecretPref("e", "password")) } == "hunter2" }
         assertNull(runBlocking { library.prefs.prefValue(extensionSettingPref("e", "password")) })
         onNodeWithText("hunter2", substring = true).assertDoesNotExist()
-        onNodeWithText(s(Res.string.ext_secret_saved)).assertExists()
+        waitUntil { onAllNodesWithText(s(Res.string.ext_secret_saved)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun aSecretForAPublicHttpServerIsWarnedAbout() = page(server = "http://media.example.com") {

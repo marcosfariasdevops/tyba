@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -119,8 +120,17 @@ internal class ExtensionsViewModel(
     private val openPage: Flow<ExtensionPageUi?> = combine(open, extensions.installed()) { id, installed -> installed.firstOrNull { it.id == id } }
         .distinctUntilChanged { a, b -> a?.id == b?.id && a?.manifest == b?.manifest }
         .flatMapLatest { ext -> if (ext == null) flowOf(null) else pageOf(ext) }
+        // why: the page's own flows answer after the rest of the screen's state, which does not wait for them
+        .onStart { emit(null) }
 
-    private val around = combine(sources.sources(), searchKeys.keys(), mediaLinks.sourceOrder(), titlesGlobal, openPage, ::Around)
+    private val around = combine(
+        sources.sources().onStart { emit(InstalledSources()) },
+        searchKeys.keys().onStart { emit(SearchKeys()) },
+        mediaLinks.sourceOrder().map<List<String>, List<String>?> { it }.onStart { emit(null) },
+        titlesGlobal,
+        openPage,
+        ::Around,
+    )
 
     val uiState: StateFlow<ExtensionsUiState> = combine(base, around) { s, a ->
         s.copy(sources = a.sources, keys = a.keys, sourceOrder = a.order, titlesGlobal = a.titlesGlobal, extension = a.page)
@@ -142,7 +152,12 @@ internal class ExtensionsViewModel(
             .map { rows -> rows.filter { it.second }.map { it.first }.toSet() }
         val stored = combine(prefs.prefState(rateLimitPref(id)), prefs.prefState(relayRoutePref(id)), prefs.prefState(sourceTitlesLanguagePref(id)), declared, secrets, ::Stored)
         val devices = sync.overview().map { o -> o.peers.map { RelayDevice(it.device.id, it.device.name) } }
-        val live = combine(streams.commentSurfaces(id, null, false), devices, relay.moved, extensions.observeWebViewSession(id)) { c, d, m, w -> Live(c, d, m[id], w) }
+        val live = combine(
+            streams.commentSurfaces(id, null, false).onStart { emit(CommentSurfaces()) },
+            devices.onStart { emit(emptyList()) },
+            relay.moved,
+            extensions.observeWebViewSession(id).onStart { emit(WebViewSessionSummary()) },
+        ) { c, d, m, w -> Live(c, d, m[id], w) }
         val available = device.webView?.available == true
         return combine(stored, live) { s, l ->
             ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.comments, s.settings, s.secrets, l.webView, available)

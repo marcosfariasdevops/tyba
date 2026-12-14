@@ -121,7 +121,7 @@ class TrackingViewModelTest {
         assertFalse(state.stats || state.renaming || state.deleting)
     }
 
-    @Test fun eachTypeHasItsStoredScoreScaleOnTheFirstFrame() = runTest {
+    @Test fun eachTypeHasItsStoredScoreScale() = runTest {
         val library = testLibrary()
         library.prefs.set(scoreScalePref(ContentType.COMIC), ScoreScale.STARS_5)
         val vm = trackingViewModel(library)

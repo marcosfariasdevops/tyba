@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseInlineError
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseIssue
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.cleanErrorMessage

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -7,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -25,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -106,3 +109,7 @@ internal fun sectionExtensionsViewModel(library: Library, handle: SavedStateHand
     library.sourceRelay,
     library.device,
 )
+
+/** [shelfEnv] whose density follows [library]'s Browse layout choice, as the page's ViewModel gives it. */
+@Composable
+internal fun rememberTestShelfEnv(library: Library, width: Dp): ShelfEnv = shelfEnv(width, density = rememberDensity(library.prefs, LayoutScreen.BROWSE))

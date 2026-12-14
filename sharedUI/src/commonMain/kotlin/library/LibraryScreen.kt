@@ -91,7 +91,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.QueueScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -120,7 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
@@ -152,8 +150,8 @@ private const val START_SECTION_SETTING = "device.library.start"
 internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
 
 // why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
-@Composable
 // why: App's route still passes the library; it leaves with the last Library-taking forms (#1031)
+@Composable
 internal fun LibraryScreen(
     @Suppress("UNUSED_PARAMETER") library: Library,
     onPlay: (PlayItem) -> Unit,

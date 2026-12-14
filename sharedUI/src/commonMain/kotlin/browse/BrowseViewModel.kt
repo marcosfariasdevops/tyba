@@ -41,6 +41,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -116,7 +118,14 @@ internal class BrowseViewModel(
     private val sfwMode = prefs.prefState(SfwModePref)
 
     private val stored = combine(type, pins, labels, hideFeeds) { t, p, l, h -> BrowseUiState(t, p, l, h) }
-    private val around = combine(sources.sources(), searchKeys.keys(), subscriptions.all(), groups.grouped(), itemStatus.statuses(), ::Around)
+    private val around = combine(
+        sources.sources().onStart { emit(InstalledSources()) },
+        searchKeys.keys().onStart { emit(SearchKeys()) },
+        subscriptions.all().onStart { emit(emptyList()) },
+        groups.grouped().map<GroupedSubscriptions, GroupedSubscriptions?> { it }.onStart { emit(null) },
+        itemStatus.statuses(),
+        ::Around,
+    )
     private val chrome = combine(density, searchDensity, hideSubscribed, gate.sfw()) { d, s, h, sfw -> Chrome(d, s, h, sfw) }
 
     val uiState: StateFlow<BrowseUiState> = combine(stored, around, chrome) { base, a, c ->
@@ -135,7 +144,7 @@ internal class BrowseViewModel(
         ),
     )
 
-    private class Around(val sources: InstalledSources, val keys: SearchKeys, val subs: List<Subscription>, val groups: GroupedSubscriptions, val statuses: ItemStatuses)
+    private class Around(val sources: InstalledSources, val keys: SearchKeys, val subs: List<Subscription>, val groups: GroupedSubscriptions?, val statuses: ItemStatuses)
 
     private class Chrome(val density: FeedDensity, val searchDensity: FeedDensity, val hideSubscribed: Boolean, val sfw: SfwToggle)
 

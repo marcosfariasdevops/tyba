@@ -44,12 +44,10 @@ class ExtensionTitlesLanguageTest {
     @Test fun pickingOriginalThenTheDefaultSavesAndClearsTheOverride() = page { library ->
         onNodeWithText("Titles language").performClick()
         onNodeWithText("Original").performClick()
-        waitForIdle()
-        assertEquals(ORIGINAL_TEXT, runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) })
+        waitUntil { runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) } == ORIGINAL_TEXT }
         onNodeWithText("Titles language").performClick()
         onNodeWithText("Use default", substring = true).performClick()
-        waitForIdle()
-        assertEquals("", runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) })
+        waitUntil { runBlocking { library.prefs.prefValue(sourceTitlesLanguagePref("e")) } == "" }
     }
 
     @Test fun aSourceThatPublishesInJapaneseOffersItRomanized() = page {

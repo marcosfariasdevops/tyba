@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseTypeBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.HomeLoading
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ManageShelves
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv

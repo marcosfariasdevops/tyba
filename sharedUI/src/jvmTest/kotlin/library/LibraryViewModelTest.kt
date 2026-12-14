@@ -75,6 +75,8 @@ class LibraryViewModelTest {
 
     @Test fun theStoredStartSectionIsOnTheFirstFrame() = runTest {
         library.prefs.set(StartSectionPref, LibrarySection.DOWNLOADS)
+        // why: the settings load in the background, so the stored value is awaited before the ViewModel reads it as its first frame
+        library.prefs.prefState(StartSectionPref).first { it == LibrarySection.DOWNLOADS }
         assertEquals(LibrarySection.DOWNLOADS, libraryViewModel().uiState.value.start)
     }
 

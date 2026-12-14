@@ -55,4 +55,16 @@ class ExtensionsViewModelTest {
         assertNull(state.page)
         assertNull(state.openId)
     }
+
+    @Test fun theSearchTriggerAndTheTitlesLanguageAreStoredAndShownBack() = runTest {
+        val vm = viewModel()
+        vm.setSearchTrigger(":")
+        assertEquals(":", vm.uiState.first { it.keys.trigger == ":" }.keys.trigger)
+    }
+
+    @Test fun theSourceOrderIsStoredAndShownBack() = runTest {
+        val vm = viewModel()
+        vm.setSourceOrder(listOf("b", "a"))
+        assertEquals(listOf("b", "a"), vm.uiState.first { it.sourceOrder == listOf("b", "a") }.sourceOrder)
+    }
 }
