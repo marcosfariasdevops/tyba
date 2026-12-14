@@ -26,6 +26,10 @@ internal object KeychainStatus {
 internal sealed interface KeychainRead {
     class Found(val key: ByteArray) : KeychainRead
     data object NotFound : KeychainRead
+
+    /** The lookup succeeded but returned no data. */
+    data object NoData : KeychainRead
+
     class Failed(val status: Int) : KeychainRead
 }
 
@@ -38,6 +42,8 @@ internal interface Keychain {
 }
 
 private const val KEY_BYTES = 32
+
+private val USER_DECISIONS = setOf(KeychainStatus.USER_CANCELED, KeychainStatus.AUTH_FAILED, KeychainStatus.INTERACTION_NOT_ALLOWED)
 
 /**
  * The macOS vault (#808): AES-256-GCM under a key the Keychain holds as a generic password item.
@@ -52,9 +58,12 @@ private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRan
 internal class KeychainKey(private val keychain: Keychain, private val random: (Int) -> ByteArray) {
     private val lock = Mutex()
     private var cached: ByteArray? = null
+    private var denied: SecretVaultException? = null
 
     suspend fun key(): ByteArray = lock.withLock {
         cached?.let { return it.copyOf() }
+        // why: a denied or cancelled prompt is the user's answer for this run, so it is asked once, not once per secret setting
+        denied?.let { throw it }
         val key = lookup()
         cached = key
         key.copyOf()
@@ -63,6 +72,7 @@ internal class KeychainKey(private val keychain: Keychain, private val random: (
     private fun lookup(): ByteArray = when (val read = keychain.read()) {
         is KeychainRead.Found -> read.key
         is KeychainRead.Failed -> throw unavailable("read", read.status)
+        KeychainRead.NoData -> throw SecretVaultException("Keychain returned no data")
         KeychainRead.NotFound -> create()
     }
 
@@ -78,13 +88,18 @@ internal class KeychainKey(private val keychain: Keychain, private val random: (
         }
     }
 
-    private fun unavailable(step: String, status: Int) = SecretVaultException("Keychain $step failed (OSStatus $status)")
+    private fun unavailable(step: String, status: Int): SecretVaultException {
+        val e = SecretVaultException("Keychain $step failed (OSStatus $status)")
+        if (status in USER_DECISIONS) denied = e
+        return e
+    }
 }
 
 private const val SERVICE = "io.gitlab.marcosfariasdev.tyba"
 private const val ACCOUNT = "vault-key"
 private const val UTF8 = 0x08000100
 
+// why: JNA binds a method to the C function of the same name, so the names are the framework's, not camel case
 @Suppress("FunctionName")
 private interface CoreFoundation : Library {
     fun CFStringCreateWithCString(alloc: Pointer?, value: String, encoding: Int): Pointer
@@ -95,6 +110,7 @@ private interface CoreFoundation : Library {
     fun CFRelease(ref: Pointer)
 }
 
+// why: JNA binds a method to the C function of the same name, so the names are the framework's, not camel case
 @Suppress("FunctionName")
 private interface Security : Library {
     fun SecItemAdd(attributes: Pointer, result: Pointer?): Int
@@ -117,7 +133,7 @@ private object SecurityKeychain : Keychain {
         val out = PointerByReference()
         when (val status = sec.SecItemCopyMatching(query, out)) {
             KeychainStatus.SUCCESS -> {
-                val data = out.value ?: return@withRefs KeychainRead.Failed(KeychainStatus.ITEM_NOT_FOUND)
+                val data = out.value ?: return@withRefs KeychainRead.NoData
                 refs += data
                 KeychainRead.Found(cf.CFDataGetBytePtr(data).getByteArray(0, cf.CFDataGetLength(data).toInt()))
             }

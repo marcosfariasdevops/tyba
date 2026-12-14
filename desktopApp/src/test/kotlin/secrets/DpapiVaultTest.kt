@@ -15,8 +15,10 @@ import kotlin.test.assertTrue
 private class FakeDpapi(private val user: String = "alice") : Dpapi {
     val entropies = mutableListOf<List<Byte>>()
     var failProtect = false
+    var protectCalls = 0
 
     override fun protect(plain: ByteArray, entropy: ByteArray): ByteArray {
+        protectCalls++
         if (failProtect) throw SecretVaultException("CryptProtectData failed")
         entropies += entropy.toList()
         return user.encodeToByteArray() + 0 + entropy + 0 + plain.map { (it.toInt() xor 0x5a).toByte() }
@@ -64,11 +66,46 @@ class DpapiVaultTest {
     @Test fun aBlobCopiedToAnotherUserIsKeyLostAndTheNextSealMakesANewKey() = runTest {
         val dir = dir()
         val sealed = dpapiVault(dir, FakeDpapi("alice"), counting()).seal(plain, aad)
-        val bob = dpapiVault(dir, FakeDpapi("bob")) { size -> ByteArray(size) { 7 } }
+        val bob = dpapiVault(dir, FakeDpapi("bob"), random = { size -> ByteArray(size) { 7 } })
         assertFailsWith<SecretVaultException> { bob.open(sealed, aad) }
         val fresh = bob.seal(plain, aad)
-        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("bob")) { size -> ByteArray(size) { 8 } }.open(fresh, aad))
-        assertFailsWith<SecretVaultException> { dpapiVault(dir, FakeDpapi("alice")) { size -> ByteArray(size) { 9 } }.open(sealed, aad) }
+        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("bob"), random = { size -> ByteArray(size) { 8 } }).open(fresh, aad))
+        // why: the old blob is set aside, not deleted, so its user opens what it sealed again (ADR 0023)
+        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("alice"), random = { size -> ByteArray(size) { 9 } }).open(sealed, aad))
+    }
+
+    @Test fun aBlobThatDoesNotOpenIsMovedAsideNotDeleted() = runTest {
+        val dir = dir()
+        val old = dpapiVault(dir, FakeDpapi("alice"), counting()).seal(plain, aad).let { File(dir, DPAPI_KEY_FILE).readBytes() }
+        dpapiVault(dir, FakeDpapi("bob"), { size -> ByteArray(size) { 7 } }, { 1234L }).seal(plain, aad)
+        assertContentEquals(old, File(dir, "$DPAPI_KEY_FILE.lost-1234").readBytes())
+    }
+
+    @Test fun onlyTheLastThreeSetAsideBlobsAreKept() = runTest {
+        val dir = dir()
+        File(dir, DPAPI_KEY_FILE).writeBytes(byteArrayOf(0))
+        for (n in 1..5) {
+            File(dir, DPAPI_KEY_FILE).writeBytes(byteArrayOf(n.toByte()))
+            dpapiVault(dir, FakeDpapi(), counting(), { n * 10L }).seal(plain, aad)
+        }
+        assertEquals(listOf("$DPAPI_KEY_FILE.lost-30", "$DPAPI_KEY_FILE.lost-40", "$DPAPI_KEY_FILE.lost-50"), dir.list().orEmpty().filter { it.contains(".lost-") }.sorted())
+    }
+
+    @Test fun aSetAsideBlobOpensAgainWhenItsStoreComesBackAfterAKeyLost() = runTest {
+        val dir = dir()
+        val sealed = dpapiVault(dir, FakeDpapi("alice"), counting()).seal(plain, aad)
+        // a transient failure: the profile is not loaded, so alice's blob reads as not opening and a new key is made
+        val transient = FakeDpapi("alice-unloaded")
+        dpapiVault(dir, transient, random = { size -> ByteArray(size) { 7 } }).seal(plain, aad)
+        assertContentEquals(plain, dpapiVault(dir, FakeDpapi("alice"), random = { size -> ByteArray(size) { 9 } }).open(sealed, aad))
+    }
+
+    @Test fun aFailedStoreStaysFailedForTheRun() = runTest {
+        val dir = dir()
+        val dpapi = FakeDpapi().apply { failProtect = true }
+        val vault = dpapiVault(dir, dpapi, counting())
+        repeat(3) { assertFailsWith<SecretVaultException> { vault.seal(plain, aad) } }
+        assertEquals(1, dpapi.protectCalls)
     }
 
     @Test fun aCorruptBlobIsKeyLost() = runTest {

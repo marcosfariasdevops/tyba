@@ -61,16 +61,38 @@ class KeychainVaultTest {
         assertEquals(1, keychain.reads)
     }
 
-    @Test fun aDeniedOrCancelledPromptIsNoStoreAndIsAskedAgainNextTime() = runTest {
-        val keychain = FakeKeychain()
-        val vault = keychainVault(keychain, counting())
+    @Test fun aDeniedOrCancelledPromptIsNoStoreAndIsAskedOnceForTheRun() = runTest {
         for (status in listOf(KeychainStatus.USER_CANCELED, KeychainStatus.AUTH_FAILED, KeychainStatus.INTERACTION_NOT_ALLOWED)) {
-            keychain.readStatus = status
-            assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
+            val keychain = FakeKeychain().apply { readStatus = status }
+            val vault = keychainVault(keychain, counting())
+            repeat(3) { assertFailsWith<SecretVaultException> { vault.seal(plain, aad) } }
+            assertEquals(1, keychain.reads)
+            assertEquals(0, keychain.adds)
         }
-        assertEquals(0, keychain.adds)
+    }
+
+    @Test fun aDeniedAddIsAskedOnceForTheRun() = runTest {
+        val keychain = FakeKeychain().apply { addStatus = KeychainStatus.USER_CANCELED }
+        val vault = keychainVault(keychain, counting())
+        repeat(3) { assertFailsWith<SecretVaultException> { vault.seal(plain, aad) } }
+        assertEquals(1, keychain.adds)
+    }
+
+    @Test fun anotherFailureIsAskedAgainNextTime() = runTest {
+        val keychain = FakeKeychain().apply { readStatus = -1 }
+        val vault = keychainVault(keychain, counting())
+        assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
         keychain.readStatus = null
         assertContentEquals(plain, vault.open(vault.seal(plain, aad), aad))
+    }
+
+    @Test fun aSuccessfulLookupWithoutDataIsNoStoreAndSaysSo() = runTest {
+        val keychain = object : Keychain {
+            override fun read(): KeychainRead = KeychainRead.NoData
+            override fun add(key: ByteArray): Int = KeychainStatus.SUCCESS
+        }
+        val e = assertFailsWith<SecretVaultException> { keychainVault(keychain, counting()).seal(plain, aad) }
+        assertTrue(e.message.orEmpty().contains("no data"))
     }
 
     @Test fun aFailedAddIsNoStoreAndNamesTheStatus() = runTest {

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
+import com.sun.jna.LastErrorException
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -32,36 +33,61 @@ internal interface Dpapi {
 }
 
 private const val KEY_BYTES = 32
+private const val KEPT_ASIDE = 3
+private const val ASIDE_INFIX = ".lost-"
 
 /**
  * The Windows vault (#809): AES-256-GCM under a key that DPAPI protects, the blob kept in [dataDir] next to the database.
- * A blob that does not open (a profile reset, a copy to another user) is "key lost": a new key replaces it on the next use, so what the old
- * one sealed no longer opens. A blob that cannot be read or written, or DPAPI failing to run, throws [SecretVaultException], "no store".
+ * A blob that does not open (a profile reset, a copy to another user, a roaming profile not loaded yet) is "key lost": it is moved aside as
+ * `vault.key.lost-<millis>` (the last 3 kept), never deleted, and a new key is made on the next use. Every open tries the set-aside
+ * blobs first, so a store that comes back opens what its key sealed (ADR 0023). A blob that cannot be read or written, or DPAPI failing to run, throws [SecretVaultException], "no store".
  * The Credential Manager (`CredWrite`) was the alternative; DPAPI has no size limit and no roaming.
  */
-internal fun dpapiVault(dataDir: File, dpapi: Dpapi = WindowsDpapi, random: (Int) -> ByteArray = ::randomBytes): SecretVault = AesGcmVault(DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random)::key)
+internal fun dpapiVault(dataDir: File, dpapi: Dpapi = WindowsDpapi, random: (Int) -> ByteArray = ::randomBytes, now: () -> Long = System::currentTimeMillis): SecretVault = AesGcmVault(DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random, now)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 
-internal class DpapiKey(private val file: File, private val dpapi: Dpapi, private val random: (Int) -> ByteArray) {
+internal class DpapiKey(private val file: File, private val dpapi: Dpapi, private val random: (Int) -> ByteArray, private val now: () -> Long) {
     private val lock = Mutex()
     private var cached: ByteArray? = null
+    private var failure: SecretVaultException? = null
 
     suspend fun key(): ByteArray = lock.withLock {
         cached?.let { return it.copyOf() }
-        val key = existing() ?: create()
-        cached = key
-        key.copyOf()
+        // why: a store that failed stays failed for the run, so every secret setting does not retry it
+        failure?.let { throw it }
+        try {
+            val key = existing() ?: create()
+            cached = key
+            key.copyOf()
+        } catch (e: SecretVaultException) {
+            failure = e
+            throw e
+        }
     }
 
-    private fun existing(): ByteArray? {
-        if (!file.exists()) return null
+    private fun aside(): List<File> = file.parentFile.listFiles { f -> f.name.startsWith(DPAPI_KEY_FILE + ASIDE_INFIX) }.orEmpty()
+        .sortedByDescending { it.name.removePrefix(DPAPI_KEY_FILE + ASIDE_INFIX).toLongOrNull() ?: -1L }
+
+    private fun existing(): ByteArray? = (listOf(file).filter { it.exists() } + aside()).firstNotNullOfOrNull(::open)
+
+    private fun open(blobFile: File): ByteArray? {
         val blob = try {
-            file.readBytes()
+            blobFile.readBytes()
         } catch (e: IOException) {
             throw SecretVaultException("cannot read the vault key", e)
         }
         return dpapi.unprotect(blob, DPAPI_ENTROPY)?.takeIf { it.size == KEY_BYTES }
+    }
+
+    private fun setAside() {
+        if (!file.exists()) return
+        try {
+            Files.move(file.toPath(), File(file.parentFile, DPAPI_KEY_FILE + ASIDE_INFIX + now()).toPath(), StandardCopyOption.ATOMIC_MOVE)
+            aside().drop(KEPT_ASIDE).forEach { it.delete() }
+        } catch (e: IOException) {
+            throw SecretVaultException("cannot set the old vault key aside", e)
+        }
     }
 
     private fun create(): ByteArray {
@@ -70,6 +96,7 @@ internal class DpapiKey(private val file: File, private val dpapi: Dpapi, privat
         val tmp = File(file.parentFile, "$DPAPI_KEY_FILE.tmp")
         try {
             file.parentFile.mkdirs()
+            setAside()
             tmp.writeBytes(blob)
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: IOException) {
@@ -94,12 +121,18 @@ internal class DataBlob() : Structure() {
     fun bytes(): ByteArray = pbData?.getByteArray(0, cbData) ?: ByteArray(0)
 }
 
+// why: JNA binds a method to the C function of the same name, so the names are the Windows API's, not camel case
 @Suppress("FunctionName")
 private interface Crypt32 : Library {
+    // why: declaring LastErrorException makes JNA capture GetLastError for the call, which Native.getLastError() reads as 0 otherwise
+    @Throws(LastErrorException::class)
     fun CryptProtectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
+
+    @Throws(LastErrorException::class)
     fun CryptUnprotectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
 }
 
+// why: JNA binds a method to the C function of the same name, so the names are the Windows API's, not camel case
 @Suppress("FunctionName")
 private interface Kernel32 : Library {
     fun LocalFree(memory: Pointer?): Pointer?
@@ -118,8 +151,10 @@ private object WindowsDpapi : Dpapi {
             crypt32.CryptProtectData(DataBlob(plain), null, DataBlob(entropy), null, null, CRYPTPROTECT_UI_FORBIDDEN, out)
         } catch (e: UnsatisfiedLinkError) {
             throw SecretVaultException("DPAPI is not available", e)
+        } catch (e: LastErrorException) {
+            throw SecretVaultException("CryptProtectData failed (error ${e.errorCode})", e)
         }
-        if (!ok) throw SecretVaultException("CryptProtectData failed (error ${Native.getLastError()})")
+        if (!ok) throw SecretVaultException("CryptProtectData failed")
         return take(out)
     }
 
@@ -129,6 +164,9 @@ private object WindowsDpapi : Dpapi {
             crypt32.CryptUnprotectData(DataBlob(blob), null, DataBlob(entropy), null, null, CRYPTPROTECT_UI_FORBIDDEN, out)
         } catch (e: UnsatisfiedLinkError) {
             throw SecretVaultException("DPAPI is not available", e)
+        } catch (e: LastErrorException) {
+            // why: a blob that does not open (other user or profile, damaged) fails with an error code; that is "key lost", not "no store"
+            return null
         }
         return if (ok) take(out) else null
     }
