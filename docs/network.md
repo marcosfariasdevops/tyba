@@ -121,7 +121,7 @@ sequenceDiagram
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
 How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
@@ -206,9 +206,9 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Platform | Source | Found at run time |
 | --- | --- | --- |
 | Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
-| Portable Windows | `scripts/package/portable.sh`, pinned by hash | `lib\wireproxy.exe` through `-Dtyba.wireproxy` |
-| Portable macOS | `scripts/package/portable.sh`, pinned by hash per architecture | `Tyba.app/Contents/MacOS/wireproxy` through `-Dtyba.wireproxy` |
-| Android | `FetchWireproxy` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
+| Windows | `FetchArchive` task in `desktopApp`, sha256 | `resources\wireproxy.exe` in the app folder through `-Dtyba.wireproxy` |
+| macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
+| Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
 | Dev run | none | `wireproxy` on `PATH` |
 
 ## Cache instead of the source

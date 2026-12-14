@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
@@ -175,7 +174,7 @@ class PlayerScreenStateTest {
         t.s.dismissBookmark()
         assertEquals(42_000L, assertIs<PlayerSnack.BookmarkSaved>(threads.run { withTimeout(5_000) { saved.await() } }).atMillis)
         assertNull(t.s.bookmarkAt)
-        assertEquals(listOf(42_000L to "note"), t.library.bookmarksOf(item).first().map { it.positionMillis to it.note })
+        assertEquals(listOf(42_000L to "note"), t.library.bookmarkRepository.of(item).first().map { it.positionMillis to it.note })
     }
 
     @Test fun noBookmarkOnLiveOrOnError() = runTest {

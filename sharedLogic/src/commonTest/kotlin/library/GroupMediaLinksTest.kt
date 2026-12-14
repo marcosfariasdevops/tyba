@@ -181,11 +181,11 @@ class GroupMediaLinksTest {
         lib.db.watchSessions().upsert(s(ghost.key.source, "m", ghost.key.refId, 400, 7_000))
         lib.db.watchSessions().upsert(s(rss.source, "c", rss.creatorId, 500, 9_000))
         lib.db.watchSessions().upsert(s(bob.source, "d", bob.creatorId, 600, 1_000))
-        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
+        val t = lib.history.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(102_000, t.watchedMillis)
         assertEquals(3, t.items)
         assertEquals(60_100, t.lastAtMillis)
-        val o = lib.mediaLinkTotals(other, StatsPeriod.ALL, TimeZone.UTC).first()
+        val o = lib.history.mediaLinkTotals(other, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(74_000, o.watchedMillis)
         assertEquals(2, o.items)
     }
@@ -193,7 +193,7 @@ class GroupMediaLinksTest {
     @Test fun mediaLinkTotalsOfALinkWithNoSessionsAreEmpty() = runTest {
         val lib = seeded()
         val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
-        val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
+        val t = lib.history.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(MediaLinkTotals(0, 0, null), t)
     }
 }
