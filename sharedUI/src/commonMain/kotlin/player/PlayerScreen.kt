@@ -196,7 +196,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -249,10 +248,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+<<<<<<< HEAD
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
+=======
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
+>>>>>>> origin/milestone/10-kmp-conventions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect

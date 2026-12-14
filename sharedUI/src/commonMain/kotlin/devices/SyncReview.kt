@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,22 +22,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ReviewRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RowKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_body
@@ -54,28 +54,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_row_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_this_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_unknown_device
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The rows of each type that await review after a long-off re-enable (docs/library.md), one notice per type, from this device's sync store. */
 @Composable
-internal fun SyncReviewNotices(library: Library) {
-    val sync = library.deviceSync
-    val rows by remember(sync) { sync.store.review() }.collectAsState(emptyList())
-    if (rows.isEmpty()) return
-    val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
-    val me by produceState<String?>(null, sync) { value = sync.store.deviceId() }
+internal fun SyncReviewNotices(review: SyncReviewState, onRestore: (List<RowKey>) -> Unit, onDelete: (List<RowKey>) -> Unit) {
+    if (review.rows.isEmpty()) return
     val thisDevice = stringResource(Res.string.sync_review_this_device)
     val unknown = stringResource(Res.string.sync_review_unknown_device)
-    val names = devices.associate { it.id to it.name }
-    val scope = rememberCoroutineScope()
-    SyncReviewNotices(
-        rows,
-        deviceName = { id -> if (id == me) thisDevice else names[id] ?: unknown },
-        onRestore = { keys -> scope.launch { sync.store.restore(keys) } },
-        onDelete = { keys -> scope.launch { sync.store.discard(keys) } },
-    )
+    SyncReviewNotices(review.rows, deviceName = { id -> if (id == review.me) thisDevice else review.names[id] ?: unknown }, onRestore = onRestore, onDelete = onDelete)
 }
 
 /** One notice per type of [rows], each with Restore all, Delete all and a list to decide row by row; nothing when [rows] is empty. */
