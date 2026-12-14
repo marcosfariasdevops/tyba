@@ -127,7 +127,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_parti
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

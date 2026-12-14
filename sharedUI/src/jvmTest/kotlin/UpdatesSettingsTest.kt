@@ -36,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.channelCadenceLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.channelCadenceLine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

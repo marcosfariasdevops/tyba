@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
@@ -45,12 +44,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
@@ -67,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -155,7 +157,7 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, settingsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, settingsModule)
     single { library }
     single<HistoryRepository> { library.history }
     single<BrowseRepository> { library.browse }
@@ -172,12 +174,13 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single(BackgroundScope) { library.scope }
     single<() -> Long>(Clock) { library.clock }
     single(IoDispatcher) { library.ioDispatcher }
+    single<GroupRepository> { library.groups }
+    single<UpdatesRepository> { library.updates }
     single<BookmarkRepository> { library.bookmarkRepository }
     single<PlaylistRepository> { library.playlistRepository }
     single<QueueRepository> { library.queueRepository }
     single<TrackingRepository> { library.tracking }
     single<ArtworkRepository> { library.artwork }
-    single<GroupRepository> { library.groups }
     single { library.prefs }
     // why: coreModule's, which this graph leaves out
     single { library.syncHost }

@@ -71,8 +71,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenSourced
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable

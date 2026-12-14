@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -21,34 +20,50 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_mark_all_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_new
-import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 
-/** The uploads that notified, or would have, grouped by the refresh round that saw them; opening one marks it read. */
+/** The uploads that notified, or would have, grouped by the refresh round that saw them; opening one marks it read. Its state is [viewModel]'s. */
+// why: library still feeds the parts Updates shares with other screens (the View button and layout, the content gate); they leave it as those features move (#716)
 @Composable
-internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
-    val rounds by remember { library.updates.rounds() }.collectAsState(null)
+internal fun UpdatesScreen(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: UpdatesViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val rounds = state.rounds
     val density = rememberDensity(library.prefs, LayoutScreen.HISTORY)
-    val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-    val unread = rounds?.sumOf { it.unread } ?: 0
+    val unread = state.unread
 
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(bar.title, bar.onBack, scroll = scroll) {
-            BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.updates.markAllRead() } }, enabled = unread > 0)
+            BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), viewModel::markAllRead, enabled = unread > 0)
         }
         val current = rounds
         val layout = gridLayout(density, width)
-        RoundRefreshBox(library) {
+        RefreshBox(state.running, viewModel::refresh) {
             when {
                 current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
@@ -62,7 +77,7 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             MediaEntry(
                                 item,
                                 {
-                                    scope.launch { library.updates.markRead(e.source, e.itemId) }
+                                    viewModel.markRead(e.source, e.itemId)
                                     onPlay(item)
                                 },
                                 layout,

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.settings
+package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +119,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.sourceLabel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime

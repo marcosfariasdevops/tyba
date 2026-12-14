@@ -124,11 +124,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrailingIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.shownName
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.webUrl
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource

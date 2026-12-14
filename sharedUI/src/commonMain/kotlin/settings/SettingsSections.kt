@@ -12,6 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.AutoloadSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.NotificationsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SmartUpdatesSection
 import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
