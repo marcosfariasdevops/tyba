@@ -61,7 +61,10 @@ internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<
  * the clock, the dispatchers, the extensions' pacers, chat connector and store write queue. The platform module binds [AppScope],
  * [DatabaseFile], [CacheDir] and [BooksDir].
  */
-public val coreModule: Module = module {
+public val coreModule: Module = coreModule()
+
+/** [coreModule] over [ioDispatcher] and [defaultDispatcher]; a test can pass its own. */
+public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): Module = module {
     single { tybaDatabaseBuilder(get(DatabaseFile)).tyba() }
     single { get<TybaDatabase>().subscriptions() }
     single { get<TybaDatabase>().groups() }
@@ -94,8 +97,9 @@ public val coreModule: Module = module {
     single { get<TybaDatabase>().sync() }
     single { appClient() }
     single<HttpFetcher> { KtorFetcher() }
-    single<CoroutineDispatcher>(IoDispatcher) { Dispatchers.IO }
-    single<CoroutineDispatcher>(DefaultDispatcher) { Dispatchers.Default }
+    single(IoDispatcher) { ioDispatcher }
+    single(DefaultDispatcher) { defaultDispatcher }
+    // why: process-wide like the Library it serves, so nothing cancels it; tests that build a graph cancel it themselves
     single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
     single<() -> Long>(Clock) { { System.currentTimeMillis() } }
     single { Pacers() }
