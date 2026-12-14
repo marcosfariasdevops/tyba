@@ -86,6 +86,7 @@ if [ -n "$sweep" ]; then
     git fetch -q --prune origin
     # why: a for loop, not a pipe into while, so keep() sets kept in this shell; branch names hold no spaces
     for branch in $(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | sed -n 's/ \[gone\]$//p'); do
+        # why: clean_up itself skips dev, master and the milestone branches
         # shellcheck disable=SC2046 # branch names hold no spaces
         clean_up "$branch" origin/dev $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/milestone/*')
     done
