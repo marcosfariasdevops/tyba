@@ -187,7 +187,9 @@ public class RoomHistoryRepository(
     private val thisDevice: ThisDevice,
     private val deviceSync: SyncService,
     private val tracking: TrackingRepository,
-    private val mediaLinks: MediaLinkRepository,
+    // why: lazy, since the media links reach history back through series and streams, a cycle Koin cannot build eagerly; only the watch
+    // stats read them
+    mediaLinks: Lazy<MediaLinkRepository>,
     private val gatekeeper: ContentGatekeeper,
     private val sourceCalls: SourceCalls,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
@@ -195,6 +197,7 @@ public class RoomHistoryRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : HistoryRepository {
+    private val mediaLinks: MediaLinkRepository by mediaLinks
 
     override suspend fun recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
         val pos = if (live) 0 else positionMillis

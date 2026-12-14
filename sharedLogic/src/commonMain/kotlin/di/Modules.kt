@@ -65,7 +65,9 @@ import org.koin.dsl.module
  * left `Library` from their own dependencies, and `Library` returns those instances; the others still live on the platform's `Library`
  * while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
  */
-public val repositoryModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
+// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's repositories to the next
+public val repositoryModule: Module get() = module {
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
@@ -73,7 +75,7 @@ public val repositoryModule: Module = module {
             thisDevice = get(),
             deviceSync = get(),
             tracking = get(),
-            mediaLinks = get(),
+            mediaLinks = inject(),
             gatekeeper = get(),
             sourceCalls = get(),
             scope = get(BackgroundScope),

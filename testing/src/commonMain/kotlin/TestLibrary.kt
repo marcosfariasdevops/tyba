@@ -71,7 +71,8 @@ public fun Library(
     val device = DeviceState().apply { this.webView = webView }
     lateinit var library: Library
     // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts. It is never
-    // closed: it holds only singles over these parts, which the test that made the library owns and closes
+    // closed: it holds only singles over these parts, which the test that made the library owns and closes. The modules are fresh per
+    // graph (getters), since Koin keeps a single's instance in its module
     val graph = koinApplication {
         modules(
             coreModule(ioDispatcher, defaultDispatcher),
