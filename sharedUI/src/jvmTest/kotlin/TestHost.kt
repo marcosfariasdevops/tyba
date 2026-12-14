@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -63,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
@@ -161,8 +163,9 @@ internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
 internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
-    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule)
+    includes(historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, subscriptionsModule, playerModule)
     single { library }
+    single<StreamRepository> { library.streams }
     single<HistoryRepository> { library.history }
     single<SubscriptionRepository> { library.subscriptions }
     single<GroupRepository> { library.groups }

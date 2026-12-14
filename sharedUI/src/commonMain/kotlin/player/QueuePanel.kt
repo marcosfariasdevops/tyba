@@ -25,10 +25,8 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,18 +109,22 @@ internal fun removeWithUndo(library: Library, notices: Notices, scope: Coroutine
     }
 }
 
+/** Removes [entry] (shown at [index]) from [queue] and offers to put it back where it was. */
+private fun removeWithUndo(queue: PlayerQueue, notices: Notices, entry: QueueEntry, index: Int, message: String, undo: String) {
+    queue.onRemove(entry.id)
+    notices.showSuspending(message, undo) { queue.onRestore(entry, index) }
+}
+
 internal const val PLAYED_ALPHA = 0.6f
 
 @Composable
-fun QueuePanel(
-    library: Library,
-    onPlay: (QueueEntry) -> Unit,
+internal fun QueuePanel(
+    queue: PlayerQueue,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
     playing: PlayItem? = null,
 ) {
-    val entries by library.queueRepository.queue().collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
+    val entries = queue.entries
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
     val undo = stringResource(Res.string.player_undo)
@@ -131,10 +133,10 @@ fun QueuePanel(
     LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End, Alignment.CenterVertically) {
-            TextButton({ scope.launch { library.queueRepository.clearPlayed() } }, enabled = pointer > 0) {
+            TextButton(queue.onClearPlayed, enabled = pointer > 0) {
                 Text(stringResource(Res.string.queue_clear_played))
             }
-            TextButton({ scope.launch { library.queueRepository.clearQueue() } }, enabled = entries.isNotEmpty()) {
+            TextButton(queue.onClear, enabled = entries.isNotEmpty()) {
                 Text(stringResource(Res.string.common_clear))
             }
         }
@@ -143,17 +145,17 @@ fun QueuePanel(
         } else {
             val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
             val reorder = rememberLazyReorder(listState::slots) { from, onto ->
-                indexOf[onto]?.let { to -> scope.launch { library.queueRepository.moveInQueue(from as Long, to) } }
+                indexOf[onto]?.let { to -> queue.onMove(from as Long, to) }
             }
             LazyColumn(Modifier.weight(1f, fill = false), listState) {
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     val item = remember(e) { e.toPlayItem() }
-                    val move: (Int) -> Unit = { by -> scope.launch { library.queueRepository.moveInQueue(e.id, i + by) } }
+                    val move: (Int) -> Unit = { by -> queue.onMove(e.id, i + by) }
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
                     Box(Modifier.reorderShift(reorder, e.id)) {
-                        SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
+                        SwipeToRemove({ removeWithUndo(queue, notices, e, i, removed, undo) }) {
                             MediaRow(
-                                item, { onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                item, { queue.onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                 status = if (isNow) {
                                     stringResource(Res.string.queue_now_playing)
                                 } else if (i == pointer + 1 && pointer >= 0) {
@@ -162,7 +164,7 @@ fun QueuePanel(
                                     null
                                 },
                                 statusColor = MaterialTheme.colorScheme.primary,
-                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.queueRepository.removeFromQueue(e.id) } }),
+                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { queue.onRemove(e.id) }),
                                 queueActions = false,
                                 thumbnail = thumbnail,
                                 trailing = { DragGrip(reorder.dragged == e.id, Modifier.reorderHandle(reorder, e.id, lockX = true)) },
