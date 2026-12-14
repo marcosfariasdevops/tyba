@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -226,7 +227,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) = PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e ->
-        runBlocking { e.library.updates.setDensity(screen, d) }
+        runBlocking { e.library.set(screen.pref, d) }
         settle()
     }
     private fun prefs(vararg s: Scenario): Steps = { e ->

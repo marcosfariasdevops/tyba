@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
@@ -25,7 +26,7 @@ class FeedFrequencyFilterTest {
         val now = System.currentTimeMillis()
         val day = 24 * 60 * 60 * 1000L
         runBlocking {
-            lib.updates.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
+            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "daily", "Daily"))
             db.subscriptions().upsert(Subscription("rss", "rare", "Rare"))
             // why: a refresh round stores every gap from the feed, so the daily channel needs real uploads

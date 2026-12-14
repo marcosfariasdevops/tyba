@@ -34,7 +34,7 @@ class FeedChipsTest {
         val lib = testLibrary(db)
         val now = System.currentTimeMillis()
         runBlocking {
-            lib.updates.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
+            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
             db.subscriptions().upsert(Subscription("other", "vid", "Vid"))
             db.feed().upsertAll(

@@ -14,6 +14,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns
@@ -31,7 +34,7 @@ class ViewColumnSliderTest {
         for (screen in LayoutScreen.entries) {
             runComposeUiTest {
                 val lib = testLibrary()
-                runBlocking { lib.updates.setDensity(screen, FeedDensity(columns = 2)) }
+                runBlocking { lib.set(screen.pref, FeedDensity(columns = 2)) }
                 val view = runBlocking { getString(Res.string.feed_view) }
                 val title = runBlocking { getString(Res.string.layout_columns_title) }
                 val count = runBlocking { getString(Res.string.layout_columns, 2) }
@@ -56,17 +59,17 @@ class ViewColumnSliderTest {
     @Test
     fun movingTheSliderChangesTheStoredCount() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.updates.setDensity(LayoutScreen.FEED, FeedDensity(columns = 2)) }
+        runBlocking { lib.set(LayoutScreen.FEED.pref, FeedDensity(columns = 2)) }
         val view = runBlocking { getString(Res.string.feed_view) }
         setContent {
             TestHost(lib) {
-                val d by remember { lib.updates.density(LayoutScreen.FEED) }.collectAsState(FeedDensity.AUTO)
+                val d by remember { lib.density(LayoutScreen.FEED) }.collectAsState(FeedDensity.AUTO)
                 ViewAction(lib, LayoutScreen.FEED, d, 360.dp)
             }
         }
         onNodeWithContentDescription(view).performClick()
         onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         waitForIdle()
-        assertEquals(FeedDensity(columns = 1), runBlocking { lib.updates.density(LayoutScreen.FEED).first() })
+        assertEquals(FeedDensity(columns = 1), runBlocking { lib.density(LayoutScreen.FEED).first() })
     }
 }

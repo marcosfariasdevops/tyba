@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -35,7 +36,7 @@ internal fun <T> rememberPref(library: Library, pref: Pref<T>): PrefState<T> {
 
 /** The layout [screen] shows, already stored on the first frame, so the screen's grid is laid out once when it opens (#433). */
 @Composable
-internal fun rememberDensity(library: Library, screen: LayoutScreen): FeedDensity = remember(library, screen) { library.updates.densityState(screen) }.collectAsState().value
+internal fun rememberDensity(library: Library, screen: LayoutScreen): FeedDensity = remember(library, screen) { library.densityState(screen) }.collectAsState().value
 
 @Composable
 internal fun autoload(list: AutoloadList): Boolean {

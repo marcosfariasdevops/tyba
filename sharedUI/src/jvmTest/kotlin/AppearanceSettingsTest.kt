@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -87,7 +88,7 @@ class AppearanceSettingsTest {
     fun pickersWriteTheDensity() = runComposeUiTest {
         val library = testLibrary()
         show(library)
-        fun stored(s: LayoutScreen) = runBlocking { library.updates.density(s).first() }
+        fun stored(s: LayoutScreen) = runBlocking { library.density(s).first() }
         click("layout-mode-PLAYLISTS")
         click("layout-mode-PLAYLISTS-list")
         waitUntil { stored(LayoutScreen.PLAYLISTS) == FeedDensity.LIST }
@@ -102,7 +103,7 @@ class AppearanceSettingsTest {
     @Test
     fun channelShowsBrowseFallback() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.updates.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST) }
+        runBlocking { library.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
         show(library)
         val list = runBlocking { getString(Res.string.layout_list) }
         onNodeWithTag("layout-mode-CHANNEL").performScrollTo()

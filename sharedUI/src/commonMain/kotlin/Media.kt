@@ -171,7 +171,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
@@ -1405,7 +1407,7 @@ internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portr
 internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDensity?, width: Dp) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    val set: (FeedDensity) -> Unit = { d -> scope.launch { library.updates.setDensity(screen, d) } }
+    val set: (FeedDensity) -> Unit = { d -> scope.launch { library.set(screen.pref, d) } }
     val d = current ?: screen.default
     val w = width.value.toInt()
     val sheet = !LocalShell.current.window.atLeastExpanded

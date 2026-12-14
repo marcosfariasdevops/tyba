@@ -3,15 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 
 /**
- * The Updates tab (docs/ui.md): the uploads each refresh round found, grouped by round, and their read state; fetching an RSS or Atom feed;
- * and the layout (grid or list, columns) each screen keeps per device.
+ * The Updates tab (docs/ui.md): the uploads each refresh round found, grouped by round, and their read state; and fetching an RSS or Atom feed.
  */
 public interface UpdatesRepository {
     /** The Updates tab: what each refresh round found, newest round first, as the content gate leaves it. */
@@ -26,17 +21,6 @@ public interface UpdatesRepository {
 
     /** Fetches and parses the RSS or Atom feed at [feedUrl] (at most 8 MB); an item keeps the publish time first stored for it. */
     public suspend fun fetchFeed(feedUrl: String): ParsedFeed
-
-    /** [screen]'s layout, updated on every change; CHANNEL and REMOTE_PLAYLIST follow BROWSE while their own key is unset. */
-    public fun density(screen: LayoutScreen): Flow<FeedDensity>
-
-    /**
-     * [density] as state whose first value is the stored one, read from the settings [prefState] keeps loaded: a screen lays out its grid once on
-     * entry instead of a placeholder frame and then the grid (#433).
-     */
-    public fun densityState(screen: LayoutScreen): StateFlow<FeedDensity>
-
-    public suspend fun setDensity(screen: LayoutScreen, density: FeedDensity)
 }
 
 private const val MAX_FEED_BYTES = 8L * 1024 * 1024
@@ -66,21 +50,4 @@ internal class RoomUpdatesRepository(private val library: Library) : UpdatesRepo
             },
         )
     }
-
-    override fun density(screen: LayoutScreen): Flow<FeedDensity> {
-        val fallback = screen.fallback ?: return library.pref(screen.pref).map { it ?: screen.default }
-        return combine(library.pref(screen.pref), library.pref(fallback.pref)) { own, fb -> own ?: fb ?: fallback.default }
-    }
-
-    override fun densityState(screen: LayoutScreen): StateFlow<FeedDensity> {
-        fun read(rows: Map<String, String>?): FeedDensity {
-            val own = rows.read(screen.pref)
-            val fallback = screen.fallback ?: return own ?: screen.default
-            return own ?: rows.read(fallback.pref) ?: fallback.default
-        }
-        // why: WhileSubscribed, as prefState, so a screen that is gone does not keep a collector on the rows
-        return library.prefRows.map(::read).stateIn(library.scope, SharingStarted.WhileSubscribed(5_000), read(library.prefRows.value))
-    }
-
-    override suspend fun setDensity(screen: LayoutScreen, density: FeedDensity): Unit = library.set(screen.pref, density)
 }
