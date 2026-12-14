@@ -251,13 +251,13 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
     }
 
     private suspend fun fetchSeries(member: MediaLinkMember): Fetched {
-        val info = library.seriesInfo(member.source, member.refId)
+        val info = library.seriesRepository.info(member.source, member.refId)
         val series = info.series
         if (info.error == null) refreshMember(member, series.title, series.poster)
         val section = series.sections.lastOrNull() ?: return Fetched(emptyList(), info.error)
         val page = library.read(CacheEntry.section(member.source, member.refId, section.id))?.takeIf { it.fresh }?.value
             ?.withCachedSeriesRating(series.contentRating, library.prefValue(MaxContentRatingPref))
-            ?: library.sectionEntries(member.source, member.refId, section.id, series = series)
+            ?: library.seriesRepository.sectionEntries(member.source, member.refId, section.id, series = series)
         val title = series.title.ifBlank { member.name }
         val sub = Subscription(member.source, member.refId, title, kind = SubscriptionKind.SERIES)
         val now = library.clock()
