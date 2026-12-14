@@ -49,7 +49,7 @@ format_log() {
             NF {
                 line = length($0) > 400 ? substr($0, 1, 397) "..." : $0
                 tail[count++ % 8] = line
-                if (diagnostics < 8 && !seen[line] && tolower($0) ~ /(^|[[:space:]])(e:|error[: ]|fatal[: ]|failed:|failure:|assertionerror:|caused by:)|[[:space:]]failed$/) {
+                if (diagnostics < 8 && tolower($0) ~ /(^|[[:space:]])(e:|error[: ]|fatal[: ]|failed:|failure:|caused by:|execution failed for task)|[[:alnum:]_.]+(exception|error):/ && !(line in seen)) {
                     print line
                     seen[line] = 1
                     diagnostics++

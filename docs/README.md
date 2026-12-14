@@ -51,4 +51,4 @@ Flows are drawn as fenced `mermaid` blocks ([ADR 0021](adr/0021-diagrams-are-mer
 ## Contributing
 
 - [Contributing](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) with the [tyba-flow skill](../.agents/skills/tyba-flow/SKILL.md): how work lands
-- [ADR index](adr/README.md): every decision and its status
+- [ADR index](adr/README.md): every decision and its status. An ADR number cited before the `adr-legacy` tag refers to the old series preserved at that tag.
