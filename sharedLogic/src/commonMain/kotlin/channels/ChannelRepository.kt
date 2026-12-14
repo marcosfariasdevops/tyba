@@ -1,0 +1,248 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BUSY_GAP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/**
+ * Channels and their pages (docs/library.md): a channel's header and tabs from its source, its items from the feed, source playlists,
+ * the Distractions switches and the hidden words and channels that filter what the lists show, and whether a list loads its next page by itself.
+ */
+public interface ChannelRepository {
+    /** The cached header, or null. hasUploads = true, tabs from the cached Creator (VIDEOS when it had none). */
+    public suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo?
+
+    /** The cached first page of [tab], or null. */
+    public suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage?
+
+    /** Fetches one page; VIDEOS -> uploads(), SHORTS/LIVE -> tabItems(), PLAYLISTS -> playlists(), COMMUNITY -> posts(). With cursor == null the result replaces the cached first page. [ExtensionRejected] when the extension is not installed. */
+    public suspend fun tab(source: String, creatorId: String, tab: CreatorTab, cursor: String? = null): TabPage
+
+    /** One page of a source playlist (opened from the Playlists tab); not cached. */
+    public suspend fun remotePlaylist(source: String, playlistId: String, cursor: String? = null): Page<Item>
+
+    /** Whether [source] is an installed extension that can open a creator page. */
+    public suspend fun supportsCreator(source: String): Boolean
+
+    /** The channel's header: from the source when it can open a creator page (cached for the day), else from the subscription, else [fallbackName]. */
+    public suspend fun info(source: String, creatorId: String, fallbackName: String? = null): ChannelInfo
+
+    /** One page of the channel's uploads from its source. */
+    public suspend fun uploads(source: String, creatorId: String, cursor: String? = null): Page<Item>
+
+    /** The channel's own items from the subscriptions' feed. */
+    public fun localItems(source: String, creatorId: String): Flow<List<FeedItem>>
+
+    /** A channel's own items from the subscriptions' feed, without the Shorts and lives the user hid. */
+    public fun visibleLocalItems(source: String, creatorId: String): Flow<List<FeedItem>>
+
+    /** The paged tabs of a channel's page, held in [scope]. */
+    public fun tabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs
+
+    /** The Distractions switches, hidden words and hidden channels (a subscription overrides a hidden channel), updated on every change. */
+    public fun distractions(): Flow<Distractions>
+
+    /** The related items of [detail] as the user may see them. */
+    public fun upNext(detail: Detail?, sourceKey: String = ""): Flow<UpNext>
+
+    /** Adds [word] (trimmed) unless the same entry is there; throws [IllegalArgumentException] when it does not [HiddenWord.validate]. */
+    public suspend fun addHiddenWord(word: HiddenWord)
+
+    public suspend fun removeHiddenWord(word: HiddenWord)
+
+    /** Hides [channel] from search, Explore and Up next; a subscription to it overrides this while it lasts. */
+    public suspend fun hide(channel: HiddenChannel)
+
+    public suspend fun unhide(key: SubKey)
+
+    /** Whether "Hide this channel" is offered: not subscribed (unsubscribing is the tool there) and not hidden already. */
+    public fun canHide(source: String, creatorId: String): Flow<Boolean>
+
+    /** Whether [list] loads its next page by itself ([autoloadPref]). */
+    public fun autoload(list: AutoloadList): Flow<Boolean>
+
+    /** [source] (an extension id or a source key) is refusing or pacing calls (its rate limit backed off), so lists stop loading from it by themselves. */
+    public fun sourceBusy(source: String): Boolean
+}
+
+private fun Creator.toInfo(source: String, avatarFallback: String? = null) = ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
+
+// why: reads the subscription row itself for canHide, since SubscriptionRepository asks this one whether a source opens creator pages
+internal class RoomChannelRepository(
+    private val db: TybaDatabase,
+    private val sourceCalls: SourceCalls,
+    private val feedWrites: FeedWrites,
+    private val gatekeeper: ContentGatekeeper,
+    private val prefs: PrefStore,
+    private val pacers: Pacers,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : ChannelRepository {
+
+    override suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo? = sourceCalls.read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
+
+    override suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = sourceCalls.read(CacheEntry.channelTab(source, creatorId, tab))?.value
+
+    override suspend fun tab(source: String, creatorId: String, tab: CreatorTab, cursor: String?): TabPage {
+        val page = sourceCalls.callSource(source) { rt ->
+            when (tab) {
+                CreatorTab.VIDEOS -> rt.uploads(creatorId, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
+                CreatorTab.SHORTS, CreatorTab.LIVE -> rt.tabItems(creatorId, tab, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
+                CreatorTab.PLAYLISTS -> rt.playlists(creatorId, cursor).let { TabPage(playlists = it.items, nextCursor = it.nextCursor) }
+                CreatorTab.COMMUNITY -> rt.posts(creatorId, cursor).let { TabPage(posts = it.items, nextCursor = it.nextCursor) }
+            }
+        }
+        if (cursor == null) sourceCalls.write(CacheEntry.channelTab(source, creatorId, tab), page)
+        if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
+        return page
+    }
+
+    // why: opening a subscribed channel's page always refreshes it (smart updates), so its first uploads page is that check
+    private suspend fun countAsCheck(source: String, creatorId: String, items: List<Item>) {
+        val sub = db.subscriptions().get(source, creatorId) ?: return
+        val now = clock()
+        feedWrites.store(items.map { it.toFeedItem(sub, now) })
+        db.subscriptions().setRefreshed(source, creatorId, now, null)
+    }
+
+    override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.playlist(playlistId, cursor) }
+
+    override suspend fun supportsCreator(source: String): Boolean {
+        if (source == RSS_SOURCE) return false
+        val ext = db.extensions().installed(source) ?: return false
+        return try {
+            Capability.CREATOR in ext.parsedManifest().capabilities
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ignored: Exception) {
+            false
+        }
+    }
+
+    override suspend fun info(source: String, creatorId: String, fallbackName: String?): ChannelInfo {
+        val sub = db.subscriptions().get(source, creatorId)
+        val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
+        if (!supportsCreator(source)) return local
+        // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
+        val entry = CacheEntry.channelHeader(source, creatorId)
+        val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
+        if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
+        return try {
+            val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
+            sourceCalls.write(entry, c)
+            if (sub != null) {
+                db.storeDetails(clock, source, creatorId, c)
+            } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
+                db.rememberCreatorIds(clock, source, c, creatorId)
+            }
+            c.toInfo(source, local.avatar).copy(creatorId = creatorId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            val msg = e.errorText()
+            cached?.value?.copy(error = msg)
+                ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
+        }
+    }
+
+    override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
+
+    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = gatekeeper.gated(db.feed().observeByCreator(source, creatorId))
+
+    override fun visibleLocalItems(source: String, creatorId: String): Flow<List<FeedItem>> = combine(localItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
+
+    override fun tabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs = ChannelTabs(
+        scope,
+        { sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
+        { t, c -> tab(source, creatorId, t, c) },
+        distractions(),
+        autoload(AutoloadList.CHANNEL),
+        { sourceBusy(source) },
+    )
+
+    override fun distractions(): Flow<Distractions> = combine(
+        combine(prefs.pref(HideShortsPref), prefs.pref(HideLivesPref), prefs.pref(HideUpNextPref), prefs.pref(HideExploreFeedsPref), prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+        prefs.pref(HiddenWordsPref),
+        prefs.pref(HiddenChannelsPref),
+        db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
+    ) { b, words, hiddenChannels, subscribed ->
+        Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
+    }.distinctUntilChanged()
+
+    override fun upNext(detail: Detail?, sourceKey: String): Flow<UpNext> = distractions().map { it.upNext(detail, sourceKey) }
+
+    override suspend fun addHiddenWord(word: HiddenWord) {
+        val w = word.copy(text = word.text.trim())
+        w.validate()
+        val now = prefs.prefValue(HiddenWordsPref)
+        if (w !in now) prefs.set(HiddenWordsPref, now + w)
+    }
+
+    override suspend fun removeHiddenWord(word: HiddenWord): Unit = prefs.set(HiddenWordsPref, prefs.prefValue(HiddenWordsPref) - word)
+
+    override suspend fun hide(channel: HiddenChannel) {
+        val now = prefs.prefValue(HiddenChannelsPref)
+        if (now.none { it.key == channel.key }) prefs.set(HiddenChannelsPref, now + channel)
+    }
+
+    override suspend fun unhide(key: SubKey): Unit = prefs.set(HiddenChannelsPref, prefs.prefValue(HiddenChannelsPref).filterNot { it.key == key })
+
+    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(db.subscriptions().observe().map { subs -> subs.any { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged(), prefs.pref(HiddenChannelsPref)) { subscribed, hidden -> !subscribed && hidden.none { it.key == SubKey(source, creatorId) } }
+        .distinctUntilChanged()
+
+    override fun autoload(list: AutoloadList): Flow<Boolean> = prefs.pref(autoloadPref(list))
+
+    override fun sourceBusy(source: String): Boolean {
+        val ext = parseSourceKey(source).first
+        return pacers.blockedFor(ext) > 0 || pacers.autoGap(ext) >= BUSY_GAP_MILLIS
+    }
+}

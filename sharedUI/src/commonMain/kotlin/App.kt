@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
