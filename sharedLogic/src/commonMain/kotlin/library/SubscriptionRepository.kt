@@ -78,8 +78,8 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
     // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
     private suspend fun fetchUploads(source: String, creator: CreatorRef) {
         val now = library.clock()
-        val sub = db.subscriptions().get(source, creator.id)
-            ?: Subscription(source, creator.id, creator.name, avatar = creator.avatar, addedAtMillis = now).also { db.subscriptions().upsert(it) }
+        // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
+        val sub = db.subscriptions().get(source, creator.id) ?: return
         val details = library.supportsCreator(source)
         val error = try {
             library.callSource(source) { rt ->
