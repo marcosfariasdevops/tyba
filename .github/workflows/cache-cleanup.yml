@@ -1,21 +1,24 @@
 name: cache-cleanup
 
 # Closed PR refs cannot warm the integration branch's cache. Free their storage when the PR closes.
+# why: pull_request, not pull_request_target, which GitHub refuses at startup on public repositories without an Actions policy (#1006)
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions: {}
 
 jobs:
   cache-cleanup:
+    # why: a fork's pull request gets a read-only token, so its caches are left to expire after seven days
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
       pull-requests: read
     steps:
-      # why: pull_request_target covers forks. Only use the event's PR number and the base repository.
+      # why: no checkout; only the event's PR number and the base repository are used.
       - name: delete-closed-pr-cache
         shell: bash
         env:
