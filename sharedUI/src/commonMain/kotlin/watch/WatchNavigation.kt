@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_missing_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unsupported_item
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,8 +31,12 @@ internal fun shouldNavigateToWatchItem(item: ItemRow, visible: ItemRow?): Boolea
 
 private val bookHash = Regex("[0-9a-f]{64}")
 
+/**
+ * Follows a watch-together session (docs/watch-together.md): opens the item the session plays in the player or a reader, and says when this device cannot.
+ * [hasBookCopy] tells whether this device holds the local book of an id.
+ */
 @Composable
-internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices) {
+internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices, hasBookCopy: suspend (String) -> Boolean) {
     if (session == null) return
     val state = session.state.collectAsState().value ?: return
     val item = state.item ?: return
@@ -56,10 +59,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
             }
 
             ContentType.BOOK -> {
-                val library = player.library
-                val missing = item.source == LOCAL_SOURCE && withContext(library.ioDispatcher) {
-                    !bookHash.matches(item.itemId) || !library.localBooks.hasCopy(item.itemId)
-                }
+                val missing = item.source == LOCAL_SOURCE && (!bookHash.matches(item.itemId) || !hasBookCopy(item.itemId))
                 if (missing) {
                     missingBook = true
                     session.ready(Readiness.Failed(LoadFailure.NOT_FOUND))

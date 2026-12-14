@@ -35,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_off
@@ -112,16 +111,15 @@ internal fun DownloadChaptersSection(model: SettingsModel, shown: SettingsSectio
 /** Downloads & data › Location: where downloads go, and moving them there. */
 @Composable
 internal fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
-    val downloads = LocalPlayerUi.current.downloads
     var current by remember { mutableStateOf<DownloadLocation?>(null) }
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val locSetting = rememberPref(model.prefs, DownloadLocationPref).value
-    LaunchedEffect(locSetting) { current = downloads.currentLocation() }
+    LaunchedEffect(locSetting) { current = model.downloadLocation() }
 
     Section(SettingsSection.LOCATION, shown) {
-        downloads.locations().forEachIndexed { i, loc ->
+        model.downloadLocations().forEachIndexed { i, loc ->
             SettingRow(
                 if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path,
                 loc.path.takeIf { i == 0 || loc.label != null },
@@ -150,7 +148,7 @@ internal fun DownloadLocationSection(model: SettingsModel, shown: SettingsSectio
                     error = null
                     // why: the library scope lets the move survive leaving Settings
                     model.launchInBackground {
-                        error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.errorText()
+                        error = runCatching { model.moveDownloads(loc) }.exceptionOrNull()?.errorText()
                         moving = false
                     }
                 },

@@ -17,7 +17,6 @@ import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okio.Path
@@ -51,10 +50,6 @@ internal fun notifyFontsChanged() {
     fontsVersion.intValue++
 }
 
-/** [rememberCustomFont] over [library]'s books, for Settings › Reading › Books, which still takes the Library. */
-@Composable
-internal fun rememberCustomFont(library: Library, ref: String): CustomFont = rememberCustomFont(library.localBooks, ref)
-
 /** What the imported-font setting [ref] resolves to among the fonts [books] holds. */
 @Composable
 internal fun rememberCustomFont(books: LocalBookRepository, ref: String): CustomFont = rememberCustomFont(ref, books::fontFile)
@@ -67,10 +62,6 @@ internal fun rememberCustomFont(ref: String, fontFile: (String) -> Path?): Custo
         else -> fontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
     }
 }
-
-/** [rememberFontImporter] over [library]'s books, for Settings › Reading › Books, which still takes the Library. */
-@Composable
-internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): () -> Unit = rememberFontImporter(library.localBooks, onDone)
 
 /** Opens the system picker for a .ttf or .otf file and imports it into [books]; [onDone] gets the new ref, or null when the file is not a usable font. */
 @Composable

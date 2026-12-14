@@ -68,7 +68,7 @@ internal fun ReaderDefaultsSettings(model: SettingsModel, shown: SettingsSection
         ChoiceRow(Setting.bookFlow, model.prefs, labelled(BookFlow.entries) { it.label })
         ChoiceRow(Setting.bookPagesPerScreen, model.prefs, labelled(PagesPerScreen.entries) { it.label })
         ChoiceRow(Setting.bookFont, model.prefs, labelled(BookFont.entries) { it.label })
-        CustomFontSetting()
+        CustomFontSetting(model)
         ChoiceRow(Setting.bookSize, model.prefs, BOOK_SIZE_PRESETS.map { it to stringResource(Res.string.book_size_sp, it) })
         ChoiceRow(Setting.bookAlignment, model.prefs, labelled(BookAlignment.entries) { it.label })
         HyphenationSetting(model.prefs)
