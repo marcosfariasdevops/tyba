@@ -39,13 +39,19 @@ internal fun keyringVault(keyring: Keyring, io: CoroutineDispatcher = Dispatcher
 private class KeyringKey(private val keyring: Keyring, private val io: CoroutineDispatcher) {
     private val lock = Mutex()
     private var key: ByteArray? = null
-    private var locked = false
+    private var failure: SecretVaultException? = null
 
     suspend fun get(): ByteArray = lock.withLock {
         key ?: run {
-            // why: a locked item whose prompt was dismissed stays locked for this run, so the prompt shows once and not on every setting
-            if (locked) throw SecretVaultException("the keyring is locked")
-            withContext(io) { load() }.also { key = it }
+            // why: a store that failed once (a dismissed prompt, a locked item, a Secret Service that does not start) stays failed for this
+            // run, so the prompt shows once and no D-Bus timeout is waited out again on every secret setting; the next run asks again
+            failure?.let { throw SecretVaultException("the keyring failed earlier this run", it) }
+            try {
+                withContext(io) { load() }.also { key = it }
+            } catch (e: SecretVaultException) {
+                failure = e
+                throw e
+            }
         }
     }
 
@@ -56,10 +62,7 @@ private class KeyringKey(private val keyring: Keyring, private val io: Coroutine
             return bytes
         }
         // why: lookup also reads null for an item that stays locked; making a new key then would replace it and lose every sealed value
-        if (keyring.exists()) {
-            locked = true
-            throw SecretVaultException("the keyring is locked")
-        }
+        if (keyring.exists()) throw SecretVaultException("the keyring is locked")
         return ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes).also { keyring.store(Base64.getEncoder().encodeToString(it)) }
     }
 }

@@ -42,6 +42,7 @@ private interface GLibLib : Library {
  * file keyring keyed by the Secret portal, elsewhere the Secret Service, which prompts to unlock a locked collection.
  */
 internal class Libsecret private constructor(private val secret: SecretLib, private val glib: GLibLib, private val objectUnref: Pointer) : Keyring {
+    // why: never unreffed: one schema per process (load runs once, for the vault Koin keeps), and it lives for the whole run
     private val schema = secret.secret_schema_new(SCHEMA, SCHEMA_NONE, ATTRIBUTE, ATTRIBUTE_STRING, null)
 
     override fun lookup(): String? {
