@@ -17,7 +17,7 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 
 ### Platforms
 - Android 10+ (API 29): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
-- Player touch gestures (fullscreen, brightness and volume, seek, hold for speed, pinch zoom), each switchable in Settings &gt; Watching &amp; listening &gt; Gestures ([docs/player.md](player.md)).
+- Player touch gestures (fullscreen, brightness and volume, seek, hold for speed, pinch zoom), each switchable in Settings > Watching & listening > Gestures ([docs/player.md](player.md)).
 - Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([ui](ui.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([ui](ui.md))
 - Out of v1: Android TV, iOS.
