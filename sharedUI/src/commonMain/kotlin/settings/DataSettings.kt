@@ -75,12 +75,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.MihonImportDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.RestoreDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -236,7 +236,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     mihon?.let { preview ->
-        MihonImportDialog(model.mihonRepos, preview, { mihon = null }) { result, reposAdded ->
+        MihonImportDialog(preview, { mihon = null }, onDone = { result, reposAdded ->
             mihon = null
             if (result.notImported.isNotEmpty()) mihonResult = result
             scope.launch {
@@ -247,7 +247,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                     ).joinToString(". "),
                 )
             }
-        }
+        })
     }
     mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
     locked?.let { l ->

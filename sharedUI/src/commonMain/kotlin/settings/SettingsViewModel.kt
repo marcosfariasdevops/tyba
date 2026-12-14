@@ -40,8 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedui.MihonRepos
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberRetained
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -61,9 +59,6 @@ internal interface SettingsModel {
     val networkPreferences: NetworkPreferences
     val tunnelProviders: TunnelProviders
     val lockSecrets: LockSecrets
-
-    /** What a Mihon backup import reads and writes. */
-    val mihonRepos: MihonRepos
 
     /** The dispatcher the OS colour correction is read on. */
     val ioDispatcher: CoroutineDispatcher
@@ -154,7 +149,6 @@ internal class SettingsViewModel(
     private val subscriptions: SubscriptionRepository,
     private val extensions: ExtensionRepository,
     private val history: HistoryRepository,
-    tracking: TrackingRepository,
     private val tunnel: TunnelControl,
     private val trackerLogin: TrackerLogin,
     device: DeviceState,
@@ -170,7 +164,6 @@ internal class SettingsViewModel(
     /** What the pages take: this ViewModel as its narrow interface. */
     val model: SettingsModel get() = this
 
-    override val mihonRepos: MihonRepos = MihonRepos(extensions, tracking, backup)
     override val metered: StateFlow<Boolean> = device.metered
     override val tunnelState: StateFlow<TunnelState> = tunnel.state
     override val updates: StateFlow<UpdatesState> = feed.updates

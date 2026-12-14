@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_over_source_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource

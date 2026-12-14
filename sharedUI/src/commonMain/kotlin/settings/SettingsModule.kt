@@ -31,7 +31,6 @@ val settingsModule: Module = module {
             subscriptions = get(),
             extensions = get(),
             history = get(),
-            tracking = get(),
             tunnel = get(),
             trackerLogin = get(),
             device = get(),

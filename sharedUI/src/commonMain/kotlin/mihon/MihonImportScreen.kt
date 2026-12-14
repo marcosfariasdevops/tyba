@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +34,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -48,19 +49,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -107,11 +109,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 private const val NOT_IMPORTED_SHOWN = 50
-
-/** The repositories a Mihon import reads and writes. */
-internal class MihonRepos(val extensions: ExtensionRepository, val tracking: TrackingRepository, val backup: BackupRepository)
 
 /**
  * docs/backup.md: what a Mihon backup becomes, before anything is written. A dialog on a wide window and a sheet on a compact one, with Import in its top bar.
@@ -119,61 +119,52 @@ internal class MihonRepos(val extensions: ExtensionRepository, val tracking: Tra
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun MihonImportDialog(repos: MihonRepos, preview: MihonPreview, onDismiss: () -> Unit, onDone: (MihonImportResult, reposAdded: Int) -> Unit) {
-    val importing = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) })
-    val draft by produceState<MihonImportDraft?>(null, preview) {
-        val extensions = repos.extensions.importExtensions()
-        val tags = trackTags(repos.tracking.works().first())
-        val m = repos.backup.matchMihonSources(preview, null)
-        value = MihonImportDraft(preview, extensions, tags).also { it.matched(m, null) }
-    }
+internal fun MihonImportDialog(
+    preview: MihonPreview,
+    onDismiss: () -> Unit,
+    onDone: (MihonImportResult, reposAdded: Int) -> Unit,
+    viewModel: MihonImportViewModel = koinViewModel(),
+) {
+    LaunchedEffect(preview) { viewModel.start(preview) }
+    val state by viewModel.uiState.collectAsState()
     // why: read here, not only inside the dialog's content, so a draft that arrives from the loading thread recomposes the whole dialog
-    val loaded = draft
+    val loaded = state.draft
     val body: @Composable () -> Unit = {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onDismiss, enabled = !importing.busy) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
+                IconButton(onDismiss, enabled = !state.importing) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
                 Text(stringResource(Res.string.mihon_title), Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.titleLarge)
                 Button(
-                    {
-                        val d = loaded ?: return@Button
-                        importing.runIfIdle {
-                            val result = repos.backup.importMihon(preview, d.mapping())
-                            var added = 0
-                            for (check in d.repos.values) {
-                                val p = (check as? RepoCheck.Ready)?.preview ?: continue
-                                if (p.key is KeyCheck.FirstUse) {
-                                    repos.extensions.trustRepo(p)
-                                    added++
-                                }
-                            }
-                            onDone(result, added)
-                        }
-                    },
+                    { viewModel.import(onDone) },
                     Modifier.testTag("mihon-import"),
-                    enabled = !importing.busy && (loaded?.importable ?: 0) > 0,
+                    enabled = !state.importing && (loaded?.importable ?: 0) > 0,
                 ) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(Spacing.sm))
                     Text(stringResource(Res.string.mihon_import_action))
                 }
             }
-            if (importing.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            importing.error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
+            if (state.importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            state.error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
             HorizontalDivider()
-            loaded?.let { MihonBody(repos, it, !importing.busy, Modifier.weight(1f, fill = false)) }
+            loaded?.let { MihonBody(it, state.fetching, !state.importing, viewModel::fetchHosts, viewModel::toggleRepo, Modifier.weight(1f, fill = false)) }
         }
     }
     // why: the mapping has its own top bar and a long scrolling body, so it takes the custom-content dialog
-    AdaptiveDialog({ if (!importing.busy) onDismiss() }, fullSheet = true, tag = "mihon-import-dialog") { body() }
+    AdaptiveDialog({ if (!state.importing) onDismiss() }, fullSheet = true, tag = "mihon-import-dialog") { body() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boolean, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
+private fun MihonBody(
+    draft: MihonImportDraft,
+    fetching: Boolean,
+    enabled: Boolean,
+    onFetch: () -> Unit,
+    onToggleRepo: (MihonRepo, Boolean) -> Unit,
+    modifier: Modifier,
+) {
     val preview = draft.preview
-    var fetching by remember { mutableStateOf(false) }
     var newTagFor by remember { mutableStateOf<Long?>(null) }
     val notImported = draft.notImported
     LazyColumn(modifier.fillMaxWidth().testTag("mihon-list")) {
@@ -204,17 +195,7 @@ private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boole
                         preview.repos.forEach { Text(it.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (fetching) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                         Button(
-                            {
-                                fetching = true
-                                scope.launch {
-                                    try {
-                                        val hosts = repos.extensions.fetchMihonSourceHosts(preview.repos)
-                                        draft.matched(repos.backup.matchMihonSources(preview, hosts), hosts)
-                                    } finally {
-                                        fetching = false
-                                    }
-                                }
-                            },
+                            onFetch,
                             Modifier.testTag("mihon-fetch"),
                             enabled = enabled && !fetching,
                         ) { Text(stringResource(Res.string.mihon_fetch)) }
@@ -290,7 +271,7 @@ private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boole
                 SwitchRow(stringResource(Res.string.mihon_follow), stringResource(Res.string.mihon_follow_hint), draft.follow, enabled) { draft.follow = it }
             }
         }
-        reposSection(repos, draft, enabled)
+        reposSection(draft, enabled, onToggleRepo)
         if (notImported.isNotEmpty()) {
             item("not-imported-title") { SectionHeader(stringResource(Res.string.mihon_not_imported, notImported.size)) }
             items(notImported.take(NOT_IMPORTED_SHOWN).size, key = { "not-imported-$it" }) { i ->
@@ -314,39 +295,20 @@ private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boole
     }
 }
 
-private fun LazyListScope.reposSection(repos: MihonRepos, draft: MihonImportDraft, enabled: Boolean) {
-    val found = draft.preview.repos
-    if (found.isEmpty()) return
+private fun LazyListScope.reposSection(draft: MihonImportDraft, enabled: Boolean, onToggleRepo: (MihonRepo, Boolean) -> Unit) {
+    val repos = draft.preview.repos
+    if (repos.isEmpty()) return
     item("repos-title") {
         SectionHeader(stringResource(Res.string.mihon_repos))
         Text(stringResource(Res.string.mihon_repos_hint), Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
-    items(found.size, key = { "repo-$it" }) { i ->
-        val repo = found[i]
-        val scope = rememberCoroutineScope()
+    items(repos.size, key = { "repo-$it" }) { i ->
+        val repo = repos[i]
         val check = draft.repos[repo.url]
         val ticked = check is RepoCheck.Checking || check is RepoCheck.Ready
         ListItem(
             { Text(repo.name.ifBlank { repo.url }) },
-            Modifier.testTag("mihon-repo-$i").toggleable(ticked, enabled, Role.Checkbox) { on ->
-                if (!on) {
-                    draft.repos.remove(repo.url)
-                } else {
-                    draft.repos[repo.url] = RepoCheck.Checking
-                    scope.launch {
-                        val next = try {
-                            val p = repos.extensions.previewRepo(repo.url)
-                            if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (ignored: Exception) {
-                            // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
-                            RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
-                        }
-                        if (draft.repos[repo.url] == RepoCheck.Checking) draft.repos[repo.url] = next
-                    }
-                }
-            },
+            Modifier.testTag("mihon-repo-$i").toggleable(ticked, enabled, Role.Checkbox) { on -> onToggleRepo(repo, on) },
             supportingContent = {
                 val text = when (check) {
                     null -> repo.url
