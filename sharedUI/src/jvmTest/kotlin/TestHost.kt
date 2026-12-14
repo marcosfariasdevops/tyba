@@ -139,11 +139,15 @@ internal fun TestHost(
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
     val player = remember(library) { testPlayerUi(library, levels) }
-    CompositionLocalProvider(
-        LocalPlayerUi provides player,
-        LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
-        LocalDesktop provides desktop,
-        LocalShell provides shell,
-        LocalGridMargin provides shell.window.windowMargin,
-    ) { Surface { content() } }
+    // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
+    val koin = remember(library, player) { koinApplication { modules(testAppModule(library, player)) } }
+    KoinIsolatedContext(koin) {
+        CompositionLocalProvider(
+            LocalPlayerUi provides player,
+            LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
+            LocalDesktop provides desktop,
+            LocalShell provides shell,
+            LocalGridMargin provides shell.window.windowMargin,
+        ) { Surface { content() } }
+    }
 }

@@ -68,7 +68,8 @@ internal class HistoryViewModel(private val history: HistoryRepository, paused: 
 
     private val devices = history.deviceChoices()
 
-    // why: a chip that went away (a removed device with no entries left) falls back to All
+    // why: a chip that went away (a removed device with no entries left) falls back to All. The saved key itself stays in the handle, and deviceChoices()
+    // emits the stored devices first (Room's first answer), so a chip restored after process death holds rather than flashing All
     private val filter: Flow<DeviceFilter> = combine(picked, devices) { key, list -> decode(key).takeIf { d -> d == DeviceFilter.All || list.any { it.filter == d } } ?: DeviceFilter.All }
         .distinctUntilChanged()
 
