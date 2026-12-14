@@ -29,7 +29,7 @@ class WatchControlsTest {
 
     @Test fun everyWatchableTypeOffersAStart() {
         val controls = WatchControls(null, {}) { _, _, _ -> }
-        listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK).forEach { assertNotNull(controls.start(item(it)), it.name) }
+        for (type in listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)) assertNotNull(controls.start(item(type)), type.name)
     }
 
     @Test fun aTypeThatCannotBeWatchedTogetherOffersNoStart() {

@@ -19,8 +19,8 @@ internal const val EXTENSIONS_WAIT = 10_000L
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openInstalledExtension(name: String) {
-    waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(name, substring = true).fetchSemanticsNodes().isNotEmpty() }
-    onNodeWithText(name, substring = true).performClick()
+    waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithText(name).performClick()
     val uninstall = runBlocking { getString(Res.string.ext_uninstall) }
     waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(uninstall).fetchSemanticsNodes().isNotEmpty() }
 }
