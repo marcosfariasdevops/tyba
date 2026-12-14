@@ -78,12 +78,15 @@ class AudiobooksTest {
         assertTrue(lib.db.partProgress().get("rss", "b", "c1")!!.finished)
     }
 
+    // why: the pull is internal to the Room repository, so the cast lives here once
+    private suspend fun Library.pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>) = (streams as RoomStreamRepository).pullProgress(rt, item, parts)
+
     private suspend fun source(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
 
     @Test fun thePullAdoptsTheSourcesPlace() = runTest {
         val lib = testLibrary()
         source("""globalThis.extension = { progress: () => ({ partId: "c3", positionSeconds: 30, updatedAtMillis: 2000000 }), setProgress: () => {} };""").use {
-            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext"), parts)
+            lib.pullProgress(it, book("ext"), parts)
         }
         assertEquals("c3", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
@@ -92,7 +95,7 @@ class AudiobooksTest {
         val lib = testLibrary()
         lib.history.recordPartProgress(book("ext"), PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         source("""globalThis.extension = { progress: () => { throw new Error("server down"); }, setProgress: () => {} };""").use {
-            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext"), parts)
+            lib.pullProgress(it, book("ext"), parts)
         }
         assertEquals("c1", lib.history.resumePart(book("ext"), parts.map { it.id }))
     }
@@ -100,7 +103,7 @@ class AudiobooksTest {
     @Test fun onlyAudiobooksPull() = runTest {
         val lib = testLibrary()
         source("""globalThis.extension = { progress: () => ({ partId: "c3", positionSeconds: 30, updatedAtMillis: 2000000 }), setProgress: () => {} };""").use {
-            (lib.streams as RoomStreamRepository).pullProgress(it, book("ext").copy(type = ContentType.PODCAST), parts)
+            lib.pullProgress(it, book("ext").copy(type = ContentType.PODCAST), parts)
         }
         assertNull(lib.db.history().get("ext", "b"))
     }
