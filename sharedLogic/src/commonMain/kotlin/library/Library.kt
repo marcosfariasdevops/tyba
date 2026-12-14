@@ -81,6 +81,9 @@ public class Library(
     /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
     public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
 
+    /** The feed read of a followed series and the imported progress it settles; the feed refresh and [seriesRepository] share it. */
+    internal val seriesFeed: SeriesFeed by lazy { SeriesFeed(this) }
+
     /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */
     public val bookmarkRepository: BookmarkRepository by lazy { RoomBookmarkRepository(this) }
 

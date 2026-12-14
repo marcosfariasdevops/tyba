@@ -19,7 +19,7 @@ internal class FeedWrites(private val library: Library) {
     /**
      * The one write path for fetched feed items. In a single transaction it has three effects, in order:
      * 1. upserts [items] into the feed;
-     * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
+     * 2. appends the matching ones to every smart playlist ([PlaylistRepository.collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
      * 4. rebuilds the match groups of the media links in [items] ([rematchFor], docs/library.md).
      * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
@@ -39,7 +39,7 @@ internal class FeedWrites(private val library: Library) {
 
     private suspend fun upsert(items: List<FeedItem>) = db.feed().upsertAll(items)
 
-    private suspend fun collectIntoSmartPlaylists(items: List<FeedItem>) = library.collectSmart(items)
+    private suspend fun collectIntoSmartPlaylists(items: List<FeedItem>) = library.playlistRepository.collectSmart(items)
 
     private suspend fun storeUploadGapsOf(items: List<FeedItem>) = storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
 

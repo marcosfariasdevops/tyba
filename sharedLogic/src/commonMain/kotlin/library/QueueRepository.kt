@@ -3,11 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /** The play queue (docs/player.md): played rows above the pointer, the pointer row, and up next; the player walks it with [advanceQueue] and [retreatQueue]. */
 public interface QueueRepository {
     public fun queue(): Flow<List<QueueEntry>>
+
+    /** [queue] for the player: the pointer row stays even when the gate hides it, so [pointerIndex] keeps its place and up next holds only visible rows. */
+    public fun navigationQueue(): Flow<List<QueueEntry>>
 
     /** Appends [item] as up next; a played or current row is moved to the end, an already pending one stays. */
     public suspend fun enqueue(item: PlayItem): QueueResult
@@ -51,6 +55,11 @@ internal class RoomQueueRepository(private val library: Library) : QueueReposito
     private val db get() = library.db
 
     override fun queue(): Flow<List<QueueEntry>> = library.gated(db.queue().observe())
+
+    override fun navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), library.contentGate()) { list, gate ->
+        val shown = gate.visible(list).mapTo(HashSet()) { it.id }
+        list.filter { it.current || it.id in shown }
+    }
 
     override suspend fun enqueue(item: PlayItem): QueueResult {
         var result = QueueResult(QueueOutcome.Added)

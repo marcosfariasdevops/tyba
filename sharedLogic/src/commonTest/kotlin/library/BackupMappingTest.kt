@@ -46,7 +46,7 @@ class BackupMappingTest {
         src.bookmarkRepository.add(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
         src.queueRepository.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
         src.db.updates().insertIgnore(listOf(UpdateEntry("rss", "up", "uc", "un", ContentType.MUSIC, "U", "http://u", "ut", 7, 8, 9, thumbnails = SIZES)))
-        src.ensureBuiltins()
+        src.playlistRepository.ensureBuiltins()
         val rules = SmartRules(setOf(SmartChannel("rss", "ca")), setOf(ContentType.VIDEO), listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+", negate = true)), 60, 3600)
         val smart = src.db.playlists().insert(Playlist(name = "Smart", createdAtMillis = 53, rules = rules))
         src.db.playlists().insertExclusions(listOf(SmartExclusion(smart, "rss", "gone")))
