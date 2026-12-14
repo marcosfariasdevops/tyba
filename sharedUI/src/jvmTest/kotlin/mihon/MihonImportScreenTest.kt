@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
@@ -26,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testMihonImportViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,7 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 private const val MS_BUNDLE = """globalThis.extension = { async resolveUrl(url) {
   const m = /mangasite\.test\/manga\/(\w+)/.exec(url);
@@ -55,14 +55,14 @@ class MihonImportScreenTest {
     private val manifest = Json.encodeToString(Manifest("ms.ext", "Manga Site", "1.0.0", "2.0.0", listOf("mangasite.test"), setOf(Capability.DETAIL), audience = Audience.GENERAL))
     private lateinit var db: TybaDatabase
 
-    private fun library(): Library {
+    private fun seededGraph(): TestGraph {
         val http = HttpClient(
             MockEngine { req ->
                 if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
             },
         ) { expectSuccess = true }
         db = testDatabase()
-        val l = testFixture(db) { d, clock -> coreTestLibrary(http = http, db = d, clock = clock) }.library
+        val l = testFixture(db) { d, clock -> coreTestGraph(http = http, db = d, clock = clock) }.graph
         runBlocking {
             db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
             db.extensions().upsertInstalled(InstalledExtension("ms.ext", LOCAL_REPO, "Manga Site", "1.0.0", manifest, MS_BUNDLE, "", 10L))
@@ -71,7 +71,7 @@ class MihonImportScreenTest {
     }
 
     @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runDesktopComposeUiTest(900, 1200) {
-        val l = library()
+        val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { r, n -> done = r to n }, remember { testMihonImportViewModel(l) }) } }
@@ -96,7 +96,7 @@ class MihonImportScreenTest {
     }
 
     @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
-        val l = library()
+        val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }
         assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }

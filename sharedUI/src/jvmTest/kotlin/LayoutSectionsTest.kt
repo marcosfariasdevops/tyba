@@ -13,7 +13,6 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -22,14 +21,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class LayoutSectionsTest {
-    private fun seeded(screen: LayoutScreen, density: FeedDensity): Library = testDatabase().let { db ->
-        testLibrary(db).also { lib ->
+    private fun seeded(screen: LayoutScreen, density: FeedDensity): TestGraph = testDatabase().let { db ->
+        testGraph(db).also { lib ->
             runBlocking {
                 lib.playlistRepository.createPlaylist("Road trip")
                 db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
@@ -39,7 +39,7 @@ class LayoutSectionsTest {
         }
     }
 
-    private fun check(screen: LayoutScreen, card: String, row: String, content: @androidx.compose.runtime.Composable (Library) -> Unit) {
+    private fun check(screen: LayoutScreen, card: String, row: String, content: @androidx.compose.runtime.Composable (TestGraph) -> Unit) {
         for ((density, shown, hidden) in listOf(Triple(FeedDensity.LIST, row, card), Triple(FeedDensity.AUTO, card, row))) {
             runComposeUiTest {
                 val lib = seeded(screen, density)

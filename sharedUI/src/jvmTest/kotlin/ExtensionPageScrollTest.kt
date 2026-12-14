@@ -35,13 +35,13 @@ class ExtensionPageScrollTest {
 
     private fun ComposeUiTest.openLongPage(shell: Shell) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Long Ext", "1", manifest, "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithText("Long Ext", substring = true).performClick()
         waitForIdle()

@@ -57,7 +57,7 @@ class MediaLinkMatchingTest {
 
     @Test
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "youtube")) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SOURCE_ORDER, {}, null, lock = null, onJoinWatch = {}) } }
         // why: dragging has no test input here, so this is the accessibility path to the same move
@@ -70,7 +70,7 @@ class MediaLinkMatchingTest {
     @Test
     fun subscriptionsSuggestsAPairAndDismissRemembersIt() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
@@ -88,7 +88,7 @@ class MediaLinkMatchingTest {
     @Test
     fun theFeedShowsOneCopyWithTheOtherSourceBeside() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(yt)

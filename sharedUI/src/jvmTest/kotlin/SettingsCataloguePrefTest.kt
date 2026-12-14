@@ -33,15 +33,15 @@ class SettingsCataloguePrefTest {
 
     @Test
     fun theGenericSwitchShowsTheStoredValueOnItsFirstFrameAndToggleWritesIt() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.prefs.set(SkipSilencePref, true)
-            library.prefs.prefState(SkipSilencePref).first { it }
+            graph.prefs.set(SkipSilencePref, true)
+            graph.prefs.prefState(SkipSilencePref).first { it }
         }
-        setContent { TestHost(library) { SwitchRow(Setting.playbackSkipSilence, library.prefs) } }
+        setContent { TestHost(graph) { SwitchRow(Setting.playbackSkipSilence, graph.prefs) } }
         onNode(isToggleable()).assertIsOn()
         onNode(isToggleable()).performClick()
-        waitUntil { !runBlocking { library.prefs.pref(SkipSilencePref).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(SkipSilencePref).first() } }
         onNode(isToggleable()).assertIsOff()
     }
 }

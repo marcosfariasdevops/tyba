@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
@@ -24,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_type_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -37,7 +37,7 @@ class DevicePageTest {
 
     private val db = testDatabase()
 
-    private fun paired(): Library = testLibrary(db).also {
+    private fun paired(): TestGraph = testGraph(db).also {
         runBlocking {
             db.sync().putDevice(SyncDevice("p", "Pixel 8", "cert", 1_700_000_000_000))
             db.sync().putPeer(SyncPeer("p", lastAddress = "192.168.1.42:47110"))
@@ -51,11 +51,11 @@ class DevicePageTest {
         }
     }
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
-        val library = paired()
-        show(library)
+        val graph = paired()
+        show(graph)
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-page").assertExists()
         onNodeWithText("Android 16 · Google Pixel 8").assertExists()
@@ -70,15 +70,15 @@ class DevicePageTest {
     }
 
     @Test fun aRequestFromTheTrayOpensThatDevicesPage() = runComposeUiTest {
-        val library = paired()
+        val graph = paired()
         requestedDevicePage.value = "p"
-        show(library)
+        show(graph)
         assertNull(requestedDevicePage.value)
     }
 
     @Test fun thePageSavesTheVpnAddressAndRemovesTheDevice() = runComposeUiTest {
-        val library = paired()
-        show(library)
+        val graph = paired()
+        show(graph)
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-address").performScrollTo().performTextInput("100.64.0.2")

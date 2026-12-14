@@ -22,7 +22,7 @@ class ScoreScaleUiTest {
     @Test fun theDialogSliderFollowsTheStarsScale() = runDesktopComposeUiTest(1300, 900) {
         val start = TrackedWork("x", "a", ContentType.COMIC, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)
         setContent {
-            TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
+            TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(start, isNew = false, followed = false, scale = ScoreScale.STARS_5, today = "2026-11-25", tags = emptyList(), onSave = { _, _ -> }, onRemove = null, onDismiss = {})
             }
         }
@@ -33,8 +33,8 @@ class ScoreScaleUiTest {
     }
 
     @Test fun historySettingsShowOneScaleRowPerType() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(library), SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(graph), SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
         waitForIdle()
         listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("5 stars").assertCountEquals(2)

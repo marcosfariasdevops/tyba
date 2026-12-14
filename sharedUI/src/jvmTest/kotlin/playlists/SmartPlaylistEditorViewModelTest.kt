@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,7 +23,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** SmartPlaylistEditorViewModel (docs/ui.md): the draft, when it counts as changed, and its restore from the SavedStateHandle. */
-// why: the repositories are too large to fake for these cases, so the ViewModel runs over the real in-memory ones of testLibrary()
+// why: the repositories are too large to fake for these cases, so the ViewModel runs over the real in-memory ones of testGraph()
 @OptIn(ExperimentalCoroutinesApi::class)
 class SmartPlaylistEditorViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -32,7 +32,7 @@ class SmartPlaylistEditorViewModelTest {
     @AfterTest fun reset() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(playlist: Playlist? = null, handle: SavedStateHandle = SavedStateHandle()): SmartPlaylistEditorViewModel {
-        val lib = testLibrary()
+        val lib = testGraph()
         return SmartPlaylistEditorViewModel(lib.playlistRepository, lib.groups, handle, SmartEditorStart(playlist)).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
     }
 
@@ -79,7 +79,7 @@ class SmartPlaylistEditorViewModelTest {
     }
 
     @Test fun saveCreatesTheSmartPlaylist() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val vm = SmartPlaylistEditorViewModel(lib.playlistRepository, lib.groups, SavedStateHandle(), SmartEditorStart(null))
         vm.rename("Mine")
         val done = CompletableDeferred<Long>()

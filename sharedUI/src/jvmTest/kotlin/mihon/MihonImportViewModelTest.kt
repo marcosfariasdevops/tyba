@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -30,16 +30,16 @@ class MihonImportViewModelTest {
 
     @AfterTest fun reset() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(library: Library): MihonImportViewModel = MihonImportViewModel(library.backup, library.extensions, library.tracking).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(graph: TestGraph): MihonImportViewModel = MihonImportViewModel(graph.backup, graph.extensions, graph.tracking).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun hasNoDraftUntilStarted() = runTest {
-        assertNull(viewModel(testLibrary()).uiState.value.draft)
+        assertNull(viewModel(testGraph()).uiState.value.draft)
     }
 
     @Test fun startLoadsADraftOfTheBackupsSources() = runTest {
-        val library = testLibrary()
-        val preview = library.backup.previewMihon(sampleMihonBackup())
-        val vm = viewModel(library)
+        val graph = testGraph()
+        val preview = graph.backup.previewMihon(sampleMihonBackup())
+        val vm = viewModel(graph)
         vm.start(preview)
         val draft = assertNotNull(vm.uiState.first { it.draft != null }.draft)
         assertSame(preview, draft.preview)
@@ -48,9 +48,9 @@ class MihonImportViewModelTest {
     }
 
     @Test fun startingTheSamePreviewAgainKeepsTheDraft() = runTest {
-        val library = testLibrary()
-        val preview = library.backup.previewMihon(sampleMihonBackup())
-        val vm = viewModel(library)
+        val graph = testGraph()
+        val preview = graph.backup.previewMihon(sampleMihonBackup())
+        val vm = viewModel(graph)
         vm.start(preview)
         val first = vm.uiState.value.draft
         vm.start(preview)
@@ -58,9 +58,9 @@ class MihonImportViewModelTest {
     }
 
     @Test fun importReportsTheResultAndEndsIdle() = runTest {
-        val library = testLibrary()
-        val vm = viewModel(library)
-        vm.start(library.backup.previewMihon(sampleMihonBackup()))
+        val graph = testGraph()
+        val vm = viewModel(graph)
+        vm.start(graph.backup.previewMihon(sampleMihonBackup()))
         var done: Pair<MihonImportResult, Int>? = null
         vm.import { r, n -> done = r to n }
         assertEquals(0, done?.first?.added)

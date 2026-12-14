@@ -29,7 +29,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun theEntryPageHoldsOneTilePerPageAndNothingOfThem() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         listOf(Res.string.ext_installed_title, Res.string.source_order_title, Res.string.ext_repos_title, Res.string.ext_add_title, Res.string.search_keys_title)
             .forEach { onNodeWithText(s(it)).assertExists() }
@@ -39,7 +39,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun aTileOpensItsPageAndBackReturns() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         onNodeWithText(s(Res.string.ext_repos_title)).performClick()
         onNodeWithText(s(Res.string.ext_repo_url_label)).assertExists()
@@ -50,7 +50,7 @@ class ExtensionSettingsTest {
 
     @Test
     fun aSearchResultsSectionOpensItsPage() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen(SettingsSection.AVAILABLE) } } }
         onNodeWithText(s(Res.string.ext_manual_section)).assertExists()
     }

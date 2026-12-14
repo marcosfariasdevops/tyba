@@ -17,10 +17,10 @@ class HeaderDescriptionTest {
     private val long = (1..12).joinToString("\n") { "Line $it of a long description." }
 
     private fun ComposeUiTest.show(text: String, startExpanded: Boolean) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         setContent {
-            TestHost(library, shell = testShell()) {
-                HeaderDescription(text, LinkContext("rss"), remember { testLinkEvents(library) }, remember { testItemActions(library).menuEvents() }, {}, startExpanded)
+            TestHost(graph, shell = testShell()) {
+                HeaderDescription(text, LinkContext("rss"), remember { testLinkEvents(graph) }, remember { testItemActions(graph).menuEvents() }, {}, startExpanded)
             }
         }
     }

@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class FeedChipsTest {
     private fun seeded() = testDatabase().let { db ->
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
@@ -62,9 +62,9 @@ class FeedChipsTest {
     }
 
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(UiLayoutPref, UiLayout.TABLET) }
-        setContent { TestApp(library, testPlayerUi(library)) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(UiLayoutPref, UiLayout.TABLET) }
+        setContent { TestApp(graph, testPlayerUi(graph)) }
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")
     }

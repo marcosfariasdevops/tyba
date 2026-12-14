@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 class PlaylistOriginTest {
     @Test fun syncedAndLocalHeaders() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.playlists().insert(Playlist(name = "S", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Chan"))
             db.playlists().insert(Playlist(name = "L"))

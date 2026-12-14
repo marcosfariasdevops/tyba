@@ -14,23 +14,23 @@ import kotlin.test.assertEquals
 class PrefsTest {
     @Test
     fun theFirstCompositionReadsTheStoredValueNotTheDefault() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
         // why: wait for the library's own copy of the rows, so the composition below can only start from the stored value
-        runBlocking { withTimeout(5_000) { library.prefs.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
+        runBlocking { withTimeout(5_000) { graph.prefs.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
         val seen = mutableListOf<Boolean>()
-        setContent { Recorder({ seen += it }) { rememberPref(library.prefs, CommentsBelowPref).value } }
+        setContent { Recorder({ seen += it }) { rememberPref(graph.prefs, CommentsBelowPref).value } }
         waitForIdle()
         assertEquals(!CommentsBelowPref.default, seen.first())
     }
 
     @Test
     fun aLaterWriteIsObserved() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var value = CommentsBelowPref.default
-        setContent { value = rememberPref(library.prefs, CommentsBelowPref).value }
+        setContent { value = rememberPref(graph.prefs, CommentsBelowPref).value }
         waitForIdle()
-        runBlocking { library.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
+        runBlocking { graph.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
     }
 }
 

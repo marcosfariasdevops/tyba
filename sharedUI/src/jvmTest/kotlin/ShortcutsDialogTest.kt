@@ -13,7 +13,7 @@ import kotlin.test.Test
 class ShortcutsDialogTest {
     @Test fun listsAppAndPlayerShortcutsAndLeavesWithClose() = runDesktopComposeUiTest(1000, 900) {
         var open by mutableStateOf(true)
-        setContent { TestHost(testLibrary(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
+        setContent { TestHost(testGraph(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
         waitForIdle()
         onNodeWithText("Keyboard shortcuts").assertExists()
         onNodeWithText("Quit").assertExists()

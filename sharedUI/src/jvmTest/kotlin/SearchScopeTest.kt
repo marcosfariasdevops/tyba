@@ -16,7 +16,7 @@ class SearchScopeTest {
         val picked = mutableListOf<String>()
         val forgot = mutableListOf<String>()
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 SearchOffers(SearchSuggestions(listOf("cats"), listOf("cat videos")), onPick = { picked += it }, onForget = { forgot += it })
             }
         }

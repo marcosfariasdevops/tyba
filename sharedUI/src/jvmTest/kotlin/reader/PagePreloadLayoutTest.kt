@@ -22,7 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -78,7 +78,7 @@ class PagePreloadLayoutTest {
                     }.memoryCache(null).diskCache(null).build()
                 }
                 loaderUsed = loader
-                TestHost(testLibrary()) {
+                TestHost(testGraph()) {
                     // why: the box is not the window, so a preload sized from anything but the pager's own page would miss
                     Box(Modifier.size(301.dp, 203.dp)) {
                         val state = rememberPagerState(initialPage = screen + LEAD) { layout.screens.size + 2 * LEAD }

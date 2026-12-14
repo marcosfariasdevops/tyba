@@ -28,7 +28,7 @@ class PagedTailTest {
         val list = FakePaged(20)
         val state = LazyGridState()
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 val loaded by list.loaded.collectAsState()
                 val end by list.end.collectAsState()
                 val more by list.more.collectAsState()
@@ -55,7 +55,7 @@ class PagedTailTest {
     @Test fun noSlotsWhenNoMorePages() = runDesktopComposeUiTest(400, 800) {
         val list = FakePaged(20, more = false).also { it.end.value = ListEnd.NONE }
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 MediaGrid(layout, rememberLazyGridState()) {
                     items(20, key = { "i/$it" }) { Text("Item $it", Modifier.height(80.dp)) }
                     pagedTail(list, false, ListEnd.NONE, 20, layout)

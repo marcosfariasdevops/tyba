@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -53,20 +54,20 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
-    private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test
     fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SHORTCUTS), SettingsCategory.APPEARANCE.sections)
 
     @Test
     fun everyScreenHasARow() = runComposeUiTest {
-        show(testLibrary())
+        show(testGraph())
         LayoutScreen.entries.forEach { onNodeWithTag("layout-row-${it.name}").assertExists() }
     }
 
     @Test
     fun rowsAreTitledWithTheScreenNameNotThePrefKey() = runComposeUiTest {
-        show(testLibrary())
+        show(testGraph())
         onAllNodes(hasText("device.", substring = true), useUnmergedTree = true).assertCountEquals(0)
         listOf(Res.string.appearance_screen_feed, Res.string.appearance_screen_history, Res.string.appearance_screen_downloads, Res.string.appearance_screen_groups).forEach {
             val name = runBlocking { getString(it) }
@@ -76,21 +77,21 @@ class AppearanceSettingsTest {
 
     @Test
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var desktop by androidx.compose.runtime.mutableStateOf(false)
-        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("close-minimizes").assertDoesNotExist()
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("close-minimizes")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.prefs.pref(CloseMinimizesPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(CloseMinimizesPref).first() } }
     }
 
     @Test
     fun pickersWriteTheDensity() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
-        fun stored(s: LayoutScreen) = runBlocking { library.prefs.density(s).first() }
+        val graph = testGraph()
+        show(graph)
+        fun stored(s: LayoutScreen) = runBlocking { graph.prefs.density(s).first() }
         click("layout-mode-PLAYLISTS")
         click("layout-mode-PLAYLISTS-list")
         waitUntil { stored(LayoutScreen.PLAYLISTS) == FeedDensity.LIST }
@@ -104,15 +105,15 @@ class AppearanceSettingsTest {
 
     @Test
     fun channelShowsBrowseFallback() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
-        show(library)
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
+        show(graph)
         val list = runBlocking { getString(Res.string.layout_list) }
         onNodeWithTag("layout-mode-CHANNEL").performScrollTo()
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
 
-    private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.showTheme(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
@@ -120,37 +121,37 @@ class AppearanceSettingsTest {
 
     @Test
     fun themeRowsShowDefaults() = runComposeUiTest {
-        showTheme(testLibrary())
+        showTheme(testGraph())
         hasChild("theme-palette", str(Res.string.appearance_palette_dynamic))
         hasChild("theme-mode", str(Res.string.appearance_mode_system))
     }
 
     @Test
     fun paletteAndModeWriteTheirSettings() = runComposeUiTest {
-        val library = testLibrary()
-        showTheme(library)
+        val graph = testGraph()
+        showTheme(graph)
         onNodeWithTag("theme-palette").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
-        waitUntil { runBlocking { library.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
+        waitUntil { runBlocking { graph.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
-        waitUntil { runBlocking { library.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
+        waitUntil { runBlocking { graph.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
     @Test
     fun highContrastNoteShowsOnlyWhenOn() = runComposeUiTest {
-        val off = testLibrary()
+        val off = testGraph()
         showTheme(off)
         onNodeWithText(str(Res.string.appearance_high_contrast_on)).assertDoesNotExist()
     }
 
     @Test
     fun highContrastNoteShows() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(HighContrastPref, true) }
-        showTheme(library)
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(HighContrastPref, true) }
+        showTheme(graph)
         waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

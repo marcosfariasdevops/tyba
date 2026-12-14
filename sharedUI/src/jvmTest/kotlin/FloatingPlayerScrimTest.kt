@@ -19,9 +19,9 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class FloatingPlayerScrimTest {
     @Test fun scrimAndCloseShowOverThePicture() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}

@@ -32,7 +32,7 @@ class ViewColumnSliderTest {
     fun viewMenuShowsTheColumnSliderOnAPhoneInPortrait() {
         for (screen in LayoutScreen.entries) {
             runComposeUiTest {
-                val lib = testLibrary()
+                val lib = testGraph()
                 runBlocking { lib.prefs.set(screen.pref, FeedDensity(columns = 2)) }
                 val view = runBlocking { getString(Res.string.feed_view) }
                 val title = runBlocking { getString(Res.string.layout_columns_title) }
@@ -47,7 +47,7 @@ class ViewColumnSliderTest {
 
     @Test
     fun listModeOnAPhoneHasNothingToChoose() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val view = runBlocking { getString(Res.string.feed_view) }
         val title = runBlocking { getString(Res.string.layout_columns_title) }
         setContent { TestHost(lib) { ViewAction(LayoutScreen.FEED, FeedDensity.LIST, 360.dp) {} } }
@@ -57,7 +57,7 @@ class ViewColumnSliderTest {
 
     @Test
     fun movingTheSliderChangesTheStoredCount() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity(columns = 2)) }
         val view = runBlocking { getString(Res.string.feed_view) }
         setContent {

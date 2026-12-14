@@ -35,7 +35,7 @@ class ReorderTest {
 
     private fun ComposeUiTest.list() {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 val state = rememberLazyListState()
                 val reorder = rememberLazyReorder(state::slots) { from, onto -> drops += from to onto }
                 LazyColumn(Modifier.fillMaxWidth(), state) {

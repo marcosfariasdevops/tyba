@@ -35,9 +35,9 @@ class PlayerTitleBarTest {
     }
 
     private fun SkikoComposeUiTest.player() {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library, desktop = true) { ui ->
+            PlayerTestHost(graph, desktop = true) { ui ->
                 CompositionLocalProvider(LocalWindowControls provides Controls) {
                     DisposableEffect(Unit) {
                         ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))

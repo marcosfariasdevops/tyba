@@ -28,7 +28,7 @@ class ReduceMotionTest {
             val shell = testShell(stack = ListStack(Routes.LIBRARY))
             lateinit var state: androidx.compose.foundation.lazy.grid.LazyGridState
             setContent {
-                TestHost(testLibrary(), Accessibility(reduceMotion = reduce), shell) {
+                TestHost(testGraph(), Accessibility(reduceMotion = reduce), shell) {
                     state = rememberLazyGridState(initialFirstVisibleItemIndex = 150)
                     ScrollToTopOnReselect(Routes.LIBRARY, state)
                     LazyVerticalGrid(GridCells.Fixed(2), state = state) { items((0 until 200).toList()) { Text("item $it") } }
@@ -51,7 +51,7 @@ class ReduceMotionTest {
     @Test fun liveDotComposes() {
         for (reduce in listOf(true, false)) {
             runComposeUiTest {
-                setContent { TestHost(testLibrary(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
+                setContent { TestHost(testGraph(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
             }
         }
     }

@@ -20,7 +20,7 @@ import kotlin.test.Test
 class BookRowsTest {
     private fun rowShows(entry: HistoryEntry, text: String) = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.history().upsert(entry)
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)

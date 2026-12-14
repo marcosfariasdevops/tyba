@@ -33,7 +33,7 @@ class BounceLoadingTest {
     }
 
     private fun run(reduce: Boolean, check: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runComposeUiTest {
-        setContent { TestHost(testLibrary(), Accessibility(reduceMotion = reduce)) { PlayerLoading() } }
+        setContent { TestHost(testGraph(), Accessibility(reduceMotion = reduce)) { PlayerLoading() } }
         mainClock.autoAdvance = false
         check()
     }

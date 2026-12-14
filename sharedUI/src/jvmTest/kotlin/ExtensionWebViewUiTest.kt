@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -42,19 +43,19 @@ class ExtensionWebViewUiTest {
     private fun s(r: StringResource) = runBlocking { getString(r) }
     private fun p(r: PluralStringResource, n: Int) = runBlocking { getPluralString(r, n, n) }
 
-    private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+    private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runDesktopComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val library = testLibrary(db).apply { device.webView = webView }
+        val graph = testGraph(db).apply { device.webView = webView }
         runBlocking {
             db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithText(name, substring = true).performClick()
         waitForIdle()
-        block(library)
+        block(graph)
     }
 
     @Test fun plainExtensionDoesNotShowWebViewRow() = openExt(withoutWebView, "plain", "Plain", FakeWebViewBackend()) {
@@ -77,23 +78,23 @@ class ExtensionWebViewUiTest {
                 )
             },
         )
-        openExt(withWebView, "wv", "WebExt", fake) { library ->
+        openExt(withWebView, "wv", "WebExt", fake) { graph ->
             onNodeWithText(s(Res.string.ext_webview_hint)).performScrollTo().assertIsDisplayed()
             onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
             // why: openInteractiveWebView binds a loopback proxy socket and persists cookies through Room before updating UI state
-            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 && runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size } == 1 }
+            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 && runBlocking { graph.prefs.prefValue(webViewCookiesPref("wv")).size } == 1 }
             waitForIdle()
 
             assertEquals(1, fake.interactiveCalls.size)
-            assertEquals(1, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(1, runBlocking { graph.prefs.prefValue(webViewCookiesPref("wv")).size })
             onNodeWithText(p(Res.plurals.ext_webview_saved, 1)).performScrollTo().assertIsDisplayed()
 
             onNodeWithTag("ext-webview-clear").performScrollTo().performClick()
             // why: clearWebViewSession awaits storeWrites and calls clearStorage before removing the row
-            waitUntil(timeoutMillis = 5_000) { fake.clearedIds.isNotEmpty() && runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).isEmpty() } }
+            waitUntil(timeoutMillis = 5_000) { fake.clearedIds.isNotEmpty() && runBlocking { graph.prefs.prefValue(webViewCookiesPref("wv")).isEmpty() } }
             waitForIdle()
 
-            assertEquals(0, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(0, runBlocking { graph.prefs.prefValue(webViewCookiesPref("wv")).size })
             assertEquals(listOf("wv"), fake.clearedIds)
             onNodeWithTag("ext-webview-clear").assertDoesNotExist()
         }
@@ -103,11 +104,11 @@ class ExtensionWebViewUiTest {
         val fake = FakeWebViewBackend(
             onOpenInteractive = { _, _, _, _, _, _ -> WebViewSessionSnapshot(cancelled = true) },
         )
-        openExt(withWebView, "wv", "WebExt", fake) { library ->
+        openExt(withWebView, "wv", "WebExt", fake) { graph ->
             onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
             waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 }
             waitForIdle()
-            assertEquals(0, runBlocking { library.prefs.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(0, runBlocking { graph.prefs.prefValue(webViewCookiesPref("wv")).size })
             onNodeWithTag("ext-webview-clear").assertDoesNotExist()
         }
     }

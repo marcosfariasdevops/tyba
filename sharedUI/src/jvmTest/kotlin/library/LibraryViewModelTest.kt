@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -38,9 +38,9 @@ class LibraryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library = testLibrary()
+    private val graph = testGraph()
 
-    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, library.prefs, sectionContentGate(library), library.localBooks).also { made += it }
+    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, graph.prefs, sectionContentGate(graph), graph.localBooks).also { made += it }
 
     @Test fun startsOnTheStartSectionWithTheDetailShown() {
         val s = libraryViewModel().uiState.value
@@ -74,17 +74,17 @@ class LibraryViewModelTest {
     }
 
     @Test fun theStoredStartSectionIsOnTheFirstFrame() = runTest {
-        library.prefs.set(StartSectionPref, LibrarySection.DOWNLOADS)
+        graph.prefs.set(StartSectionPref, LibrarySection.DOWNLOADS)
         // why: the settings load in the background, so the stored value is awaited before the ViewModel reads it as its first frame
-        library.prefs.prefState(StartSectionPref).first { it == LibrarySection.DOWNLOADS }
+        graph.prefs.prefState(StartSectionPref).first { it == LibrarySection.DOWNLOADS }
         assertEquals(LibrarySection.DOWNLOADS, libraryViewModel().uiState.value.start)
     }
 
     @Test fun theSfwSwitchIsStoredAndFollowsTheAgeLimit() = runTest {
-        library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
         val vm = libraryViewModel()
         vm.setSfw(true)
         assertEquals(SfwToggle(offered = true, on = true), vm.uiState.first { it.sfw.on }.sfw)
-        assertTrue(library.prefs.pref(SfwModePref).first { it })
+        assertTrue(graph.prefs.pref(SfwModePref).first { it })
     }
 }

@@ -57,7 +57,7 @@ class WholeAppCorrectionTest {
         var pixel = Color.Unspecified
         runComposeUiTest {
             setContent {
-                TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, correctionIntensity = CorrectionIntensity.STRONG, wholeApp = wholeApp)) {
+                TestHost(testGraph(), Accessibility(correction = CorrectionType.DEUTERANOPIA, correctionIntensity = CorrectionIntensity.STRONG, wholeApp = wholeApp)) {
                     Box(Modifier.testTag("box").size(8.dp).mediaCorrection().background(source))
                 }
             }
@@ -71,7 +71,7 @@ class WholeAppCorrectionTest {
     @Test fun wholeAppCorrectsRolesToo() = runComposeUiTest {
         var primary: Color? = null
         setContent {
-            TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) { primary = MaterialTheme.colorScheme.primary }
+            TestHost(testGraph(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) { primary = MaterialTheme.colorScheme.primary }
         }
         waitForIdle()
         assertTrue(primary != TybaDark.primary)

@@ -41,14 +41,14 @@ class TunnelInfoScreenTest {
 
     @Test
     fun showsTitleSectionsAndDiagram() = runComposeUiTest {
-        setContent { TestHost(testLibrary(), shell = testShell()) { TunnelInfoScreen {} } }
+        setContent { TestHost(testGraph(), shell = testShell()) { TunnelInfoScreen {} } }
         for (t in titles) onAllNodesWithText(runBlocking { getString(t) }).onFirst().assertExists()
         onNodeWithTag("tunnel-diagram").assertExists()
     }
 
     @Test
     fun expandedWindowPutsTheDiagramBeside() = runComposeUiTest {
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { TunnelInfoScreen {} } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { TunnelInfoScreen {} } }
         onNodeWithTag("tunnel-info-diagram-pane").assertExists()
         onNodeWithTag("tunnel-diagram").assertExists()
     }
@@ -56,7 +56,7 @@ class TunnelInfoScreenTest {
     @Test
     fun compactWindowStacksTheDiagram() = runComposeUiTest {
         // why: the pane reads the width it is given, and the test window is wider than compact
-        setContent { TestHost(testLibrary(), shell = testShell()) { Box(Modifier.width(400.dp)) { TunnelInfoScreen {} } } }
+        setContent { TestHost(testGraph(), shell = testShell()) { Box(Modifier.width(400.dp)) { TunnelInfoScreen {} } } }
         onNodeWithTag("tunnel-info-diagram-pane").assertDoesNotExist()
         onNodeWithTag("tunnel-diagram").assertExists()
     }
@@ -64,7 +64,7 @@ class TunnelInfoScreenTest {
     @Test
     fun backArrowCallsOnBack() = runComposeUiTest {
         var back = 0
-        setContent { TestHost(testLibrary(), shell = testShell()) { TunnelInfoScreen { back++ } } }
+        setContent { TestHost(testGraph(), shell = testShell()) { TunnelInfoScreen { back++ } } }
         onNodeWithContentDescription(runBlocking { getString(Res.string.nav_back) }).performClick()
         assertTrue(back == 1)
     }

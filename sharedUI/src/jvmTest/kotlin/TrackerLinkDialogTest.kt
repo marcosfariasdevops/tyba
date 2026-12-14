@@ -20,12 +20,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -38,14 +38,14 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
 class TrackerLinkDialogTest {
     private val bodies = mutableListOf<String>()
     private val work = TrackedWork(source = "s", seriesId = "1", type = ContentType.COMIC, title = "Moon Saga", addedAtMillis = 0, updatedAtMillis = 0)
 
-    private fun library(): Library {
+    private fun seededGraph(): TestGraph {
         val http = HttpClient(
             MockEngine { req ->
                 bodies += req.body.toByteArray().decodeToString()
@@ -56,21 +56,21 @@ class TrackerLinkDialogTest {
                 )
             },
         ) { expectSuccess = true }
-        val lib = testFixture(testDatabase()) { d, clock -> coreTestLibrary(db = d, clock = clock, http = http) }.library
+        val lib = testFixture(testDatabase()) { d, clock -> coreTestGraph(db = d, clock = clock, http = http) }.graph
         runBlocking { lib.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("tok", null, Long.MAX_VALUE, "me", "cid")) }
         return lib
     }
 
     /** The dialog as a ViewModel hands it down: the work's link on the tracker, kept current, and the tracking repository's calls. */
     @Composable
-    private fun Dialog(lib: Library, onDismiss: () -> Unit = {}) {
+    private fun Dialog(lib: TestGraph, onDismiss: () -> Unit = {}) {
         val links by remember(lib) { lib.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
         val events = remember(lib) { lib.tracking.let { TrackerLinkEvents(it::searchTracker, it::link, it::unlink) } }
         TrackerLinkDialog(work, TrackerService.ANILIST, links[TrackerService.ANILIST], events, wide = true, onDismiss = onDismiss)
     }
 
     @Test fun nothingIsSentBeforeSearchAndTheEditedQueryIsSearched() = runComposeUiTest {
-        val lib = library()
+        val lib = seededGraph()
         setContent { TestHost(lib) { Dialog(lib) } }
         waitForIdle()
         assertTrue(bodies.isEmpty())
@@ -81,7 +81,7 @@ class TrackerLinkDialogTest {
     }
 
     @Test fun pickingAResultAndConfirmingLinksAndCloses() = runComposeUiTest {
-        val lib = library()
+        val lib = seededGraph()
         var open by mutableStateOf(true)
         setContent { TestHost(lib) { if (open) Dialog(lib) { open = false } } }
         onNodeWithTag("tracker-search").performClick()
@@ -93,7 +93,7 @@ class TrackerLinkDialogTest {
     }
 
     @Test fun aPickedResultIsSelectedForAssistiveTech() = runComposeUiTest {
-        val lib = library()
+        val lib = seededGraph()
         setContent { TestHost(lib) { Dialog(lib) } }
         onNodeWithTag("tracker-search").performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
@@ -103,7 +103,7 @@ class TrackerLinkDialogTest {
     }
 
     @Test fun aLinkedWorkShowsItsLinkAndUnlinks() = runComposeUiTest {
-        val lib = library()
+        val lib = seededGraph()
         runBlocking { lib.tracking.link(work, TrackerService.ANILIST, "7") }
         setContent { TestHost(lib) { Dialog(lib) } }
         onNodeWithTag("tracker-unlink").performClick()

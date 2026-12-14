@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -22,7 +22,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** SaveToPlaylistViewModel (docs/ui.md): which playlists hold the item, toggling it, and the filter text restored from the SavedStateHandle. */
-// why: PlaylistRepository is too large to fake for these cases, so the ViewModel runs over the real in-memory repository of testLibrary()
+// why: PlaylistRepository is too large to fake for these cases, so the ViewModel runs over the real in-memory repository of testGraph()
 @OptIn(ExperimentalCoroutinesApi::class)
 class SaveToPlaylistViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -38,11 +38,11 @@ class SaveToPlaylistViewModelTest {
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun playlistsAreNullUntilTheFirstQueryAnswers() {
-        assertNull(SaveToPlaylistViewModel(testLibrary().playlistRepository, SavedStateHandle(), item).uiState.value.playlists)
+        assertNull(SaveToPlaylistViewModel(testGraph().playlistRepository, SavedStateHandle(), item).uiState.value.playlists)
     }
 
     @Test fun setPutsTheItemInAndTakesItOut() = runTest {
-        val repo = testLibrary().playlistRepository
+        val repo = testGraph().playlistRepository
         val id = repo.createPlaylist("Mine")
         val vm = viewModel(repo)
         vm.set(id, true)
@@ -52,7 +52,7 @@ class SaveToPlaylistViewModelTest {
     }
 
     @Test fun createSavesTheItemToTheNewPlaylistAndClearsTheFilter() = runTest {
-        val repo = testLibrary().playlistRepository
+        val repo = testGraph().playlistRepository
         val vm = viewModel(repo)
         vm.filter("Fre")
         vm.create("Fresh")
@@ -62,7 +62,7 @@ class SaveToPlaylistViewModelTest {
     }
 
     @Test fun theFilterAndTheNameDialogAreRestoredFromTheSavedState() = runTest {
-        val repo = testLibrary().playlistRepository
+        val repo = testGraph().playlistRepository
         val handle = SavedStateHandle()
         val vm = viewModel(repo, handle)
         vm.filter("need")

@@ -55,11 +55,11 @@ class VideoSurfaceIdentityTest {
     }
 
     @Test fun fullscreenToggleKeepsTheSameSurface() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library.watchTogether, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(graph.watchTogether, PlayerController(graph, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
         setContent {
-            TestHost(library, player = ui) {
+            TestHost(graph, player = ui) {
                 val player = remember { ui }
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
@@ -84,11 +84,11 @@ class VideoSurfaceIdentityTest {
 
     // why: the mini-player waited for video stats before drawing the surface, but mpv has no video stats without a surface, so it showed the thumbnail forever
     @Test fun miniPlayerDrawsTheVideoBeforeStatsArrive() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library.watchTogether, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(graph.watchTogether, PlayerController(graph, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
         setContent {
-            TestHost(library, player = ui) {
+            TestHost(graph, player = ui) {
                 val player = remember { ui }
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))

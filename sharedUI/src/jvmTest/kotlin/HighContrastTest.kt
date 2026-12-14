@@ -62,8 +62,8 @@ class HighContrastTest {
         var on: Pair<Color, Color>? = null
         var off: Color? = null
         setContent {
-            TestHost(testLibrary(), Accessibility(highContrast = true)) { on = MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onSurface }
-            TestHost(testLibrary()) { off = MaterialTheme.colorScheme.background }
+            TestHost(testGraph(), Accessibility(highContrast = true)) { on = MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onSurface }
+            TestHost(testGraph()) { off = MaterialTheme.colorScheme.background }
         }
         waitForIdle()
         assertEquals(Color.Black to Color.White, on)

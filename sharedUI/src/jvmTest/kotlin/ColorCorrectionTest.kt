@@ -86,8 +86,8 @@ class ColorCorrectionTest {
         var corrected: Color? = null
         var contrast: Color? = null
         setContent {
-            TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA)) { corrected = MaterialTheme.colorScheme.primary }
-            TestHost(testLibrary(), Accessibility(highContrast = true, correction = CorrectionType.DEUTERANOPIA)) { contrast = MaterialTheme.colorScheme.primary }
+            TestHost(testGraph(), Accessibility(correction = CorrectionType.DEUTERANOPIA)) { corrected = MaterialTheme.colorScheme.primary }
+            TestHost(testGraph(), Accessibility(highContrast = true, correction = CorrectionType.DEUTERANOPIA)) { contrast = MaterialTheme.colorScheme.primary }
         }
         waitForIdle()
         assertNotEquals(TybaDark.primary, corrected)

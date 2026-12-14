@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -19,7 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestCore
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -62,7 +62,7 @@ class FeedViewModelTest {
     }
 
     private val db = testDatabase()
-    private val library: Library = testLibrary(db)
+    private val graph: TestGraph = testGraph(db)
     private val refreshed = mutableListOf<RefreshMode>()
     private val titled = mutableListOf<Int>()
 
@@ -84,9 +84,9 @@ class FeedViewModelTest {
     private var now = LocalDate(2026, 12, 14).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 12.hours.inWholeMilliseconds
 
     private fun made(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
-        val core = TestCore(library)
+        val core = TestCore(graph)
         return FeedViewModel(
-            library.feed, library.groups, library.subscriptions, library.mediaLinkRepository, library.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
             core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
         ).also { made += it }
     }
@@ -160,23 +160,23 @@ class FeedViewModelTest {
         assertEquals(LayoutScreen.FEED.default, vm.uiState.value.density)
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
-        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.FEED.pref).first())
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.FEED.pref).first())
     }
 
     @Test fun theSfwSwitchTurnsSfwModeOnAndOffAboveSuggestive() = runTest {
-        library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
         val vm = viewModel()
         vm.setSfw(true)
         assertTrue(vm.uiState.first { it.sfw.on }.sfw.offered)
         vm.setSfw(false)
         assertFalse(vm.uiState.first { !it.sfw.on }.sfw.on)
-        assertFalse(library.prefs.pref(SfwModePref).first())
+        assertFalse(graph.prefs.pref(SfwModePref).first())
     }
 
     @Test fun anItemShowsItsWatchedMarkFromTheStatuses() = runTest {
         seed(item("a", "Seen", 1))
         val play = item("a", "Seen", 1).toPlayItem()
-        library.history.markWatched(play)
+        graph.history.markWatched(play)
         assertTrue(viewModel().uiState.first { it.statuses.of(play).status.watched }.statuses.of(play).status.watched)
     }
 

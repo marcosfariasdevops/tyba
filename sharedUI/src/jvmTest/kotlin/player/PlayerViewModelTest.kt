@@ -12,7 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
@@ -24,8 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +46,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** PlayerViewModel (docs/ui.md) over the in-memory repositories of testLibrary(): the reads follow the item the screen shows, the writes reach the stores. */
+/** PlayerViewModel (docs/ui.md) over the in-memory repositories of testGraph(): the reads follow the item the screen shows, the writes reach the stores. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -62,21 +62,21 @@ class PlayerViewModelTest {
 
     private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, id, "u")
 
-    private fun TestScope.viewModel(library: Library, streams: StreamRepository = library.streams) = PlayerViewModel(
-        library.queueRepository,
-        library.bookmarkRepository,
+    private fun TestScope.viewModel(graph: TestGraph, streams: StreamRepository = graph.streams) = PlayerViewModel(
+        graph.queueRepository,
+        graph.bookmarkRepository,
         streams,
-        library.extensions,
-        library.subscriptions,
-        library.groups,
-        library.seriesRepository,
-        library.history,
-        library.watchTogether,
-        library.prefs,
-        library.mediaLinkRepository,
-        testItemActions(library),
-        LinkTrustUseCase(library.linkResolver, library.gatekeeper),
-        AutoloadUseCase(library.channels),
+        graph.extensions,
+        graph.subscriptions,
+        graph.groups,
+        graph.seriesRepository,
+        graph.history,
+        graph.watchTogether,
+        graph.prefs,
+        graph.mediaLinkRepository,
+        testItemActions(graph),
+        LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+        AutoloadUseCase(graph.channels),
     ).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
@@ -97,12 +97,12 @@ class PlayerViewModelTest {
     }
 
     @Test fun anotherSourcesCommentSortsLoadAgainBeforeTheThreads() = runTest {
-        val library = testLibrary()
-        val streams = TestStreams(library.streams)
+        val graph = testGraph()
+        val streams = TestStreams(graph.streams)
         streams.sorts["s1"] = CompletableDeferred(listOf(CommentSort.TOP))
         val next = CompletableDeferred<List<CommentSort>>()
         streams.sorts["s2"] = next
-        val vm = viewModel(library, streams)
+        val vm = viewModel(graph, streams)
         vm.show(NowPlaying(PlayItem("s1", "a", ContentType.VIDEO, "a", "u"), loading = false))
         vm.uiState.first { it.comments.sorts == listOf(CommentSort.TOP) && it.comments.below != null }
         vm.show(NowPlaying(PlayItem("s2", "b", ContentType.VIDEO, "b", "u"), loading = false))
@@ -113,28 +113,28 @@ class PlayerViewModelTest {
     }
 
     @Test fun dislikeVotesShowOnlyWithReturnYouTubeDislikeOn() = runTest {
-        val library = testLibrary()
-        val vm = viewModel(library, TestStreams(library.streams))
+        val graph = testGraph()
+        val vm = viewModel(graph, TestStreams(graph.streams))
         vm.show(NowPlaying(item("a"), loading = false))
         assertNull(vm.uiState.first { it.comments.surfaces != null }.votes)
-        library.prefs.set(IntegrationSwitch.RYD.pref, true)
+        graph.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertEquals(Votes(likes = 10, dislikes = 2), vm.uiState.first { it.votes != null }.votes)
     }
 
     @Test fun theQueueIsListedAndCleared() = runTest {
-        val library = testLibrary()
-        library.queueRepository.enqueue(item("a"))
-        library.queueRepository.enqueue(item("b"))
-        val vm = viewModel(library)
+        val graph = testGraph()
+        graph.queueRepository.enqueue(item("a"))
+        graph.queueRepository.enqueue(item("b"))
+        val vm = viewModel(graph)
         assertEquals(listOf("a", "b"), vm.uiState.first { it.queue.size == 2 }.queue.map { it.itemId })
         vm.clearQueue()
         vm.uiState.first { it.queue.isEmpty() }
     }
 
     @Test fun bookmarksFollowTheItemShownAndTakeEdits() = runTest {
-        val library = testLibrary()
-        library.bookmarkRepository.add(item("a"), 1_000L, "intro")
-        val vm = viewModel(library)
+        val graph = testGraph()
+        graph.bookmarkRepository.add(item("a"), 1_000L, "intro")
+        val vm = viewModel(graph)
         vm.show(NowPlaying(item("a"), loading = false))
         val mark = vm.uiState.first { it.bookmarks.isNotEmpty() }.bookmarks.single()
         vm.setBookmarkNote(mark.id, "opening")
@@ -148,7 +148,7 @@ class PlayerViewModelTest {
     }
 
     @Test fun aNewItemClosesTheSubscribeDialog() = runTest {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         val target = ChannelTarget("s", CreatorRef("UC1", "Alice"))
         vm.show(NowPlaying(item("a"), loading = false))
         vm.showSubscribe(target)
@@ -160,7 +160,7 @@ class PlayerViewModelTest {
     }
 
     @Test fun theItemsChannelsAndWhatPlaysNextFollowTheItemShown() = runTest {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         val a = item("a").copy(creatorId = "UC1", creatorName = "Alice")
         vm.show(NowPlaying(a, loading = false, detail = Detail(Item("a", ContentType.VIDEO, "a", "u"), related = listOf(Item("r", ContentType.VIDEO, "r", "u")))))
         assertEquals(listOf("UC1"), vm.uiState.first { it.channelTargets.isNotEmpty() }.channelTargets.map { it.creator.id })
@@ -170,14 +170,14 @@ class PlayerViewModelTest {
     }
 
     @Test fun settingsReadTheStoreAndWriteToIt() = runTest {
-        val library = testLibrary()
-        library.prefs.set(PlayerPanelWidthPref, 2)
-        val vm = viewModel(library)
+        val graph = testGraph()
+        graph.prefs.set(PlayerPanelWidthPref, 2)
+        val vm = viewModel(graph)
         vm.uiState.first { it.settings.panelWidth == 2 }
         vm.setPanelWidth(1)
         vm.setCommentsMode(CommentsMode.OVERLAY)
-        library.prefs.pref(PlayerPanelWidthPref).first { it == 1 }
-        library.prefs.pref(CommentsModePref).first { it == CommentsMode.OVERLAY }
+        graph.prefs.pref(PlayerPanelWidthPref).first { it == 1 }
+        graph.prefs.pref(CommentsModePref).first { it == CommentsMode.OVERLAY }
         assertEquals(CommentsMode.OVERLAY, vm.uiState.first { it.settings.commentsMode == CommentsMode.OVERLAY }.settings.commentsMode)
     }
 }

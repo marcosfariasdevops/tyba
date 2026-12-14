@@ -54,7 +54,7 @@ class MediaSemanticsTest {
     fun cardIsOneNode() = runComposeUiTest {
         val opened = mutableListOf<ChannelRoute>()
         var played = false
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened += it })) { MediaCard(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaCard(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
         checkCard(opened) { played }
     }
 
@@ -62,20 +62,20 @@ class MediaSemanticsTest {
     fun rowIsOneNode() = runComposeUiTest {
         val opened = mutableListOf<ChannelRoute>()
         var played = false
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened += it })) { MediaRow(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaRow(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
         checkCard(opened) { played }
     }
 
     @Test
     fun descriptionHasWatchedAndDownloaded() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { MediaCard(MediaItemUi(item, ItemStatus(watched = true, downloaded = true)), NoMenu, {}) } }
+        setContent { TestHost(testGraph()) { MediaCard(MediaItemUi(item, ItemStatus(watched = true, downloaded = true)), NoMenu, {}) } }
         onNode(hasContentDescription("Title, Channel, 12:34, ${s(Res.string.media_watched)}, ${s(Res.string.dlmenu_badge)}")).assertExists()
     }
 
     @Test
     fun headings() = runComposeUiTest {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 SectionHeader("Section")
                 AppBar("Screen", onBack = {})
             }

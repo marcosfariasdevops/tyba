@@ -57,7 +57,7 @@ class MenusTest {
         var picked = 0
         var clicks = 0
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 ContextMenuBox({ close ->
                     DropdownMenuItem({ Text("Pick") }, {
                         close()

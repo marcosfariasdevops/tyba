@@ -65,7 +65,7 @@ class SearchChannelsTest {
         var all = 0
         var opened: ChannelRoute? = null
         val channels = (1..25).map { ChannelRoute("s", "c$it", "Chan $it") }
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
         val label = runBlocking { getString(Res.string.search_channels_see_all, 25) }
         onNodeWithText(label).performClick()
         assertEquals(1, all)

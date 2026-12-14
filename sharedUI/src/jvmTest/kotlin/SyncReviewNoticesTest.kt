@@ -28,7 +28,7 @@ class SyncReviewNoticesTest {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(rows: List<ReviewRow>, calls: Calls) = setContent {
-        TestHost(testLibrary(), shell = testShell(expanded = true)) {
+        TestHost(testGraph(), shell = testShell(expanded = true)) {
             Column { SyncReviewNotices(rows, { names.getValue(it) }, { calls.restored += it }, { calls.deleted += it }) }
         }
     }

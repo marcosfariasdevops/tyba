@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import androidx.lifecycle.SavedStateHandle
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -27,8 +27,8 @@ class WatchTogetherViewModelTest {
     @AfterTest fun reset() = Dispatchers.resetMain()
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()): WatchTogetherViewModel {
-        val library = testLibrary()
-        return WatchTogetherViewModel(library.watchTogether, library.deviceSync, handle)
+        val graph = testGraph()
+        return WatchTogetherViewModel(graph.watchTogether, graph.deviceSync, handle)
     }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle

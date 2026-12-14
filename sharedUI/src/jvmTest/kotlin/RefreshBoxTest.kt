@@ -13,12 +13,12 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
 class RefreshBoxTest {
@@ -28,7 +28,7 @@ class RefreshBoxTest {
 
     @Test fun pullingDownRunsTheScreensRefresh() = runComposeUiTest {
         var refreshed = 0
-        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        setContent { TestHost(testGraph()) { RefreshBox(false, { refreshed++ }) { list() } } }
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitForIdle()
         assertEquals(1, refreshed)
@@ -47,14 +47,14 @@ class RefreshBoxTest {
 
     @Test fun theMouseWheelNeverRefreshes() = runComposeUiTest {
         var refreshed = 0
-        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        setContent { TestHost(testGraph()) { RefreshBox(false, { refreshed++ }) { list() } } }
         wheel()
         assertEquals(0, refreshed)
     }
 
     @Test fun aTouchPullAfterTheWheelStillRefreshes() = runComposeUiTest {
         var refreshed = 0
-        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        setContent { TestHost(testGraph()) { RefreshBox(false, { refreshed++ }) { list() } } }
         wheel()
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitForIdle()
@@ -63,7 +63,7 @@ class RefreshBoxTest {
 
     @Test fun aDisabledBoxIgnoresThePull() = runComposeUiTest {
         var refreshed = 0
-        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }, enabled = false) { list() } } }
+        setContent { TestHost(testGraph()) { RefreshBox(false, { refreshed++ }, enabled = false) { list() } } }
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitForIdle()
         assertEquals(0, refreshed)
@@ -72,23 +72,23 @@ class RefreshBoxTest {
     @Test fun pullingDownOnARoundScreenStartsARefreshRound() = runComposeUiTest {
         // why: `updates` is a conflating StateFlow, so a short running=true can be missed; a round reads the clock, and a counter cannot be conflated
         val clockReads = AtomicInteger()
-        val library: Library = testFixture(testDatabase()) { d, _ ->
-            coreTestLibrary(db = d, clock = {
+        val graph: TestGraph = testFixture(testDatabase()) { d, _ ->
+            coreTestGraph(db = d, clock = {
                 clockReads.incrementAndGet()
                 System.currentTimeMillis()
             })
-        }.library
+        }.graph
         // why: a screen on a ViewModel takes its running flag from the feed's updates and starts the round with refreshLater, as SubscriptionsViewModel does
         setContent {
-            TestHost(library) {
-                val updates by library.feed.updates.collectAsState()
-                RefreshBox(updates.running, { library.feed.refreshLater() }) { list() }
+            TestHost(graph) {
+                val updates by graph.feed.updates.collectAsState()
+                RefreshBox(updates.running, { graph.feed.refreshLater() }) { list() }
             }
         }
         waitForIdle()
         val before = clockReads.get()
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitUntil(timeoutMillis = 10_000) { clockReads.get() > before }
-        waitUntil(timeoutMillis = 10_000) { !library.feed.updates.value.running }
+        waitUntil(timeoutMillis = 10_000) { !graph.feed.updates.value.running }
     }
 }

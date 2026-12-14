@@ -45,7 +45,7 @@ class FeedChannelStripTest {
     @Test fun aTapSelectsTheChannelAndASecondTapClearsIt() = runDesktopComposeUiTest(1000, 800) {
         var selected by mutableStateOf<String?>(null)
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), selected, onSelect = { selected = it }, onOpen = {}, onAll = {}) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), selected, onSelect = { selected = it }, onOpen = {}, onAll = {}) } }
         onNodeWithText("Alice").performClick()
         waitForIdle()
         assertEquals("s/c1", selected)
@@ -57,7 +57,7 @@ class FeedChannelStripTest {
     @Test fun tappingAllCallsOnAll() = runDesktopComposeUiTest(1000, 800) {
         var allCalled = false
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = {}, onAll = { allCalled = true }) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = {}, onAll = { allCalled = true }) } }
         onNodeWithText("All").performClick()
         waitForIdle()
         assertTrue(allCalled)
@@ -66,14 +66,14 @@ class FeedChannelStripTest {
     @Test fun aLongPressOpensTheChannel() = runDesktopComposeUiTest(1000, 800) {
         var opened: StripChannel? = null
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = { opened = it }, onAll = {}) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = { opened = it }, onAll = {}) } }
         onNodeWithText("Alice").performTouchInput { longClick() }
         assertEquals("c1", opened?.creatorId)
     }
 
     @Test fun compactFeedStripFiltersInlineAndScopesToActiveGroup() = runDesktopComposeUiTest(411, 891) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         val subAlpha = Subscription("rss", "c1", "Alpha")
         val subBeta = Subscription("rss", "c2", "Beta")
@@ -117,7 +117,7 @@ class FeedChannelStripTest {
     }
 
     @Test fun cardAvatarIs40DpOnSingleColumnAnd28DpOnMultiColumn() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = PlayItem("s", "v", ContentType.VIDEO, "T", "https://e/v", creatorId = "c", creatorName = "Alice")
         var singleColumn by mutableStateOf(true)
         setContent {

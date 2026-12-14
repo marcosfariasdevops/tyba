@@ -79,7 +79,7 @@ class BrowseErrorsTest {
         val opened = mutableListOf<String>()
         val issue = BrowseIssue("jellyfin", "Jellyfin", null, jellyfinErr, needsSetup = true)
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 BrowseSourceNotices(listOf(issue), onOpenSettings = { opened += it })
             }
         }
@@ -98,7 +98,7 @@ class BrowseErrorsTest {
             BrowseIssue("plex", "Plex", null, plexErr, needsSetup = true),
         )
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 BrowseSourceNotices(issues, onOpenSettings = { opened += it })
             }
         }
@@ -116,7 +116,7 @@ class BrowseErrorsTest {
         val retried = mutableListOf<String>()
         val issue = BrowseIssue("ext", "Example", null, networkErr, needsSetup = false)
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 BrowseSourceNotices(listOf(issue), onOpenSettings = {}, onRetry = { retried += it })
             }
         }
@@ -139,7 +139,7 @@ class BrowseErrorsTest {
             BrowseIssue("b", "Beta", null, networkErr, needsSetup = false),
         )
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 BrowseSourceNotices(issues, onOpenSettings = {}, onRetry = { retried += it })
             }
         }
@@ -158,7 +158,7 @@ class BrowseErrorsTest {
         var setupClicks = 0
         var retryClicks = 0
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Column {
                     BrowseInlineError(
                         plexErr,
@@ -199,7 +199,7 @@ class BrowseErrorsTest {
         )
         val env = shelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken", "opds" to "OPDS catalog", "untyped" to "Untyped"), emptyMap(), FeedDensity.AUTO) {}
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 TypeHome(view, ContentType.VIDEO, rememberLazyGridState(), env, {}, {})
             }
         }
@@ -224,7 +224,7 @@ class BrowseErrorsTest {
         val env = shelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken"), emptyMap(), FeedDensity.AUTO) {}
         var source by mutableStateOf(setupSource)
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 SourcePageBody(view, source, rememberLazyGridState(), env) {}
             }
         }

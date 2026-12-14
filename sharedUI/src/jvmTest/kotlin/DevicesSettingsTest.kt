@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
@@ -37,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -52,47 +52,47 @@ class DevicesSettingsTest {
         SettingsCategory.DEVICES.sections,
     )
 
-    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test
     fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
+        val graph = testGraph()
+        show(graph)
         SyncType.entries.forEach { onNodeWithTag("sync-type-${it.name.lowercase()}").assertExists() }
         onNodeWithTag("sync-type-history").performScrollTo().performClick()
-        waitUntil { !runBlocking { library.prefs.pref(SyncType.HISTORY.onPref).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(SyncType.HISTORY.onPref).first() } }
     }
 
     @Test
     fun theCardOffersPairSyncAndPauseOnlyWhileSyncIsOn() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
+        val graph = testGraph()
+        show(graph)
         onNodeWithTag("sync-on").assertIsOff()
         onNodeWithTag("pair-device").assertDoesNotExist()
         onNodeWithTag("sync-on").performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncOnPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(SyncOnPref).first() } }
         onNodeWithTag("sync-pause").performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncPausedPref).first() } }
-        runBlocking { library.prefs.set(SyncOnPref, false) }
+        waitUntil { runBlocking { graph.prefs.pref(SyncPausedPref).first() } }
+        runBlocking { graph.prefs.set(SyncOnPref, false) }
     }
 
     @Test
     fun theRelaySwitchWaitsForSyncThenTurnsTheRelayOn() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
+        val graph = testGraph()
+        show(graph)
         val relay = onNodeWithText("Let my devices stream through this one")
         relay.performScrollTo().assertIsNotEnabled()
-        runBlocking { library.prefs.set(SyncOnPref, true) }
+        runBlocking { graph.prefs.set(SyncOnPref, true) }
         waitUntil { runCatching { relay.assertIsEnabled() }.isSuccess }
         relay.performClick()
-        waitUntil { runBlocking { library.prefs.pref(RelayOnPref).first() } }
-        runBlocking { library.prefs.set(SyncOnPref, false) }
+        waitUntil { runBlocking { graph.prefs.pref(RelayOnPref).first() } }
+        runBlocking { graph.prefs.set(SyncOnPref, false) }
     }
 
     @Test
     fun theFirewallRowFoldsOutTheGuide() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
+        val graph = testGraph()
+        show(graph)
         onNodeWithTag("firewall-guide").assertDoesNotExist()
         onNodeWithTag("firewall").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitUntilAtLeastOneExists(hasTestTag("firewall-guide"), 5_000)
@@ -102,10 +102,10 @@ class DevicesSettingsTest {
 
     @Test
     fun theScanButtonAppearsOnlyWithAScannerAndOpensIt() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var scans = 0
         var scanner: QrScanner? = null
-        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(library) {} } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner {
@@ -115,112 +115,112 @@ class DevicesSettingsTest {
 
             override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(library) {} } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
     }
 
     // why: the pairing dialog over its own ViewModel, as App and Settings hand it one
     @Composable
-    private fun PairDialogOf(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
-        val vm = remember(library) { PairingViewModel(library.deviceSync) }
+    private fun PairDialogOf(graph: TestGraph, request: PairRequest? = null, onDismiss: () -> Unit) {
+        val vm = remember(graph) { PairingViewModel(graph.deviceSync) }
         val state by vm.uiState.collectAsState()
         PairDialog(state, vm.events, request, onDismiss)
     }
 
     private val phoneLink = PairLink("id1", "Phone", listOf("10.0.0.5:47110")).encode()
 
-    private fun ComposeUiTest.showPair(library: Library, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(library, shell = testShell(expanded = true)) { PairDialogOf(library, request, onDismiss) } }
+    private fun ComposeUiTest.showPair(graph: TestGraph, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(graph, shell = testShell(expanded = true)) { PairDialogOf(graph, request, onDismiss) } }
 
     @Test
     fun anOpenedLinkAsksBeforePairing() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         try {
-            showPair(library, PairRequest(phoneLink, scanned = false))
+            showPair(graph, PairRequest(phoneLink, scanned = false))
             waitForIdle()
             onNodeWithText("Pair with Phone at 10.0.0.5:47110?").assertExists()
             onNodeWithTag("pair-dialog").assertDoesNotExist()
-            assertFalse(library.deviceSync.isRunning)
-            assertNull(library.deviceSync.pairing.value)
+            assertFalse(graph.deviceSync.isRunning)
+            assertNull(graph.deviceSync.pairing.value)
             onNodeWithTag("pair-confirm").performClick()
             // why: pairing opens in the ViewModel's scope, on the main thread rather than the composition's test clock
-            waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+            waitUntil(timeoutMillis = 5_000) { graph.deviceSync.isRunning && graph.deviceSync.pairing.value != null }
             onNodeWithTag("pair-confirm").assertDoesNotExist()
         } finally {
             // why: the sync service outlives the test otherwise, and its dial loop then fails a later test that has reset the Main dispatcher
-            runBlocking { library.deviceSync.stop() }
+            runBlocking { graph.deviceSync.stop() }
         }
     }
 
     @Test
     fun cancellingTheConfirmationDismissesWithoutPairing() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var dismissed = 0
-        showPair(library, PairRequest(phoneLink, scanned = false)) { dismissed++ }
+        showPair(graph, PairRequest(phoneLink, scanned = false)) { dismissed++ }
         waitForIdle()
         onNodeWithTag("pair-cancel").performClick()
         waitForIdle()
         assertEquals(1, dismissed)
-        assertFalse(library.deviceSync.isRunning)
-        assertNull(library.deviceSync.pairing.value)
+        assertFalse(graph.deviceSync.isRunning)
+        assertNull(graph.deviceSync.pairing.value)
     }
 
     @Test
     fun aScannedLinkPairsAtOnce() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         try {
-            showPair(library, PairRequest(phoneLink, scanned = true))
+            showPair(graph, PairRequest(phoneLink, scanned = true))
             waitForIdle()
             onNodeWithTag("pair-confirm").assertDoesNotExist()
             onNodeWithTag("pair-dialog").assertExists()
-            waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+            waitUntil(timeoutMillis = 5_000) { graph.deviceSync.isRunning && graph.deviceSync.pairing.value != null }
         } finally {
             // why: as in anOpenedLinkAsksBeforePairing, the started sync service must not outlive the test
-            runBlocking { library.deviceSync.stop() }
+            runBlocking { graph.deviceSync.stop() }
         }
     }
 
-    private fun ComposeUiTest.assertInvalidLink(library: Library) {
+    private fun ComposeUiTest.assertInvalidLink(graph: TestGraph) {
         waitForIdle()
         onNodeWithText("This pairing link is not valid").assertExists()
         onNodeWithTag("pair-invalid").assertExists()
         onNodeWithTag("pair-dialog").assertDoesNotExist()
         onNodeWithTag("pair-confirm").assertDoesNotExist()
-        assertFalse(library.deviceSync.isRunning)
-        assertNull(library.deviceSync.pairing.value)
+        assertFalse(graph.deviceSync.isRunning)
+        assertNull(graph.deviceSync.pairing.value)
     }
 
     @Test
     fun aMalformedOpenedLinkShowsAnErrorAndStartsNothing() = runComposeUiTest {
-        val library = testLibrary()
-        showPair(library, PairRequest("tyba://pair?junk", scanned = false))
-        assertInvalidLink(library)
+        val graph = testGraph()
+        showPair(graph, PairRequest("tyba://pair?junk", scanned = false))
+        assertInvalidLink(graph)
     }
 
     @Test
     fun aMalformedScannedLinkShowsTheSameError() = runComposeUiTest {
-        val library = testLibrary()
-        showPair(library, PairRequest("tyba://pair?junk", scanned = true))
-        assertInvalidLink(library)
+        val graph = testGraph()
+        showPair(graph, PairRequest("tyba://pair?junk", scanned = true))
+        assertInvalidLink(graph)
     }
 
     @Test
     fun aLinkWithoutAnAddressIsNotValid() = runComposeUiTest {
-        val library = testLibrary()
-        showPair(library, PairRequest("tyba://pair?id=x&n=Phone", scanned = false))
-        assertInvalidLink(library)
+        val graph = testGraph()
+        showPair(graph, PairRequest("tyba://pair?id=x&n=Phone", scanned = false))
+        assertInvalidLink(graph)
     }
 
     @Test
     fun closingTheInvalidLinkMessageDismisses() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var dismissed = 0
-        showPair(library, PairRequest("tyba://pair?junk", scanned = false)) { dismissed++ }
+        showPair(graph, PairRequest("tyba://pair?junk", scanned = false)) { dismissed++ }
         waitForIdle()
         onNodeWithTag("pair-invalid-close").performClick()
         waitForIdle()
         assertEquals(1, dismissed)
-        assertFalse(library.deviceSync.isRunning)
+        assertFalse(graph.deviceSync.isRunning)
     }
 
     private class TestReach(exempt: Boolean) : BackgroundReach {
@@ -236,22 +236,22 @@ class DevicesSettingsTest {
         }
     }
 
-    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } } }
+    private fun ComposeUiTest.showWith(graph: TestGraph, reach: BackgroundReach?) = setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } } }
 
     @Test
     fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {
-        showWith(testLibrary(), null)
+        showWith(testGraph(), null)
         onNodeWithTag("reachable").assertDoesNotExist()
     }
 
     @Test
     fun turningReachableOnSetsItAndAsksForTheBatteryExemption() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val reach = TestReach(exempt = false)
-        showWith(library, reach)
+        showWith(graph, reach)
         onNodeWithTag("battery").assertDoesNotExist()
         onNodeWithTag("reachable").performScrollTo().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncReachablePref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(SyncReachablePref).first() } }
         assertEquals(1, reach.asked)
         onNodeWithTag("battery-ask").performScrollTo().performClick()
         assertEquals(2, reach.asked)
@@ -260,39 +260,39 @@ class DevicesSettingsTest {
 
     @Test
     fun anExemptDeviceIsNotAskedAgain() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val reach = TestReach(exempt = true)
-        showWith(library, reach)
+        showWith(graph, reach)
         onNodeWithTag("reachable").performScrollTo().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncReachablePref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(SyncReachablePref).first() } }
         assertEquals(0, reach.asked)
         onNodeWithTag("battery-ask").assertDoesNotExist()
     }
 
     @Test
     fun theNetworkChoiceIsHiddenWithoutPlatformSupport() = runComposeUiTest {
-        showWith(testLibrary(), null)
+        showWith(testGraph(), null)
         onNodeWithTag("sync-network").assertDoesNotExist()
     }
 
     @Test
     fun pickingWifiListShowsTheListAndAddsTheCurrentNetwork() = runComposeUiTest {
-        val library = testLibrary()
-        library.syncHost.network.value = SyncNetwork(wifi = "Home")
-        showWith(library, TestReach(exempt = true))
+        val graph = testGraph()
+        graph.syncHost.network.value = SyncNetwork(wifi = "Home")
+        showWith(graph, TestReach(exempt = true))
         onNodeWithTag("wifi-add").assertDoesNotExist()
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
         onNodeWithTag("wifi-add").performScrollTo().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncWifiNetworksPref).first() } == listOf("Home") }
+        waitUntil { runBlocking { graph.prefs.pref(SyncWifiNetworksPref).first() } == listOf("Home") }
         onNodeWithTag("wifi-remove-Home").performScrollTo().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SyncWifiNetworksPref).first() }.isEmpty() }
+        waitUntil { runBlocking { graph.prefs.pref(SyncWifiNetworksPref).first() }.isEmpty() }
     }
 
     @Test
     fun pickingWifiListAsksForTheWifiNamePermission() = runComposeUiTest {
         val reach = TestReach(exempt = true).also { it.wifiNameAllowed.value = false }
-        showWith(testLibrary(), reach)
+        showWith(testGraph(), reach)
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
         waitUntil { reach.wifiAsked == 1 }
@@ -300,9 +300,9 @@ class DevicesSettingsTest {
 
     @Test
     fun aMeteredNetworkShowsPaused() = runComposeUiTest {
-        val library = testLibrary()
-        library.syncHost.network.value = SyncNetwork(unmetered = false)
-        showWith(library, TestReach(exempt = true))
+        val graph = testGraph()
+        graph.syncHost.network.value = SyncNetwork(unmetered = false)
+        showWith(graph, TestReach(exempt = true))
         onNodeWithTag("sync-network-state").performScrollTo().assertExists()
     }
 }

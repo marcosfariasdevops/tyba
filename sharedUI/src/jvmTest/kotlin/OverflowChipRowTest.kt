@@ -56,7 +56,7 @@ class OverflowChipRowTest {
         var picked by mutableStateOf(setOf<String>())
         val names = (1..12).map { "Category $it" }
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
+            TestHost(testGraph(), shell = testShell(expanded = true)) {
                 Box(Modifier.width(360.dp)) {
                     OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
                 }
@@ -85,7 +85,7 @@ class OverflowChipRowTest {
         var picked by mutableStateOf(setOf<String>())
         val names = (1..12).map { "Category $it" }
         setContent {
-            TestHost(testLibrary(), shell = testShell()) {
+            TestHost(testGraph(), shell = testShell()) {
                 Box(Modifier.width(360.dp)) {
                     OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
                 }
@@ -101,7 +101,7 @@ class OverflowChipRowTest {
 
     @Test fun noMoreChipWhenEverythingFits() = runComposeUiTest {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Box(Modifier.width(1200.dp)) {
                     OverflowChipRow(listOf(ChipSegment(listOf("A", "B").map { n -> RowChip(n, false) { FilterChip(false, {}, { Text(n) }) } }, 0)))
                 }

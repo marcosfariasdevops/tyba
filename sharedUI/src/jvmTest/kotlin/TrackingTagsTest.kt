@@ -30,13 +30,13 @@ class TrackingTagsTest {
     private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
     @Test fun aTagInTheListOpensItsWorksAndItsStatusChipsFilterThem() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.prefs.set(StartSectionPref, LibrarySection.TRACKING)
+            graph.prefs.set(StartSectionPref, LibrarySection.TRACKING)
             listOf(work("a", "Alpha", TrackStatus.CURRENT, "Cozy"), work("b", "Beta", TrackStatus.COMPLETED, "Cozy"), work("c", "Gamma", TrackStatus.CURRENT))
-                .forEach { library.tracking.save(it) }
+                .forEach { graph.tracking.save(it) }
         }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
@@ -48,7 +48,7 @@ class TrackingTagsTest {
         var saved: TrackedWork? = null
         val start = work("a", "Alpha", TrackStatus.CURRENT, "Old")
         setContent {
-            TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
+            TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(
                     start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
                     onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {},

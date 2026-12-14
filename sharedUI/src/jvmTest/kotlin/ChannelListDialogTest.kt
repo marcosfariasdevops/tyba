@@ -42,10 +42,10 @@ class ChannelListDialogTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     @Test fun listsEachChannelAndOpensTheTappedOne() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val opened = mutableListOf<ChannelRoute>()
         setContent {
-            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
                 ChannelListScreen(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
@@ -57,11 +57,11 @@ class ChannelListDialogTest {
     }
 
     @Test fun anItemWithOneChannelOpensItsPageInsteadOfTheList() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val opened = mutableListOf<ChannelRoute>()
         var dismissed = false
         setContent {
-            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
                 ChannelListScreen("rss", "v1", listOf(CreatorRef("a", "Alpha")), onDismiss = { dismissed = true })
             }
         }
@@ -72,9 +72,9 @@ class ChannelListDialogTest {
     }
 
     @Test fun anItemWithTwoChannelsListsBoth() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen("rss", "v1", listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")), onDismiss = {})
             }
         }
@@ -84,10 +84,10 @@ class ChannelListDialogTest {
     }
 
     @Test fun anItemWithNoChannelClosesTheList() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         var dismissed = false
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen("rss", null, emptyList(), onDismiss = { dismissed = true })
             }
         }
@@ -96,9 +96,9 @@ class ChannelListDialogTest {
     }
 
     @Test fun subscribeOpensDialogAndUnsubscribeRequiresConfirmation() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
@@ -106,21 +106,21 @@ class ChannelListDialogTest {
         onAllNodesWithText("Subscribe")[0].performClick()
         waitUntil { onAllNodesWithTag("subscribe-dialog").fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Subscribe").onLast().performClick()
-        waitUntil { runBlocking { library.subscriptions.of("rss", "a").first() } != null }
+        waitUntil { runBlocking { graph.subscriptions.of("rss", "a").first() } != null }
 
         onNodeWithText("Unsubscribe").performClick()
         waitUntil { onAllNodesWithText("Unsubscribe?").fetchSemanticsNodes().isNotEmpty() }
-        assertNotNull(runBlocking { library.subscriptions.of("rss", "a").first() })
+        assertNotNull(runBlocking { graph.subscriptions.of("rss", "a").first() })
         onAllNodesWithText("Unsubscribe").onLast().performClick()
-        waitUntil { runBlocking { library.subscriptions.of("rss", "a").first() } == null }
-        assertNull(runBlocking { library.subscriptions.of("rss", "a").first() })
+        waitUntil { runBlocking { graph.subscriptions.of("rss", "a").first() } == null }
+        assertNull(runBlocking { graph.subscriptions.of("rss", "a").first() })
     }
 
     @Test fun crossSourceTargetsShowSourceBadgesAndSingleSourceOmitsThem() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val rssLabel = s(Res.string.source_rss)
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen(
                     listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("peertube", CreatorRef("b", "Beta"))),
                     onDismiss = {},
@@ -133,10 +133,10 @@ class ChannelListDialogTest {
     }
 
     @Test fun singleSourceTargetsOmitSourceBadges() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val rssLabel = s(Res.string.source_rss)
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen(
                     listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))),
                     onDismiss = {},
@@ -148,13 +148,13 @@ class ChannelListDialogTest {
     }
 
     @Test fun mediaCardAndItemMenuOpenChannelListForLinkedCopies() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val item = PlayItem("rss", "v1", ContentType.VIDEO, "Collab video", "https://e/v1", creatorId = "a", creatorName = "Alpha")
         val copy = FeedItem("peertube", "v2", "b", "Beta", ContentType.VIDEO, "Collab video", "https://p/v2", fetchedAtMillis = 1L)
         val copies = listOf(copy)
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
-                MediaCard(MediaItemUi(item), remember { testItemActions(library).menuEvents() }, {}, meta = creatorLine(item, copies), copies = copies)
+            TestHost(graph, shell = testShell(expanded = true)) {
+                MediaCard(MediaItemUi(item), remember { testItemActions(graph).menuEvents() }, {}, meta = creatorLine(item, copies), copies = copies)
             }
         }
         val card = onNode(hasContentDescription("Alpha & Beta", substring = true))
@@ -175,7 +175,7 @@ class ChannelListDialogTest {
     }
 
     @Test fun postCardWithMultipleCreatorsOpensChannelListDialog() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         val post = Post(
             id = "p1",
             url = "https://e/p1",
@@ -184,8 +184,8 @@ class ChannelListDialogTest {
             text = "Hello",
         )
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
-                PostCard(post, "rss", remember { testItemActions(library).menuEvents() }, remember { testLinkEvents(library) }, {})
+            TestHost(graph, shell = testShell(expanded = true)) {
+                PostCard(post, "rss", remember { testItemActions(graph).menuEvents() }, remember { testLinkEvents(graph) }, {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }

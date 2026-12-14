@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // why: BookmarkRepository has a dozen methods (highlights, toggles) the section never calls, so a fake would restate the Room one; the in-memory Room repository is the real behaviour
-/** BookmarksViewModel over the in-memory repository of testLibrary() (docs/ui.md): what Bookmarks shows, and the state that survives process death in its SavedStateHandle. */
+/** BookmarksViewModel over the in-memory repository of testGraph() (docs/ui.md): what Bookmarks shows, and the state that survives process death in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -44,19 +44,19 @@ class BookmarksViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library = testLibrary()
-    private val repo: BookmarkRepository = library.bookmarkRepository
+    private val graph = testGraph()
+    private val repo: BookmarkRepository = graph.bookmarkRepository
 
     private fun item(id: String, channel: String = "c1") = PlayItem("test", id, ContentType.VIDEO, "Title $id", "https://x/$id", creatorId = channel, creatorName = "Chan $channel", durationSeconds = 600)
 
     private fun bookmarksViewModel(handle: SavedStateHandle = SavedStateHandle()) = BookmarksViewModel(
         repo,
         handle,
-        library.prefs,
-        sectionItemStatus(library),
-        sectionDensity(library),
-        sectionContentGate(library),
-        sectionItemActions(library),
+        graph.prefs,
+        sectionItemStatus(graph),
+        sectionDensity(graph),
+        sectionContentGate(graph),
+        sectionItemActions(graph),
     ).also { made += it }
 
     private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): BookmarksViewModel = bookmarksViewModel(handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }

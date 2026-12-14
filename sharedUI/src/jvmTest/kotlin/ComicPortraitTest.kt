@@ -36,13 +36,13 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class ComicPortraitTest {
     @Test fun aPortraitSkeletonCardIsTwoByThree() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Box(Modifier.width(200.dp)) { SkeletonCard(portrait = true) } } }
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard(portrait = true) } } }
         val b = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(1.5f, b.height.value / b.width.value, 0.01f)
     }
 
     @Test fun aLandscapeSkeletonCardIsSixteenByNine() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Box(Modifier.width(200.dp)) { SkeletonCard() } } }
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard() } } }
         val b = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(9f / 16f, b.height.value / b.width.value, 0.01f)
     }
@@ -50,7 +50,7 @@ class ComicPortraitTest {
     @Test fun aPortraitSkeletonRowMatchesAPortraitRow() = runComposeUiTest {
         val comic = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 SkeletonRow(portrait = true)
                 MediaRow(MediaItemUi(comic), NoMenu, {}, portrait = true)
             }
@@ -64,7 +64,7 @@ class ComicPortraitTest {
 
     @Test fun historyShowsAComicAsAPortraitCard() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Comic", "u", lastWatchedAtMillis = 2))
@@ -79,7 +79,7 @@ class ComicPortraitTest {
 
     @Test fun aHistoryComicSitsBesideItsCoverAsTallAsAVideoCard() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
@@ -99,7 +99,7 @@ class ComicPortraitTest {
 
     @Test fun aHistoryEntryShowsItsSourceBadge() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))

@@ -24,7 +24,7 @@ class ReaderRoutingTest {
     private val video = PlayItem("s", "v1", ContentType.VIDEO, "Video", "u")
 
     @Test fun aComicChapterOpensTheReaderNotThePlayer() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         ui.expanded = true
         ui.open(chapter)
         assertEquals(chapter, ui.reading)
@@ -33,7 +33,7 @@ class ReaderRoutingTest {
     }
 
     @Test fun aBookEntryOpensTheBookReaderNotThePlayer() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         val engine = ui.controller.engine as FakeEngine
         engine.begin()
         ui.expanded = true
@@ -47,7 +47,7 @@ class ReaderRoutingTest {
     }
 
     @Test fun openingAComicKeepsWhatIsPlaying() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         val engine = ui.controller.engine as FakeEngine
         engine.begin()
         ui.open(chapter)
@@ -55,7 +55,7 @@ class ReaderRoutingTest {
     }
 
     @Test fun theReaderAndThePlayerAreOneOverlayAnswer() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         val overlays = Overlays(ui)
         assertFalse(overlays.anyOpen)
         ui.open(video)
@@ -73,14 +73,14 @@ class ReaderRoutingTest {
     }
 
     @Test fun anythingElseStillOpensThePlayer() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         ui.open(video)
         assertNull(ui.reading)
         assertTrue(ui.expanded)
     }
 
     @Test fun anUnavailableChapterOpensNothingAndKeepsItsReason() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         val unavailable = chapter.copy(unavailable = "Removed by the source")
         ui.open(unavailable)
         assertNull(ui.reading)
@@ -92,7 +92,7 @@ class ReaderRoutingTest {
     private val series = PlayItem("s", "sr1", ContentType.VIDEO, "A series", "u", thumbnail = "art", kind = ItemKind.SERIES)
 
     @Test fun aSeriesCardOpensItsPageAndPlaysNothing() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         val shown = mutableListOf<Opening.SeriesPage>()
         ui.showSeries = { shown += it }
         ui.open(series)
@@ -107,7 +107,7 @@ class ReaderRoutingTest {
     fun tappingASeriesCardOpensThePage() = runComposeUiTest {
         val shown = mutableListOf<Opening.SeriesPage>()
         setContent {
-            PlayerTestHost(testLibrary()) { ui ->
+            PlayerTestHost(testGraph()) { ui ->
                 ui.showSeries = { shown += it }
                 // why: a thumbnail that fails to load shows a retry button over the card centre, where the click lands
                 MediaCard(MediaItemUi(series.copy(thumbnail = null)), NoMenu, { ui.open(series) })
@@ -118,7 +118,7 @@ class ReaderRoutingTest {
     }
 
     @Test fun aComicFromTheQueueOpensTheReader() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val ui = testPlayerUi(lib)
         lib.queueRepository.enqueue(chapter)
         val id = lib.queueRepository.queue().first().single().id
@@ -128,7 +128,7 @@ class ReaderRoutingTest {
     }
 
     @Test fun theQueueReachingAComicOpensTheReader() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val ui = testPlayerUi(lib)
         lib.queueRepository.enqueue(chapter)
         ui.controller.play(video)
@@ -138,14 +138,14 @@ class ReaderRoutingTest {
     }
 
     @Test fun aComicOpenedStraightOnTheControllerStillOpensTheReader() {
-        val ui = testPlayerUi(testLibrary())
+        val ui = testPlayerUi(testGraph())
         ui.controller.open(chapter)
         assertEquals(chapter, ui.reading)
         assertNull(ui.controller.nowPlaying.value)
     }
 
     @Test fun playAllStartingWithAComicOpensTheReaderAndQueuesTheRest() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val ui = testPlayerUi(lib)
         playAll(listOf(chapter, video), testItemActions(lib).menuEvents(), ui::open)
         assertEquals(chapter, ui.reading)

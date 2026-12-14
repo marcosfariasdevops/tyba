@@ -11,11 +11,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -34,7 +34,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
 class FeedRefreshTest {
@@ -42,15 +42,15 @@ class FeedRefreshTest {
     private val gate = CompletableDeferred<Unit>()
     private val clock = AtomicLong(1_000_000L)
     private val db = testDatabase()
-    private val lib: Library = testFixture(db) { d, _ ->
+    private val lib: TestGraph = testFixture(db) { d, _ ->
         val http = HttpClient(
             MockEngine {
                 gate.await()
                 respond("", HttpStatusCode.NotFound)
             },
         ) { expectSuccess = true }
-        coreTestLibrary(db = d, http = http, clock = { clock.get() })
-    }.library
+        coreTestGraph(db = d, http = http, clock = { clock.get() })
+    }.graph
 
     @AfterTest fun closeThreads() = threads.close()
 

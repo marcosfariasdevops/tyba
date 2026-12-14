@@ -89,7 +89,7 @@ class LanguageFlagTest {
 
     @Test fun aChapterRowShowsItsFlagAndGroup() = runDesktopComposeUiTest(420, 900) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val code = """
 globalThis.extension = {
   async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume", sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 1 } ] }; },

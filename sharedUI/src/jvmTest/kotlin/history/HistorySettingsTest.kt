@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -32,8 +31,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -42,14 +42,14 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class HistorySettingsTest {
-    private fun ComposeUiTest.history(db: TybaDatabase, library: Library) {
+    private fun ComposeUiTest.history(db: TybaDatabase, graph: TestGraph) {
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "V", "u", lastWatchedAtMillis = 1))
             db.history().upsert(HistoryEntry("other", "w", ContentType.VIDEO, "W", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText("Per source").performScrollTo().performClick()
         onNodeWithTag("history-source-rss").performClick()
     }
@@ -57,31 +57,31 @@ class HistorySettingsTest {
     @Test
     fun theRecordSwitchWritesThePerSourcePref() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
-        history(db, library)
+        val graph = testGraph(db)
+        history(db, graph)
         val tag = "history-record-rss"
         onNodeWithTag(tag).performScrollTo()
         onNode(hasAnyAncestor(hasTestTag(tag)) and isToggleable(), useUnmergedTree = true).assertIsOn().performClick()
-        waitUntil { !runBlocking { library.prefs.pref(historyRecordPref("rss")).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(historyRecordPref("rss")).first() } }
     }
 
     @Test
     fun keepForPicksAndDefaultFollowsTheGlobalChoice() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
-        history(db, library)
-        assertNull(runBlocking { library.prefs.pref(historyKeepPref("rss")).first() })
+        val graph = testGraph(db)
+        history(db, graph)
+        assertNull(runBlocking { graph.prefs.pref(historyKeepPref("rss")).first() })
         onNodeWithTag("history-keep-rss").performScrollTo().performClick()
         onNodeWithText("30 days").performClick()
-        waitUntil { runBlocking { library.prefs.pref(historyKeepPref("rss")).first() } == Retention.DAYS_30 }
-        assertEquals(Retention.FOREVER, runBlocking { library.prefs.pref(HistoryKeepPref).first() })
+        waitUntil { runBlocking { graph.prefs.pref(historyKeepPref("rss")).first() } == Retention.DAYS_30 }
+        assertEquals(Retention.FOREVER, runBlocking { graph.prefs.pref(HistoryKeepPref).first() })
     }
 
     @Test
     fun clearingASourceAsksFirstAndLeavesOthers() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
-        history(db, library)
+        val graph = testGraph(db)
+        history(db, graph)
         onNodeWithTag("history-clear-rss").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("history-clear-rss")) and hasClickAction(), useUnmergedTree = true).performClick()
         assertEquals(2, runBlocking { db.history().list().size })
@@ -92,13 +92,13 @@ class HistorySettingsTest {
     @Test
     fun perSourceIsOneTileSayingWhatChanged() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
-            library.prefs.set(historyKeepPref("rss"), Retention.DAYS_7)
+            graph.prefs.set(historyKeepPref("rss"), Retention.DAYS_7)
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
         waitUntilAtLeastOneExists(hasText("1 of 1 changed", substring = true), 5_000)
         onNodeWithText("1 of 1 changed").performScrollTo().assertExists()
         onAllNodesWithTag("history-record-rss").assertCountEquals(0)

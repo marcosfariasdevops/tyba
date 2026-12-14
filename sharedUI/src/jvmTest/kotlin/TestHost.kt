@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -94,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,84 +105,85 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.util.Collections
 import java.util.WeakHashMap
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
-// why: TestHost is handed only the library, so it finds the rest of that library's graph here
-private val fixtures = Collections.synchronizedMap(WeakHashMap<Library, AppFixture>())
+// why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
+private val fixtures = Collections.synchronizedMap(WeakHashMap<TestGraph, AppFixture>())
 
-/** Shared by every ui test: the app's graph over an in-memory library, a fake player and the locals the screens read. */
+/** Shared by every ui test: the app's graph over an in-memory database, a fake player and the locals the screens read. */
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
-    newLibrary: (TybaDatabase, () -> Long) -> Library = { d, clock -> coreTestLibrary(db = d, clock = clock) },
-): AppFixture = AppFixture(db, newLibrary = newLibrary).also { fixtures[it.library] = it }
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock) },
+): AppFixture = AppFixture(db, newGraph = newGraph).also { fixtures[it.graph] = it }
 
-internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
+/** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
+internal fun testGraph(db: TybaDatabase = testDatabase()): TestGraph = testFixture(db).graph
 
-/** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testHistoryViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(library, handle)
+/** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
+internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)
 
-/** The book reader's ViewModel for [item] over [library], as Koin builds it at the destination (docs/ui.md). */
-internal fun testBookReaderViewModel(library: Library, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
+/** The book reader's ViewModel for [item] over [graph], as Koin builds it at the destination (docs/ui.md). */
+internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
     item,
-    library.localBooks,
-    library.history,
-    library.bookmarkRepository,
-    library.seriesRepository,
-    library.device,
-    library.watchTogether,
-    library.workReader,
-    library.prefs,
-    library.ioDispatcher,
-    library.scope,
+    graph.localBooks,
+    graph.history,
+    graph.bookmarkRepository,
+    graph.seriesRepository,
+    graph.device,
+    graph.watchTogether,
+    graph.workReader,
+    graph.prefs,
+    graph.ioDispatcher,
+    graph.scope,
 )
 
-/** Settings' ViewModel over [library], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsViewModel = SettingsViewModel(
-    prefs = library.prefs,
-    feed = library.feed,
-    streams = library.streams,
-    browse = library.browse,
-    channels = library.channels,
-    gatekeeper = library.gatekeeper,
-    backup = library.backup,
-    groups = library.groups,
-    subscriptions = library.subscriptions,
-    extensions = library.extensions,
-    history = library.history,
-    tunnel = library.tunnelControl,
-    trackerLogin = library.trackerLogin,
-    device = library.device,
-    networkPreferences = library.networkPreferences,
-    tunnelProviders = TunnelProviders(library.prefs, library.http, library.clock),
-    lockSecrets = library.lockSecrets,
+/** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
+internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsViewModel = SettingsViewModel(
+    prefs = graph.prefs,
+    feed = graph.feed,
+    streams = graph.streams,
+    browse = graph.browse,
+    channels = graph.channels,
+    gatekeeper = graph.gatekeeper,
+    backup = graph.backup,
+    groups = graph.groups,
+    subscriptions = graph.subscriptions,
+    extensions = graph.extensions,
+    history = graph.history,
+    tunnel = graph.tunnelControl,
+    trackerLogin = graph.trackerLogin,
+    device = graph.device,
+    networkPreferences = graph.networkPreferences,
+    tunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock),
+    lockSecrets = graph.lockSecrets,
     trackers = trackers,
-    downloads = fixtureOf(library).downloads,
-    books = library.localBooks,
-    platform = TestPlatform(fixtureOf(library).engine, levels),
-    background = library.scope,
-    clock = library.clock,
-    ioDispatcher = library.ioDispatcher,
+    downloads = fixtureOf(graph).downloads,
+    books = graph.localBooks,
+    platform = TestPlatform(fixtureOf(graph).engine, levels),
+    background = graph.scope,
+    clock = graph.clock,
+    ioDispatcher = graph.ioDispatcher,
 )
 
-/** The pages' [SettingsModel] over [library]. */
-internal fun testSettingsModel(library: Library, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(library, levels, trackers).model
+/** The pages' [SettingsModel] over [graph]. */
+internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
 
-/** The comic reader's ViewModel over [library] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
-internal fun testReaderViewModel(library: Library, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(
-    library.seriesRepository,
-    library.history,
-    library.bookmarkRepository,
-    library.workReader,
-    library.networkPolicy,
-    library.device,
-    library.watchTogether,
-    library.prefs,
-    library.scope,
+/** The comic reader's ViewModel over [graph] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
+internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(
+    graph.seriesRepository,
+    graph.history,
+    graph.bookmarkRepository,
+    graph.workReader,
+    graph.networkPolicy,
+    graph.device,
+    graph.watchTogether,
+    graph.prefs,
+    graph.scope,
     ReaderOpen(chapter, startPage),
 )
 
-/** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
-internal fun testBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = sectionBrowseViewModel(library, handle)
+/** Browse's ViewModel over [graph], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
+internal fun testBrowseViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = sectionBrowseViewModel(graph, handle)
 
 internal class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
@@ -208,83 +209,82 @@ internal class TestWindowMode : WindowMode {
     }
 }
 
-/** The item actions over [library], as Koin builds them (docs/ui.md). */
-internal fun testItemActions(library: Library): ItemActions = ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, fixtureOf(library).downloads)
+/** The item actions over [graph], as Koin builds them (docs/ui.md). */
+internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
 internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })
 
-/** What a link does over [library], as Koin builds [LinkTrustUseCase] (ADR 0003). */
-internal fun testLinkEvents(library: Library): LinkEvents = LinkTrustUseCase(library.linkResolver, library.gatekeeper).events()
+/** What a link does over [graph], as Koin builds [LinkTrustUseCase] (ADR 0003). */
+internal fun testLinkEvents(graph: TestGraph): LinkEvents = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()
 
-internal fun fixtureOf(library: Library): AppFixture = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
+internal fun fixtureOf(graph: TestGraph): AppFixture = checkNotNull(fixtures[graph]) { "make the graph with testGraph() or testFixture()" }
 
-internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
-    val f = fixtureOf(library)
-    return PlayerUi(library.watchTogether, f.controller, TestPlatform(f.engine, levels), f.downloads)
+internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): PlayerUi {
+    val f = fixtureOf(graph)
+    return PlayerUi(graph.watchTogether, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
-/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [library] and [player]; a build with no tracker clients. */
-internal fun testAppModule(library: Library, player: PlayerUi): Module = module {
+/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
+internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module {
     includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
-    single { library }
-    single<StreamRepository> { library.streams }
-    single<HistoryRepository> { library.history }
-    single<BrowseRepository> { library.browse }
-    single<ExtensionRepository> { library.extensions }
-    single<FeedRepository> { library.feed }
-    single<StreamRepository> { library.streams }
-    single<ChannelRepository> { library.channels }
-    single<SubscriptionRepository> { library.subscriptions }
-    single<BackupRepository> { library.backup }
-    single { library.gatekeeper }
-    single { library.tunnelControl }
-    single { library.trackerLogin }
-    single { library.device }
-    single(BackgroundScope) { library.scope }
-    single<() -> Long>(Clock) { library.clock }
-    single(IoDispatcher) { library.ioDispatcher }
-    single<GroupRepository> { library.groups }
-    single<MediaLinkRepository> { library.mediaLinkRepository }
-    single<UpdatesRepository> { library.updates }
-    single<BookmarkRepository> { library.bookmarkRepository }
-    single<SeriesRepository> { library.seriesRepository }
-    single<PlaylistRepository> { library.playlistRepository }
-    single<TrackingRepository> { library.tracking }
-    single<ArtworkRepository> { library.artwork }
-    single<LocalBookRepository> { library.localBooks }
-    single<QueueRepository> { library.queueRepository }
-    single { library.prefs }
-    single { library.http }
-    single { library.networkPreferences }
-    single { library.lockSecrets }
+    single<StreamRepository> { graph.streams }
+    single<HistoryRepository> { graph.history }
+    single<BrowseRepository> { graph.browse }
+    single<ExtensionRepository> { graph.extensions }
+    single<FeedRepository> { graph.feed }
+    single<StreamRepository> { graph.streams }
+    single<ChannelRepository> { graph.channels }
+    single<SubscriptionRepository> { graph.subscriptions }
+    single<BackupRepository> { graph.backup }
+    single { graph.gatekeeper }
+    single { graph.tunnelControl }
+    single { graph.trackerLogin }
+    single { graph.device }
+    single(BackgroundScope) { graph.scope }
+    single<() -> Long>(Clock) { graph.clock }
+    single(IoDispatcher) { graph.ioDispatcher }
+    single<GroupRepository> { graph.groups }
+    single<MediaLinkRepository> { graph.mediaLinkRepository }
+    single<UpdatesRepository> { graph.updates }
+    single<BookmarkRepository> { graph.bookmarkRepository }
+    single<SeriesRepository> { graph.seriesRepository }
+    single<PlaylistRepository> { graph.playlistRepository }
+    single<TrackingRepository> { graph.tracking }
+    single<ArtworkRepository> { graph.artwork }
+    single<LocalBookRepository> { graph.localBooks }
+    single<QueueRepository> { graph.queueRepository }
+    single { graph.prefs }
+    single { graph.http }
+    single { graph.networkPreferences }
+    single { graph.lockSecrets }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
-    single { library.syncHost }
-    single { library.deviceSync }
-    single { library.sourceRelay }
-    single { library.watchTogether }
-    single { library.device }
-    single { library.workReader }
-    single<CoroutineDispatcher>(IoDispatcher) { library.ioDispatcher }
-    single<CoroutineScope>(BackgroundScope) { library.scope }
-    single { library.networkPolicy }
-    single(CacheDir) { library.cacheDir }
-    single { library.branding }
+    single { graph.syncHost }
+    single { graph.deviceSync }
+    single { graph.sourceRelay }
+    single { graph.watchTogether }
+    single { graph.device }
+    single { graph.workReader }
+    single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
+    single<CoroutineScope>(BackgroundScope) { graph.scope }
+    single { graph.networkPolicy }
+    single(CacheDir) { graph.cacheDir }
+    single { graph.branding }
     single { player }
     single { player.platform }
     single { player.controller }
-    single(Clock) { library.clock }
+    single(Clock) { graph.clock }
     single { player.downloads }
-    single { library.startup }
-    single { library.linkResolver }
-    single { library.titles }
+    single { graph.startup }
+    single { graph.linkResolver }
+    single { graph.titles }
     single { TrackerConfig(null, null, loopback = false) }
 }
 
-/** [App] on an isolated Koin graph of [library] and [player], so tests never share the global one. */
+/** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one. */
 @Composable
-internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
-    val koin = remember(library, player) { koinApplication { modules(testAppModule(library, player)) } }
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
+    val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
     KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
 }
 
@@ -316,20 +316,20 @@ internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {
 /** [TestHost] for a test that drives the player: [content] gets the [PlayerUi] the graph holds, as App hands it to the player and the readers. */
 @Composable
 internal fun PlayerTestHost(
-    library: Library,
+    graph: TestGraph,
     accessibility: Accessibility = Accessibility(),
     shell: Shell = testShell(),
     desktop: Boolean = false,
     levels: Levels = VideoDim(),
     content: @Composable (PlayerUi) -> Unit,
 ) {
-    val player = remember(library) { testPlayerUi(library, levels) }
-    TestHost(library, accessibility, shell, desktop, levels, player) { content(player) }
+    val player = remember(graph) { testPlayerUi(graph, levels) }
+    TestHost(graph, accessibility, shell, desktop, levels, player) { content(player) }
 }
 
 @Composable
 internal fun TestHost(
-    library: Library,
+    graph: TestGraph,
     accessibility: Accessibility = Accessibility(),
     shell: Shell = testShell(),
     desktop: Boolean = false,
@@ -338,9 +338,9 @@ internal fun TestHost(
     content: @Composable () -> Unit,
 ) = TybaTheme(accessibility) {
     // why: a test that drives the player makes its own [PlayerUi] (testPlayerUi) and hands it here, so App's graph holds the same one
-    val ui = remember(library, player) { player ?: testPlayerUi(library, levels) }
+    val ui = remember(graph, player) { player ?: testPlayerUi(graph, levels) }
     // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
-    val koin = remember(library, ui) { koinApplication { modules(testAppModule(library, ui)) } }
+    val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
             LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
