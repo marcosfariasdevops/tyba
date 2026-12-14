@@ -31,13 +31,13 @@ class RejectedExtensionTest {
 
     @Test fun callersReportTheRejectionInsteadOfThrowingIt() = runBlocking<Unit> {
         val l = rejectedLibrary()
-        assertTrue("update the extension" in assertFailsWith<ExtensionUnloadable> { l.callSource("old.ext") { it.search("q") } }.errorText())
-        assertNull(l.callSourceOrNull("old.ext") { it.search("q") })
+        assertTrue("update the extension" in assertFailsWith<ExtensionUnloadable> { l.sourceCalls.callSource("old.ext") { it.search("q") } }.errorText())
+        assertNull(l.sourceCalls.callSourceOrNull("old.ext") { it.search("q") })
         assertFalse(l.seriesRepository.browsesTags("old.ext"))
         val failed = l.extensions.chat("old.ext", "item").toList().single()
         assertTrue(failed is ChatEvent.Failed && "update the extension" in failed.reason, failed.toString())
         val outcomes = mutableListOf<CallOutcome>()
-        l.forEachOfSource("old.ext", listOf(1, 2), { _, o -> outcomes += o }) { _, _ -> }
+        l.sourceCalls.forEachOfSource("old.ext", listOf(1, 2), { _, o -> outcomes += o }) { _, _ -> }
         assertTrue(outcomes.size == 2 && outcomes.all { it is CallOutcome.Failed && "update the extension" in it.error }, outcomes.toString())
     }
 

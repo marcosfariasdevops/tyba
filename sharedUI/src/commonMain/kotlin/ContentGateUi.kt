@@ -34,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age_open
@@ -119,7 +118,7 @@ internal fun GateOrEmpty(library: Library, hiddenBy: HiddenBy?, empty: @Composab
 /** [GateOrEmpty] for the stored rows of [list]: the gate's verdict on them, live. */
 @Composable
 internal fun GateOrEmpty(library: Library, list: StoredList, empty: @Composable () -> Unit) {
-    val hidden by remember(library, list) { library.hiddenBy(list) }.collectAsState(null)
+    val hidden by remember(library, list) { library.gatekeeper.hiddenBy(list) }.collectAsState(null)
     GateOrEmpty(library, hidden, empty)
 }
 

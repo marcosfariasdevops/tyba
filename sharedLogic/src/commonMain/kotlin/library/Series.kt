@@ -67,7 +67,7 @@ internal class SeriesFeed(private val library: Library) {
 
     /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
     private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
-        library.write(CacheEntry.series(sub.source, sub.creatorId), series)
+        library.sourceCalls.write(CacheEntry.series(sub.source, sub.creatorId), series)
         library.db.rememberSeriesIds(library.clock, sub.source, series, sub.creatorId)
         val next = sub.copy(
             name = series.title.ifBlank { sub.name },
@@ -88,7 +88,7 @@ internal class SeriesFeed(private val library: Library) {
         if (!db.pendingProgress().hasAny(source, seriesId)) return
         val matches = matchPending(db.pendingProgress().forWork(source, seriesId), items)
         if (matches.isEmpty()) return
-        val (deviceId, deviceName) = library.thisDevice()
+        val (deviceId, deviceName) = library.thisDevice.idAndName()
         val written = mutableListOf<HistoryEntry>()
         // why: applying ignores recordsHistory(source), as markWatched does: the user asked for these marks
         db.useWriterConnection { tx ->
