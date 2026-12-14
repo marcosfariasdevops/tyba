@@ -77,7 +77,7 @@ public fun Library.start(
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
-        launch { attempt { watchTitlesLanguage() } }
+        launch { attempt { titles.watchLanguage() } }
         attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         feed.fetchMissingAvatarsLater()
         launch { playlistRepository.runPlaylistSync() }

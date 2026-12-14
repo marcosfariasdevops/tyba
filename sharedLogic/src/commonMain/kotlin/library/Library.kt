@@ -115,6 +115,9 @@ public class Library(
     /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
     public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
 
+    /** Reloading the subscriptions' text after a source's titles language changed (docs/library.md). */
+    public val titles: TitlesReload by lazy { TitlesReload(this) }
+
     /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
     public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
 
@@ -141,10 +144,6 @@ public class Library(
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
         secrets.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
     }
-
-    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
-    internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
-    internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
 
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)

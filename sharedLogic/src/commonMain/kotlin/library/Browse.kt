@@ -2,14 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 
 public data class SourcedItem(val source: String, val item: Item, val sourceId: String? = null) {
     val key: String get() = sourceKey(source, sourceId)
@@ -40,37 +33,6 @@ internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List
 }
 
 internal class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
-
-/** One parallel search call per target (source key to cursor); a failure is caught per source. */
-internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<String, String?>>): List<SourceResult> = coroutineScope {
-    targets.map { (s, c) ->
-        async {
-            val (ext, sid) = parseSourceKey(s)
-            try {
-                val page = browse.search(ext, query, c, sid)
-                SourceResult(s, ext, sid, page.items, page.nextCursor, null)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                SourceResult(s, ext, sid, emptyList(), null, e.errorText())
-            }
-        }
-    }.awaitAll()
-}
-
-/**
- * Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id).
- * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
- */
-internal suspend fun Library.mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
-    val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.manifestOrNull()?.idSpace ?: it }
-    val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
-    val merged = dedupe(interleave(lists.map { it.second }), id)
-    if (shown.isEmpty()) return merged
-    val known = shown.mapTo(HashSet(), id)
-    return shown + merged.filter { id(it) !in known }
-}
 
 public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem = PlayItem(
     source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly,

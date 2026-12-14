@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class TitlesReloadTest {
     @Test fun theFirstLookOnlyRecordsTheLanguage() = runBlocking<Unit> {
         val l = testLibrary(now = 2_000)
-        l.noteTitlesLanguage("x.ext", "en")
+        l.titles.noteLanguage("x.ext", "en")
         assertEquals("en", l.prefValue(titlesSeenLanguagePref("x.ext")))
         assertEquals(0L, l.prefValue(titlesStaleBeforePref("x.ext")))
     }
@@ -26,10 +26,10 @@ class TitlesReloadTest {
         val l = testLibrary(clock = { now })
         l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
         l.write(CacheEntry.exploreSections("y.ext"), listOf(FeedSection("b", "B")))
-        l.noteTitlesLanguage("x.ext", "en")
+        l.titles.noteLanguage("x.ext", "en")
         now = 2_000
-        val told = async(start = CoroutineStart.UNDISPATCHED) { l.titlesChanged.first() }
-        l.noteTitlesLanguage("x.ext", "pt-BR")
+        val told = async(start = CoroutineStart.UNDISPATCHED) { l.titles.changed.first() }
+        l.titles.noteLanguage("x.ext", "pt-BR")
         assertEquals("x.ext", told.await())
         assertEquals(2_000L, l.prefValue(titlesStaleBeforePref("x.ext")))
         assertFalse(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
@@ -49,9 +49,9 @@ class TitlesReloadTest {
                 Subscription("y.ext", "other", "Other", lastRefreshMillis = 500),
             ),
         )
-        l.noteTitlesLanguage("x.ext", "en")
+        l.titles.noteLanguage("x.ext", "en")
         now = 2_000
-        l.noteTitlesLanguage("x.ext", "ja")
+        l.titles.noteLanguage("x.ext", "ja")
         // why: the extension is not installed, so the reload ends as a refresh that failed, stamped now
         withTimeout(10_000) { while (dao.get("x.ext", "old")?.lastRefreshMillis != 2_000L) delay(20) }
         assertEquals(2_000L, dao.get("x.ext", "old")?.lastRefreshMillis)
@@ -63,7 +63,7 @@ class TitlesReloadTest {
         val l = testLibrary(now = 3_000)
         l.db.subscriptions().insertIgnore(listOf(Subscription("x.ext", "a", "A", lastRefreshMillis = 2_500)))
         l.set(titlesStaleBeforePref("x.ext"), 2_000)
-        l.reloadTitles(SubKey("x.ext", "a"))
+        l.titles.reload(SubKey("x.ext", "a"))
         assertEquals(2_500L, l.db.subscriptions().get("x.ext", "a")?.lastRefreshMillis)
     }
 }
