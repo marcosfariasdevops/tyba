@@ -20,6 +20,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.AclEntry
 import java.nio.file.attribute.AclEntryPermission
 import java.nio.file.attribute.AclEntryType
+import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.FileAttribute
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
@@ -159,20 +160,23 @@ internal fun configOnStdin(osName: String = System.getProperty("os.name").orEmpt
 
 /** Deletes the `wg-*.conf` files an earlier run left in [dir]. */
 internal fun sweepLeftoverConfigs(dir: File) {
+    // why: starts run one at a time (WireproxyTunnel.lock) and delete their own file before the lock is released, so none of these is live
     dir.listFiles { f -> f.name.startsWith("wg-") && f.name.endsWith(".conf") }?.forEach { it.delete() }
 }
 
-/** Creates the empty [file] readable and writable by its owner only from the start, failing when it exists. */
+/**
+ * Creates the empty [file] readable and writable by the current user only, failing when it exists. On Windows the ACL is replaced
+ * after creation and checked, and the file is removed with an [java.io.IOException] if any other entry (an inherited one) remains.
+ */
 internal fun createOwnerOnlyFile(file: File) {
     val path = file.toPath()
-    val view = Files.getFileAttributeView(path.parent, java.nio.file.attribute.FileOwnerAttributeView::class.java)
     if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
         Files.createFile(path, PosixFilePermissions.asFileAttribute(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)))
         return
     }
-    // why: Windows ignores POSIX bits; an ACL set at creation leaves no window where others can read the file
-    val owner = view?.owner ?: FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
-    val acl = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(owner).setPermissions(EnumSet.allOf(AclEntryPermission::class.java)).build()
+    // why: the current user, not the directory's owner: an unelevated wireproxy must read it even when the directory belongs to Administrators
+    val me = FileSystems.getDefault().userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    val acl = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(me).setPermissions(EnumSet.allOf(AclEntryPermission::class.java)).build()
     Files.createFile(
         path,
         object : FileAttribute<List<AclEntry>> {
@@ -180,4 +184,13 @@ internal fun createOwnerOnlyFile(file: File) {
             override fun value() = listOf(acl)
         },
     )
+    try {
+        // why: Windows merges the parent's inheritable entries into a new file, so the whole ACL is replaced and read back
+        val view = Files.getFileAttributeView(path, AclFileAttributeView::class.java)
+        view.acl = listOf(acl)
+        if (view.acl != listOf(acl)) throw java.io.IOException("Cannot restrict ${file.name} to the current user")
+    } catch (e: Exception) {
+        Files.deleteIfExists(path)
+        throw e
+    }
 }
