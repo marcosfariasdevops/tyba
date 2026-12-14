@@ -8,8 +8,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.random.Random
@@ -28,6 +30,15 @@ class TunnelRotationTest {
     private val de1 = ProviderServer("de-1", "de", "Germany", "Berlin", key, "2.2.2.1")
     private val allNames = setOf("ca-1", "ca-2", "de-1")
 
+    /** A [FakeTunnel] whose starts wait for [hold] once it is set, so a switch can be caught holding the switch lock. */
+    private class HeldTunnel(private val inner: FakeTunnel = FakeTunnel()) : Tunnel by inner {
+        val started: List<String> get() = inner.started
+
+        @Volatile var hold: CompletableDeferred<Unit>? = null
+
+        override suspend fun start(server: WireGuardConfig): TunnelRoute = inner.start(server).also { hold?.await() }
+    }
+
     @AfterTest fun reset() {
         AppNetwork.apply(NetworkSettings())
         AppNetwork.tunnelHooks = null
@@ -35,7 +46,7 @@ class TunnelRotationTest {
 
     private fun conf(host: String) = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = $host:51820\n"
 
-    private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false, before: suspend (Library) -> Unit = {}): Library {
+    private suspend fun lib(tunnel: Tunnel, files: Boolean = false, before: suspend (Library) -> Unit = {}): Library {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
         val lib = Library(testDatabase(), http = http, tunnel = tunnel)
         lib.set(TunnelProviderPref, account)
@@ -100,15 +111,40 @@ class TunnelRotationTest {
 
     @Test fun `the timed switch waits for playback to stop`() = runBlocking {
         val tunnel = FakeTunnel()
-        val lib = lib(tunnel) { it.set(TunnelRotateMinutesPref, 1) }
+        // why: the timer is due 20 ms after the tunnel turns on, so playback starts before that, not once the test sees the tunnel up
+        val lib = lib(tunnel) {
+            it.set(TunnelRotateMinutesPref, 1)
+            it.tunnelControl.playbackActive(true)
+        }
         lib.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
-        lib.tunnelControl.playbackActive(true)
         delay(300)
         assertEquals(listOf("ca-1"), tunnel.started)
         lib.tunnelControl.playbackActive(false)
         withTimeout(5_000) { while (tunnel.started.size < 2) delay(10) }
         assertNotEquals("ca-1", tunnel.started[1])
+    }
+
+    @Test fun `a timed switch held behind another switch does not run once playback has started`() = runBlocking {
+        val tunnel = HeldTunnel()
+        val lib = lib(tunnel) {
+            it.set(TunnelRotateMinutesPref, 1)
+            it.tunnelControl.playbackActive(true)
+        }
+        lib.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
+        tunnel.hold = CompletableDeferred()
+        // why: the switch for a new video holds the switch lock while its server starts
+        val newVideo = launch { lib.tunnelControl.rotate() }
+        withTimeout(5_000) { while (tunnel.started.size < 2) delay(10) }
+        lib.tunnelControl.playbackActive(false)
+        // why: the timer is due every 20 ms, so by now it has seen no playback and waits for the lock
+        delay(300)
+        lib.tunnelControl.playbackActive(true)
+        tunnel.hold?.complete(Unit)
+        newVideo.join()
+        delay(300)
+        assertEquals(2, tunnel.started.size, "${tunnel.started}")
     }
 
     @Test fun `rotate at start writes a valid server before the first start`() = runBlocking {
