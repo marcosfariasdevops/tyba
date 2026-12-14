@@ -122,8 +122,8 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = library.clock()),
             )
             db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
-            library.rememberUrlId(a.key, a.url)
-            library.rememberUrlId(b.key, b.url)
+            db.rememberUrlId(library.clock, a.key, a.url)
+            db.rememberUrlId(library.clock, b.key, b.url)
             library.rematchMediaLinks(listOf(id))
             id
         }
@@ -136,7 +136,7 @@ internal class RoomMediaLinkRepository(private val library: Library) : MediaLink
                 val members = db.mediaLinks().members(id)
                 if (members.any { it.key == member.key }) return@immediateTransaction
                 db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
-                library.rememberUrlId(member.key, member.url)
+                db.rememberUrlId(library.clock, member.key, member.url)
                 library.rematchMediaLinks(listOf(id))
             }
         }

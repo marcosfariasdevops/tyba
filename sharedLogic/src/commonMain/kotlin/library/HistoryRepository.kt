@@ -156,7 +156,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
         library.shareWithCopies(entry)
-        library.trackAfterHistory(item, entry.finished && !wasFinished)
+        library.tracking.trackAfterHistory(item, entry.finished && !wasFinished)
     }
 
     override suspend fun recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
@@ -173,7 +173,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
                 part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating,
             ),
         )
-        library.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
+        library.tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
     }
 
     override suspend fun partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
@@ -211,7 +211,7 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = library.clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
         library.shareWithCopies(entry)
-        library.trackAfterHistory(item, row?.finished != true)
+        library.tracking.trackAfterHistory(item, row?.finished != true)
     }
 
     override suspend fun markUnwatched(source: String, itemId: String) {
@@ -220,13 +220,13 @@ internal class RoomHistoryRepository(private val library: Library) : HistoryRepo
             val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
-            if (series != null) library.recountTracked(key.source, series)
+            if (series != null) library.tracking.recountTracked(key.source, series)
         }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
             db.history().upsert(row.copy(finished = false))
-            library.recountTracked(c.source, ref.seriesId)
+            library.tracking.recountTracked(c.source, ref.seriesId)
         }
     }
 

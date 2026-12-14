@@ -155,5 +155,5 @@ internal suspend fun Library.applyPendingProgress(source: String, seriesId: Stri
     }
     written.forEach { shareWithCopies(it) }
     // why: no trackAfterHistory: applying an import must not move the status (docs/backup.md)
-    recountTracked(source, seriesId)
+    tracking.recountTracked(source, seriesId)
 }

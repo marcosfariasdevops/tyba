@@ -125,7 +125,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             val unique = subs.distinctBy { it.key }
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
             val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
-            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> library.rememberUrlId(s.memberKey, s.url) }
+            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> db.rememberUrlId(library.clock, s.memberKey, s.url) }
             val added = inserted.count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
@@ -158,7 +158,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
             lastRefreshMillis = now,
         )
         db.subscriptions().upsert(sub)
-        library.rememberUrlId(sub.memberKey, sub.url)
+        db.rememberUrlId(library.clock, sub.memberKey, sub.url)
         library.storeFeed(feed.items)
         return sub
     }

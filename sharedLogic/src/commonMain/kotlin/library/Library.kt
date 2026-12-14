@@ -100,6 +100,9 @@ public class Library(
     /** Tracking statuses, scores and tags; Koin hands the same instance to whoever asks for a [TrackingRepository]. */
     public val tracking: TrackingRepository by lazy { RoomTrackingRepository(this) }
 
+    /** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005). */
+    internal val trackerPush: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush(this) }
+
     /** The Updates tab; Koin hands the same instance to whoever asks for an [UpdatesRepository]. */
     public val updates: UpdatesRepository by lazy { RoomUpdatesRepository(this) }
 

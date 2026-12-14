@@ -38,7 +38,7 @@ class ExternalIdsTest {
         return l
     }
 
-    private suspend fun Library.ids(key: String) = externalIds(key).first()
+    private suspend fun Library.ids(key: String) = tracking.externalIds(key).first()
     private fun List<ExternalId>.brief() = map { listOf(it.scheme, it.id, it.origin, it.confirmed) }
     private val chan = Subscription(YOUTUBE_SOURCE, UC, "Chan", url = "https://www.youtube.com/channel/$UC")
     private val chanKey = LocalKeys.member(chan.memberKey)
@@ -47,14 +47,14 @@ class ExternalIdsTest {
         val l = library()
         val k = LocalKeys.tracked("s", "1")
         assertEquals(emptyList(), l.ids(k))
-        l.setExternalId(k, "mal", "1")
-        l.setExternalId(k, "anilist", "2")
-        l.setExternalId(k, "mal", "3")
+        l.tracking.setExternalId(k, "mal", "1")
+        l.tracking.setExternalId(k, "anilist", "2")
+        l.tracking.setExternalId(k, "mal", "3")
         assertEquals(listOf(listOf("anilist", "2", ExternalIdOrigin.USER, true), listOf("mal", "3", ExternalIdOrigin.USER, true)), l.ids(k).brief())
         assertEquals(emptyList(), l.ids(LocalKeys.tracked("s", "other")))
-        l.removeExternalId(k, "mal")
+        l.tracking.removeExternalId(k, "mal")
         assertEquals(listOf("anilist"), l.ids(k).map { it.scheme })
-        l.removeExternalId(k, "missing")
+        l.tracking.removeExternalId(k, "missing")
     }
 
     @Test fun subscribingAYouTubeChannelStoresItsIdFromTheUrl() = runTest {
@@ -132,7 +132,7 @@ class ExternalIdsTest {
         val l = library()
         val member = MemberKey("c.ext", SubscriptionKind.CHANNEL, "ch1")
         val k = LocalKeys.member(member)
-        l.setExternalId(k, "youtube", "UCmine")
+        l.tracking.setExternalId(k, "youtube", "UCmine")
         l.groups.addSubscription(Subscription("c.ext", "ch1", "Chan", url = "https://www.youtube.com/channel/$UC"), emptySet(), emptyList())
         l.channels.info("c.ext", "ch1")
         l.mediaLinkRepository.newMediaLink(NewMember(member, "Chan", url = "https://www.youtube.com/channel/$UC"), NewMember(MemberKey("x.ext", SubscriptionKind.SERIES, "m"), "M"))
@@ -142,21 +142,21 @@ class ExternalIdsTest {
     @Test fun aUserRowReplacesAnAutomaticOne() = runTest {
         val l = library()
         l.groups.addSubscription(chan, emptySet(), emptyList())
-        l.setExternalId(chanKey, "youtube", "UCmine")
+        l.tracking.setExternalId(chanKey, "youtube", "UCmine")
         assertEquals(listOf(listOf("youtube", "UCmine", ExternalIdOrigin.USER, true)), l.ids(chanKey).brief())
     }
 
     @Test fun idsOfDifferentSchemesLiveSideBySide() = runTest {
         val l = library()
         l.groups.addSubscription(chan, emptySet(), emptyList())
-        l.setExternalId(chanKey, "wikidata", "Q1")
+        l.tracking.setExternalId(chanKey, "wikidata", "Q1")
         assertEquals(listOf("wikidata", "youtube"), l.ids(chanKey).map { it.scheme })
     }
 
     @Test fun backupRoundTripKeepsEveryField() = runTest {
         val src = library()
         src.groups.addSubscription(chan, emptySet(), emptyList())
-        src.setExternalId(LocalKeys.tracked("s", "1"), "mal", "1")
+        src.tracking.setExternalId(LocalKeys.tracked("s", "1"), "mal", "1")
         src.db.subscriptions().upsert(Subscription("c.ext", "ch1", "Chan"))
         src.channels.info("c.ext", "ch1")
         val dst = library()
@@ -169,9 +169,9 @@ class ExternalIdsTest {
 
     @Test fun restoreReplacesWhatTheDeviceHad() = runTest {
         val src = library()
-        src.setExternalId("tracked|s|1", "mal", "1")
+        src.tracking.setExternalId("tracked|s|1", "mal", "1")
         val dst = library()
-        dst.setExternalId("tracked|s|2", "mal", "2")
+        dst.tracking.setExternalId("tracked|s|2", "mal", "2")
         dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(emptyList(), dst.ids("tracked|s|2"))
         assertEquals(listOf("1"), dst.ids("tracked|s|1").map { it.id })

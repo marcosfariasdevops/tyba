@@ -17,10 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -298,20 +295,20 @@ class SyncSessionTest {
 
     @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runTest {
         val (a, b) = pair()
-        a.library.setExternalId("tracked|yt|s0", "mal", "42")
-        a.library.setExternalId("tracked|yt|s0", "anilist", "7")
+        a.library.tracking.setExternalId("tracked|yt|s0", "mal", "42")
+        a.library.tracking.setExternalId("tracked|yt|s0", "anilist", "7")
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist:7", "mal:42"), b.library.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
-        assertTrue(b.library.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
+        assertEquals(listOf("anilist:7", "mal:42"), b.library.tracking.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
+        assertTrue(b.library.tracking.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
         first.cut()
 
-        a.library.removeExternalId("tracked|yt|s0", "mal")
+        a.library.tracking.removeExternalId("tracked|yt|s0", "mal")
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist"), b.library.externalIds("tracked|yt|s0").first().map { it.scheme })
+        assertEquals(listOf("anilist"), b.library.tracking.externalIds("tracked|yt|s0").first().map { it.scheme })
         again.cut()
     }
 

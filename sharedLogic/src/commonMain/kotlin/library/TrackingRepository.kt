@@ -45,7 +45,8 @@ public interface TrackingRepository {
 
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
-     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
+     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are. At every call, first
+     * copies a stored user-wide score scale from before #250 onto every type without its own, then deletes it.
      */
     public suspend fun seedOnce(zone: TimeZone = TimeZone.currentSystemDefault())
 
@@ -60,6 +61,21 @@ public interface TrackingRepository {
 
     /** The tracker ids [source]/[seriesId] is linked to, by service. */
     public fun links(source: String, seriesId: String): Flow<Map<TrackerService, String>>
+
+    /** [localKey]'s external ids, by scheme. */
+    public fun externalIds(localKey: String): Flow<List<ExternalId>>
+
+    /** The user's id for [localKey] in [scheme]: confirmed, replacing any row of that scheme; never overwritten by an automatic one. */
+    public suspend fun setExternalId(localKey: String, scheme: String, id: String)
+
+    /** Removes [localKey]'s id in [scheme]. */
+    public suspend fun removeExternalId(localKey: String, scheme: String)
+
+    /** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
+    public suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
+
+    /** Recounts a tracked work's progress after an episode left history; its status stays. */
+    public suspend fun recountTracked(source: String, seriesId: String)
 }
 
 // why: takes Library for what is not tracking's own: the clock, the settings, the series cache, the external ids and the HTTP client
@@ -81,7 +97,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
 
     override suspend fun setStatus(source: String, seriesId: String, status: TrackStatus, zone: TimeZone) {
         val row = db.tracked().get(source, seriesId) ?: return
-        db.tracked().upsert(row.withStatus(status, library.today(zone)).copy(updatedAtMillis = library.clock()))
+        db.tracked().upsert(row.withStatus(status, today(library.clock, zone)).copy(updatedAtMillis = library.clock()))
     }
 
     override suspend fun untrack(source: String, seriesId: String) {
@@ -110,6 +126,7 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     override suspend fun seedOnce(zone: TimeZone) {
+        seedScoreScales()
         if (library.prefValue(TrackingSeededPref)) return
         val now = library.clock()
         val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
@@ -151,6 +168,16 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
         library.set(TrackingSeededPref, true)
     }
 
+    // why: copies a stored legacy scale onto every type without its own, then deletes it; runs at every start and does nothing without the old row
+    private suspend fun seedScoreScales() {
+        val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
+        val legacy = LegacyScoreScalePref.decode(raw)
+        if (legacy != null) {
+            for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) library.set(scoreScalePref(t), legacy)
+        }
+        db.settings().delete(LegacyScoreScalePref.key)
+    }
+
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
         val account = checkNotNull(library.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
         return when (service) {
@@ -160,14 +187,46 @@ internal class RoomTrackingRepository(private val library: Library) : TrackingRe
     }
 
     override suspend fun link(work: TrackedWork, service: TrackerService, id: String) {
-        library.setExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme, id)
+        setExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme, id)
     }
 
     override suspend fun unlink(work: TrackedWork, service: TrackerService) {
-        library.removeExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme)
+        removeExternalId(LocalKeys.tracked(work.source, work.seriesId), service.scheme)
     }
 
-    override fun links(source: String, seriesId: String): Flow<Map<TrackerService, String>> = library.externalIds(LocalKeys.tracked(source, seriesId)).map { rows -> trackerLinksOf(rows) }
+    override fun links(source: String, seriesId: String): Flow<Map<TrackerService, String>> = externalIds(LocalKeys.tracked(source, seriesId)).map { rows -> trackerLinksOf(rows) }
+
+    override fun externalIds(localKey: String): Flow<List<ExternalId>> = db.externalIds().observe(localKey)
+
+    override suspend fun setExternalId(localKey: String, scheme: String, id: String) {
+        val s = scheme.trim().lowercase()
+        val i = id.trim()
+        require(s.isNotEmpty() && i.isNotEmpty()) { "Scheme and id must not be blank" }
+        db.externalIds().put(ExternalId(localKey, s, i, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = library.clock()))
+    }
+
+    override suspend fun removeExternalId(localKey: String, scheme: String) {
+        db.externalIds().delete(localKey, scheme)
+    }
+
+    override suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone) {
+        val ref = item.entry ?: return
+        val row = db.tracked().get(item.source, ref.seriesId)
+        if (row == null && !finishedNow) return
+        val series = library.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val now = library.clock()
+        val fresh = series?.let { newWork(item.source, it) }
+            ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
+        val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
+        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, library.prefValue(TrackSeriesPref), today(library.clock, zone), now) ?: return
+        if (next != row) db.tracked().upsert(next)
+    }
+
+    override suspend fun recountTracked(source: String, seriesId: String) {
+        val row = db.tracked().get(source, seriesId) ?: return
+        val progress = db.tracked().finishedEntries(source, seriesId)
+        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = library.clock()))
+    }
 }
 
 private fun trackerLinksOf(rows: List<ExternalId>): Map<TrackerService, String> = TrackerService.entries.mapNotNull { s -> rows.firstOrNull { it.scheme == s.scheme }?.let { s to it.id } }.toMap()
