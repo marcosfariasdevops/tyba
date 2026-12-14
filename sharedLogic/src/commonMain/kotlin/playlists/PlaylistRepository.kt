@@ -1,9 +1,34 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistThumbnailCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_EVERY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.flagUnmatched
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlaylistEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -100,14 +125,20 @@ private val builtinNames = mapOf(BuiltinPlaylist.LIKED to "Liked", BuiltinPlayli
 // why: a source playlist can hold 5000 videos; 100 pages covers that and stops a cursor that never ends
 private const val MAX_PAGES = 100
 
-// why: takes Library for what is not a playlist row: the content gate, the clock, the extension calls of synced playlists and remote thumbnails, and the feed smart playlists collect from
-internal class RoomPlaylistRepository(private val library: Library) : PlaylistRepository {
-    private val db get() = library.db
+internal class RoomPlaylistRepository(
+    private val db: TybaDatabase,
+    private val gatekeeper: ContentGatekeeper,
+    private val channelRepository: ChannelRepository,
+    private val feedWrites: FeedWrites,
+    private val sourceCalls: SourceCalls,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : PlaylistRepository {
 
     override val thumbnailCache: PlaylistThumbnailCache = PlaylistThumbnailCache()
 
     // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), library.gatekeeper.gated(db.playlists().observeAllEntries())) { ps, es ->
+    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), gatekeeper.gated(db.playlists().observeAllEntries())) { ps, es ->
         val byList = es.groupBy { it.playlistId }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
@@ -115,7 +146,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         }
     }.onStart { ensureBuiltins() }
 
-    override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = library.gatekeeper.gated(db.playlists().observeEntries(id))
+    override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = gatekeeper.gated(db.playlists().observeEntries(id))
 
     override fun playlistsContaining(item: PlayItem): Flow<Set<Long>> = db.playlists().observeContaining(item.source, item.itemId).map { it.toSet() }
 
@@ -131,7 +162,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
     override suspend fun createPlaylist(name: String): Long {
         val n = name.trim()
         require(n.isNotEmpty()) { "Playlist name is blank" }
-        return db.playlists().insert(Playlist(name = n, createdAtMillis = library.clock()))
+        return db.playlists().insert(Playlist(name = n, createdAtMillis = clock()))
     }
 
     override suspend fun renamePlaylist(id: Long, name: String) {
@@ -202,7 +233,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         }
         opposite?.let { o -> db.playlists().builtin(o)?.let { db.playlists().deleteEntry(it.id, item.source, item.itemId) } }
         val position = (db.playlists().maxPosition(id) ?: -1) + 1
-        db.playlists().insertEntry(item.toPlaylistEntry(id, position, library.clock()))
+        db.playlists().insertEntry(item.toPlaylistEntry(id, position, clock()))
     }
 
     override fun playlistFolders(): Flow<List<FolderSummary>> = combine(db.playlists().observeFolders(), db.playlists().observeFolderMembers()) { fs, ms ->
@@ -210,7 +241,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         fs.map { FolderSummary(it, byFolder[it.id].orEmpty().toSet()) }
     }
 
-    override suspend fun createFolder(name: String): Long = db.playlists().insertFolder(PlaylistFolder(name = folderName(name), createdAtMillis = library.clock()))
+    override suspend fun createFolder(name: String): Long = db.playlists().insertFolder(PlaylistFolder(name = folderName(name), createdAtMillis = clock()))
 
     override suspend fun renameFolder(id: Long, name: String) {
         db.playlists().renameFolder(id, folderName(name))
@@ -234,7 +265,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         if (ref.thumbnails.isNotEmpty()) return ref.thumbnails
         thumbnailCache.peek(source, ref.id)?.let { return it }
         val thumbs = try {
-            library.channels.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
+            channelRepository.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {
@@ -250,8 +281,8 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         rules.validate()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val id = db.playlists().insert(Playlist(name = n, createdAtMillis = library.clock(), rules = rules))
-                library.feedWrites.collectSmart(db.feed().list(), checkNotNull(db.playlists().get(id)))
+                val id = db.playlists().insert(Playlist(name = n, createdAtMillis = clock(), rules = rules))
+                feedWrites.collectSmart(db.feed().list(), checkNotNull(db.playlists().get(id)))
                 id
             }
         }
@@ -264,12 +295,12 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
                 val p = db.playlists().get(id) ?: return@immediateTransaction
                 require(p.smart) { "Not a smart playlist" }
                 db.playlists().setRules(id, rules)
-                library.feedWrites.collectSmart(db.feed().list(), p.copy(rules = rules))
+                feedWrites.collectSmart(db.feed().list(), p.copy(rules = rules))
             }
         }
     }
 
-    override fun playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(library.gatekeeper.gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
+    override fun playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(gatekeeper.gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
 
     override suspend fun removeUnmatched(id: Long) {
         db.useWriterConnection { tx ->
@@ -286,7 +317,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         var failure: Exception? = null
         for (ext in db.extensions().observeInstalled().first()) {
             try {
-                library.sourceCalls.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
+                sourceCalls.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -302,7 +333,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         val c = ref.creator
         val existing = db.playlists().byRemote(source, ref.id)?.id
         val id = existing
-            ?: db.playlists().insert(Playlist(id = remotePlaylistId(source, ref.id), name = ref.title.ifBlank { ref.id }, createdAtMillis = library.clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
+            ?: db.playlists().insert(Playlist(id = remotePlaylistId(source, ref.id), name = ref.title.ifBlank { ref.id }, createdAtMillis = clock(), remoteSource = source, remoteId = ref.id, remoteCreatorId = c?.id, remoteCreatorName = c?.name, remoteCreatorAvatar = c?.avatar))
         if (existing != null && c != null) db.playlists().setRemoteCreator(id, c.id, c.name, c.avatar)
         syncPlaylist(id)
         return id
@@ -313,7 +344,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         val source = p.remoteSource ?: return
         val remoteId = checkNotNull(p.remoteId)
         val items = mutableListOf<Item>()
-        library.sourceCalls.callSource(source) { rt ->
+        sourceCalls.callSource(source) { rt ->
             var cursor: String? = null
             var pages = 0
             do {
@@ -322,7 +353,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
                 cursor = page.nextCursor
             } while (cursor != null && ++pages < MAX_PAGES)
         }
-        val now = library.clock()
+        val now = clock()
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 // why: the sync rewrites every row, but "added" should stay when the user first saw the item
@@ -345,7 +376,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
     }
 
     override suspend fun syncDuePlaylists() {
-        val now = library.clock()
+        val now = clock()
         for (p in db.playlists().listSynced()) {
             if (p.syncedAtMillis != null && now - p.syncedAtMillis < SYNC_EVERY_MILLIS) continue
             try {
@@ -370,7 +401,7 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
         require(n.isNotEmpty()) { "Playlist name is blank" }
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val copy = db.playlists().insert(Playlist(name = n, createdAtMillis = library.clock()))
+                val copy = db.playlists().insert(Playlist(name = n, createdAtMillis = clock()))
                 db.playlists().insertEntries(db.playlists().entries(id).map { it.copy(playlistId = copy) })
                 copy
             }
@@ -378,6 +409,6 @@ internal class RoomPlaylistRepository(private val library: Library) : PlaylistRe
     }
 
     override suspend fun ensureBuiltins() {
-        db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(id = builtinPlaylistId(it), name = builtinNames.getValue(it), builtin = it, createdAtMillis = library.clock()) })
+        db.playlists().insertIgnore(BuiltinPlaylist.entries.map { Playlist(id = builtinPlaylistId(it), name = builtinNames.getValue(it), builtin = it, createdAtMillis = clock()) })
     }
 }

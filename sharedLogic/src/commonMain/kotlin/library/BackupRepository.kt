@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone

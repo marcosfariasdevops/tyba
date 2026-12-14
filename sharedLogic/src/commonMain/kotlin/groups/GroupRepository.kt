@@ -1,11 +1,56 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CHANNEL_SAMPLE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoriesSplitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CreatorCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_CATEGORY_PAUSE_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_BATCH
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_WINDOW_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryGroupId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -147,9 +192,18 @@ public interface GroupRepository {
     public suspend fun addSubscription(row: Subscription, groupIds: Set<Long>, newGroups: List<String>): List<Long>
 }
 
-// why: takes Library for what is not a group row yet: the subscriptions, the media links, the prefs and, for auto-grouping, the extension calls, the heavy-load check, the refresh state and the app scope
-internal class RoomGroupRepository(private val library: Library) : GroupRepository {
-    private val db get() = library.db
+internal class RoomGroupRepository(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val sourceCalls: SourceCalls,
+    private val networkPolicy: NetworkPolicy,
+    // why: auto-grouping waits out a refresh round on a source under heavy load; the round's state, not the feed repository, which reads the groups
+    private val refreshState: RefreshState,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val backgroundScope: CoroutineScope,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : GroupRepository {
     private val categorizing = Mutex()
 
     override fun userGroups(): Flow<List<Group>> = db.groups().observeUserGroups()
@@ -245,8 +299,8 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     }
 
     override suspend fun setCategoryHidden(category: String, hidden: Boolean) {
-        val now = library.prefs.prefValue(HiddenCategoriesPref)
-        library.prefs.set(HiddenCategoriesPref, if (hidden) now + category else now - category)
+        val now = prefs.prefValue(HiddenCategoriesPref)
+        prefs.set(HiddenCategoriesPref, if (hidden) now + category else now - category)
     }
 
     override suspend fun copyCategoryToGroup(categoryId: Long, baseName: String?): Group = db.useWriterConnection { tx ->
@@ -277,11 +331,11 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
                 db.subscriptions().clearCategories()
             }
         }
-        library.prefs.set(HiddenCategoriesPref, emptySet())
+        prefs.set(HiddenCategoriesPref, emptySet())
     }
 
     override suspend fun splitCategoriesOnce(): Boolean {
-        if (library.prefs.prefValue(CategoriesSplitPref)) return false
+        if (prefs.prefValue(CategoriesSplitPref)) return false
         val kept = db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val subs = db.subscriptions().list()
@@ -303,7 +357,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
                 kept
             }
         }
-        library.prefs.set(CategoriesSplitPref, true)
+        prefs.set(CategoriesSplitPref, true)
         return kept
     }
 
@@ -327,11 +381,11 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     override suspend fun setVideoCategories(on: Boolean): Unit = setCategorySwitch(VideoCategoriesPref, on)
 
     private suspend fun setCategorySwitch(p: Pref<Boolean>, on: Boolean) {
-        library.prefs.set(p, on)
+        prefs.set(p, on)
         if (on) categorizeLater()
     }
 
-    override fun categoryMode(): Flow<CategoryMode> = combine(library.prefs.pref(AutoCategoryPref), library.prefs.pref(VideoCategoriesPref)) { channel, video ->
+    override fun categoryMode(): Flow<CategoryMode> = combine(prefs.pref(AutoCategoryPref), prefs.pref(VideoCategoriesPref)) { channel, video ->
         when {
             video -> CategoryMode.VIDEO
             channel -> CategoryMode.CHANNEL
@@ -361,7 +415,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
         when (mode) {
             CategoryMode.VIDEO -> feedCategories()
 
-            CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), library.prefs.pref(HiddenCategoriesPref)) { byKey, hidden ->
+            CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), prefs.pref(HiddenCategoriesPref)) { byKey, hidden ->
                 byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
             }
 
@@ -370,7 +424,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     }
 
     override fun categorizeLater() {
-        library.scope.launch { categorizePending() }
+        backgroundScope.launch { categorizePending() }
     }
 
     override fun feedCategories(): Flow<List<String>> = db.itemCategories().observeMostUsed()
@@ -391,21 +445,21 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
     }
 
     override suspend fun categorizePending(): Int = categorizing.withLock {
-        val channels = library.prefs.prefValue(AutoCategoryPref)
-        val videos = library.prefs.prefValue(VideoCategoriesPref)
+        val channels = prefs.prefValue(AutoCategoryPref)
+        val videos = prefs.prefValue(VideoCategoriesPref)
         if (!channels && !videos) return 0
-        val writes = CategoryWrites(library)
+        val writes = CategoryWrites(db)
         val subs = db.subscriptions().list().filter { it.source != RSS_SOURCE && it.kind == SubscriptionKind.CHANNEL }
         try {
             for ((source, ofSource) in subs.groupBy { it.source }) {
-                val heavy = library.networkPolicy.isHeavyLoad(source)
-                if (heavy) library.feed.updates.first { !it.running }
+                val heavy = networkPolicy.isHeavyLoad(source)
+                if (heavy) refreshState.updates.first { !it.running }
                 val pause = if (heavy) HEAVY_CATEGORY_PAUSE_MILLIS else 0
                 val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
-                val items = if (videos) db.feed().uncategorized(source, library.clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
+                val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
                 if (pending.isEmpty() && items.isEmpty()) continue
                 try {
-                    library.sourceCalls.callSourceOrNull(source) { rt ->
+                    sourceCalls.callSourceOrNull(source) { rt ->
                         var failures = 0
                         for (sub in pending) {
                             val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
@@ -466,7 +520,7 @@ internal class RoomGroupRepository(private val library: Library) : GroupReposito
             val ids = newGroups.map { createGroupNamed(it) }
             if (db.subscriptions().get(row.source, row.creatorId) == null) {
                 db.subscriptions().upsert(row)
-                db.rememberUrlId(library.clock, row.memberKey, row.url)
+                db.rememberUrlId(clock, row.memberKey, row.url)
             }
             applyTicks(db.groupModel(), listOf(row.key), groupIds + ids)
             ids
