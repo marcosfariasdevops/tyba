@@ -10,13 +10,15 @@ trap 'rm -rf "$NIGHTLY_STATE"' EXIT
 
 # expect <commit last passed, or "" for none> <commit now> <expected run= value> <module>...
 expect() {
-    rm -f "$NIGHTLY_STATE/job.sha"
-    [ -z "$1" ] || echo "$1" > "$NIGHTLY_STATE/job.sha"
+    job=${NIGHTLY_TEST_JOB:-job}
+    last=$1
+    rm -f "$NIGHTLY_STATE/$job.sha"
+    [ -z "$1" ] || echo "$1" > "$NIGHTLY_STATE/$job.sha"
     head=$2 want=$3
     shift 3
-    got=$(NIGHTLY_HEAD=$head sh scripts/ci/nightly.sh changed job "$@")
+    got=$(NIGHTLY_HEAD=$head sh scripts/ci/nightly.sh changed "$job" "$@")
     if [ "$got" != "run=$want" ]; then
-        printf 'FAIL last %s, now %s, modules %s\n  want: run=%s\n  got:  %s\n' "${1:-none}" "$head" "$*" "$want" "$got"
+        printf 'FAIL last %s, now %s, modules %s\n  want: run=%s\n  got:  %s\n' "${last:-none}" "$head" "$*" "$want" "$got"
         failed=1
     fi
 }
@@ -31,6 +33,14 @@ expect fea53d28^ fea53d28 false androidApp desktopApp
 expect 629680ae^ 629680ae true androidApp desktopApp
 expect 0000000000000000000000000000000000000000 629680ae true sharedLogic
 NIGHTLY_FORCE=1 expect 629680ae 629680ae true sharedLogic
+
+# 539abeaf changes only packaging/flatpak/tyba.sh.
+NIGHTLY_TEST_JOB=flatpak-arm64 expect 539abeaf^ 539abeaf true desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28^ fea53d28 false desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect 629680ae^ 629680ae true desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect "" 539abeaf true desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 NIGHTLY_FORCE=1 expect 539abeaf 539abeaf true desktopApp
+expect 539abeaf^ 539abeaf false desktopApp
 
 # Capture what the nightly passes to Gradle without running the mutation tests.
 fixture="$NIGHTLY_STATE/fixture"
