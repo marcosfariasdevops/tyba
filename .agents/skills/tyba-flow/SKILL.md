@@ -23,7 +23,7 @@ Pull requests: `sh scripts/dev/pr.sh --body-file <file>` pushes the branch and o
 
 ## Checks
 
-Checks: CI is the only gate ([ADR 0015](../../../docs/adr/0015-zero-findings-gate.md), [ADR 0016](../../../docs/adr/0016-ci-pipeline.md)); `docs/testing.md` has what each job runs, the light gate of a pull request into a milestone branch, the coverage floors and the nightly workflow. Push to a draft pull request to verify; never run Gradle tests, `check`, `spotlessCheck`, `detektChecks`, `lint` or `koverXmlReport` locally. Before pushing to a milestone branch, compile the affected modules locally through `tyba-gradle` (compile tasks only), since its light gate runs no tests. The checks that take seconds run locally from the pre-push hook (`scripts/check/fast.sh`), so a push does not spend a CI run on a header, a doc link or formatting.
+Checks: CI is the only gate ([ADR 0015](../../../docs/adr/0015-zero-findings-gate.md), [ADR 0016](../../../docs/adr/0016-ci-pipeline.md)); `docs/testing.md` has what each job runs, the light gate of a pull request into a milestone branch, the coverage floors and the nightly workflow. Push to a draft pull request to verify, and run no Gradle check locally (`AGENTS.md`). Before pushing to a branch into a milestone, compile the affected modules through `tyba-gradle` (compile tasks only): a change that does not compile there breaks every branch started from the milestone ([ADR 0024](../../../docs/adr/0024-milestone-integration-branches.md)). The checks that take seconds run from the pre-push hook (`scripts/check/fast.sh`), so a push does not spend a CI run on a header, a doc link or formatting.
 
 ## Review
 

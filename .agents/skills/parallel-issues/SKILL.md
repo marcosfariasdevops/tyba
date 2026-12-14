@@ -37,7 +37,7 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
 
    It groups small units that touch the same module into one pull request (one CI run instead of several), then splits the rest into waves where no two units share a file, at most `--max-parallel` per wave (default 3, fixed: set it to the CI job slots or the machine's memory when they allow fewer or more). `--max-group` caps the small units in one grouped pull request (default 3), and `--json` prints the groups and waves as JSON instead of text. Read the reasons it prints. When one hot file makes the waves serial, pick with the user: serial waves; one agent doing those units in sequence on one branch; or parallel with `--shared-ok FILE` when the edits are in separate parts of it, and the later branches merge the integration branch on a conflict. Done when you have the waves and the groups, and have dropped a group the user would want reviewed apart.
 
-5. **Ask every design question now.** Go through each unit for choices the issue leaves open (UI layout, naming, behaviour on edge cases, "needs a design call"). Ask them all in one batch, with a recommendation for each, before any agent starts. Agents never stop to ask. Done when every open choice has an answer, or the unit is dropped from the run.
+5. **Ask every design question now.** Go through each unit for choices the issue leaves open (UI layout, naming, behaviour on edge cases, "needs a design call"). Ask them all in one batch, with a recommendation for each, before any agent starts, together with the priority for the run (finish fast, or take the time each unit needs) and any real limit, which go on each brief's `Priority:` line. Agents never stop to ask. Done when every open choice has an answer, or the unit is dropped from the run.
 
 6. **Spawn the wave.** For each unit of the first wave:
    - make the worktree and branch yourself, from the integration branch, and copy the files the card lists;
@@ -54,7 +54,7 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
 
 8. **Next wave.** The user merges; you never merge. Start wave n+1 from the updated integration branch once the wave it overlaps with has merged. Done when every wave has run.
 
-9. **Report.** One table: issue, pull request, CI, review, anything left undone or decided by an agent. Then one consolidated manual test list for everything that landed. Done when the user has both.
+9. **Report.** One table: issue, pull request, CI, review, anything left undone or decided by an agent, and the harness problems the agents reported. Then one consolidated manual test list for everything that landed. Done when the user has both.
 
 ## Stopping
 
