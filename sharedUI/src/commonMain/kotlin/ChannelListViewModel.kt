@@ -28,8 +28,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What the channel list opens on: the [Targets] an item's menu already worked out, or an [Item]'s native creators plus the channels of its linked copies. */
-internal sealed interface ChannelListOpening {
+/**
+ * What the channel list opens on: the [Targets] an item's menu already worked out, or an [Item]'s native creators plus the channels of its linked copies;
+ * public, so the platform modules' Koin checks can name it as the parameter the destination passes.
+ */
+sealed interface ChannelListOpening {
     data class Targets(val targets: List<ChannelTarget>) : ChannelListOpening
 
     /** The item [itemId] on [source] (null for one with no id, such as a post without a video), credited to [creators]. */
