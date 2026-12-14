@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 class InterfaceTest {
     @Test fun oneGestureOff() = runTest {
         val lib = testLibrary()
-        lib.set(gesturePref(Gesture.DRAG_VOLUME), false)
-        val g = lib.gestures().first()
+        lib.prefs.set(gesturePref(Gesture.DRAG_VOLUME), false)
+        val g = lib.prefs.gestures().first()
         assertFalse(g.on(Gesture.DRAG_VOLUME))
         assertTrue(g.on(Gesture.SWIPE_UP_FULLSCREEN))
         assertTrue(g.on(Gesture.HOLD_SPEED))
@@ -19,9 +19,9 @@ class InterfaceTest {
 
     @Test fun holdSpeedAndPinchZoomCanBeSwitchedOff() = runTest {
         val lib = testLibrary()
-        lib.set(gesturePref(Gesture.HOLD_SPEED), false)
-        lib.set(gesturePref(Gesture.PINCH_ZOOM), false)
-        val g = lib.gestures().first()
+        lib.prefs.set(gesturePref(Gesture.HOLD_SPEED), false)
+        lib.prefs.set(gesturePref(Gesture.PINCH_ZOOM), false)
+        val g = lib.prefs.gestures().first()
         assertFalse(g.on(Gesture.HOLD_SPEED))
         assertFalse(g.on(Gesture.PINCH_ZOOM))
     }

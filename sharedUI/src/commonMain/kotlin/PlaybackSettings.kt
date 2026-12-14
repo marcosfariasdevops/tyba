@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
@@ -69,7 +68,7 @@ internal fun HistorySection(library: Library, shown: SettingsSection?) {
 /** Watching & listening › Gestures. */
 @Composable
 internal fun GesturesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.GESTURES, shown) {
-    val all = rememberPref(library, GesturesPref)
+    val all = rememberPref(library.prefs, GesturesPref)
     Box(Modifier.testTag("gestures-all")) {
         SwitchRow(Setting.gesturesEnabled, library)
     }
@@ -94,7 +93,7 @@ internal fun GesturesSection(library: Library, shown: SettingsSection?) = Sectio
         Box(Modifier.testTag("gestures-volume-scope")) {
             ChoiceRow(Setting.gesturesVolumeScope, library, scopes, enabled = all.value)
         }
-        val brightness = rememberPref(library, SystemBrightnessPref)
+        val brightness = rememberPref(library.prefs, SystemBrightnessPref)
         Box(Modifier.testTag("gestures-brightness-scope")) {
             ChoiceRow(Setting.gesturesBrightnessScope, scopes, brightness.value, enabled = all.value) { system ->
                 brightness.set(system)
@@ -108,14 +107,14 @@ internal fun GesturesSection(library: Library, shown: SettingsSection?) = Sectio
 @Composable
 internal fun LinksSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.LINKS, shown) {
     val scope = rememberCoroutineScope()
-    val trusted = rememberPref(library, TrustedLinkDomains).value
+    val trusted = rememberPref(library.prefs, TrustedLinkDomains).value
     if (trusted.isEmpty()) {
         SettingNote(stringResource(Res.string.links_trusted_empty))
     } else {
         SettingNote(stringResource(Res.string.links_trusted))
         trusted.sorted().forEach { domain ->
             SettingRow(domain) {
-                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
+                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.gatekeeper.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
             }
         }
     }

@@ -87,7 +87,7 @@ internal class RoomBookmarkRepository(private val library: Library) : BookmarkRe
 
     override fun of(item: PlayItem): Flow<List<Bookmark>> = db.bookmarks().observeFor(item.source, item.itemId)
 
-    override fun all(): Flow<List<Bookmark>> = library.gated(db.bookmarks().observeAll())
+    override fun all(): Flow<List<Bookmark>> = library.gatekeeper.gated(db.bookmarks().observeAll())
 
     override fun highlightsOf(item: PlayItem): Flow<List<BookHighlight>> = db.bookHighlights().observeFor(item.source, item.itemId)
 

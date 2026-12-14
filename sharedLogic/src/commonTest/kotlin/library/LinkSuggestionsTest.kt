@@ -261,7 +261,7 @@ class LinkSuggestionsTest {
         lib.feedWrites.store(listOf(entryItem(a, "a1", 1.0, ContentType.COMIC), entryItem(b, "b1", 1.0, ContentType.COMIC)))
         lib.mediaLinkRepository.dismissLinkSuggestion(lib.mediaLinkRepository.linkSuggestions().first().single())
         assertEquals(emptyList(), lib.mediaLinkRepository.linkSuggestions().first())
-        assertEquals(setOf(linkPairKey(a.key, b.key)), lib.prefValue(DismissedLinksPref))
+        assertEquals(setOf(linkPairKey(a.key, b.key)), lib.prefs.prefValue(DismissedLinksPref))
     }
 
     @Test fun aPairAlreadyInOneLinkIsNotSuggestedButTwoLinksDoNotBlock() = runTest {

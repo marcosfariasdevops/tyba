@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
@@ -97,14 +96,14 @@ class MainActivity : FragmentActivity() {
         val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
         // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
         lifecycleScope.launch {
-            lib.pref(SyncReachablePref).first { it }
+            lib.prefs.pref(SyncReachablePref).first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         lifecycleScope.launch { l.enabled.collect(::hideFromRecents) }
         lifecycleScope.launch { p.controller.awake(lib).collect { keepScreenOn(it == Awake.SCREEN) } }
         // why: Android 13+ shows new-upload notifications only with the permission, asked when the user turns them on
         lifecycleScope.launch {
-            lib.pref(NewUploadsPref).first { it }
+            lib.prefs.pref(NewUploadsPref).first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         // why: after process death a relaunch from Recents redelivers the original intent, which would replay a notification's item or a pairing link

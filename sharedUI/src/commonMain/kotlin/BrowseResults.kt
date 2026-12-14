@@ -70,9 +70,9 @@ internal fun SearchResults(
     val margin = LocalGridMargin.current
     val library = LocalPlayerUi.current.library
     val shell = LocalShell.current
-    val density = rememberDensity(library, LayoutScreen.SEARCH)
+    val density = rememberDensity(library.prefs, LayoutScreen.SEARCH)
     val layout = gridLayout(density, env.width)
-    val hide = rememberPref(library, HideSubscribedInSearchPref)
+    val hide = rememberPref(library.prefs, HideSubscribedInSearchPref)
     if (st.failed.isNotEmpty()) {
         val issues = st.failed.map { (s, msg) ->
             BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))

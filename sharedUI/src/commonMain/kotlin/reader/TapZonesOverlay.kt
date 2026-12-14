@@ -80,7 +80,7 @@ internal class TapZonesHint(first: Boolean, private val markSeen: () -> Unit) {
 /** The hint of a reader that has just opened: visible if this device has never shown it and the zones are not off. */
 @Composable
 internal fun rememberTapZonesHint(library: Library, zones: TapZones): TapZonesHint {
-    val seen = rememberPref(library, TapZonesSeenPref)
+    val seen = rememberPref(library.prefs, TapZonesSeenPref)
     return remember { TapZonesHint(!seen.value && zones != TapZones.OFF) { seen.set(true) } }
 }
 

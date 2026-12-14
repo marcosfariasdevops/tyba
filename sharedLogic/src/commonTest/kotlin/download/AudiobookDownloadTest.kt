@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
@@ -251,8 +250,8 @@ class AudiobookDownloadTest {
 
     @Test fun anAudiobookIsNeverArchived() = runBlocking<Unit> {
         val t = BookEnv()
-        t.lib.set(ArchivePref, true)
-        t.lib.set(ArchiveRulesPref, listOf(ArchiveRule(type = ContentType.AUDIOBOOK, action = ArchiveAction.ARCHIVE)))
+        t.lib.prefs.set(ArchivePref, true)
+        t.lib.prefs.set(ArchiveRulesPref, listOf(ArchiveRule(type = ContentType.AUDIOBOOK, action = ArchiveAction.ARCHIVE)))
         t.m.archive(t.book, null, false)
         t.m.archiveWatched(t.book, null, false)
         t.lib.db.subscriptions().upsert(Subscription(t.book.source, "c", "C", alwaysArchiveSinceMillis = 1000))

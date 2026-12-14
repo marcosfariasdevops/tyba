@@ -66,11 +66,11 @@ private val AHEAD_CHOICES = listOf(0, 1, 2, 3, 5, MAX_DOWNLOAD_AHEAD)
 /** Downloads & data › Archive; the items removed from it are a page in place (docs/ui.md). */
 @Composable
 internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
-    val archive = rememberPref(library, ArchivePref)
-    val ahead = rememberPref(library, DownloadAheadPref)
+    val archive = rememberPref(library.prefs, ArchivePref)
+    val ahead = rememberPref(library.prefs, DownloadAheadPref)
     // why: chapters downloaded ahead are archive rows, so the space and the Wi-Fi rule apply to them with archiving off too (ADR 0010)
     val archived = archive.value || ahead.value > 0
-    val removed = rememberPref(library, RemovedDownloadsPref)
+    val removed = rememberPref(library.prefs, RemovedDownloadsPref)
     val page = LocalOpenPage.current
     Section(SettingsSection.ARCHIVE, shown) {
         SwitchRow(Setting.dlsetArchive, library)
@@ -114,7 +114,7 @@ internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) 
     var pending by remember { mutableStateOf<DownloadLocation?>(null) }
     var moving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val locSetting = rememberPref(library, DownloadLocationPref).value
+    val locSetting = rememberPref(library.prefs, DownloadLocationPref).value
     LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.LOCATION, shown) {
@@ -160,7 +160,7 @@ internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) 
 /** Settings › Downloads › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
 @Composable
 internal fun RemovedPage(library: Library, onBack: () -> Unit) {
-    val removed = rememberPref(library, RemovedDownloadsPref)
+    val removed = rememberPref(library.prefs, RemovedDownloadsPref)
     var query by rememberSaveable { mutableStateOf("") }
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }

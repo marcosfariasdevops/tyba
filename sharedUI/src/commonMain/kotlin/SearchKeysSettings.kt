@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -40,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SearchKeysSection(library: Library, shown: SettingsSection?, sources: List<BrowseSource>? = rememberBrowseSources(library)) {
     val searchable = sources.orEmpty().filter { Capability.SEARCH in it.capabilities }
-    val trigger = rememberPref(library, SearchTriggerPref)
+    val trigger = rememberPref(library.prefs, SearchTriggerPref)
     val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val effective = searchKeys(searchable.associate { it.key to texts.of(it.extensionId, it.name) }, overrides)
@@ -57,7 +56,7 @@ internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<
     val mine = searchable.filter { it.extensionId == extensionId }
     if (mine.isEmpty()) return
     val scope = rememberCoroutineScope()
-    val trigger = rememberPref(library, SearchTriggerPref)
+    val trigger = rememberPref(library.prefs, SearchTriggerPref)
     val overrides = remember(library) { library.browse.searchKeyOverrides() }.collectAsState(emptyMap()).value
     val texts = LocalExtensionTexts.current
     val sourceNames = searchable.associate { it.key to texts.of(it.extensionId, it.name) }
@@ -75,7 +74,7 @@ internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<
         // why: the first source in order keeps a shared key, so the one being typed is flagged when another source already has it
         val clash = searchKeys(sourceNames, if (draft.isEmpty()) overrides - s.key else overrides + (s.key to draft)).let { now -> now.entries.firstOrNull { it.key != s.key && it.value == now.getValue(s.key) }?.key }
         val save = {
-            scope.launch { library.set(searchKeyPref(s.key), draft) }
+            scope.launch { library.prefs.set(searchKeyPref(s.key), draft) }
             editing = null
         }
         AlertDialog(

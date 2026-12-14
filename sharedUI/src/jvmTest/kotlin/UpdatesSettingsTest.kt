@@ -25,9 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WeeklySlot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -80,7 +77,7 @@ class UpdatesSettingsTest {
         onAllNodesWithTag("tier-cadence-RARE").assertCountEquals(0)
         onNodeWithTag("smart-updates").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("smart-updates")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { !runBlocking { library.pref(SmartUpdatesPref).first() } }
+        waitUntil { !runBlocking { library.prefs.pref(SmartUpdatesPref).first() } }
     }
 
     @Test
@@ -97,9 +94,9 @@ class UpdatesSettingsTest {
         val library = testFixture(newLibrary = { d, _ -> coreTestLibrary(db = d, clock = { NOW }) }).library
         runBlocking {
             library.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
-            withTimeout(10_000) { library.sourceStats("yt").first { it.lastRoundMillis != null } }
+            withTimeout(10_000) { library.sourceCalls.sourceStats("yt").first { it.lastRoundMillis != null } }
             withTimeout(10_000) { library.feed.updates.first { !it.running } }
-            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
+            library.prefs.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }
         show(library, SettingsSection.UPDATES_SMART)
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }

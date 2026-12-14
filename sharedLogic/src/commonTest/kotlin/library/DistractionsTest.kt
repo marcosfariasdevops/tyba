@@ -24,7 +24,7 @@ class DistractionsTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items + FeedItem("a", "members", "c", "n", ContentType.VIDEO, "m", "u", publishedAtMillis = 0, membersOnly = true))
         assertEquals(listOf("video", "short", "live", "members"), l.ids())
-        l.set(HideMembersOnlyPref, true)
+        l.prefs.set(HideMembersOnlyPref, true)
         assertEquals(listOf("video", "short", "live"), l.ids())
     }
 
@@ -46,9 +46,9 @@ class DistractionsTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items)
         assertEquals(listOf("video", "short", "live"), l.ids())
-        l.set(HideShortsPref, true)
+        l.prefs.set(HideShortsPref, true)
         assertEquals(listOf("video", "live"), l.ids())
-        l.set(HideLivesPref, true)
+        l.prefs.set(HideLivesPref, true)
         assertEquals(listOf("video"), l.ids())
     }
 
@@ -61,7 +61,7 @@ class DistractionsTest {
 
     @Test fun everythingShowsByDefault() = runBlocking {
         assertEquals(Distractions(), testLibrary().channels.distractions().first())
-        assertTrue(testLibrary().prefValue(CommentsBelowPref))
+        assertTrue(testLibrary().prefs.prefValue(CommentsBelowPref))
     }
 
     private val related = Detail(
@@ -87,7 +87,7 @@ class DistractionsTest {
     @Test fun upNextFollowsThePref() = runBlocking {
         val l = testLibrary()
         assertEquals(3, l.channels.upNext(related).first().items.size)
-        l.set(HideUpNextPref, true)
+        l.prefs.set(HideUpNextPref, true)
         assertTrue(l.channels.upNext(related).first().hidden)
     }
 
@@ -103,7 +103,7 @@ class DistractionsTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items)
         assertEquals(3, l.channels.visibleLocalItems("a", "c").first().size)
-        l.set(HideShortsPref, true)
+        l.prefs.set(HideShortsPref, true)
         assertEquals(listOf("video", "live"), l.channels.visibleLocalItems("a", "c").first().map { it.itemId })
     }
 }

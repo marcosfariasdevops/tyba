@@ -6,12 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
@@ -60,7 +58,7 @@ class SourceRelayTest {
         return l
     }
 
-    private suspend fun Library.uploads(id: String) = callSource(EXT) { it.uploads(id) }
+    private suspend fun Library.uploads(id: String) = sourceCalls.callSource(EXT) { it.uploads(id) }
 
     @Test fun `a blocked source retries once through a relaying peer and stays there`() = runBlocking<Unit> {
         val peers = FakePeers()
@@ -95,7 +93,7 @@ class SourceRelayTest {
     @Test fun `a route turned off stays direct`() = runBlocking<Unit> {
         val peers = FakePeers()
         val l = library(peers)
-        l.set(relayRoutePref(EXT), RelayRoute.Off)
+        l.prefs.set(relayRoutePref(EXT), RelayRoute.Off)
         assertFailsWith<Exception> { l.uploads("a") }
         assertTrue(peers.fetched.isEmpty())
     }
@@ -103,7 +101,7 @@ class SourceRelayTest {
     @Test fun `with a proxy set here a block is not moved to a peer`() = runBlocking<Unit> {
         val peers = FakePeers()
         val l = library(peers)
-        l.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        l.prefs.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
         assertTrue(assertFailsWith<Exception> { l.uploads("a") }.message.orEmpty().contains("403"))
         assertTrue(peers.fetched.isEmpty())
         assertTrue(l.sourceRelay.moved.value.isEmpty())
@@ -114,7 +112,7 @@ class SourceRelayTest {
         val peers = FakePeers()
         val l = library(peers)
         l.uploads("a")
-        l.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        l.prefs.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
         assertNull(l.sourceRelay.proxyFor(EXT))
         assertTrue(l.sourceRelay.moved.value.isEmpty())
     }
@@ -122,7 +120,7 @@ class SourceRelayTest {
     @Test fun `a route through a device that is away fails closed`() = runBlocking<Unit> {
         val peers = FakePeers(relaying = emptyList())
         val l = library(peers)
-        l.set(relayRoutePref(EXT), RelayRoute.Through(PEER))
+        l.prefs.set(relayRoutePref(EXT), RelayRoute.Through(PEER))
         assertEquals("Desktop is not connected", assertFailsWith<RelayUnavailable> { l.uploads("a") }.message)
         assertTrue(direct.isEmpty())
         assertFailsWith<RelayUnavailable> { l.sourceRelay.proxyFor(EXT) }

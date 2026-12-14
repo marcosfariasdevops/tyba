@@ -48,7 +48,7 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 internal class Copies(private val library: Library) {
     private val db get() = library.db
 
-    private suspend fun sourceOrderNow(): List<String> = sourceOrder(library.prefValue(SourceOrderPref), db.extensions().idsByInstall())
+    private suspend fun sourceOrderNow(): List<String> = sourceOrder(library.prefs.prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
     /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
     suspend fun rematchAfterSync(tables: Set<String>) {

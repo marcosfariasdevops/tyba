@@ -7,8 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
@@ -86,12 +84,12 @@ private fun Creator.toInfo(source: String, avatarFallback: String? = null) = Cha
 internal class RoomChannelRepository(private val library: Library) : ChannelRepository {
     private val db get() = library.db
 
-    override suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo? = library.read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
+    override suspend fun cachedInfo(source: String, creatorId: String): ChannelInfo? = library.sourceCalls.read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
 
-    override suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = library.read(CacheEntry.channelTab(source, creatorId, tab))?.value
+    override suspend fun cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = library.sourceCalls.read(CacheEntry.channelTab(source, creatorId, tab))?.value
 
     override suspend fun tab(source: String, creatorId: String, tab: CreatorTab, cursor: String?): TabPage {
-        val page = library.callSource(source) { rt ->
+        val page = library.sourceCalls.callSource(source) { rt ->
             when (tab) {
                 CreatorTab.VIDEOS -> rt.uploads(creatorId, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
                 CreatorTab.SHORTS, CreatorTab.LIVE -> rt.tabItems(creatorId, tab, cursor).let { TabPage(items = it.items, nextCursor = it.nextCursor) }
@@ -99,7 +97,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
                 CreatorTab.COMMUNITY -> rt.posts(creatorId, cursor).let { TabPage(posts = it.items, nextCursor = it.nextCursor) }
             }
         }
-        if (cursor == null) library.write(CacheEntry.channelTab(source, creatorId, tab), page)
+        if (cursor == null) library.sourceCalls.write(CacheEntry.channelTab(source, creatorId, tab), page)
         if (cursor == null && tab == CreatorTab.VIDEOS) countAsCheck(source, creatorId, page.items)
         return page
     }
@@ -112,7 +110,7 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
         db.subscriptions().setRefreshed(source, creatorId, now, null)
     }
 
-    override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = library.callSource(source) { it.playlist(playlistId, cursor) }
+    override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = library.sourceCalls.callSource(source) { it.playlist(playlistId, cursor) }
 
     override suspend fun supportsCreator(source: String): Boolean {
         if (source == RSS_SOURCE) return false
@@ -132,11 +130,11 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
         if (!supportsCreator(source)) return local
         // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
         val entry = CacheEntry.channelHeader(source, creatorId)
-        val cached = library.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
+        val cached = library.sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
         if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
         return try {
-            val c = library.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
-            library.write(entry, c)
+            val c = library.sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
+            library.sourceCalls.write(entry, c)
             if (sub != null) {
                 db.storeDetails(library.clock, source, creatorId, c)
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
@@ -153,15 +151,15 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
         }
     }
 
-    override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = library.callSource(source) { it.uploads(creatorId, cursor) }
+    override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = library.sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
 
-    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = library.gated(db.feed().observeByCreator(source, creatorId))
+    override fun localItems(source: String, creatorId: String): Flow<List<FeedItem>> = library.gatekeeper.gated(db.feed().observeByCreator(source, creatorId))
 
     override fun visibleLocalItems(source: String, creatorId: String): Flow<List<FeedItem>> = combine(localItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
 
     override fun tabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs = ChannelTabs(
         scope,
-        { library.read(CacheEntry.channelTab(source, creatorId, it)) },
+        { library.sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
         { t, c -> tab(source, creatorId, t, c) },
         distractions(),
         autoload(AutoloadList.CHANNEL),
@@ -169,9 +167,9 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     )
 
     override fun distractions(): Flow<Distractions> = combine(
-        combine(library.pref(HideShortsPref), library.pref(HideLivesPref), library.pref(HideUpNextPref), library.pref(HideExploreFeedsPref), library.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        library.pref(HiddenWordsPref),
-        library.pref(HiddenChannelsPref),
+        combine(library.prefs.pref(HideShortsPref), library.prefs.pref(HideLivesPref), library.prefs.pref(HideUpNextPref), library.prefs.pref(HideExploreFeedsPref), library.prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+        library.prefs.pref(HiddenWordsPref),
+        library.prefs.pref(HiddenChannelsPref),
         db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
     ) { b, words, hiddenChannels, subscribed ->
         Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
@@ -182,23 +180,23 @@ internal class RoomChannelRepository(private val library: Library) : ChannelRepo
     override suspend fun addHiddenWord(word: HiddenWord) {
         val w = word.copy(text = word.text.trim())
         w.validate()
-        val now = library.prefValue(HiddenWordsPref)
-        if (w !in now) library.set(HiddenWordsPref, now + w)
+        val now = library.prefs.prefValue(HiddenWordsPref)
+        if (w !in now) library.prefs.set(HiddenWordsPref, now + w)
     }
 
-    override suspend fun removeHiddenWord(word: HiddenWord): Unit = library.set(HiddenWordsPref, library.prefValue(HiddenWordsPref) - word)
+    override suspend fun removeHiddenWord(word: HiddenWord): Unit = library.prefs.set(HiddenWordsPref, library.prefs.prefValue(HiddenWordsPref) - word)
 
     override suspend fun hide(channel: HiddenChannel) {
-        val now = library.prefValue(HiddenChannelsPref)
-        if (now.none { it.key == channel.key }) library.set(HiddenChannelsPref, now + channel)
+        val now = library.prefs.prefValue(HiddenChannelsPref)
+        if (now.none { it.key == channel.key }) library.prefs.set(HiddenChannelsPref, now + channel)
     }
 
-    override suspend fun unhide(key: SubKey): Unit = library.set(HiddenChannelsPref, library.prefValue(HiddenChannelsPref).filterNot { it.key == key })
+    override suspend fun unhide(key: SubKey): Unit = library.prefs.set(HiddenChannelsPref, library.prefs.prefValue(HiddenChannelsPref).filterNot { it.key == key })
 
-    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(library.subscriptions.of(source, creatorId), library.pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
+    override fun canHide(source: String, creatorId: String): Flow<Boolean> = combine(library.subscriptions.of(source, creatorId), library.prefs.pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
         .distinctUntilChanged()
 
-    override fun autoload(list: AutoloadList): Flow<Boolean> = library.pref(autoloadPref(list))
+    override fun autoload(list: AutoloadList): Flow<Boolean> = library.prefs.pref(autoloadPref(list))
 
     override fun sourceBusy(source: String): Boolean {
         val ext = parseSourceKey(source).first

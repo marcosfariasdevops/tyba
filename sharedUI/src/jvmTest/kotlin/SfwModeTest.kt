@@ -21,8 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_hide
 import kotlinx.coroutines.runBlocking
@@ -38,7 +36,7 @@ class SfwModeTest {
     @Test
     fun theToggleIsHiddenWhileTheLimitIsSuggestive() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(MaxContentRatingPref, ContentRating.SUGGESTIVE) }
+        runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE) }
         setContent { TestHost(library) { Row { SfwAction(library) } } }
         onAllNodesWithTag("sfw-toggle").assertCountEquals(0)
     }
@@ -46,13 +44,13 @@ class SfwModeTest {
     @Test
     fun theToggleShowsAboveSuggestiveAndWritesSfwMode() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(MaxContentRatingPref, ContentRating.EROTICA) }
+        runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
         setContent { TestHost(library) { Row { SfwAction(library) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-toggle").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("sfw-toggle").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(SfwModePref) } }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.prefValue(SfwModePref) } }
         onNodeWithTag("sfw-toggle").performClick()
-        waitUntil(timeoutMillis = 5_000) { !runBlocking { library.prefValue(SfwModePref) } }
+        waitUntil(timeoutMillis = 5_000) { !runBlocking { library.prefs.prefValue(SfwModePref) } }
     }
 
     @Test
@@ -67,23 +65,23 @@ class SfwModeTest {
     @Test
     fun theStyleChoiceWritesSfwStyle() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(MaxContentRatingPref, ContentRating.EROTICA) }
+        runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(library, SettingsSection.RATING, null) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-style").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(SfwStyle.BLUR, runBlocking { library.prefValue(SfwStylePref) })
+        assertEquals(SfwStyle.BLUR, runBlocking { library.prefs.prefValue(SfwStylePref) })
         onNodeWithTag("sfw-style").performScrollTo().performClick()
         onNodeWithText(runBlocking { getString(Res.string.sfw_style_hide) }).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(SfwStylePref) } == SfwStyle.HIDE }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.prefValue(SfwStylePref) } == SfwStyle.HIDE }
     }
 
     @Test
     fun theSwitchRowWritesSfwMode() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(MaxContentRatingPref, ContentRating.EROTICA) }
+        runBlocking { library.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { SectionContent(library, SettingsSection.RATING, null) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-mode").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("sfw-mode").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(SfwModePref) } }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefs.prefValue(SfwModePref) } }
     }
 
     @Test
@@ -119,12 +117,12 @@ class SfwModeTest {
     @Test
     fun theSfwEmptyStateExplainsAndTurnsSfwModeOff() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(SfwModePref, true) }
+        runBlocking { library.prefs.set(SfwModePref, true) }
         setContent { TestHost(library) { GateEmptyState(library, HiddenBy.SFW_MODE, onOpenRating = {}) } }
         onNodeWithTag("gate-empty").assertExists()
         onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
         onNodeWithText("Turn off SFW mode").performClick()
-        waitUntil(timeoutMillis = 5_000) { !runBlocking { library.prefValue(SfwModePref) } }
+        waitUntil(timeoutMillis = 5_000) { !runBlocking { library.prefs.prefValue(SfwModePref) } }
     }
 
     @Test

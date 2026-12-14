@@ -221,7 +221,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - At start and then once a day (`Library.pruneCaches`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 
-How opening a channel or Explore page decides between the cache and the source (`read` and `isFresh` in `SourceCache.kt`; `Library.cachedOrFetch` for the one-read case):
+How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
 
 ```mermaid
 flowchart TD
@@ -244,10 +244,10 @@ flowchart TD
 
 ## Secrets at rest
 
-Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `pref`, `prefState`, `prefValue` and `set` read and write them as before.
+Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `PrefStore`'s `pref`, `prefState`, `prefValue` and `set` read and write them as before.
 
 - Secret keys (`isSecretKey`, the one list): `device.net.tunnel.servers`, `device.net.tunnel.provider`, `device.net.proxy.user`, `device.net.proxy.password`, `device.trackers.<service>.account`, `device.ext.<id>.secret.<key>`, the extensions' WebView cookies `device.ext.<id>.webview.cookies` (a value that does not open reads as no cookies, so the user signs in to the site again) and `device.sync.identity`. `SecretKeysTest` fails a setting whose key has a credential word in it (password, secret, token, account, identity, user, provider...) unless it is on the list or exempted there with a reason; the lock's PBKDF2 hash is exempt.
-- `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. The app hands its vault to `Library(secretVault = ...)`; none is wired yet, so every platform runs on plain text.
+- `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. A vault goes to `PrefStore(db, scope, secretVault)`; the one `coreModule` builds has none yet, so every platform runs on plain text.
 - A sealed row is `sealed:1:` and the Base64 of what the vault sealed; the number is the format's version. `SecretSettings` seals on write and opens on read, and keeps opened values in memory by key and sealed text, so `prefRows` does not call the store again on every settings change.
 - Start-up (`sealPlainSecrets`, first in `Library.start`) seals the plain secret rows and sets `device.secrets.scrubPending` in one write transaction. While that mark is set it scrubs: `PRAGMA wal_checkpoint(TRUNCATE)`, `VACUUM` and the checkpoint again, so neither `tyba.db` nor its `-wal` keeps a plain copy. A checkpoint reports a reader holding the WAL as busy in its row rather than failing; then, or on a crash or an error, the mark stays and the next start scrubs again. Without a vault nothing is sealed.
 - A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.

@@ -23,7 +23,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Settings > Reading > Books: import a .ttf or .otf font, or remove the imported one (the default for every book). */
 @Composable
 internal fun CustomFontSetting(library: Library) {
-    val pref = rememberPref(library, BookCustomFontPref)
+    val pref = rememberPref(library.prefs, BookCustomFontPref)
     val custom = rememberCustomFont(library, pref.value)
     var failed by remember { mutableStateOf(false) }
     val import = rememberFontImporter(library) { ref ->

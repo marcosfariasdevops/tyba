@@ -12,9 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
@@ -39,7 +37,7 @@ class SearchKeysSettingsTest {
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsGroup { SearchKeysSection(library, null, sources) } } }
         onNodeWithText(runBlocking { getString(Res.string.search_keys_trigger) }).performClick()
         onAllNodesWithText(":").onLast().performClick()
-        waitUntil { runBlocking { library.pref(SearchTriggerPref).first() } == ":" }
+        waitUntil { runBlocking { library.prefs.pref(SearchTriggerPref).first() } == ":" }
     }
 
     @Test
@@ -56,7 +54,7 @@ class SearchKeysSettingsTest {
     @Test
     fun aKeyAnotherSourceHasIsFlagged() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(searchKeyPref("b.ext"), "zz") }
+        runBlocking { library.prefs.set(searchKeyPref("b.ext"), "zz") }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsGroup { SearchKeyRows(library, "a.ext", sources) } } }
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")

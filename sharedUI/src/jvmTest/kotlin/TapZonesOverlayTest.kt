@@ -11,8 +11,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import kotlinx.coroutines.flow.first
@@ -33,14 +31,14 @@ class TapZonesOverlayTest {
         onNodeWithText("Previous page").assertExists()
         onNodeWithText("Next page").assertExists()
         onNodeWithText("Show the bars").assertExists()
-        waitUntil { runBlocking { library.pref(TapZonesSeenPref).first() } }
+        waitUntil { runBlocking { library.prefs.pref(TapZonesSeenPref).first() } }
         onNodeWithTag("tap-zones-overlay").performClick()
         waitUntil { onAllNodesWithTag("tap-zones-overlay").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun aDeviceThatHasSeenThemShowsNothingUntilAsked() = runComposeUiTest {
         val library = testLibrary()
-        runBlocking { library.set(TapZonesSeenPref, true) }
+        runBlocking { library.prefs.set(TapZonesSeenPref, true) }
         setContent {
             TestHost(library) {
                 val hint = rememberTapZonesHint(library, TapZones.KINDLE)
@@ -62,6 +60,6 @@ class TapZonesOverlayTest {
             }
         }
         onNodeWithTag("tap-zones-overlay").assertDoesNotExist()
-        assertEquals(false, runBlocking { library.pref(TapZonesSeenPref).first() })
+        assertEquals(false, runBlocking { library.prefs.pref(TapZonesSeenPref).first() })
     }
 }

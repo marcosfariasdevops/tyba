@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -45,7 +44,7 @@ class TrackerLinkTest {
     @Test fun searchUsesTheSignedInAccount() = runTest {
         val lib = testLibrary(http = http("""{"data":{"Page":{"media":[{"id":7,"title":{"romaji":"Moon Saga","english":null},"format":"MANGA","chapters":12}]}}}"""))
         assertFailsWith<IllegalStateException> { lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true) }
-        lib.set(trackerAccountPref(TrackerService.ANILIST), account("tok"))
+        lib.prefs.set(trackerAccountPref(TrackerService.ANILIST), account("tok"))
         val found = lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true)
         assertEquals(listOf("7"), found.map { it.id })
         val (req, body) = requests.single()
@@ -55,7 +54,7 @@ class TrackerLinkTest {
 
     @Test fun malSearchSendsTheBearerToken() = runTest {
         val lib = testLibrary(http = http("""{"data":[{"node":{"id":42,"title":"Moon Saga"}}]}"""))
-        lib.set(trackerAccountPref(TrackerService.MAL), account("mtok"))
+        lib.prefs.set(trackerAccountPref(TrackerService.MAL), account("mtok"))
         assertEquals(listOf("42"), lib.tracking.searchTracker(TrackerService.MAL, "Moon Saga", comic = false).map { it.id })
         val req = requests.single().first
         assertEquals("Bearer mtok", req.headers[HttpHeaders.Authorization])

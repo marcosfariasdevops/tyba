@@ -68,8 +68,8 @@ class RefreshTest {
 
     private suspend fun leaseLibrary(syncOn: Boolean): Library {
         val l = sourceLibrary { 200 }
-        l.set(SyncOnPref, syncOn)
-        l.set(SyncType.FEED.onPref, true)
+        l.prefs.set(SyncOnPref, syncOn)
+        l.prefs.set(SyncType.FEED.onPref, true)
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1)))
         return l
     }
@@ -146,7 +146,7 @@ class RefreshTest {
         assertTrue(retryAt in START + 60_000..START + 120_000, "retry at $retryAt")
         assertNull(l.sub("ch2").lastRefreshMillis)
         assertTrue(l.subscriptions.failed().first().isEmpty())
-        assertEquals(retryAt, l.sourceStats(SOURCE).first().retryAtMillis)
+        assertEquals(retryAt, l.sourceCalls.sourceStats(SOURCE).first().retryAtMillis)
         l.scope.cancel()
     }
 
@@ -168,7 +168,7 @@ class RefreshTest {
         assertEquals(1, calls.get(), "no call before the retry time")
         advanceTimeBy(1)
         // why: the retry's last write clears the stored retry time, and Room's flow tells the test when it is there
-        l.sourceStats(SOURCE).first { it.retryAtMillis == null }
+        l.sourceCalls.sourceStats(SOURCE).first { it.retryAtMillis == null }
         l.feed.updates.first { !it.running }
         assertNull(l.sub("ch1").lastError)
         assertEquals(2, calls.get())
@@ -215,11 +215,11 @@ class RefreshTest {
         assertNull(l.sub("ch3").lastRefreshMillis)
         assertNull(l.sub("ch2").lastError)
         assertTrue(!l.feed.updates.value.running)
-        assertNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
+        assertNull(l.sourceCalls.sourceStats(SOURCE).first().lastFullRefreshMillis, "a stopped round is not a full refresh")
         hang = false
         val again = l.feed.refresh(RefreshMode.ALL)
         assertEquals(3, again.refreshed)
-        assertNotNull(l.sourceStats(SOURCE).first().lastFullRefreshMillis)
+        assertNotNull(l.sourceCalls.sourceStats(SOURCE).first().lastFullRefreshMillis)
         l.scope.cancel()
     }
 

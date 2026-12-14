@@ -125,16 +125,16 @@ private const val FILTER_FROM = 8
 
 @Composable
 private fun sourceSummary(library: Library, id: String): String {
-    val record = rememberPref(library, historyRecordPref(id)).value
-    val keep = rememberPref(library, historyKeepPref(id)).value
+    val record = rememberPref(library.prefs, historyRecordPref(id)).value
+    val keep = rememberPref(library.prefs, historyKeepPref(id)).value
     val keepLabel = keep?.let { stringResource(it.label()) } ?: stringResource(Res.string.history_keep_default)
     return stringResource(if (record) Res.string.history_source_on else Res.string.history_source_off, keepLabel)
 }
 
 @Composable
 private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
-    val record = rememberPref(library, historyRecordPref(ext.id))
-    val keep = rememberPref(library, historyKeepPref(ext.id))
+    val record = rememberPref(library.prefs, historyRecordPref(ext.id))
+    val keep = rememberPref(library.prefs, historyKeepPref(ext.id))
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     val options = listOf<Pair<Retention?, String>>(null to stringResource(Res.string.history_keep_default)) + retentionOptions()
@@ -161,5 +161,5 @@ private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
 private fun Library.historySourcesChanged(ids: List<String>): Flow<Int> = if (ids.isEmpty()) {
     flowOf(0)
 } else {
-    combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
+    combine(ids.map { id -> combine(prefs.pref(historyRecordPref(id)), prefs.pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
 }

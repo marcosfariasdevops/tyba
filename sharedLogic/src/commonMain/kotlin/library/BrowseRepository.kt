@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
@@ -81,11 +80,11 @@ public interface BrowseRepository {
 internal class RoomBrowseRepository(private val library: Library) : BrowseRepository {
     private val db get() = library.db
 
-    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = library.callSource(source, sourceId) { it.search(query, cursor) }
+    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.search(query, cursor) }
 
-    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = library.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = library.sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
-    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = library.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
     // shortcut: results are not streamed, so one slow source holds the page until its call timeout
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {
@@ -104,21 +103,21 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     override fun catalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
         scope,
         // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (docs/network.md)
-        { key -> library.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
+        { key -> library.sourceCalls.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
         { key, section, cursor ->
             val fetch = suspend { parseSourceKey(key).let { (e, s) -> sectionPage(e, section, cursor, s) } }
-            if (cursor != null) fetch() else library.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
+            if (cursor != null) fetch() else library.sourceCalls.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
         },
         library.channels.distractions(),
         library.channels.autoload(AutoloadList.EXPLORE),
         library.channels::sourceBusy,
         library.mediaLinkRepository.sourceOrder(),
-        library.pref(BrowseShelvesPref),
-        { library.set(BrowseShelvesPref, it) },
-        library.pref(BrowseShelfLabelsPref),
-        { library.set(BrowseShelfLabelsPref, it) },
+        library.prefs.pref(BrowseShelvesPref),
+        { library.prefs.set(BrowseShelvesPref, it) },
+        library.prefs.pref(BrowseShelfLabelsPref),
+        { library.prefs.set(BrowseShelfLabelsPref, it) },
         library.titles.changed,
-        combine(library.extensions.installed(), library.prefRows.filterNotNull()) { exts, rows ->
+        combine(library.extensions.installed(), library.prefs.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }
@@ -131,24 +130,24 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
-        return library.callSource(ext, sid) { it.suggestions(query) }
+        return library.sourceCalls.callSource(ext, sid) { it.suggestions(query) }
     }
 
-    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
+    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.prefs.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
 
-    override fun searchHistory(): Flow<List<String>> = combine(library.pref(SearchHistoryPref), library.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
+    override fun searchHistory(): Flow<List<String>> = combine(library.prefs.pref(SearchHistoryPref), library.prefs.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
 
     override suspend fun recordSearch(query: String) {
         val q = query.trim()
-        if (q.isEmpty() || !library.prefValue(SearchHistoryPref)) return
-        library.set(SearchHistoryListPref, withSearch(library.prefValue(SearchHistoryListPref), q))
+        if (q.isEmpty() || !library.prefs.prefValue(SearchHistoryPref)) return
+        library.prefs.set(SearchHistoryListPref, withSearch(library.prefs.prefValue(SearchHistoryListPref), q))
     }
 
     override suspend fun removeSearch(query: String) {
-        library.set(SearchHistoryListPref, library.prefValue(SearchHistoryListPref).filterNot { it == query })
+        library.prefs.set(SearchHistoryListPref, library.prefs.prefValue(SearchHistoryListPref).filterNot { it == query })
     }
 
-    override suspend fun clearSearchHistory(): Unit = library.set(SearchHistoryListPref, emptyList())
+    override suspend fun clearSearchHistory(): Unit = library.prefs.set(SearchHistoryListPref, emptyList())
 
     override fun searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
@@ -224,7 +223,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
     internal fun extensionSettingsChanged(): Flow<String> = flow {
         var previous: Map<String, Map<String, String>>? = null
-        combine(library.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
+        combine(library.prefs.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
             val byExtension = mutableMapOf<String, MutableMap<String, String>>()
             rows.forEach { (key, value) ->
                 val ext = extensionIdFromSettingKey(key) ?: return@forEach

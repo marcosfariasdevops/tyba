@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
@@ -60,7 +59,7 @@ class ReaderBrightnessTest {
     @Test fun theSliderFollowsTheUsersChoiceOfTheSystemsBrightness() = runComposeUiTest {
         val levels = ScreenLevels()
         val library = testLibrary()
-        runBlocking { library.set(SystemBrightnessPref, true) }
+        runBlocking { library.prefs.set(SystemBrightnessPref, true) }
         setContent { TestHost(library, levels = levels) { ReaderSettings(library, chapter, ReadingMode.PAGED_LTR, onShowZones = {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         setLevel("reader-brightness", 0.9f)

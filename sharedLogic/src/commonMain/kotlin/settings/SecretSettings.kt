@@ -1,9 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import androidx.room.PooledConnection
 import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
@@ -38,7 +44,7 @@ public enum class SecretStore {
 public data class SecretState(val store: SecretStore, val unreadable: Set<String> = emptySet())
 
 /** Where this device keeps its secret settings, for a screen to show. */
-public val Library.secretState: Flow<SecretState> get() = secrets.state()
+public val PrefStore.secretState: Flow<SecretState> get() = secrets.state()
 
 /**
  * The settings table with secret keys ([isSecretKey]) sealed by [vault], below [Pref]: reads open, writes seal (ADR 0023).
@@ -126,14 +132,14 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
  * copy (ADR 0023). The mark goes only when [scrub] returns true, so a crash or a busy checkpoint leaves it for the next start.
  * Start-up runs it. Returns how many rows it sealed.
  */
-internal suspend fun Library.sealPlainSecrets(scrub: suspend () -> Boolean = { scrubDatabase() }): Int {
+internal suspend fun PrefStore.sealPlainSecrets(scrub: suspend () -> Boolean = { scrubDatabase() }): Int {
     val n = secrets.sealPlainRows(db)
     if (prefValue(SecretScrubPendingPref) && scrub()) set(SecretScrubPendingPref, false)
     return n
 }
 
 /** Checkpoints the WAL, runs VACUUM and checkpoints again; false when a checkpoint was busy (a reader held the WAL), so pages may remain. */
-private suspend fun Library.scrubDatabase(): Boolean = db.useWriterConnection { c ->
+private suspend fun PrefStore.scrubDatabase(): Boolean = db.useWriterConnection { c ->
     if (!c.checkpoint()) return@useWriterConnection false
     c.execSQL("VACUUM")
     c.checkpoint()

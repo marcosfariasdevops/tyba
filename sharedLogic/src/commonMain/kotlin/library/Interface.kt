@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -42,6 +43,6 @@ public val SystemVolumePref: Pref<Boolean> = boolPref("device.player.systemVolum
 /** On: the brightness drag writes the system's brightness, where the app may. Off (the default): the player's window only. */
 public val SystemBrightnessPref: Pref<Boolean> = boolPref("device.player.systemBrightness", PrefScope.DEVICE, false)
 
-public fun Library.gestures(): Flow<GestureSettings> = combine(listOf(pref(GesturesPref)) + Gesture.entries.map { pref(gesturePref(it)) }) { v ->
+public fun PrefStore.gestures(): Flow<GestureSettings> = combine(listOf(pref(GesturesPref)) + Gesture.entries.map { pref(gesturePref(it)) }) { v ->
     GestureSettings(v[0], Gesture.entries.filterIndexed { i, _ -> !v[i + 1] }.toSet())
 }

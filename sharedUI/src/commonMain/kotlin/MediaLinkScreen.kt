@@ -148,7 +148,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val page = loaded as? MediaLinkPage
     val link = page?.link
     val totals by remember(route.id) { library.history.mediaLinkTotals(route.id) }.collectAsState(null)
-    val density = rememberDensity(library, LayoutScreen.CHANNEL)
+    val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)
     val extensions = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     val player = LocalPlayerUi.current

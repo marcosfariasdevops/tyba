@@ -237,9 +237,9 @@ internal enum class ReaderTab(val title: StringResource) {
 // why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (docs/reader.md).
 @Composable
 internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
-    val global = rememberPref(library, default)
+    val global = rememberPref(library.prefs, default)
     val seriesId = chapter.entry?.seriesId ?: return global
-    val work = rememberPref(library, workReaderPref(default, chapter.source, seriesId))
+    val work = rememberPref(library.prefs, workReaderPref(default, chapter.source, seriesId))
     val value = remember(work, global) { derivedStateOf { work.value ?: global.value } }
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
@@ -249,11 +249,11 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
 @Composable
 internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {
     val seriesId = chapter.entry?.seriesId
-    val workMode = seriesId?.let { rememberPref(library, workReadingModePref(chapter.source, it)) }
-    val defaultMode = rememberPref(library, ReadingModePref)
+    val workMode = seriesId?.let { rememberPref(library.prefs, workReadingModePref(chapter.source, it)) }
+    val defaultMode = rememberPref(library.prefs, ReadingModePref)
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
     val levels = LocalPlayerUi.current.platform.levels
-    val systemBrightness = rememberPref(library, SystemBrightnessPref).value
+    val systemBrightness = rememberPref(library.prefs, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
