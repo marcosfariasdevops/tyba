@@ -60,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
@@ -81,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.RestoreDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

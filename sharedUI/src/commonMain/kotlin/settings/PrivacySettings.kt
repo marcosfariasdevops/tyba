@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalLock
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.SecretSetup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref

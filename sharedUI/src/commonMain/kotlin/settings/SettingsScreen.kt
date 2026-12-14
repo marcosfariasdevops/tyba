@@ -203,6 +203,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_enable_hin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref

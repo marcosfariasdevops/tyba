@@ -315,14 +315,14 @@ private fun MihonBody(repos: MihonRepos, draft: MihonImportDraft, enabled: Boole
 }
 
 private fun LazyListScope.reposSection(repos: MihonRepos, draft: MihonImportDraft, enabled: Boolean) {
-    val repos = draft.preview.repos
-    if (repos.isEmpty()) return
+    val found = draft.preview.repos
+    if (found.isEmpty()) return
     item("repos-title") {
         SectionHeader(stringResource(Res.string.mihon_repos))
         Text(stringResource(Res.string.mihon_repos_hint), Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
-    items(repos.size, key = { "repo-$it" }) { i ->
-        val repo = repos[i]
+    items(found.size, key = { "repo-$it" }) { i ->
+        val repo = found[i]
         val scope = rememberCoroutineScope()
         val check = draft.repos[repo.url]
         val ticked = check is RepoCheck.Checking || check is RepoCheck.Ready
