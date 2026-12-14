@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
@@ -23,7 +25,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
@@ -40,6 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -72,7 +84,8 @@ internal data class PlayerSettings(
 /**
  * What the player draws beyond the controller's own state (docs/player.md): the queue, the playing item's bookmarks, its Return YouTube Dislike [votes]
  * (null while loading or off), the part and entry progress of its Parts tab, the subscriptions ([subscriptions] null until they load), the channel the
- * Subscribe dialog is open for with the [groups] it offers, the sponsor segments' colours and the comments.
+ * Subscribe dialog is open for with the [groups] it offers, the sponsor segments' colours, the comments, the channels the item credits
+ * ([channelTargets], its linked copies' too once they load) and what plays after it ([upNext]).
  */
 internal data class PlayerUiState(
     val settings: PlayerSettings = PlayerSettings(),
@@ -86,11 +99,14 @@ internal data class PlayerUiState(
     val subscribing: ChannelTarget? = null,
     val groups: GroupedSubscriptions? = null,
     val comments: PlayerComments = PlayerComments(),
+    val channelTargets: List<ChannelTarget> = emptyList(),
+    val upNext: UpNext = UpNext(emptyList(), false),
 )
 
 /**
- * The player's state over its repositories (docs/ui.md): App's, as the player is drawn outside the NavHost, so it follows the item the screen shows
- * ([show]) rather than a route. The reads of each item restart when the item changes; the Subscribe dialog closes with it.
+ * The player's state over its repositories and the shared use cases (docs/ui.md): App's, as the player is drawn outside the NavHost, so it follows
+ * the item the screen shows ([show]) rather than a route. The reads of each item restart when the item changes; the Subscribe dialog closes with it.
+ * Its items' menus do what [menu] says and its texts' links what [links] say.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PlayerViewModel(
@@ -104,7 +120,17 @@ internal class PlayerViewModel(
     private val history: HistoryRepository,
     private val watch: WatchTogether,
     private val prefs: PrefStore,
+    private val mediaLinks: MediaLinkRepository,
+    private val itemActions: ItemActions,
+    linkTrust: LinkTrustUseCase,
+    private val autoload: AutoloadUseCase,
 ) : ViewModel() {
+    /** What the menus of the player's items do. */
+    val menu: ItemMenuEvents = itemActions.menuEvents()
+
+    /** What a link in the player's texts (the description, comments) does. */
+    val links: LinkEvents = linkTrust.events()
+
     private val playing = MutableStateFlow<NowPlaying?>(null)
     private val subscribing = MutableStateFlow<ChannelTarget?>(null)
 
@@ -154,10 +180,30 @@ internal class PlayerViewModel(
         if (t == null) flowOf(null to null) else groups.grouped().map<GroupedSubscriptions, Pair<ChannelTarget?, GroupedSubscriptions?>> { t to it }.onStart { emit(t to null) }
     }
 
+    // why: the item's own channels show at once; its linked copies' channels are read once per item, as the row read them
+    private val targets: Flow<List<ChannelTarget>> = item.flatMapLatest { i ->
+        if (i == null) {
+            flowOf(emptyList())
+        } else {
+            flow {
+                emit(channelTargets(i.source, i.creatorChannels()))
+                emit(channelTargets(i.source, i.creatorChannels(), mediaLinks.channelCopies(i.source, i.itemId)))
+            }
+        }
+    }
+
+    // why: until the hidden channels and words are applied, up next is the detail's related items, as the panel showed them
+    private val upNext: Flow<UpNext> = playing.map { n -> n?.detail to n?.item?.source }.distinctUntilChanged().flatMapLatest { (detail, source) ->
+        if (source == null) flowOf(UpNext(emptyList(), false)) else autoload.upNext(detail, source).onStart { emit(UpNext(detail?.related.orEmpty(), false)) }
+    }
+
+    private val extras = combine(targets.onStart { emit(emptyList()) }, upNext) { t, u -> t to u }
+
     private val comments = CommentFeeds(streams, extensions, playing, commentsMode, commentOrder, viewModelScope).state
 
-    val uiState: StateFlow<PlayerUiState> = combine(settings, reads, progress, dialog, comments) { s, r, p, d, c ->
-        PlayerUiState(s, r.queue, r.bookmarks, r.votes, r.segmentColors, p.first, p.second, r.subscriptions, d.first, d.second, c)
+    val uiState: StateFlow<PlayerUiState> = combine(settings, reads, progress, combine(dialog, extras) { d, e -> d to e }, comments) { s, r, p, de, c ->
+        val (d, e) = de
+        PlayerUiState(s, r.queue, r.bookmarks, r.votes, r.segmentColors, p.first, p.second, r.subscriptions, d.first, d.second, c, e.first, e.second)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PlayerUiState(stored()))
 
     /** The watch-together session now, which a held speed belongs to. */
@@ -174,6 +220,9 @@ internal class PlayerViewModel(
     fun setCommentOrder(order: CommentOrder) = write(CommentOrderPref, order)
 
     fun setPanelWidth(index: Int) = write(PlayerPanelWidthPref, index)
+
+    /** The context the actions bar offers [n]'s actions in. */
+    fun playerContext(n: NowPlaying): ItemContext.Player = itemActions.player(n)
 
     /** Marks [id] as the entry playing and hands back what to play. */
     suspend fun playFromQueue(id: Long): PlayItem? = queue.playFromQueue(id)

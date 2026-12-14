@@ -107,7 +107,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastLarge
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_about
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_close_queue
@@ -330,15 +329,16 @@ private fun QueueList(queue: PlayerQueue, modifier: Modifier) {
 }
 
 @Composable
-private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
+private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = LocalPlayerActions.current.upNext().let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
 
 @Composable
 private fun About(n: NowPlaying) {
     rememberBranded(n.item).creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f)) }
     PlayerStats(n, Modifier.padding(top = Spacing.sm))
-    val controller = LocalPlayerUi.current.controller
+    val host = LocalPlayerActions.current
+    val controller = host.player.controller
     n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
-        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
+        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.player::open, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
     }
 }
 

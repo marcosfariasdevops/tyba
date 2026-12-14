@@ -1101,7 +1101,7 @@ private fun HudOverlayPanelContent(
                     Modifier.fillMaxSize(),
                 )
 
-                PlayerDrawerTab.QUEUE -> QueuePanel(queue, modifier = Modifier.fillMaxSize(), playing = n.item)
+                PlayerDrawerTab.QUEUE -> QueuePanel(queue, LocalPlayerActions.current.menu, modifier = Modifier.fillMaxSize(), playing = n.item)
             }
         }
     }

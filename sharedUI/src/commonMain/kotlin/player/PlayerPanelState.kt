@@ -38,11 +38,12 @@ internal class PartsDone(
 )
 
 /**
- * The creator's channel under the video (docs/player.md): the [subscriptions] (null until they load), the channel the Subscribe dialog is open for with the
- * [groups] it offers (null while they load), and what the row does.
+ * The creator's channel under the video (docs/player.md): the [subscriptions] (null until they load), the channels the item credits ([targets], its
+ * linked copies' too once they load), the channel the Subscribe dialog is open for with the [groups] it offers (null while they load), and what the row does.
  */
 internal class PlayerChannel(
     val subscriptions: List<Subscription>?,
+    val targets: List<ChannelTarget> = emptyList(),
     val subscribing: ChannelTarget? = null,
     val groups: GroupedSubscriptions? = null,
     val onSubscribing: (ChannelTarget?) -> Unit = {},
