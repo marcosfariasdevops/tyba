@@ -57,7 +57,8 @@ internal class CommentFeeds(
         .distinctUntilChanged()
         .flatMapLatest { k -> k?.let { streams.commentSurfaces(it.source, it.sourceId, it.live) } ?: flowOf(CommentSurfaces()) }
         .onStart<CommentSurfaces?> { emit(null) }
-        .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
+        // why: the replay is dropped when nothing collects, so a collection that starts again begins at null and not at the last item's surfaces
+        .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
     private val known: Flow<CommentSurfaces> = surfaces.map { it ?: CommentSurfaces() }
 

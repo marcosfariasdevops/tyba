@@ -185,7 +185,8 @@ import kotlin.random.Random
 internal fun ReaderScreen(player: PlayerUi) {
     val chapter = player.reading ?: return
     // why: Koin keeps a ViewModel under its key until App's owner is cleared, so each opening of a chapter takes a key of its own and starts afresh, as
-    // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again
+    // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again. Each opening's ViewModel then
+    // stays in that owner, pages included, until the app ends; an accepted cost until the readers get an owner of their own with the rest of #959
     val opening = rememberSaveable(chapter.source, chapter.itemId) { Random.nextLong() }
     ReaderChapterScreen(player, chapter, opening)
 }

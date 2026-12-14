@@ -251,12 +251,13 @@ internal fun BookReaderScreen(player: PlayerUi) {
 
 /** One open entry of the book reader, with its [viewModel]. */
 // why: the reader is an overlay of App, whose owner keeps a ViewModel under its key until the app ends, so each opening takes a key of its own (saved, so a
-// restored reader finds its ViewModel again) and starts from the book as it is stored
+// restored reader finds its ViewModel again) and starts from the book as it is stored. Each opening's ViewModel then stays in that owner until the app
+// ends; an accepted cost (its flows stop once nothing collects them) until the readers get an owner of their own with the rest of #959
 @Composable
 private fun BookEntryScreen(
     player: PlayerUi,
     item: PlayItem,
-    session: Long = rememberSaveable { Random.nextLong() },
+    session: Long = rememberSaveable(item.source, item.itemId) { Random.nextLong() },
     viewModel: BookReaderViewModel = koinViewModel(key = "book-reader-${item.source}-${item.itemId}-$session", parameters = bookReaderParameters(item)),
 ) {
     // why: the screen stays on while a book is open, as for a comic; the next entry's reader sets it again in the same frame this one clears it
