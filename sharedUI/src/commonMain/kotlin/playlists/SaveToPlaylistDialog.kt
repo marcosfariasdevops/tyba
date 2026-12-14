@@ -51,10 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.dialogFits
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create

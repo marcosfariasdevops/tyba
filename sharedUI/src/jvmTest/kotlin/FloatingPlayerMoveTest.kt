@@ -10,16 +10,17 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FloatingPlayerMoveTest {
     @Test fun aScreenReaderActionMovesTheCardToItsAnchor() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var moved: MiniPlayerAnchor? = null
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 DisposableEffect(Unit) {
                     player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
                     onDispose {}

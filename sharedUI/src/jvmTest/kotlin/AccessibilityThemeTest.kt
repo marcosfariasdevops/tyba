@@ -11,6 +11,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseGnomeAnimations
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,14 +26,14 @@ import kotlin.test.assertTrue
 class AccessibilityThemeTest {
     @Test fun reducedMotionUsesSnap() = runComposeUiTest {
         var spec: Any? = null
-        setContent { TestHost(testLibrary(), Accessibility(reduceMotion = true)) { spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>() } }
+        setContent { TestHost(testGraph(), Accessibility(reduceMotion = true)) { spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>() } }
         waitForIdle()
         assertTrue(spec is SnapSpec<*>)
     }
 
     @Test fun normalMotionIsNotSnap() = runComposeUiTest {
         var spec: Any? = null
-        setContent { TestHost(testLibrary()) { spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>() } }
+        setContent { TestHost(testGraph()) { spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>() } }
         waitForIdle()
         assertFalse(spec is SnapSpec<*>)
     }
@@ -36,13 +41,13 @@ class AccessibilityThemeTest {
     @Test fun accessibilityIsProvided() = runComposeUiTest {
         val given = Accessibility(highContrast = true, reduceMotion = true)
         var seen: Accessibility? = null
-        setContent { TestHost(testLibrary(), given) { seen = LocalAccessibility.current } }
+        setContent { TestHost(testGraph(), given) { seen = LocalAccessibility.current } }
         waitForIdle()
         assertEquals(given, seen)
     }
 
     private fun outlineRenders(a: Accessibility) = runComposeUiTest {
-        setContent { TestHost(testLibrary(), a) { Box(Modifier.size(10.dp).contrastOutline(RectangleShape).testTag("b")) } }
+        setContent { TestHost(testGraph(), a) { Box(Modifier.size(10.dp).contrastOutline(RectangleShape).testTag("b")) } }
         onNodeWithTag("b").assertExists()
     }
 

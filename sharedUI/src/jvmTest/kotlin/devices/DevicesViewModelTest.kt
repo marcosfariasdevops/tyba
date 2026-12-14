@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.lifecycle.SavedStateHandle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -32,7 +32,7 @@ class DevicesViewModelTest {
 
     @AfterTest fun reset() = Dispatchers.resetMain()
 
-    private fun viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = DevicesViewModel(library.deviceSync, library.syncHost, library.networkPolicy, library.prefs, handle)
+    private fun viewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = DevicesViewModel(graph.deviceSync, graph.syncHost, graph.networkPolicy, graph.prefs, handle)
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -48,25 +48,25 @@ class DevicesViewModelTest {
     }
 
     @Test fun theCardStartsWithSyncOffAndTheHostsName() {
-        val library = testLibrary()
-        val state = viewModel(library).uiState.value
+        val graph = testGraph()
+        val state = viewModel(graph).uiState.value
         assertFalse(state.syncOn)
-        assertEquals(library.syncHost.deviceName, state.name)
+        assertEquals(graph.syncHost.deviceName, state.name)
         assertNull(state.open)
     }
 
     @Test fun syncStoredOnShowsOnBeforeTheStateIsCollected() {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.prefs.set(SyncOnPref, true)
+            graph.prefs.set(SyncOnPref, true)
             // why: prefState holds the stored rows once they have loaded, which a running app has done long before Settings opens
-            withTimeout(15_000) { library.prefs.prefState(SyncOnPref).first { it } }
+            withTimeout(15_000) { graph.prefs.prefState(SyncOnPref).first { it } }
         }
-        assertTrue(viewModel(library).uiState.value.syncOn)
+        assertTrue(viewModel(graph).uiState.value.syncOn)
     }
 
     @Test fun turningSyncOnAndPausingShowInTheState() {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         vm.whileCollected {
             vm.setSyncOn(true)
             assertTrue(vm.uiState.first { it.syncOn }.syncOn)
@@ -76,7 +76,7 @@ class DevicesViewModelTest {
     }
 
     @Test fun theNetworkPolicyIsKept() {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         vm.whileCollected {
             vm.setPolicy(SyncNetworkPolicy.ALWAYS)
             assertEquals(SyncNetworkPolicy.ALWAYS, vm.uiState.first { it.net.policy == SyncNetworkPolicy.ALWAYS }.net.policy)
@@ -84,7 +84,7 @@ class DevicesViewModelTest {
     }
 
     @Test fun aTypeTurnedOffLeavesTheSyncedTypes() {
-        val vm = viewModel(testLibrary())
+        val vm = viewModel(testGraph())
         vm.whileCollected {
             assertTrue(SyncType.HISTORY in vm.uiState.first { it.syncedTypes.isNotEmpty() }.syncedTypes)
             vm.setSyncType(SyncType.HISTORY, false)
@@ -93,14 +93,14 @@ class DevicesViewModelTest {
     }
 
     @Test fun theOpenDeviceIsRestoredFromTheSavedState() {
-        val library = testLibrary()
+        val graph = testGraph()
         val handle = SavedStateHandle()
-        val vm = viewModel(library, handle)
+        val vm = viewModel(graph, handle)
         vm.whileCollected {
             vm.openDevice("p")
             assertEquals("p", vm.uiState.first { it.open != null }.open)
         }
-        val restored = viewModel(library, handle.restored())
+        val restored = viewModel(graph, handle.restored())
         restored.whileCollected { assertEquals("p", restored.uiState.first { it.open != null }.open) }
         restored.whileCollected {
             restored.closeDevice()

@@ -20,12 +20,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
-import io.gitlab.marcosfariasdev.tyba.sharedui.GroupSizeRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.CustomFontSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.HyphenationSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_sp

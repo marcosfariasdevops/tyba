@@ -20,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOK_BOOKMARK_SPAN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_bookmarks_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent

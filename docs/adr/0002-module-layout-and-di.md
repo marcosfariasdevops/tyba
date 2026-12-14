@@ -3,17 +3,17 @@
 Status: accepted
 
 ## Context
-AGP 9 no longer lets the KMP plugin share a module with `com.android.application`, so each entry point gets its own module over shared KMP libraries. Every module needs the same Kotlin and Android setup. Screens need a few platform services (player engine, camera scanner, OS auth, background reach).
+AGP 9 no longer lets the KMP plugin share a module with `com.android.application`, so each entry point gets its own module over shared KMP libraries. Every module needs the same Kotlin and Android setup. Screens need platform services (player engine, OS auth).
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
-- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`). Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual` functions or interfaces, and common code uses multiplatform libraries.
-- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` that is byte for byte the same on both. A pair that differs stays in `jvmMain` and `androidMain`.
+- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`). Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual`; common code uses multiplatform libraries.
+- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` identical on both. A pair that differs stays in `jvmMain` and `androidMain`.
 - Directories are relative to the module's base package, not the full package chain.
 - `sharedLogic` and `sharedUI` group code by feature, one package per feature (`history/`, `feed/`, `subscriptions/`) with its models, DAO, repository, Koin module, ViewModel and screens, and shared code in `core/`; a file moves in the pull request that touches its feature.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
-- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, one in `sharedUI`, a platform module per app. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
+- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, one in `sharedUI`, a platform module per app. Classes take their dependencies as constructor parameters; no facade (the former `Library`) hands out the graph. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
 - Destinations keep state in a multiplatform `ViewModel` with a `SavedStateHandle`.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).

@@ -18,6 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.SearchKeyRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.SearchKeysSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionSearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -41,30 +43,30 @@ class SearchKeysSettingsTest {
 
     @Test
     fun triggerIsStored() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 SettingsGroup {
-                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val keys by remember { sectionSearchKeys(graph).keys() }.collectAsState(SearchKeys())
                     val scope = rememberCoroutineScope()
-                    SearchKeysSection(null, sources, keys) { scope.launch { library.prefs.set(SearchTriggerPref, it) } }
+                    SearchKeysSection(null, sources, keys) { scope.launch { graph.prefs.set(SearchTriggerPref, it) } }
                 }
             }
         }
         onNodeWithText(runBlocking { getString(Res.string.search_keys_trigger) }).performClick()
         onAllNodesWithText(":").onLast().performClick()
-        waitUntil { runBlocking { library.prefs.pref(SearchTriggerPref).first() } == ":" }
+        waitUntil { runBlocking { graph.prefs.pref(SearchTriggerPref).first() } == ":" }
     }
 
     @Test
     fun keyIsEditedOnTheExtensionsPage() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 SettingsGroup {
-                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val keys by remember { sectionSearchKeys(graph).keys() }.collectAsState(SearchKeys())
                     val scope = rememberCoroutineScope()
-                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { library.prefs.set(searchKeyPref(source), key) } }
+                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { graph.prefs.set(searchKeyPref(source), key) } }
                 }
             }
         }
@@ -72,25 +74,25 @@ class SearchKeysSettingsTest {
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")
         onNodeWithText(runBlocking { getString(Res.string.common_save) }).performClick()
-        waitUntil { runBlocking { library.browse.searchKeyOverrides().first() } == mapOf("a.ext" to "zz") }
+        waitUntil { runBlocking { graph.browse.searchKeyOverrides().first() } == mapOf("a.ext" to "zz") }
     }
 
     @Test
     fun aKeyAnotherSourceHasIsFlagged() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(searchKeyPref("b.ext"), "zz") }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(searchKeyPref("b.ext"), "zz") }
         setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
+            TestHost(graph, shell = testShell(expanded = true)) {
                 SettingsGroup {
-                    val keys by remember { sectionSearchKeys(library).keys() }.collectAsState(SearchKeys())
+                    val keys by remember { sectionSearchKeys(graph).keys() }.collectAsState(SearchKeys())
                     val scope = rememberCoroutineScope()
-                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { library.prefs.set(searchKeyPref(source), key) } }
+                    SearchKeyRows("a.ext", sources, keys) { source, key -> scope.launch { graph.prefs.set(searchKeyPref(source), key) } }
                 }
             }
         }
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")
         onNodeWithText(runBlocking { getString(Res.string.search_keys_duplicate, "Beta") }).assertExists()
-        assertEquals(mapOf("b.ext" to "zz"), runBlocking { library.browse.searchKeyOverrides().first() })
+        assertEquals(mapOf("b.ext" to "zz"), runBlocking { graph.browse.searchKeyOverrides().first() })
     }
 }

@@ -16,9 +16,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -32,18 +32,18 @@ class ReaderPlayerTest {
     private val chapter = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u")
 
     @Test fun nothingPlayingShowsNoToolbar() = runComposeUiTest {
-        val library = testLibrary()
-        setContent { PlayerTestHost(library) { ui -> Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(library.prefs, ReaderPlayerTuckPref), chrome = false) } } }
+        val graph = testGraph()
+        setContent { PlayerTestHost(graph) { ui -> Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(graph.prefs, ReaderPlayerTuckPref), chrome = false) } } }
         assertEquals(0, onAllNodesWithTagCount("reader-player"))
     }
 
     @Test fun theToolbarPausesAndOpensThePlayer() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         lateinit var ui: PlayerUi
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
-                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(library.prefs, ReaderPlayerTuckPref), chrome = true) }
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(graph.prefs, ReaderPlayerTuckPref), chrome = true) }
             }
         }
         runBlocking { ui.controller.play(song) }
@@ -57,30 +57,30 @@ class ReaderPlayerTest {
     }
 
     @Test fun tuckingKeepsAHandleThatBringsTheToolbarBack() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         lateinit var ui: PlayerUi
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
-                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(library.prefs, ReaderPlayerTuckPref), chrome = false) }
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, rememberPref(graph.prefs, ReaderPlayerTuckPref), chrome = false) }
             }
         }
         runBlocking { ui.controller.play(song) }
         onNodeWithTag("reader-player").performCustomAccessibilityActionWithLabel("Tuck the player away")
         waitForIdle()
-        assertEquals(ReaderPlayerTuck.END, runBlocking { library.prefs.pref(ReaderPlayerTuckPref).first() })
+        assertEquals(ReaderPlayerTuck.END, runBlocking { graph.prefs.pref(ReaderPlayerTuckPref).first() })
         assertEquals(0, onAllNodesWithTagCount("reader-player"))
         onNodeWithContentDescription("Show the player").performClick()
         waitForIdle()
-        assertEquals(ReaderPlayerTuck.SHOWN, runBlocking { library.prefs.pref(ReaderPlayerTuckPref).first() })
+        assertEquals(ReaderPlayerTuck.SHOWN, runBlocking { graph.prefs.pref(ReaderPlayerTuckPref).first() })
         onNodeWithTag("reader-player").assertExists()
     }
 
     @Test fun aVideoPlaysAsAudioOnlyWhileAReaderCoversIt() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         lateinit var ui: PlayerUi
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
                 ReaderAudio(ui)
             }
@@ -103,10 +103,10 @@ class ReaderPlayerTest {
     }
 
     @Test fun theNextVideoWhileReadingAlsoPlaysAsAudioOnly() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         lateinit var ui: PlayerUi
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
                 ReaderAudio(ui)
             }
@@ -125,10 +125,10 @@ class ReaderPlayerTest {
     }
 
     @Test fun anItemAlreadyAudioOnlyStaysSoAfterTheReader() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         lateinit var ui: PlayerUi
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
                 ReaderAudio(ui)
             }

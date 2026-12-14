@@ -6,14 +6,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MihonImportDraftTest {
     private fun draft() = MihonImportDraft(
-        runBlocking { testLibrary().backup.previewMihon(sampleMihonBackup()) },
+        runBlocking { testGraph().backup.previewMihon(sampleMihonBackup()) },
         listOf(ImportExtension("x", "X"), ImportExtension("y", "Y")),
         listOf("Old"),
     )

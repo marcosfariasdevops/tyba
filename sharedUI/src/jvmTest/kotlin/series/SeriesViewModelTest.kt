@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
@@ -18,8 +17,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.seriesHandleOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSeriesViewModel
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -57,9 +57,9 @@ class SeriesViewModelTest {
 
     private fun TestScope.viewModel(
         handle: SavedStateHandle = seriesHandleOf(route),
-        library: Library = testLibrary(),
-        series: SeriesRepository = library.seriesRepository,
-    ): SeriesViewModel = testSeriesViewModel(library, route, handle, series).also { vm ->
+        graph: TestGraph = testGraph(),
+        series: SeriesRepository = graph.seriesRepository,
+    ): SeriesViewModel = testSeriesViewModel(graph, route, handle, series).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -68,7 +68,7 @@ class SeriesViewModelTest {
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun startsWithNothingLoadedAndNoDialog() {
-        val state = testSeriesViewModel(testLibrary(), route).also { made += it }.uiState.value
+        val state = testSeriesViewModel(testGraph(), route).also { made += it }.uiState.value
         assertNull(state.info)
         assertTrue(state.dialogs.isEmpty())
         assertTrue(state.hasCopy)
@@ -105,35 +105,35 @@ class SeriesViewModelTest {
     }
 
     @Test fun onlyTheTrackersSignedInToAreOffered() = runTest {
-        val library = testLibrary()
-        val vm = viewModel(library = library)
+        val graph = testGraph()
+        val vm = viewModel(graph = graph)
         assertEquals(emptyList(), vm.uiState.first { it.info != null }.items.trackers)
-        library.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("tok", null, Long.MAX_VALUE, "me", "cid"))
+        graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("tok", null, Long.MAX_VALUE, "me", "cid"))
         assertEquals(listOf(TrackerService.ANILIST), vm.uiState.first { it.items.trackers.isNotEmpty() }.items.trackers)
     }
 
     @Test fun theViewButtonsPickIsStoredForSeriesPages() = runTest {
-        val library = testLibrary()
-        val vm = viewModel(library = library)
+        val graph = testGraph()
+        val vm = viewModel(graph = graph)
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.settings.density.list }.settings.density.list)
-        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.SERIES.pref).first { it != null })
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.SERIES.pref).first { it != null })
     }
 
     @Test fun turningSfwModeOffStoresIt() = runTest {
-        val library = testLibrary()
-        library.prefs.set(SfwModePref, true)
-        viewModel(library = library).sfwOff()
-        assertFalse(library.prefs.pref(SfwModePref).first { !it })
+        val graph = testGraph()
+        graph.prefs.set(SfwModePref, true)
+        viewModel(graph = graph).sfwOff()
+        assertFalse(graph.prefs.pref(SfwModePref).first { !it })
     }
 
     @Test fun aLoadAsksTheSourceOnceAndARefreshOnceMore() = runTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var calls = 0
-        val counted = object : SeriesRepository by library.seriesRepository {
-            override suspend fun info(source: String, seriesId: String): SeriesInfo = library.seriesRepository.info(source, seriesId).also { calls++ }
+        val counted = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo = graph.seriesRepository.info(source, seriesId).also { calls++ }
         }
-        val vm = viewModel(library = library, series = counted)
+        val vm = viewModel(graph = graph, series = counted)
         vm.uiState.first { it.info != null }
         assertEquals(1, calls)
         vm.refresh()
@@ -144,7 +144,7 @@ class SeriesViewModelTest {
     @Test fun theBellSetsHowTheFollowedSeriesNotifies() = runTest {
         val db = testDatabase()
         db.subscriptions().insertIgnore(listOf(Subscription(route.source, route.seriesId, "Title", kind = SubscriptionKind.SERIES)))
-        val vm = viewModel(library = testLibrary(db))
+        val vm = viewModel(graph = testGraph(db))
         vm.uiState.first { it.subscription != null }
         vm.setNotify(NotifyMode.ALWAYS)
         assertEquals(NotifyMode.ALWAYS, vm.uiState.first { it.subscription?.notify == NotifyMode.ALWAYS }.subscription?.notify)

@@ -1,12 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseResultsRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSectionRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.BrowseSourceRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pushedKinds
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.topLevelScreenName
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlin.reflect.KClass
 import kotlin.test.Test

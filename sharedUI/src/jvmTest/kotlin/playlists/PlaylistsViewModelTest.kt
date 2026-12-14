@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionInstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 /**
  * PlaylistsViewModel (docs/ui.md): what Library › Playlists shows and the state that survives process death in its SavedStateHandle.
  */
-// why: PlaylistRepository is too large to fake for these cases, so the ViewModel runs over the real in-memory repository of testLibrary()
+// why: PlaylistRepository is too large to fake for these cases, so the ViewModel runs over the real in-memory repository of testGraph()
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaylistsViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -44,17 +44,17 @@ class PlaylistsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library = testLibrary()
+    private val graph = testGraph()
 
     private fun playlistsViewModel(repo: PlaylistRepository, handle: SavedStateHandle = SavedStateHandle()) = PlaylistsViewModel(
         repo,
         handle,
-        library.prefs,
-        sectionItemStatus(library),
-        sectionInstalledSources(library),
-        sectionDensity(library),
-        sectionContentGate(library),
-        sectionItemActions(library),
+        graph.prefs,
+        sectionItemStatus(graph),
+        sectionInstalledSources(graph),
+        sectionDensity(graph),
+        sectionContentGate(graph),
+        sectionItemActions(graph),
     ).also { made += it }
 
     private fun TestScope.viewModel(repo: PlaylistRepository, handle: SavedStateHandle = SavedStateHandle()): PlaylistsViewModel = playlistsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
@@ -63,11 +63,11 @@ class PlaylistsViewModelTest {
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun playlistsAreNullUntilTheFirstQueryAnswers() {
-        assertNull(playlistsViewModel(library.playlistRepository).uiState.value.playlists)
+        assertNull(playlistsViewModel(graph.playlistRepository).uiState.value.playlists)
     }
 
     @Test fun createdPlaylistsAreListed() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val vm = viewModel(repo)
         vm.create("Mine")
         assertTrue("Mine" in uiNames(vm))
@@ -76,7 +76,7 @@ class PlaylistsViewModelTest {
     private suspend fun uiNames(vm: PlaylistsViewModel) = vm.uiState.first { s -> s.playlists.orEmpty().any { it.playlist.name == "Mine" } }.playlists.orEmpty().map { it.playlist.name }
 
     @Test fun theOpenPlaylistAndFolderAreRestoredFromTheSavedState() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val id = repo.createPlaylist("Mine")
         val folder = repo.createFolder("Work")
         val handle = SavedStateHandle()
@@ -90,7 +90,7 @@ class PlaylistsViewModelTest {
     }
 
     @Test fun anOpenPlaylistThatIsGoneFallsBackToTheGrid() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val id = repo.createPlaylist("Mine")
         val vm = viewModel(repo)
         vm.open(id)
@@ -100,7 +100,7 @@ class PlaylistsViewModelTest {
     }
 
     @Test fun aDialogIsRestoredWithItsPlaylist() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val id = repo.createPlaylist("Mine")
         val handle = SavedStateHandle()
         val vm = viewModel(repo, handle)
@@ -113,7 +113,7 @@ class PlaylistsViewModelTest {
     }
 
     @Test fun creatingAFolderPicksIt() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val vm = viewModel(repo)
         vm.createFolder("Work")
         val state = vm.uiState.first { it.folder != null }
@@ -122,7 +122,7 @@ class PlaylistsViewModelTest {
     }
 
     @Test fun cloneOpensTheCopy() = runTest {
-        val repo = library.playlistRepository
+        val repo = graph.playlistRepository
         val id = repo.createPlaylist("Mine")
         val vm = viewModel(repo)
         val playlist = vm.uiState.first { s -> s.playlists.orEmpty().any { it.playlist.id == id } }.playlists.orEmpty().first { it.playlist.id == id }.playlist

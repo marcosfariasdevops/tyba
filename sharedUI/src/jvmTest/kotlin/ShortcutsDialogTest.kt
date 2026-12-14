@@ -7,13 +7,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShortcutsDialog
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutsDialogTest {
     @Test fun listsAppAndPlayerShortcutsAndLeavesWithClose() = runDesktopComposeUiTest(1000, 900) {
         var open by mutableStateOf(true)
-        setContent { TestHost(testLibrary(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
+        setContent { TestHost(testGraph(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
         waitForIdle()
         onNodeWithText("Keyboard shortcuts").assertExists()
         onNodeWithText("Quit").assertExists()

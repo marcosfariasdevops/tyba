@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.HostFirewall
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.firewallCommands
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.hostFirewall
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

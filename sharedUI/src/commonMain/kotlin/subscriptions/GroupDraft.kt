@@ -19,10 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
-import io.gitlab.marcosfariasdev.tyba.sharedui.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
-import io.gitlab.marcosfariasdev.tyba.sharedui.text
-import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
 
 /** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
 internal enum class ChannelFilter { MATCHED, ADDED, BANNED }

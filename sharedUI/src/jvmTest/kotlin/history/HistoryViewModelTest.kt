@@ -13,7 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -46,13 +46,13 @@ class HistoryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library = testLibrary()
+    private val graph = testGraph()
 
     private fun row(id: String, title: String, at: Long, device: String? = null) = HistoryEntry("s", id, ContentType.VIDEO, title, "u", lastWatchedAtMillis = at, deviceId = device)
 
     private val paused = MutableStateFlow(false)
 
-    private fun historyViewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()) = sectionHistoryViewModel(library, handle, repo, { paused }).also { made += it }
+    private fun historyViewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()) = sectionHistoryViewModel(graph, handle, repo, { paused }).also { made += it }
 
     private fun TestScope.viewModel(repo: FakeHistoryRepository, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = historyViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 

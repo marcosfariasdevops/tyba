@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
@@ -32,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -46,7 +46,7 @@ class DataSaverSettingsTest {
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
 
     private fun ComposeUiTest.pick(tag: String, title: String, option: String) {
         onNodeWithTag(tag).performScrollTo()
@@ -58,29 +58,29 @@ class DataSaverSettingsTest {
 
     @Test
     fun imageQualityRowsWriteTheSetting() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.IMAGES)
+        val graph = testGraph()
+        show(graph, SettingsSection.IMAGES)
         ImageKind.entries.forEach { onNodeWithTag("image-quality-${it.name}").assertExists() }
         pick("image-quality-THUMBNAIL", str(Res.string.appearance_images_thumbnails), str(Res.string.appearance_quality_original))
-        waitUntil { runBlocking { library.extensions.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
+        waitUntil { runBlocking { graph.extensions.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
     }
 
     @Test
     fun meteredVideoAndImagesOffWriteTheSettings() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.METERED)
+        val graph = testGraph()
+        show(graph, SettingsSection.METERED)
         pick("metered-video", str(Res.string.datasaver_video), "360p")
-        waitUntil { runBlocking { library.prefs.pref(MeteredQualityPref).first() } == Quality.Max(360) }
+        waitUntil { runBlocking { graph.prefs.pref(MeteredQualityPref).first() } == Quality.Max(360) }
         onNodeWithTag("metered-images-off").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("metered-images-off")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { runBlocking { library.prefs.pref(MeteredImagesOffPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(MeteredImagesOffPref).first() } }
     }
 
     @Test
     fun defaultAudioQualityRowWritesTheSetting() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.QUALITY)
+        val graph = testGraph()
+        show(graph, SettingsSection.QUALITY)
         pick("audio-quality", str(Res.string.playback_audio_quality), str(Res.string.appearance_quality_low))
-        waitUntil { runBlocking { library.prefs.pref(AudioQualityPref).first() } == AudioQuality.LOW }
+        waitUntil { runBlocking { graph.prefs.pref(AudioQualityPref).first() } == AudioQuality.LOW }
     }
 }

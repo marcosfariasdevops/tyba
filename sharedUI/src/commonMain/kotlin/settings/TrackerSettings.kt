@@ -18,12 +18,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_connect

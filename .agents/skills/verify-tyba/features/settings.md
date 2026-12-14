@@ -29,5 +29,5 @@ Preconditions:
 ## Gotchas
 
 - After a language switch, every later `click` needs the translated label (for example `设置` for Settings), and `settings` looks for the gear by its English description. End the journey after switching, or switch back first.
-- Recording a key chord needs a key-input command the journey runner doesn't have yet. Add one to `Journey.kt` (see SKILL.md) rather than calling into `Library`.
+- Recording a key chord needs a key-input command the journey runner doesn't have yet. Add one to `Journey.kt` (see SKILL.md) rather than calling a repository.
 - Devices and pairing need a second device and the LAN. A journey only proves the screens, never a sync.

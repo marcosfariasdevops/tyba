@@ -35,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedui.TrackerLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -48,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -34,9 +34,9 @@ class SettingsSearchFocusTest {
     }
 
     private fun ComposeUiTest.open(wide: Boolean) {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, shell = testShell(expanded = wide)) {
+            TestHost(graph, shell = testShell(expanded = wide)) {
                 SettingsScreen(null, {}, null, lock = null, onJoinWatch = {})
                 Probe()
             }

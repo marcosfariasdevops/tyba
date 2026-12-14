@@ -50,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
@@ -65,12 +64,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Scenario
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
@@ -97,7 +97,7 @@ class DesktopShots : UiShots("desktop", 1440, 900, 1f)
 
 /** One render: the app's graph, the player shown over it and the platform's engine. */
 internal class Env(val fixture: AppFixture, val ui: PlayerUi, val platform: ShotsPlatform) {
-    val library: Library get() = fixture.library
+    val graph: TestGraph get() = fixture.graph
     fun seed(vararg s: Scenario) = runBlocking { fixture.seed(*s) }
 }
 
@@ -119,7 +119,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private val seedDb: File by lazy {
         File(work, "seed.db").also { f ->
             val db = Room.databaseBuilder<TybaDatabase>(f.path).setDriver(BundledSQLiteDriver()).setJournalMode(RoomDatabase.JournalMode.TRUNCATE).build()
-            val seeding = AppFixture(db, newLibrary = { d, clock -> Library(d, clock = clock) })
+            val seeding = AppFixture(db, newGraph = { d, clock -> TestGraph(d, clock = clock) })
             runBlocking {
                 seeding.seed(Showcase(thumbs).all(fixtures) + Showcase.stableLook)
                 seeding.close()
@@ -148,11 +148,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
             threads.scope(),
-            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
+            newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
-        fixture.library.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        return Env(fixture, PlayerUi(fixture.library.watchTogether, fixture.controller, platform, fixture.downloads), platform)
+        fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        return Env(fixture, PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads), platform)
     }
 
     /**
@@ -200,7 +200,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { TestApp(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { TestApp(e.graph, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
                 settle()
                 fun capture(file: String) = ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$sizeName/$file.png").apply { parentFile.mkdirs() })
                 try {
@@ -222,20 +222,20 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) = PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e ->
-        runBlocking { e.library.prefs.set(screen.pref, d) }
+        runBlocking { e.graph.prefs.set(screen.pref, d) }
         settle()
     }
     private fun prefs(vararg s: Scenario): Steps = { e ->
         e.seed(*s)
         settle()
     }
-    private fun <T> setting(p: Pref<T>, v: T) = Scenario { it.library.prefs.set(p, v) }
+    private fun <T> setting(p: Pref<T>, v: T) = Scenario { it.graph.prefs.set(p, v) }
     private val byChannel = setting(AutoCategoryPref, true) + setting(VideoCategoriesPref, false)
 
     /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0006). */
     private fun linkTwo(e: Env) = runBlocking {
-        val subs = e.library.subscriptions.all().first()
-        e.library.mediaLinkRepository.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
+        val subs = e.graph.subscriptions.all().first()
+        e.graph.mediaLinkRepository.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
     }
     private val audioOnly = setting(AudioOnlyPref, true)
 
@@ -768,7 +768,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Main part")
         }
         shot("player-tabs-empty-queue") { e ->
-            runBlocking { e.library.queueRepository.clearQueue() }
+            runBlocking { e.graph.queueRepository.clearQueue() }
             fcPlayerAtTwo(e)
             click("Up next")
             expectCard("Related video 1")
@@ -779,7 +779,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Liked")
         }
         shot("player-disliked") { e ->
-            runBlocking { e.library.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
+            runBlocking { e.graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
             expectText("Disliked")

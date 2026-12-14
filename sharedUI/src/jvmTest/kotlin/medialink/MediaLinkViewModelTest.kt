@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaLinkHandle
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testMediaLinkViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,14 +50,14 @@ class MediaLinkViewModelTest {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
     private val clips = Subscription("other", "clips", "Alpha clips")
     private val db = testDatabase()
-    private val library = testLibrary(db)
+    private val graph = testGraph(db)
 
     private suspend fun link(): Long {
         db.subscriptions().insertIgnore(listOf(alpha, clips))
-        return library.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
+        return graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
     }
 
-    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = mediaLinkHandle(MediaLinkRoute(id))): MediaLinkViewModel = testMediaLinkViewModel(library, MediaLinkRoute(id), handle).also { vm ->
+    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = mediaLinkHandle(MediaLinkRoute(id))): MediaLinkViewModel = testMediaLinkViewModel(graph, MediaLinkRoute(id), handle).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
         backgroundScope.launch { vm.items.collect {} }
@@ -67,7 +67,7 @@ class MediaLinkViewModelTest {
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun startsLoadingOnTheRecentTab() = runTest {
-        val vm = testMediaLinkViewModel(library, MediaLinkRoute(link())).also { made += it }
+        val vm = testMediaLinkViewModel(graph, MediaLinkRoute(link())).also { made += it }
         assertTrue(vm.uiState.value.loading)
         assertEquals(RECENT_TAB, vm.uiState.value.tabKey)
     }
@@ -142,7 +142,7 @@ class MediaLinkViewModelTest {
     @Test fun aSeriesTabLoadsThatSeries() = runTest {
         val saga = Subscription("s.ext", "saga", "Saga", kind = SubscriptionKind.SERIES)
         db.subscriptions().insertIgnore(listOf(alpha, saga))
-        val id = library.mediaLinkRepository.newMediaLink(alpha.asMember(), saga.asMember())
+        val id = graph.mediaLinkRepository.newMediaLink(alpha.asMember(), saga.asMember())
         val vm = viewModel(id)
         vm.selectTab("s.ext/SERIES/saga")
         val member = vm.items.first { it.member?.series != null }.member
@@ -154,6 +154,6 @@ class MediaLinkViewModelTest {
         val vm = viewModel(link())
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.items.first { it.density.list }.density.list)
-        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.CHANNEL.pref).first { it != null })
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.CHANNEL.pref).first { it != null })
     }
 }

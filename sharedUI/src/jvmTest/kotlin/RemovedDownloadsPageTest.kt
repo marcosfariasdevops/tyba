@@ -27,9 +27,9 @@ import kotlin.test.Test
 class RemovedDownloadsPageTest {
     @Test
     fun oneTileOpensAPageThatFiltersAndPages() = runComposeUiTest {
-        val library = testLibrary(testDatabase())
-        runBlocking { library.prefs.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null, lock = null, onJoinWatch = {}) } }
+        val graph = testGraph(testDatabase())
+        runBlocking { graph.prefs.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodesWithText("Video 1").assertCountEquals(0)
         onNodeWithText("60 removed").performScrollTo().performClick()
         onNodeWithText("Video 50").performScrollTo().assertExists()
@@ -40,6 +40,6 @@ class RemovedDownloadsPageTest {
         onNodeWithText("Video 7").assertExists()
         onAllNodesWithText("Video 8").assertCountEquals(0)
         onNode(hasText("Restore") and hasClickAction() and hasAnyAncestor(hasText("Video 7"))).performClick()
-        waitUntil { runBlocking { library.prefs.pref(RemovedDownloadsPref).first() }.none { it.itemId == "i7" } }
+        waitUntil { runBlocking { graph.prefs.pref(RemovedDownloadsPref).first() }.none { it.itemId == "i7" } }
     }
 }

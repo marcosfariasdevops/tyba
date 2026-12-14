@@ -40,8 +40,8 @@ class SettingsSearchScreenTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     private fun ComposeUiTest.search(wide: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null, lock = null, onJoinWatch = {}) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(query)

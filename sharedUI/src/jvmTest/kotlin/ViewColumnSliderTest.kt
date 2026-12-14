@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns
@@ -32,7 +33,7 @@ class ViewColumnSliderTest {
     fun viewMenuShowsTheColumnSliderOnAPhoneInPortrait() {
         for (screen in LayoutScreen.entries) {
             runComposeUiTest {
-                val lib = testLibrary()
+                val lib = testGraph()
                 runBlocking { lib.prefs.set(screen.pref, FeedDensity(columns = 2)) }
                 val view = runBlocking { getString(Res.string.feed_view) }
                 val title = runBlocking { getString(Res.string.layout_columns_title) }
@@ -47,7 +48,7 @@ class ViewColumnSliderTest {
 
     @Test
     fun listModeOnAPhoneHasNothingToChoose() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val view = runBlocking { getString(Res.string.feed_view) }
         val title = runBlocking { getString(Res.string.layout_columns_title) }
         setContent { TestHost(lib) { ViewAction(LayoutScreen.FEED, FeedDensity.LIST, 360.dp) {} } }
@@ -57,7 +58,7 @@ class ViewColumnSliderTest {
 
     @Test
     fun movingTheSliderChangesTheStoredCount() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity(columns = 2)) }
         val view = runBlocking { getString(Res.string.feed_view) }
         setContent {

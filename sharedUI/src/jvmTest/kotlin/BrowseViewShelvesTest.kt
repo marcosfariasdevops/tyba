@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -29,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberTestShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -61,10 +61,10 @@ class BrowseViewShelvesTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.firstWidth(tag: String): Dp = onAllNodesWithTag(tag, useUnmergedTree = true)[0].getBoundsInRoot().let { it.right - it.left }
 
-    private fun set(lib: Library, density: FeedDensity) = runBlocking { lib.prefs.set(LayoutScreen.BROWSE.pref, density) }
+    private fun set(lib: TestGraph, density: FeedDensity) = runBlocking { lib.prefs.set(LayoutScreen.BROWSE.pref, density) }
 
     @Test fun homeShelvesFollowTheViewChoice() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         assertTrue(count("card-thumb") > 0)
@@ -85,7 +85,7 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun comicsShelvesFollowTheViewChoiceToo() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib) { TypeHome(view(ContentType.COMIC), ContentType.COMIC, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         val auto = firstWidth("card-thumb")
@@ -99,7 +99,7 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun theSourcePageFollowsTheViewChoice() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib) { SourcePageBody(view(ContentType.VIDEO), tube, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp)) {} } }
         waitForIdle()
         assertTrue(count("card-thumb") > 0)
@@ -110,7 +110,7 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun autoKeepsTheShelfAsItWas() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         var env by mutableStateOf(shelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), FeedDensity.AUTO) {})
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         listOf(FeedDensity.AUTO).forEach { density ->
@@ -124,7 +124,7 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun listShelfCapsItsRows() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         set(lib, FeedDensity.LIST)
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, count = 10), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
@@ -132,7 +132,7 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun theListShelfShowsLoadingRows() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         set(lib, FeedDensity.LIST)
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, loading = true), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()

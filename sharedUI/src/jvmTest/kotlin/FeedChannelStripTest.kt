@@ -22,7 +22,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedChannelStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.StripChannel
@@ -45,7 +49,7 @@ class FeedChannelStripTest {
     @Test fun aTapSelectsTheChannelAndASecondTapClearsIt() = runDesktopComposeUiTest(1000, 800) {
         var selected by mutableStateOf<String?>(null)
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), selected, onSelect = { selected = it }, onOpen = {}, onAll = {}) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), selected, onSelect = { selected = it }, onOpen = {}, onAll = {}) } }
         onNodeWithText("Alice").performClick()
         waitForIdle()
         assertEquals("s/c1", selected)
@@ -57,7 +61,7 @@ class FeedChannelStripTest {
     @Test fun tappingAllCallsOnAll() = runDesktopComposeUiTest(1000, 800) {
         var allCalled = false
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = {}, onAll = { allCalled = true }) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = {}, onAll = { allCalled = true }) } }
         onNodeWithText("All").performClick()
         waitForIdle()
         assertTrue(allCalled)
@@ -66,14 +70,14 @@ class FeedChannelStripTest {
     @Test fun aLongPressOpensTheChannel() = runDesktopComposeUiTest(1000, 800) {
         var opened: StripChannel? = null
         val channel = StripChannel("s", "c1", "Alice", null, 1)
-        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = { opened = it }, onAll = {}) } }
+        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = { opened = it }, onAll = {}) } }
         onNodeWithText("Alice").performTouchInput { longClick() }
         assertEquals("c1", opened?.creatorId)
     }
 
     @Test fun compactFeedStripFiltersInlineAndScopesToActiveGroup() = runDesktopComposeUiTest(411, 891) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         val subAlpha = Subscription("rss", "c1", "Alpha")
         val subBeta = Subscription("rss", "c2", "Beta")
@@ -117,7 +121,7 @@ class FeedChannelStripTest {
     }
 
     @Test fun cardAvatarIs40DpOnSingleColumnAnd28DpOnMultiColumn() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = PlayItem("s", "v", ContentType.VIDEO, "T", "https://e/v", creatorId = "c", creatorName = "Alice")
         var singleColumn by mutableStateOf(true)
         setContent {

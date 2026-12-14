@@ -12,7 +12,11 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.AutoBackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupPasswordDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.BackupSectionsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.RestoreDialog
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +25,7 @@ import kotlin.test.assertEquals
 class BackupDialogsTest {
     @Test fun theBackupDialogStartsWithEverySectionAndBacksUpTheTickedOnes() = runDesktopComposeUiTest(900, 1200) {
         var picked: Pair<Set<BackupSection>, String?>? = null
-        setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
+        setContent { TestHost(testGraph()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
         waitForIdle()
         onNodeWithTag("section-SECRETS").assertIsNotEnabled()
         onNodeWithTag("section-NETWORK").performClick()
@@ -32,14 +36,14 @@ class BackupDialogsTest {
     }
 
     @Test fun autoBackupSectionsCanBePickedBeforeAFolderIsChosen() = runDesktopComposeUiTest(900, 1200) {
-        val library = testLibrary()
-        setContent { TestHost(library) { BackupSection(testSettingsModel(library), null) } }
+        val graph = testGraph()
+        setContent { TestHost(graph) { BackupSection(testSettingsModel(graph), null) } }
         onNodeWithTag("autobackup-sections").assertExists()
     }
 
     @Test fun theAutoBackupDialogNeverOffersSecrets() = runDesktopComposeUiTest(900, 1200) {
         var picked: Set<BackupSection>? = null
-        setContent { TestHost(testLibrary()) { AutoBackupSectionsDialog(DEFAULT_BACKUP_SECTIONS, {}) { picked = it } } }
+        setContent { TestHost(testGraph()) { AutoBackupSectionsDialog(DEFAULT_BACKUP_SECTIONS, {}) { picked = it } } }
         waitForIdle()
         onNodeWithTag("section-SECRETS").assertDoesNotExist()
         onNodeWithTag("section-TITLES").performClick()
@@ -49,7 +53,7 @@ class BackupDialogsTest {
     }
 
     @Test fun theAutoBackupDialogCannotSaveWithNothingTicked() = runDesktopComposeUiTest(900, 1200) {
-        setContent { TestHost(testLibrary()) { AutoBackupSectionsDialog(setOf(BackupSection.TITLES), {}) {} } }
+        setContent { TestHost(testGraph()) { AutoBackupSectionsDialog(setOf(BackupSection.TITLES), {}) {} } }
         waitForIdle()
         onNodeWithTag("section-TITLES").performClick()
         onNode(hasText("Save")).assertIsNotEnabled()
@@ -57,7 +61,7 @@ class BackupDialogsTest {
 
     @Test fun secretsCanBeTickedOnlyOnceAPasswordIsTypedTwice() = runDesktopComposeUiTest(900, 1200) {
         var picked: Pair<Set<BackupSection>, String?>? = null
-        setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
+        setContent { TestHost(testGraph()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
         waitForIdle()
         onNodeWithTag("backup-password").performTextInput("long enough")
         onNode(hasText("Back up")).assertIsNotEnabled()
@@ -74,7 +78,7 @@ class BackupDialogsTest {
     @Test fun aWrongPasswordKeepsThePasswordDialogOpenWithTheError() = runDesktopComposeUiTest(900, 1200) {
         var opened: String? = null
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 BackupPasswordDialog({}) { p ->
                     if (p == "right one") {
                         opened = p
@@ -98,10 +102,10 @@ class BackupDialogsTest {
     }
 
     @Test fun theRestoreDialogOffersTheFilesSectionsAndMergesUnlessReplaceIsPicked() = runDesktopComposeUiTest(900, 1200) {
-        val library = testLibrary()
-        val preview = runBlocking { library.backup.previewRestore(library.backup.export(setOf(BackupSection.TITLES, BackupSection.HISTORY))) }
+        val graph = testGraph()
+        val preview = runBlocking { graph.backup.previewRestore(graph.backup.export(setOf(BackupSection.TITLES, BackupSection.HISTORY))) }
         var got: Pair<Set<BackupSection>, RestoreMode>? = null
-        setContent { TestHost(library) { RestoreDialog(preview, {}) { _, sections, mode -> got = sections to mode } } }
+        setContent { TestHost(graph) { RestoreDialog(preview, {}) { _, sections, mode -> got = sections to mode } } }
         waitForIdle()
         onNodeWithTag("section-PLAYLISTS").assertDoesNotExist()
         onNodeWithTag("section-HISTORY").performClick()
@@ -111,10 +115,10 @@ class BackupDialogsTest {
     }
 
     @Test fun replaceIsPassedOn() = runDesktopComposeUiTest(900, 1200) {
-        val library = testLibrary()
-        val preview = runBlocking { library.backup.previewRestore(library.backup.export(setOf(BackupSection.SETTINGS))) }
+        val graph = testGraph()
+        val preview = runBlocking { graph.backup.previewRestore(graph.backup.export(setOf(BackupSection.SETTINGS))) }
         var mode: RestoreMode? = null
-        setContent { TestHost(library) { RestoreDialog(preview, {}) { _, _, m -> mode = m } } }
+        setContent { TestHost(graph) { RestoreDialog(preview, {}) { _, _, m -> mode = m } } }
         waitForIdle()
         onNodeWithTag("mode-REPLACE").performClick()
         onNode(hasText("Restore")).performClick()

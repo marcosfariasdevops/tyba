@@ -36,7 +36,7 @@ class FeedScrollTest {
     private val threads = TestThreads()
     private val now = System.currentTimeMillis()
     private val db = testDatabase()
-    private val lib = testLibrary(db)
+    private val lib = testGraph(db)
 
     @AfterTest fun closeThreads() = threads.close()
 

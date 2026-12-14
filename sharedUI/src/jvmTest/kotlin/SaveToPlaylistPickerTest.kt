@@ -34,7 +34,7 @@ class SaveToPlaylistPickerTest {
     }
 
     @Test fun tapTogglesAtOnceAndBuiltinsStayHidden() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val id = runBlocking { lib.playlistRepository.createPlaylist("Mine") }
         setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = true) {} } }
         waitForIdle()
@@ -48,7 +48,7 @@ class SaveToPlaylistPickerTest {
     }
 
     @Test fun newPlaylistCreatesAndChecksIt() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = false) {} } }
         assertOne(hasText("Create your first playlist"))
         onNodeWithTag("picker-new").performClick()
@@ -59,7 +59,7 @@ class SaveToPlaylistPickerTest {
     }
 
     @Test fun searchOnlyPastTwelveAndFilters() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { repeat(12) { lib.playlistRepository.createPlaylist("List $it") } }
         setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = true) {} } }
         waitForIdle()

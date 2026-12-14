@@ -32,7 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrandingContext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.autoBackupFolder
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

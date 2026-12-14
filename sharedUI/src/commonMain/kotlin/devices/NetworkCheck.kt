@@ -41,7 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_found

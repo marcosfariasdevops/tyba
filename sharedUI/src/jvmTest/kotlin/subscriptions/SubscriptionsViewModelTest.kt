@@ -12,12 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFailedSubscriptionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGroupsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSubscriptionsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +54,7 @@ class SubscriptionsViewModelTest {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
     private val beta = Subscription("rss", "https://h/beta", "Beta", lastError = "boom")
     private val db = testDatabase()
-    private val library = testLibrary(db)
+    private val graph = testGraph(db)
 
     private suspend fun seed() {
         db.subscriptions().upsert(alpha)
@@ -65,10 +64,10 @@ class SubscriptionsViewModelTest {
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.subscriptions(handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = testSubscriptionsViewModel(library, handle).tracked().also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.subscriptions(handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel = testSubscriptionsViewModel(graph, handle).tracked().also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun subscriptionsAreNullUntilLoaded() {
-        assertNull(testSubscriptionsViewModel(library).tracked().uiState.value.subscriptions)
+        assertNull(testSubscriptionsViewModel(graph).tracked().uiState.value.subscriptions)
     }
 
     @Test fun listsTheSubscriptions() = runTest {
@@ -110,18 +109,18 @@ class SubscriptionsViewModelTest {
 
     @Test fun aGroupPickIsKeptWhileTheGroupExistsAndDropsOnceItGoes() = runTest {
         seed()
-        val id = library.groups.create("Music")
+        val id = graph.groups.create("Music")
         val vm = subscriptions()
         vm.uiState.first { it.choices != null }
         vm.selectScope(FeedFilter(groupId = id))
         assertEquals(id, vm.uiState.first { it.scope.selection.groupId == id }.scope.selection.groupId)
-        library.groups.delete(id)
+        graph.groups.delete(id)
         assertNull(vm.uiState.first { it.scope.selection.groupId == null }.scope.selection.groupId)
     }
 
     @Test fun failedSubscriptionsListsOnlyTheFailedOnes() = runTest {
         seed()
-        val vm = testFailedSubscriptionsViewModel(library).tracked()
+        val vm = testFailedSubscriptionsViewModel(graph).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         assertEquals(listOf("Beta"), vm.uiState.first { it.failed != null }.failed.orEmpty().map { it.name })
         vm.askUnsubscribe(beta)
@@ -130,11 +129,11 @@ class SubscriptionsViewModelTest {
 
     @Test fun groupsOpenTheEditorAndRestoreIt() = runTest {
         val handle = SavedStateHandle()
-        val vm = testGroupsViewModel(library, handle).tracked()
+        val vm = testGroupsViewModel(graph, handle).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         vm.openEditor(null)
         assertEquals(NEW_GROUP, vm.uiState.first { it.selected != null }.selected)
-        val restored = testGroupsViewModel(library, handle.restored()).tracked()
+        val restored = testGroupsViewModel(graph, handle.restored()).tracked()
         backgroundScope.launch { restored.uiState.collect {} }
         assertEquals(NEW_GROUP, restored.uiState.first { it.selected != null }.selected)
         restored.closeEditor()
@@ -142,8 +141,8 @@ class SubscriptionsViewModelTest {
     }
 
     @Test fun deletingAGroupClosesItsEditor() = runTest {
-        val id = library.groups.create("Music")
-        val vm = testGroupsViewModel(library).tracked()
+        val id = graph.groups.create("Music")
+        val vm = testGroupsViewModel(graph).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         vm.openEditor(id)
         val group = vm.uiState.first { it.grouped?.userGroups?.any { g -> g.id == id } == true }.grouped!!.userGroups.first { it.id == id }
@@ -151,18 +150,18 @@ class SubscriptionsViewModelTest {
         assertEquals(id, vm.uiState.first { it.deleting != null }.deleting?.id)
         vm.delete(group)
         assertNull(vm.uiState.first { it.selected == null && it.deleting == null }.selected)
-        assertTrue(library.groups.userGroups().first().none { it.id == id })
+        assertTrue(graph.groups.userGroups().first().none { it.id == id })
     }
 
     @Test fun aChannelFollowsItsSubscriptionAndTheSavedDialogs() = runTest {
         seed()
         val route = ChannelRoute("rss", "https://h/alpha", "Alpha")
         val handle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))
-        val vm = testChannelViewModel(library, route, handle).tracked()
+        val vm = testChannelViewModel(graph, route, handle).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         assertEquals("Alpha", vm.uiState.first { it.subscription != null }.subscription?.name)
         vm.askUnsubscribe(true)
-        val restored = testChannelViewModel(library, route, handle.restored()).tracked()
+        val restored = testChannelViewModel(graph, route, handle.restored()).tracked()
         backgroundScope.launch { restored.uiState.collect {} }
         assertTrue(restored.uiState.first { it.confirmUnsub }.confirmUnsub)
         restored.unsubscribe()
@@ -178,7 +177,7 @@ class SubscriptionsViewModelTest {
 
     @Test fun theChipsChannelsAreOpenedAndClosedInTheState() = runTest {
         seed()
-        val id = library.groups.create("Music")
+        val id = graph.groups.create("Music")
         val vm = subscriptions()
         val group = vm.uiState.first { s -> s.choices?.groups?.any { it.id == id } == true }.choices!!.groups.first { it.id == id }
         vm.inspect(ChipInspect.UserGroup(group))
@@ -199,18 +198,18 @@ class SubscriptionsViewModelTest {
     @Test fun theSourcesAreInTheStateOfEveryList() = runTest {
         seed()
         assertEquals(emptyList(), subscriptions().uiState.first { it.sources.installed != null }.sources.installed)
-        val failed = testFailedSubscriptionsViewModel(library).tracked()
+        val failed = testFailedSubscriptionsViewModel(graph).tracked()
         backgroundScope.launch { failed.uiState.collect {} }
         assertEquals(emptyList(), failed.uiState.first { it.sources.installed != null }.sources.installed)
-        val groups = testGroupsViewModel(library).tracked()
+        val groups = testGroupsViewModel(graph).tracked()
         backgroundScope.launch { groups.uiState.collect {} }
         assertEquals(emptyList(), groups.uiState.first { it.sources.installed != null }.sources.installed)
     }
 
     @Test fun aChannelPageHoldsItsTabsItsLayoutAndTheGroupsOfTheSubscribeDialog() = runTest {
         val route = ChannelRoute("rss", "https://h/alpha", "Alpha")
-        val id = library.groups.create("Music")
-        val vm = testChannelViewModel(library, route).tracked()
+        val id = graph.groups.create("Music")
+        val vm = testChannelViewModel(graph, route).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         assertNull(vm.uiState.first { it.density == LayoutScreen.CHANNEL.default }.grouped)
         vm.showSubscribe(true)

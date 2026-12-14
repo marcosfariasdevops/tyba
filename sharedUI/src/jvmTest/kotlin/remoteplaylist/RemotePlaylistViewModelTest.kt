@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testRemotePlaylistViewModel
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -46,8 +46,8 @@ globalThis.extension = {
   async playlist(id, cursor) { return cursor ? { items: [{ id: "v2", type: "comic", title: "Second", url: "https://t.test/v2", kind: "series" }] }
     : { items: [{ id: "v1", type: "comic", title: "First", url: "https://t.test/v1", kind: "series" }], nextCursor: "p2" }; } };"""
 
-    private fun library(code: String): Library {
-        val lib = testLibrary()
+    private fun seededGraph(code: String): TestGraph {
+        val lib = testGraph()
         val mb = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test")) }
         return lib
@@ -55,13 +55,13 @@ globalThis.extension = {
 
     private val route = RemotePlaylistRoute("t.ext", "pl", "A playlist", creatorId = "c", creatorName = "Creator")
 
-    private fun kotlinx.coroutines.test.TestScope.viewModel(lib: Library, r: RemotePlaylistRoute = route) = testRemotePlaylistViewModel(lib, r).also { vm ->
+    private fun kotlinx.coroutines.test.TestScope.viewModel(lib: TestGraph, r: RemotePlaylistRoute = route) = testRemotePlaylistViewModel(lib, r).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
 
     @Test fun loadsTheFirstPageThenTheNextAndIsNotSaved() = runTest {
-        val vm = viewModel(library(paged))
+        val vm = viewModel(seededGraph(paged))
         val first = vm.uiState.first { it.items != null && !it.busy }
         assertEquals(listOf("v1"), first.items?.map { it.ui.item.itemId })
         assertEquals("p2", first.cursor)
@@ -73,12 +73,12 @@ globalThis.extension = {
     }
 
     @Test fun theOriginChipsNameTheInstalledSource() = runTest {
-        val vm = viewModel(library(paged))
+        val vm = viewModel(seededGraph(paged))
         assertEquals(mapOf("t.ext" to "T"), vm.uiState.first { it.sources.installed != null }.sources.names)
     }
 
     @Test fun theViewButtonsPickIsStoredForThisPage() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val vm = viewModel(lib, RemotePlaylistRoute("gone.ext", "pl", "A playlist"))
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
@@ -86,7 +86,7 @@ globalThis.extension = {
     }
 
     @Test fun aFailedFirstPageLeavesAnEmptyListAndTheError() = runTest {
-        val failed = viewModel(testLibrary(), RemotePlaylistRoute("gone.ext", "pl", "A playlist")).uiState.first { it.items != null && !it.busy }
+        val failed = viewModel(testGraph(), RemotePlaylistRoute("gone.ext", "pl", "A playlist")).uiState.first { it.items != null && !it.busy }
         assertEquals(emptyList(), failed.items)
         assertNotNull(failed.error)
     }

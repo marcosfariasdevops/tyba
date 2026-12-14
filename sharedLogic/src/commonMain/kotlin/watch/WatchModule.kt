@@ -7,8 +7,8 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /** Watch together sessions ([WatchTogether]), named after this device. */
-// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test libraries
-// (`testLibrary`) each build a graph that is never closed, so a shared module handed one test's instances to the next
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val watchModule: Module get() = module {
     single { WatchTogether(get<SyncHost>().deviceName, get(Clock), get(IoDispatcher)) }
 }

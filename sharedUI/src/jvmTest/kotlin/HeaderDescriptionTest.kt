@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderDescription
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlin.test.Test
 
@@ -17,10 +18,10 @@ class HeaderDescriptionTest {
     private val long = (1..12).joinToString("\n") { "Line $it of a long description." }
 
     private fun ComposeUiTest.show(text: String, startExpanded: Boolean) {
-        val library = testLibrary(testDatabase())
+        val graph = testGraph(testDatabase())
         setContent {
-            TestHost(library, shell = testShell()) {
-                HeaderDescription(text, LinkContext("rss"), remember { testLinkEvents(library) }, remember { testItemActions(library).menuEvents() }, {}, startExpanded)
+            TestHost(graph, shell = testShell()) {
+                HeaderDescription(text, LinkContext("rss"), remember { testLinkEvents(graph) }, remember { testItemActions(graph).menuEvents() }, {}, startExpanded)
             }
         }
     }

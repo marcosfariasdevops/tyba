@@ -16,6 +16,14 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.colorCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.correctionMatrix
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,7 +65,7 @@ class WholeAppCorrectionTest {
         var pixel = Color.Unspecified
         runComposeUiTest {
             setContent {
-                TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, correctionIntensity = CorrectionIntensity.STRONG, wholeApp = wholeApp)) {
+                TestHost(testGraph(), Accessibility(correction = CorrectionType.DEUTERANOPIA, correctionIntensity = CorrectionIntensity.STRONG, wholeApp = wholeApp)) {
                     Box(Modifier.testTag("box").size(8.dp).mediaCorrection().background(source))
                 }
             }
@@ -71,7 +79,7 @@ class WholeAppCorrectionTest {
     @Test fun wholeAppCorrectsRolesToo() = runComposeUiTest {
         var primary: Color? = null
         setContent {
-            TestHost(testLibrary(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) { primary = MaterialTheme.colorScheme.primary }
+            TestHost(testGraph(), Accessibility(correction = CorrectionType.DEUTERANOPIA, wholeApp = true)) { primary = MaterialTheme.colorScheme.primary }
         }
         waitForIdle()
         assertTrue(primary != TybaDark.primary)

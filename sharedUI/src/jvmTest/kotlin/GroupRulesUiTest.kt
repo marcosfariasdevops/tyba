@@ -78,12 +78,12 @@ class GroupRulesUiTest {
     @Test
     fun subscriptionsGroupsDialogBansAMatchAndAddsAPick() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val (rule, plain) = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.groups.create("Lofi", rule = GroupRule(name, "lofi")) to library.groups.create("Plain")
+            graph.groups.create("Lofi", rule = GroupRule(name, "lofi")) to graph.groups.create("Plain")
         }
-        setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
         waitUntil { onAllNodesWithText("Lofi beats", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Lofi beats", useUnmergedTree = true).onFirst().performTouchInput { longClick() }
         onNodeWithText(s(Res.string.subs_groups_menu)).performClick()
@@ -100,11 +100,11 @@ class GroupRulesUiTest {
     @Test
     fun subscribeDialogTicksMatchingGroupsAndUntickingBans() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
-        val rule = runBlocking { library.groups.create("Beats", rule = GroupRule(name, "beats")) }
-        val model = runBlocking { library.groups.grouped().first() }
+        val graph = testGraph(db)
+        val rule = runBlocking { graph.groups.create("Beats", rule = GroupRule(name, "beats")) }
+        val model = runBlocking { graph.groups.grouped().first() }
         val creator = CreatorRef("c", "Lofi Beats")
-        setContent { TestHost(library) { SubscribeDialog(model, "none.ext", creator, onDismiss = {}) { ticked, pending -> library.subscriptions.subscribe("none.ext", creator, ticked, pending) } } }
+        setContent { TestHost(graph) { SubscribeDialog(model, "none.ext", creator, onDismiss = {}) { ticked, pending -> graph.subscriptions.subscribe("none.ext", creator, ticked, pending) } } }
         waitUntil { onAllNodesWithTag("group-tick").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("group-tick").assertIsOn()
         onNodeWithText(s(Res.string.groups_reason_matched)).assertExists()
@@ -115,13 +115,13 @@ class GroupRulesUiTest {
     @Test
     fun editorSearchFiltersChannelsAndSelectedComeFirst() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val cafe = Subscription("rss", "https://h/cafe", "Café Music")
         val id = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
-            library.groups.create("Pick", members = listOf(lofi.key))
+            graph.groups.create("Pick", members = listOf(lofi.key))
         }
-        setContent { TestHost(library) { TestGroupEditor(library, id, onDone = {}) } }
+        setContent { TestHost(graph) { TestGroupEditor(graph, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasTestTag("channel-row"))
         waitUntil { onAllNodesWithTag("channel-row").fetchSemanticsNodes().isNotEmpty() }
@@ -139,15 +139,15 @@ class GroupRulesUiTest {
     @Test
     fun editorChipsCombineAndALeftOutMatchShowsDimmedWithItsGroup() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val study = Subscription("rss", "https://h/study", "Lofi study")
         val other = Subscription("rss", "https://h/other", "Other")
         val (studyGroup, chill) = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, study, other))
-            val sg = library.groups.create("Study", members = listOf(study.key))
-            sg to library.groups.create("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
+            val sg = graph.groups.create("Study", members = listOf(study.key))
+            sg to graph.groups.create("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { TestGroupEditor(library, chill, onDone = {}) } }
+        setContent { TestHost(graph) { TestGroupEditor(graph, chill, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isNotEmpty() }
         val studyChip = hasText("Study") and hasAnyAncestor(hasTestTag("rule-exclude"))
         onNodeWithTag("group-editor-list").performScrollToNode(studyChip)
@@ -178,12 +178,12 @@ class GroupRulesUiTest {
     @Test
     fun openingAChannelFromTheEditorAndComingBackKeepsTheDraft() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.groups.create("Chill", rule = GroupRule(name, "lofi"))
+            graph.groups.create("Chill", rule = GroupRule(name, "lofi"))
         }
-        setContent { TestApp(library, testPlayerUi(library)) }
+        setContent { TestApp(graph, testPlayerUi(graph)) }
         val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
         val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()
@@ -203,12 +203,12 @@ class GroupRulesUiTest {
     @Test
     fun editorPreviewsTheRuleShowsARegexErrorAndUnbans() = runComposeUiTest {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val id = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.groups.create("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
+            graph.groups.create("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
         }
-        setContent { TestHost(library) { TestGroupEditor(library, id, onDone = {}) } }
+        setContent { TestHost(graph) { TestGroupEditor(graph, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("rule-text").performTextReplacement("lofi")
         onNodeWithText(s(Res.string.groups_rule_matching, 1)).assertExists()

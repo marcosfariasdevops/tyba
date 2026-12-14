@@ -17,11 +17,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -30,12 +30,12 @@ import kotlin.test.assertEquals
 /** ADR 0019: the group size is a preset or a custom number from 5 to 100. */
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest {
-    private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(lib), SettingsSection.READER_READING) } } }
-    private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
-    private fun stored(lib: Library) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
+    private fun ComposeUiTest.chapters(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(lib), SettingsSection.READER_READING) } } }
+    private fun ComposeUiTest.episodes(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
+    private fun stored(lib: TestGraph) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         chapters(lib)
         onNodeWithText("10").assertExists()
         onNodeWithText("Chapters per group").performClick()
@@ -45,7 +45,7 @@ class GroupSizeTest {
     }
 
     @Test fun aCustomSizeIsStoredAndShownAsCustom() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         chapters(lib)
         onNodeWithText("Chapters per group").performClick()
         onNodeWithTag("group-size-custom-option").performClick()
@@ -56,7 +56,7 @@ class GroupSizeTest {
     }
 
     @Test fun aSizeOutsideFiveToOneHundredCannotBeSaved() = runComposeUiTest {
-        chapters(testLibrary())
+        chapters(testGraph())
         onNodeWithText("Chapters per group").performClick()
         onNodeWithTag("group-size-custom-option").performClick()
         onNodeWithTag("group-size-custom").performTextInput("4")
@@ -68,7 +68,7 @@ class GroupSizeTest {
     }
 
     @Test fun theEpisodesRowShowsTwelveAndOffersTheSeasonLengths() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         episodes(lib)
         onNodeWithText("12").assertExists()
         onNodeWithText("Episodes per group").performClick()

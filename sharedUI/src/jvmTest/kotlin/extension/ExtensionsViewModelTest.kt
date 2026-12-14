@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionExtensionsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -29,10 +29,10 @@ class ExtensionsViewModelTest {
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testLibrary(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testGraph(), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun installedIsNullUntilTheFirstQueryAnswers() {
-        assertNull(sectionExtensionsViewModel(testLibrary()).uiState.value.installed)
+        assertNull(sectionExtensionsViewModel(testGraph()).uiState.value.installed)
     }
 
     @Test fun theOpenPageAndExtensionAreRestoredFromTheSavedState() = runTest {

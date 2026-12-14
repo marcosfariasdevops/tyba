@@ -37,7 +37,7 @@ class SeekFrameTest {
     }
 
     @Test fun hoveringABufferedTimeShowsItsFrameAboveTheLabel() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { bar()() } }
+        setContent { TestHost(testGraph()) { bar()() } }
         onNodeWithContentDescription("Seek bar").performMouseInput { moveTo(Offset(40f, 10f)) }
         // why: the frame is grabbed by the preview's own coroutine after the hover
         waitUntil { runCatching { onNodeWithTag("seek-frame").assertExists() }.isSuccess }
@@ -46,7 +46,7 @@ class SeekFrameTest {
     }
 
     @Test fun anUnbufferedTimeShowsTheLabelOnly() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { bar()() } }
+        setContent { TestHost(testGraph()) { bar()() } }
         onNodeWithContentDescription("Seek bar").performMouseInput { moveTo(Offset(320f, 10f)) }
         waitForIdle()
         onNodeWithTag("seek-frame").assertDoesNotExist()

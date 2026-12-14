@@ -65,8 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
-import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description

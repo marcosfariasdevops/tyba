@@ -34,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
@@ -43,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -65,15 +66,15 @@ class PlayerDetailsTest {
     private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))
 
     @Composable
-    private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
+    private fun Details(graph: TestGraph, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
         val scope = rememberCoroutineScope()
-        val threads = fetch?.let { f -> remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
+        val threads = fetch?.let { f -> remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
-        val actions = remember { testItemActions(library) }
-        val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(library) }, actions::player)
+        val actions = remember { testItemActions(graph) }
+        val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(graph) }, actions::player)
         // why: the channel row's state and its subscribe and unsubscribe, as PlayerViewModel hands them to the player, over the test's library
-        val subscriptions by remember { library.subscriptions.all() }.collectAsState(null)
-        val groups by remember { library.groups.grouped() }.collectAsState(null)
+        val subscriptions by remember { graph.subscriptions.all() }.collectAsState(null)
+        val groups by remember { graph.groups.grouped() }.collectAsState(null)
         var subscribing by remember { mutableStateOf<ChannelTarget?>(null) }
         val channel = PlayerChannel(
             subscriptions,
@@ -81,8 +82,8 @@ class PlayerDetailsTest {
             subscribing,
             groups,
             onSubscribing = { subscribing = it },
-            onSubscribe = { t, ids, new -> library.subscriptions.subscribe(t.source, t.creator, ids, new) },
-            onUnsubscribe = { t -> scope.launch { library.subscriptions.remove(t.source, t.creator.id) } },
+            onSubscribe = { t, ids, new -> graph.subscriptions.subscribe(t.source, t.creator, ids, new) },
+            onUnsubscribe = { t -> scope.launch { graph.subscriptions.remove(t.source, t.creator.id) } },
         )
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
@@ -93,8 +94,8 @@ class PlayerDetailsTest {
 
     private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
 
-    private fun ComposeUiTest.show(library: Library = testLibrary(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
-        setContent { TestHost(library) { Details(library, ui, fetch, now) } }
+    private fun ComposeUiTest.show(graph: TestGraph = testGraph(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
+        setContent { TestHost(graph) { Details(graph, ui, fetch, now) } }
         waitForIdle()
     }
 
@@ -130,9 +131,9 @@ class PlayerDetailsTest {
     }
 
     @Test fun withAutoloadOffALoadCommentsButtonHoldsTheirPlace() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
-        show(library) { Page(listOf(comment)) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        show(graph) { Page(listOf(comment)) }
         onNodeWithText("Load comments").assertExists()
         onNodeWithText("first comment").assertDoesNotExist()
         onNodeWithText("Load comments").performClick()
@@ -147,7 +148,7 @@ class PlayerDetailsTest {
     }
 
     @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
@@ -167,7 +168,7 @@ class PlayerDetailsTest {
     }
 
     @Test fun theSubscribeControlOpensTheSubscribeDialogAndFollows() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Subscribe").assertExists() }.isSuccess }
         onNodeWithText("Subscribe").performClick()
@@ -178,7 +179,7 @@ class PlayerDetailsTest {
     }
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }

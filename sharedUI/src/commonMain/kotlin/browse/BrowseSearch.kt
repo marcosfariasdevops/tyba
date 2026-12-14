@@ -24,17 +24,17 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.SearchHint
-import io.gitlab.marcosfariasdev.tyba.sharedui.SearchOffers
-import io.gitlab.marcosfariasdev.tyba.sharedui.SearchTopBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchOffers
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchTopBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

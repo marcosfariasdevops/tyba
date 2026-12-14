@@ -5,13 +5,13 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -42,11 +42,11 @@ class UpdatesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private val library: Library = testLibrary(testDatabase())
+    private val graph: TestGraph = testGraph(testDatabase())
 
     private fun item(id: String) = FeedItem("rss", id, "c1", "Alpha", ContentType.VIDEO, "Title $id", "u$id", publishedAtMillis = 1, fetchedAtMillis = 1)
 
-    private fun updatesViewModel() = UpdatesViewModel(library.updates, library.feed, library.prefs, sectionItemStatus(library), sectionDensity(library), sectionContentGate(library), sectionItemActions(library)).also { made += it }
+    private fun updatesViewModel() = UpdatesViewModel(graph.updates, graph.feed, graph.prefs, sectionItemStatus(graph), sectionDensity(graph), sectionContentGate(graph), sectionItemActions(graph)).also { made += it }
 
     private fun TestScope.viewModel(): UpdatesViewModel = updatesViewModel().also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
@@ -55,7 +55,7 @@ class UpdatesViewModelTest {
     }
 
     @Test fun roundsListWhatARoundFoundAndMarkReadClearsTheirBadge() = runTest {
-        library.updates.record(listOf(item("a"), item("b")), 10)
+        graph.updates.record(listOf(item("a"), item("b")), 10)
         val vm = viewModel()
         assertEquals(2, vm.uiState.first { it.rounds?.isNotEmpty() == true }.unread)
         vm.markRead("rss", "a")
@@ -65,7 +65,7 @@ class UpdatesViewModelTest {
     }
 
     @Test fun eachUploadCarriesItsItemAndTheLayoutIsHistorys() = runTest {
-        library.updates.record(listOf(item("a")), 10)
+        graph.updates.record(listOf(item("a")), 10)
         val state = viewModel().uiState.first { it.rounds?.isNotEmpty() == true }
         assertEquals("a", state.rounds.orEmpty().single().rows.single().ui.item.itemId)
         assertEquals(LayoutScreen.HISTORY.default, state.density)

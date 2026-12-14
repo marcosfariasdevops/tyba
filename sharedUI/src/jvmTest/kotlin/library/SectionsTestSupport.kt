@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
@@ -24,66 +23,67 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.emptyFlow
 
 // why: the library sections' ViewModels take the shared use cases of core, which Koin builds at the destination; a test builds them over the same in-memory library
 
-/** The item menu's actions over [library] and its fixture's downloads, as Koin builds them. */
-internal fun sectionItemActions(library: Library): ItemActions = testItemActions(library)
+/** The item menu's actions over [graph] and its fixture's downloads, as Koin builds them. */
+internal fun sectionItemActions(graph: TestGraph): ItemActions = testItemActions(graph)
 
-internal fun sectionItemStatus(library: Library, history: HistoryRepository = library.history) = ItemStatusUseCase(history, library.artwork, library.queueRepository)
+internal fun sectionItemStatus(graph: TestGraph, history: HistoryRepository = graph.history) = ItemStatusUseCase(history, graph.artwork, graph.queueRepository)
 
-internal fun sectionContentGate(library: Library) = ContentGateUseCase(library.prefs, library.gatekeeper)
+internal fun sectionContentGate(graph: TestGraph) = ContentGateUseCase(graph.prefs, graph.gatekeeper)
 
-internal fun sectionDensity(library: Library) = LayoutDensityUseCase(library.prefs)
+internal fun sectionDensity(graph: TestGraph) = LayoutDensityUseCase(graph.prefs)
 
-internal fun sectionInstalledSources(library: Library) = InstalledSourcesUseCase(library.extensions, library.prefs)
+internal fun sectionInstalledSources(graph: TestGraph) = InstalledSourcesUseCase(graph.extensions, graph.prefs)
 
-internal fun sectionSearchKeys(library: Library) = SearchKeysUseCase(library.prefs, library.browse)
+internal fun sectionSearchKeys(graph: TestGraph) = SearchKeysUseCase(graph.prefs, graph.browse)
 
-internal fun sectionLinks(library: Library) = LinkTrustUseCase(library.linkResolver, library.gatekeeper)
+internal fun sectionLinks(graph: TestGraph) = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper)
 
-internal fun sectionAutoload(library: Library) = AutoloadUseCase(library.channels)
+internal fun sectionAutoload(graph: TestGraph) = AutoloadUseCase(graph.channels)
 
-internal fun sectionTitles(library: Library) = TitlesChangesUseCase(library.titles)
+internal fun sectionTitles(graph: TestGraph) = TitlesChangesUseCase(graph.titles)
 
-/** History's ViewModel over [library], as Koin builds it at the destination (docs/ui.md); [history] and [paused] stand in for the library's own when a test fakes them. */
+/** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); [history] and [paused] stand in for the library's own when a test fakes them. */
 internal fun sectionHistoryViewModel(
-    library: Library,
+    graph: TestGraph,
     handle: SavedStateHandle = SavedStateHandle(),
-    history: HistoryRepository = library.history,
-    paused: HistoryPaused = HistoryPaused { library.prefs.pref(HistoryPausedPref) },
+    history: HistoryRepository = graph.history,
+    paused: HistoryPaused = HistoryPaused { graph.prefs.pref(HistoryPausedPref) },
 ): HistoryViewModel = HistoryViewModel(
     history,
     paused,
     handle,
-    library.prefs,
-    sectionItemStatus(library, history),
-    sectionInstalledSources(library),
-    library.mediaLinkRepository,
-    sectionDensity(library),
-    sectionContentGate(library),
-    sectionItemActions(library),
+    graph.prefs,
+    sectionItemStatus(graph, history),
+    sectionInstalledSources(graph),
+    graph.mediaLinkRepository,
+    sectionDensity(graph),
+    sectionContentGate(graph),
+    sectionItemActions(graph),
 )
 
-/** Browse's ViewModel over [library], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
-internal fun sectionBrowseViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(
-    library.browse,
-    library.prefs,
+/** Browse's ViewModel over [graph], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
+internal fun sectionBrowseViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(
+    graph.browse,
+    graph.prefs,
     handle,
-    sectionInstalledSources(library),
-    sectionSearchKeys(library),
-    sectionDensity(library),
-    sectionContentGate(library),
-    sectionItemStatus(library),
-    library.subscriptions,
-    library.groups,
-    sectionItemActions(library),
+    sectionInstalledSources(graph),
+    sectionSearchKeys(graph),
+    sectionDensity(graph),
+    sectionContentGate(graph),
+    sectionItemStatus(graph),
+    graph.subscriptions,
+    graph.groups,
+    sectionItemActions(graph),
 )
 
 /** What the cards of a Browse page need, over no library: a card's menu offers nothing and a tap does nothing. */
@@ -96,20 +96,20 @@ internal fun shelfEnv(
     onSubscribe: (Pair<String, CreatorRef>) -> Unit = {},
 ): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }), {}, ItemStatuses(), onSubscribe)
 
-/** Settings › Extensions' ViewModel over [library], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
-internal fun sectionExtensionsViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(
-    library.extensions,
+/** Settings › Extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
+internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(
+    graph.extensions,
     handle,
-    library.prefs,
-    sectionInstalledSources(library),
-    sectionSearchKeys(library),
-    library.mediaLinkRepository,
-    library.streams,
-    library.deviceSync,
-    library.sourceRelay,
-    library.device,
+    graph.prefs,
+    sectionInstalledSources(graph),
+    sectionSearchKeys(graph),
+    graph.mediaLinkRepository,
+    graph.streams,
+    graph.deviceSync,
+    graph.sourceRelay,
+    graph.device,
 )
 
-/** [shelfEnv] whose density follows [library]'s Browse layout choice, as the page's ViewModel gives it. */
+/** [shelfEnv] whose density follows [graph]'s Browse layout choice, as the page's ViewModel gives it. */
 @Composable
-internal fun rememberTestShelfEnv(library: Library, width: Dp): ShelfEnv = shelfEnv(width, density = rememberDensity(library.prefs, LayoutScreen.BROWSE))
+internal fun rememberTestShelfEnv(graph: TestGraph, width: Dp): ShelfEnv = shelfEnv(width, density = rememberDensity(graph.prefs, LayoutScreen.BROWSE))

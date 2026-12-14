@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -20,7 +21,7 @@ import kotlin.test.Test
 class BookRowsTest {
     private fun rowShows(entry: HistoryEntry, text: String) = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.history().upsert(entry)
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)

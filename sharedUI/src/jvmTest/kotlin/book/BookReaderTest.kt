@@ -40,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
@@ -50,8 +49,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -97,16 +97,16 @@ class BookReaderTest {
 
     private fun item(hash: String, source: String = LOCAL_SOURCE) = PlayItem(source, hash, ContentType.BOOK, "Row title", "u")
 
-    private fun writeBook(library: Library, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
-        library.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
+    private fun writeBook(graph: TestGraph, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
+        graph.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
-    private fun SkikoComposeUiTest.mount(library: Library, zonesSeen: Boolean = true) {
+    private fun SkikoComposeUiTest.mount(graph: TestGraph, zonesSeen: Boolean = true) {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
-        runBlocking { library.prefs.set(TapZonesSeenPref, zonesSeen) }
+        runBlocking { graph.prefs.set(TapZonesSeenPref, zonesSeen) }
         setContent {
-            PlayerTestHost(library) { player ->
+            PlayerTestHost(graph) { player ->
                 ui = player
                 val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
                 val input = remember { DirectNavigationEventInput() }
@@ -139,27 +139,27 @@ class BookReaderTest {
         waitForIdle()
     }
 
-    private fun SkikoComposeUiTest.saved(library: Library, item: PlayItem): Int {
+    private fun SkikoComposeUiTest.saved(graph: TestGraph, item: PlayItem): Int {
         pastTheDebounce()
         // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.history.resumeOffset(item) } > 0 }
-        return runBlocking { library.history.resumeOffset(item) }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.history.resumeOffset(item) } > 0 }
+        return runBlocking { graph.history.resumeOffset(item) }
     }
 
     @Test fun anHtmlChapterShowsItsHeadingAndText() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         installSource(db, HTML_BOOK_BUNDLE)
-        mount(library)
+        mount(graph)
         open(item("b1", SOURCE))
         waitForText("Body text of the entry")
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun findJumpsToAnotherChapterAndJumpBackRestoresTheOriginalPage() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "find", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to "<p>Destination needle</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "find", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to "<p>Destination needle</p>")
+        mount(graph)
         open(item("find"))
         waitForText("Starting passage")
 
@@ -174,10 +174,10 @@ class BookReaderTest {
     }
 
     @Test fun findReportsEmptyAndLimitedResultsAndEnterOpensTheFirstMatch() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         val destination = "<p>Destination " + "needle ".repeat(501) + "</p>"
-        writeBook(library, "find-many", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to destination)
-        mount(library)
+        writeBook(graph, "find-many", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to destination)
+        mount(graph)
         open(item("find-many"))
         waitForText("Starting passage")
 
@@ -196,9 +196,9 @@ class BookReaderTest {
     }
 
     @Test fun aFirstBookShowsTheTapZonesAndATapClosesThemWithoutTurningThePage() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "hz", "c1.xhtml" to paragraphs(60))
-        mount(library, zonesSeen = false)
+        val graph = testGraph()
+        writeBook(graph, "hz", "c1.xhtml" to paragraphs(60))
+        mount(graph, zonesSeen = false)
         open(item("hz"))
         waitForText("P001")
         onNodeWithText("Next page").assertExists()
@@ -209,34 +209,34 @@ class BookReaderTest {
     }
 
     @Test fun aTapOnTheRightEdgeTurnsThePageAndTheOffsetIsSaved() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h1", "c1.xhtml" to paragraphs(60))
+        val graph = testGraph()
+        writeBook(graph, "h1", "c1.xhtml" to paragraphs(60))
         val book = item("h1")
-        mount(library)
+        mount(graph)
         open(book)
         waitForText("P001")
         tapRightEdge()
         waitForIdle()
         onAllNodesWithText("P001", substring = true).assertCountEquals(0)
-        assertTrue(saved(library, book) > 0, "the page turn was written to history inside the debounce")
+        assertTrue(saved(graph, book) > 0, "the page turn was written to history inside the debounce")
     }
 
     @Test fun reopeningResumesOnTheSavedPage() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h2", "c1.xhtml" to paragraphs(60))
+        val graph = testGraph()
+        writeBook(graph, "h2", "c1.xhtml" to paragraphs(60))
         val book = item("h2")
-        runBlocking { library.history.recordBookProgress(book, 3_000, 10_000, false) }
-        mount(library)
+        runBlocking { graph.history.recordBookProgress(book, 3_000, 10_000, false) }
+        mount(graph)
         open(book)
         waitForText("lorem")
         onAllNodesWithText("P001", substring = true).assertCountEquals(0)
     }
 
     @Test fun theScrollFlowShowsTheBlocksInAColumn() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(BookFlowPref, BookFlow.SCROLL) }
-        writeBook(library, "h3", "c1.xhtml" to paragraphs(60))
-        mount(library)
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(BookFlowPref, BookFlow.SCROLL) }
+        writeBook(graph, "h3", "c1.xhtml" to paragraphs(60))
+        mount(graph)
         open(item("h3"))
         waitForText("P001")
         onNodeWithTag("book-scroll").performScrollToIndex(39)
@@ -246,10 +246,10 @@ class BookReaderTest {
 
     @Test fun theLastPageRecordsTheEntryAsFinished() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
-        writeBook(library, "h4", "c1.xhtml" to "<p>Short one</p><p>Short two</p>")
+        val graph = testGraph(db)
+        writeBook(graph, "h4", "c1.xhtml" to "<p>Short one</p><p>Short two</p>")
         val book = item("h4")
-        mount(library)
+        mount(graph)
         open(book)
         waitForText("Short one")
         pastTheDebounce()
@@ -259,9 +259,9 @@ class BookReaderTest {
     }
 
     @Test fun afterTheLastPageComesTheEndOfTheBook() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h5", "c1.xhtml" to "<p>Short one</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "h5", "c1.xhtml" to "<p>Short one</p>")
+        mount(graph)
         open(item("h5"))
         waitForText("Short one")
         tapRightEdge()
@@ -270,9 +270,9 @@ class BookReaderTest {
     }
 
     @Test fun theFinalPageShowsTimeUntilTheReaderReachesTheEndScreen() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "last-time", "c1.xhtml" to "<p>Still reading</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "last-time", "c1.xhtml" to "<p>Still reading</p>")
+        mount(graph)
         open(item("last-time"))
         waitForText("Still reading")
         onRoot().performKeyInput { pressKey(Key.M) }
@@ -283,14 +283,14 @@ class BookReaderTest {
     }
 
     @Test fun theReadingPaceFollowsTheTimeBetweenPageTurns() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         val words = List(4000) { "word" }.chunked(40).joinToString("") { "<p>${it.joinToString(" ")}</p>" }
-        writeBook(library, "pace", "c1.xhtml" to words)
+        writeBook(graph, "pace", "c1.xhtml" to words)
         var now = 0L
         val saved = bookReadingClock
         bookReadingClock = { now }
         try {
-            mount(library)
+            mount(graph)
             open(item("pace"))
             waitForText("word")
             onRoot().performKeyInput { pressKey(Key.M) }
@@ -309,32 +309,32 @@ class BookReaderTest {
     }
 
     @Test fun aBookWithDrmShowsWhyItWillNotOpen() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h6", "c1.xhtml" to "<p>Locked</p>", drm = EpubDrm.RIGHTS)
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "h6", "c1.xhtml" to "<p>Locked</p>", drm = EpubDrm.RIGHTS)
+        mount(graph)
         open(item("h6"))
         waitForText("protected by DRM")
     }
 
     @Test fun aBookMissingFromThisDeviceSaysSo() = runDesktopComposeUiTest(400, 800) {
-        mount(testLibrary())
+        mount(testGraph())
         open(item("nothing"))
         waitForText("not on this device")
     }
 
     @Test fun aSourceWithoutBookSaysItCannotOpenBooks() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         installSource(db, NO_BOOK_BUNDLE)
-        mount(library)
+        mount(graph)
         open(item("b1", SOURCE))
         waitForText("This source cannot open books")
     }
 
     @Test fun anInternalLinkJumpsToItsChapter() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h7", "c1.xhtml" to "<p><a href=\"c2.xhtml\">go on</a></p>", "c2.xhtml" to "<p>Second chapter text</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "h7", "c1.xhtml" to "<p><a href=\"c2.xhtml\">go on</a></p>", "c2.xhtml" to "<p>Second chapter text</p>")
+        mount(graph)
         open(item("h7"))
         waitForText("go on")
         // why: a touch lands on a glyph only at a pixel the layout decides; the click handler is the annotation's listener, so the test calls that listener
@@ -346,15 +346,15 @@ class BookReaderTest {
     }
 
     @Test fun aScrolledNoteReferenceUsesTheChapterOfTheClickedText() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        runBlocking { library.prefs.set(BookFlowPref, BookFlow.SCROLL) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(BookFlowPref, BookFlow.SCROLL) }
         writeBook(
-            library,
+            graph,
             "scroll-note",
             "c1.xhtml" to "<p>Earlier chapter</p>",
             "c2.xhtml" to """<p><a href="#n" role="doc-noteref">Open the note</a></p><aside id="n"><p>First part</p><p>Second part</p></aside>""",
         )
-        mount(library)
+        mount(graph)
         open(item("scroll-note"))
         waitForText("Open the note")
         onNodeWithText("Earlier chapter", substring = true).assertExists()
@@ -366,9 +366,9 @@ class BookReaderTest {
     }
 
     @Test fun backClosesTheReader() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        writeBook(library, "h8", "c1.xhtml" to "<p>Some text</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "h8", "c1.xhtml" to "<p>Some text</p>")
+        mount(graph)
         open(item("h8"))
         waitForText("Some text")
         runOnIdle { systemBack() }
@@ -387,9 +387,9 @@ class BookReaderTest {
     }
 
     @Test fun wideWindowShowsDualPageSpreadAndTogglingKeepsPlace() = runDesktopComposeUiTest(1200, 800) {
-        val library = testLibrary()
-        writeBook(library, "spread1", "c1.xhtml" to paragraphs(80))
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "spread1", "c1.xhtml" to paragraphs(80))
+        mount(graph)
         open(item("spread1"))
         waitForText("P001")
         // why: on a 1200x800 window Auto enables two columns, so two distinct page slices are visible side by side
@@ -407,14 +407,14 @@ class BookReaderTest {
     }
 
     @Test fun keyboardNavigationResizesFontJumpsChaptersAndBack() = runDesktopComposeUiTest(500, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         writeBook(
-            library,
+            graph,
             "keys1",
             "c1.xhtml" to "<h1>First</h1>" + paragraphs(30),
             "c2.xhtml" to "<h1>Second</h1><p>Chapter two start</p>",
         )
-        mount(library)
+        mount(graph)
         open(item("keys1"))
         waitForText("P001")
 
@@ -444,19 +444,19 @@ class BookReaderTest {
             pressKey(Key.Equals)
             keyUp(Key.CtrlLeft)
         }
-        waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 19 }
+        waitUntil { runBlocking { graph.prefs.pref(BookTextSizePref).first() } == 19 }
         onRoot().performKeyInput {
             keyDown(Key.CtrlLeft)
             pressKey(Key.Zero)
             keyUp(Key.CtrlLeft)
         }
-        waitUntil { runBlocking { library.prefs.pref(BookTextSizePref).first() } == 18 }
+        waitUntil { runBlocking { graph.prefs.pref(BookTextSizePref).first() } == 18 }
     }
 
     @Test fun statusBarShowsOnlyWhenChromeIsHiddenAndEscLayersDismiss() = runDesktopComposeUiTest(500, 800) {
-        val library = testLibrary()
-        writeBook(library, "status1", "c1.xhtml" to "<h1>Opening</h1><p>Body text</p>")
-        mount(library)
+        val graph = testGraph()
+        writeBook(graph, "status1", "c1.xhtml" to "<h1>Opening</h1><p>Body text</p>")
+        mount(graph)
         open(item("status1"))
         waitForText("Body text")
         onAllNodesWithTag("book-status-bar").assertCountEquals(0)
@@ -467,16 +467,16 @@ class BookReaderTest {
         onNodeWithTag("book-status-bar").assertExists()
 
         // Disabling BookStatusBarPref hides status bar
-        runBlocking { library.prefs.set(BookStatusBarPref, false) }
+        runBlocking { graph.prefs.set(BookStatusBarPref, false) }
         // why: the setting reaches the reader through its ViewModel's scope, on the real Main dispatcher and not the test clock, so the test waits for it
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("book-status-bar").fetchSemanticsNodes().isEmpty() }
         onAllNodesWithTag("book-status-bar").assertCountEquals(0)
 
         // F toggles fullscreen, Esc exits fullscreen first, then closes reader
         onRoot().performKeyInput { pressKey(Key.F) }
-        waitUntil { runBlocking { library.prefs.pref(ReaderFullscreenPref).first() } }
+        waitUntil { runBlocking { graph.prefs.pref(ReaderFullscreenPref).first() } }
         onRoot().performKeyInput { pressKey(Key.Escape) }
-        waitUntil { !runBlocking { library.prefs.pref(ReaderFullscreenPref).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(ReaderFullscreenPref).first() } }
         assertTrue(ui.readingBook != null, "first Escape exits fullscreen without closing the book")
         onRoot().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()

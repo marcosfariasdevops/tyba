@@ -9,7 +9,7 @@ python3 -I .agents/skills/verify-tyba/scripts/sql.py build/verify/<run> "SELECT 
 ```
 
 Proof standards:
-- Drive the user's path: what they click, starting from where they would start. Never use internal setters, `e.library.*` calls or test-only routes.
+- Drive the user's path: what they click, starting from where they would start. Never use internal setters, `e.graph.*` calls or test-only routes.
 - Capture the action and the result: a `shot` before the decisive click and one after it, not just the final screen.
 - Re-observe a mutation from a second view (subscribe in Browse, then find it in Subscriptions) **and** in `library.db` (`subscriptions`, `group_members`, `playlist_items`, `settings`, …).
 - Look at the PNGs yourself before you claim anything. A PASS only means every target appeared.

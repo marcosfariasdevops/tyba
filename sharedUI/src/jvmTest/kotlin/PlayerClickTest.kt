@@ -27,9 +27,9 @@ class PlayerClickTest {
     private val onVideo = Offset(100f, 300f)
 
     private fun SkikoComposeUiTest.player() {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            PlayerTestHost(library, desktop = true) { player ->
+            PlayerTestHost(graph, desktop = true) { player ->
                 ui = player
                 DisposableEffect(Unit) {
                     ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))

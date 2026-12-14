@@ -25,8 +25,8 @@ flowchart TD
     S --> U{"DownloadChoice"}
     U -->|"Unavailable: error unavailable"| F["FAILED"]
     O -->|"nothing to fetch, or book rejected"| F
-    U -->|"Single, Separate, Manifest"| P1["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
-    O --> P2["library.sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     P1 --> FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
     P2 --> D["fetch into the download location"]
     FE --> D

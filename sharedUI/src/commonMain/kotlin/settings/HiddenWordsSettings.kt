@@ -25,8 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title

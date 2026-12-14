@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -29,7 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** QueueViewModel (docs/ui.md) over the in-memory queue repository of testLibrary(): QueueRepository is too large to fake without restating it. */
+/** QueueViewModel (docs/ui.md) over the in-memory queue repository of testGraph(): QueueRepository is too large to fake without restating it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueueViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
@@ -45,19 +45,19 @@ class QueueViewModelTest {
 
     private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, id, "u")
 
-    private fun queueViewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = QueueViewModel(library.queueRepository, handle, sectionItemActions(library), sectionContentGate(library), library.prefs, fixtureOf(library).controller).also { made += it }
+    private fun queueViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = QueueViewModel(graph.queueRepository, handle, sectionItemActions(graph), sectionContentGate(graph), graph.prefs, fixtureOf(graph).controller).also { made += it }
 
-    private fun TestScope.viewModel(library: Library, handle: SavedStateHandle = SavedStateHandle()) = queueViewModel(library, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = queueViewModel(graph, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
     @Test fun entriesAreNullUntilTheFirstQueryAnswers() {
-        assertNull(queueViewModel(testLibrary()).uiState.value.entries)
+        assertNull(queueViewModel(testGraph()).uiState.value.entries)
     }
 
     @Test fun listsTheQueueAndClearsIt() = runTest {
-        val library = testLibrary()
-        library.queueRepository.enqueue(item("a"))
-        library.queueRepository.enqueue(item("b"))
-        val vm = viewModel(library)
+        val graph = testGraph()
+        graph.queueRepository.enqueue(item("a"))
+        graph.queueRepository.enqueue(item("b"))
+        val vm = viewModel(graph)
         assertEquals(2, vm.uiState.first { it.entries != null }.entries.orEmpty().size)
         vm.clear()
         assertTrue(vm.uiState.first { it.entries?.isEmpty() == true }.entries.orEmpty().isEmpty())
@@ -65,24 +65,24 @@ class QueueViewModelTest {
 
     @Test fun theClearDialogIsRestoredFromTheSavedState() = runTest {
         val handle = SavedStateHandle()
-        viewModel(testLibrary(), handle).askClear(true)
+        viewModel(testGraph(), handle).askClear(true)
         val restored = SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null)
-        assertTrue(viewModel(testLibrary(), restored).uiState.first { it.entries != null }.confirmClear)
+        assertTrue(viewModel(testGraph(), restored).uiState.first { it.entries != null }.confirmClear)
     }
 
     @Test fun eachRowCarriesItsEntryAndItsItem() = runTest {
-        val library = testLibrary()
-        library.queueRepository.enqueue(item("a"))
-        val row = viewModel(library).uiState.first { it.rows != null }.rows.orEmpty().single()
+        val graph = testGraph()
+        graph.queueRepository.enqueue(item("a"))
+        val row = viewModel(graph).uiState.first { it.rows != null }.rows.orEmpty().single()
         assertEquals("a", row.ui.item.itemId)
         assertEquals(row.entry.itemId, row.ui.item.itemId)
     }
 
     @Test fun anEntryRemovedByASwipeComesBackWhereItWas() = runTest {
-        val library = testLibrary()
-        library.queueRepository.enqueue(item("a"))
-        library.queueRepository.enqueue(item("b"))
-        val vm = viewModel(library)
+        val graph = testGraph()
+        graph.queueRepository.enqueue(item("a"))
+        graph.queueRepository.enqueue(item("b"))
+        val vm = viewModel(graph)
         val first = vm.uiState.first { it.entries?.size == 2 }.entries.orEmpty().first()
         vm.removeEntry(first.id)
         assertEquals(listOf("b"), vm.uiState.first { it.entries?.size == 1 }.entries.orEmpty().map { it.itemId })
@@ -91,9 +91,9 @@ class QueueViewModelTest {
     }
 
     @Test fun turningSfwModeOffStoresIt() = runTest {
-        val library = testLibrary()
-        library.prefs.set(SfwModePref, true)
-        viewModel(library).turnSfwOff()
-        assertFalse(library.prefs.pref(SfwModePref).first())
+        val graph = testGraph()
+        graph.prefs.set(SfwModePref, true)
+        viewModel(graph).turnSfwOff()
+        assertFalse(graph.prefs.pref(SfwModePref).first())
     }
 }

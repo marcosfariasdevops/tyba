@@ -58,12 +58,12 @@ class GroupsPanesTest {
     private val rows = hasTestTag("group-row") or hasTestTag("group-card")
 
     @Test fun onACompactWindowTheListGivesWayToTheEditorAndBackComesBack() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.groups.create("Retro")
-            library.groups.create("Chill")
+            graph.groups.create("Retro")
+            graph.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(library)) } } }
+        setContent { TestHost(graph, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -78,9 +78,9 @@ class GroupsPanesTest {
     }
 
     @Test fun onACompactWindowBackAsksBeforeDroppingADraft() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        runBlocking { library.groups.create("Retro") }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(library)) } } }
+        val graph = testGraph()
+        runBlocking { graph.groups.create("Retro") }
+        setContent { TestHost(graph, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -92,12 +92,12 @@ class GroupsPanesTest {
     }
 
     @Test fun onAWideWindowTooTheEditorReplacesTheList() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.groups.create("Retro")
-            library.groups.create("Chill")
+            graph.groups.create("Retro")
+            graph.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(library)) } } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -108,9 +108,9 @@ class GroupsPanesTest {
     }
 
     @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
-        runBlocking { library.groups.create("Retro") }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(library)) } }
+        val graph = testGraph()
+        runBlocking { graph.groups.create("Retro") }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } }
         waitUntilAtLeastOneExists(rows)
         onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
         onNodeWithText(s(Res.string.groups_view_channels)).performClick()
