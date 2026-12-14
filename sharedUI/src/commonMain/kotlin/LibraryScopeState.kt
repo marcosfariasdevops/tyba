@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 
 /**
@@ -53,12 +52,12 @@ internal class LibraryScopeState(selection: FeedFilter = FeedFilter()) {
     }
 }
 
-/** A [LibraryScopeState] that survives recreation and follows [Library.scopeChoices]. */
+/** A [LibraryScopeState] that survives recreation and follows [GroupRepository.scopeChoices]. */
 @Composable
 internal fun rememberLibraryScope(library: Library): LibraryScopeState {
     val state = rememberSaveable(saver = LibraryScopeState.Saver) { LibraryScopeState() }
     // why: the tab keeps the last choices (#433), so a return draws the scope bar in its first frame; later ones arrive as before
-    val choices by rememberRetained("scopeChoices", library, null) { library.scopeChoices() }
+    val choices by rememberRetained("scopeChoices", library, null) { library.groups.scopeChoices() }
     // why: offered in this composition, before the bar below reads it; an effect would draw one frame without the chips
     @Suppress("RememberReturnType")
     remember(state, choices) { choices?.let(state::offer) }

@@ -3,10 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
@@ -27,7 +25,7 @@ class ComicFixtureTest {
         val f = AppFixture(db, newLibrary = { d, clock -> Library(d, clock = clock) })
         f.seed(Showcase(Thumbs(File(work, "thumbs"))).fixtureExtensions(File("../harness/fixtures"), File(work, "comic")))
         val chapters = listOf("cm1-c1", "cm1-c10.5", "cm2-c1")
-        val seen = chapters.flatMap { f.library.chapterPages("fake-channel", it).images }
+        val seen = chapters.flatMap { f.library.seriesRepository.chapterPages("fake-channel", it).images }
         assertTrue(seen.any { (it.width ?: 0) > (it.height ?: 0) }, "a wide double-page scan")
         assertTrue(seen.any { it.width == 800 && it.height == 12000 }, "a tall strip")
         seen.forEach { p ->

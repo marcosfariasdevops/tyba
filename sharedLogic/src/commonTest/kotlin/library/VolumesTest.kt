@@ -314,21 +314,21 @@ class VolumesTest {
 
     @Test fun addedVolumesGoAtTheEndWithUniqueIds() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One")
-        val b = l.addCustomVolume(SRC, "sr", "Two", fromNumber = 5.0, toNumber = 9.0)
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
+        val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", fromNumber = 5.0, toNumber = 9.0)
         assertEquals(0, a.position)
         assertEquals(1, b.position)
         assertNotEquals(a.id, b.id)
         assertEquals(5.0, b.fromNumber)
         assertEquals(9.0, b.toNumber)
-        assertEquals(listOf("One", "Two"), l.customVolumes(SRC, "sr").first().map { it.title })
+        assertEquals(listOf("One", "Two"), l.seriesRepository.customVolumes(SRC, "sr").first().map { it.title })
     }
 
     @Test fun concurrentAddsGetDistinctPositions() = runTest {
         val l = testLibrary()
         repeat(5) { round ->
             val sid = "sr$round"
-            withContext(threads.dispatcher) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
+            withContext(threads.dispatcher) { List(40) { i -> async { l.seriesRepository.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
             assertEquals((0..39).toList(), l.db.customVolumes().list(SRC, sid).map { it.position }.sorted())
         }
     }
@@ -338,9 +338,9 @@ class VolumesTest {
         repeat(5) { round ->
             val sid = "sr$round"
             val ids = (1..40).map { "c$it" }
-            val a = l.addCustomVolume(SRC, sid, "A", itemIds = ids)
-            val b = l.addCustomVolume(SRC, sid, "B")
-            withContext(threads.dispatcher) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
+            val a = l.seriesRepository.addCustomVolume(SRC, sid, "A", itemIds = ids)
+            val b = l.seriesRepository.addCustomVolume(SRC, sid, "B")
+            withContext(threads.dispatcher) { ids.map { id -> async { l.seriesRepository.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
             val stored = l.db.customVolumes().list(SRC, sid).associateBy { it.id }
             assertEquals(ids.toSet(), stored.getValue(b.id).itemIds.toSet())
             assertEquals(emptyList(), stored.getValue(a.id).itemIds)
@@ -349,27 +349,27 @@ class VolumesTest {
 
     @Test fun anAddedVolumeAfterADeleteTakesPositionAfterTheLast() = runTest {
         val l = testLibrary()
-        l.addCustomVolume(SRC, "sr", "One")
-        val two = l.addCustomVolume(SRC, "sr", "Two")
-        l.deleteCustomVolume(SRC, "sr", l.customVolumes(SRC, "sr").first().first().id)
-        assertEquals(two.position + 1, l.addCustomVolume(SRC, "sr", "Three").position)
+        l.seriesRepository.addCustomVolume(SRC, "sr", "One")
+        val two = l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
+        l.seriesRepository.deleteCustomVolume(SRC, "sr", l.seriesRepository.customVolumes(SRC, "sr").first().first().id)
+        assertEquals(two.position + 1, l.seriesRepository.addCustomVolume(SRC, "sr", "Three").position)
     }
 
     @Test fun addingWithItemIdsMovesThemOutOfTheOtherVolumes() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
-        val b = l.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("y", "z"))
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
+        val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("y", "z"))
         assertEquals(listOf("y", "z"), b.itemIds)
-        val stored = l.customVolumes(SRC, "sr").first().associateBy { it.id }
+        val stored = l.seriesRepository.customVolumes(SRC, "sr").first().associateBy { it.id }
         assertEquals(listOf("x"), stored.getValue(a.id).itemIds)
         assertEquals(listOf("y", "z"), stored.getValue(b.id).itemIds)
     }
 
     @Test fun updatingSavesATitleAndRangeAndKeepsPosition() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One")
-        l.updateCustomVolume(a.copy(title = "Renamed", fromNumber = 2.0, toNumber = 4.0))
-        val got = l.customVolumes(SRC, "sr").first().single()
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
+        l.seriesRepository.updateCustomVolume(a.copy(title = "Renamed", fromNumber = 2.0, toNumber = 4.0))
+        val got = l.seriesRepository.customVolumes(SRC, "sr").first().single()
         assertEquals("Renamed", got.title)
         assertEquals(2.0, got.fromNumber)
         assertEquals(4.0, got.toNumber)
@@ -379,85 +379,85 @@ class VolumesTest {
 
     @Test fun movingAppendsWithoutRepeatsAndTakesTheIdsOutOfTheOtherVolumes() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
-        val b = l.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("z"))
-        l.moveToCustomVolume(SRC, "sr", b.id, listOf("y", "z", "w"))
-        val stored = l.customVolumes(SRC, "sr").first().associateBy { it.id }
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x", "y"))
+        val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two", itemIds = listOf("z"))
+        l.seriesRepository.moveToCustomVolume(SRC, "sr", b.id, listOf("y", "z", "w"))
+        val stored = l.seriesRepository.customVolumes(SRC, "sr").first().associateBy { it.id }
         assertEquals(listOf("x"), stored.getValue(a.id).itemIds)
         assertEquals(listOf("z", "y", "w"), stored.getValue(b.id).itemIds)
     }
 
     @Test fun deletingOneVolumeLeavesTheOthers() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One")
-        val b = l.addCustomVolume(SRC, "sr", "Two")
-        l.deleteCustomVolume(SRC, "sr", a.id)
-        assertEquals(listOf(b.id), l.customVolumes(SRC, "sr").first().map { it.id })
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One")
+        val b = l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
+        l.seriesRepository.deleteCustomVolume(SRC, "sr", a.id)
+        assertEquals(listOf(b.id), l.seriesRepository.customVolumes(SRC, "sr").first().map { it.id })
     }
 
     @Test fun clearingRemovesEveryVolumeOfTheSeriesOnly() = runTest {
         val l = testLibrary()
-        l.addCustomVolume(SRC, "sr", "One")
-        l.addCustomVolume(SRC, "sr", "Two")
-        l.addCustomVolume(SRC, "other", "Keep")
-        l.clearCustomVolumes(SRC, "sr")
-        assertEquals(emptyList(), l.customVolumes(SRC, "sr").first())
-        assertEquals(listOf("Keep"), l.customVolumes(SRC, "other").first().map { it.title })
+        l.seriesRepository.addCustomVolume(SRC, "sr", "One")
+        l.seriesRepository.addCustomVolume(SRC, "sr", "Two")
+        l.seriesRepository.addCustomVolume(SRC, "other", "Keep")
+        l.seriesRepository.clearCustomVolumes(SRC, "sr")
+        assertEquals(emptyList(), l.seriesRepository.customVolumes(SRC, "sr").first())
+        assertEquals(listOf("Keep"), l.seriesRepository.customVolumes(SRC, "other").first().map { it.title })
     }
 
     @Test fun seriesAndSourcesDoNotShareVolumesOrMoves() = runTest {
         val l = testLibrary()
-        val a = l.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x"))
-        val o = l.addCustomVolume(SRC, "other", "Two", itemIds = listOf("x"))
-        l.addCustomVolume("another.ext", "sr", "Three")
+        val a = l.seriesRepository.addCustomVolume(SRC, "sr", "One", itemIds = listOf("x"))
+        val o = l.seriesRepository.addCustomVolume(SRC, "other", "Two", itemIds = listOf("x"))
+        l.seriesRepository.addCustomVolume("another.ext", "sr", "Three")
         assertEquals(0, o.position)
-        assertEquals(listOf("x"), l.customVolumes(SRC, "sr").first().single { it.id == a.id }.itemIds)
-        assertEquals(listOf(o.id), l.customVolumes(SRC, "other").first().map { it.id })
-        assertEquals(listOf("One"), l.customVolumes(SRC, "sr").first().map { it.title })
+        assertEquals(listOf("x"), l.seriesRepository.customVolumes(SRC, "sr").first().single { it.id == a.id }.itemIds)
+        assertEquals(listOf(o.id), l.seriesRepository.customVolumes(SRC, "other").first().map { it.id })
+        assertEquals(listOf("One"), l.seriesRepository.customVolumes(SRC, "sr").first().map { it.title })
     }
 
     @Test fun volumesComeOutOrderedByPosition() = runTest {
         val l = testLibrary()
-        l.addCustomVolume(SRC, "sr", "A")
-        l.addCustomVolume(SRC, "sr", "B")
-        l.addCustomVolume(SRC, "sr", "C")
-        assertEquals(listOf(0, 1, 2), l.customVolumes(SRC, "sr").first().map { it.position })
+        l.seriesRepository.addCustomVolume(SRC, "sr", "A")
+        l.seriesRepository.addCustomVolume(SRC, "sr", "B")
+        l.seriesRepository.addCustomVolume(SRC, "sr", "C")
+        assertEquals(listOf(0, 1, 2), l.seriesRepository.customVolumes(SRC, "sr").first().map { it.position })
     }
 
     // backup
 
     @Test fun ownVolumesTravelInTheTitlesSectionAndMergeByKeyOnRestore() = runTest {
         val src = testLibrary()
-        val a = src.addCustomVolume(SRC, "sr", "From backup", fromNumber = 1.0, toNumber = 3.0, itemIds = listOf("x"))
-        val bytes = src.exportBackup(setOf(BackupSection.TITLES))
+        val a = src.seriesRepository.addCustomVolume(SRC, "sr", "From backup", fromNumber = 1.0, toNumber = 3.0, itemIds = listOf("x"))
+        val bytes = src.backup.export(setOf(BackupSection.TITLES))
         val dst = testLibrary()
-        dst.restoreBackup(dst.previewRestore(bytes))
-        val got = dst.customVolumes(SRC, "sr").first().single()
+        dst.backup.restore(dst.backup.previewRestore(bytes))
+        val got = dst.seriesRepository.customVolumes(SRC, "sr").first().single()
         assertEquals(a.id, got.id)
         assertEquals("From backup", got.title)
         assertEquals(1.0, got.fromNumber)
         assertEquals(3.0, got.toNumber)
         assertEquals(listOf("x"), got.itemIds)
         // why: restoring the same file again merges by (source, seriesId, id), so it adds no copy
-        dst.restoreBackup(dst.previewRestore(bytes))
-        assertEquals(1, dst.customVolumes(SRC, "sr").first().size)
+        dst.backup.restore(dst.backup.previewRestore(bytes))
+        assertEquals(1, dst.seriesRepository.customVolumes(SRC, "sr").first().size)
     }
 
     @Test fun aRestoreKeepsTheLocalVolumesItHasNoMatchFor() = runTest {
         val src = testLibrary()
-        src.addCustomVolume(SRC, "sr", "Remote")
+        src.seriesRepository.addCustomVolume(SRC, "sr", "Remote")
         val dst = testLibrary()
-        dst.addCustomVolume(SRC, "sr", "Local")
-        dst.restoreBackup(dst.previewRestore(src.exportBackup(setOf(BackupSection.TITLES))))
-        assertEquals(setOf("Remote", "Local"), dst.customVolumes(SRC, "sr").first().map { it.title }.toSet())
+        dst.seriesRepository.addCustomVolume(SRC, "sr", "Local")
+        dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.TITLES))))
+        assertEquals(setOf("Remote", "Local"), dst.seriesRepository.customVolumes(SRC, "sr").first().map { it.title }.toSet())
     }
 
     @Test fun aBackupWithoutTheTitlesSectionCarriesNoVolumes() = runTest {
         val src = testLibrary()
-        src.addCustomVolume(SRC, "sr", "One")
+        src.seriesRepository.addCustomVolume(SRC, "sr", "One")
         val dst = testLibrary()
-        dst.restoreBackup(dst.previewRestore(src.exportBackup(setOf(BackupSection.HISTORY))))
-        assertEquals(emptyList(), dst.customVolumes(SRC, "sr").first())
+        dst.backup.restore(dst.backup.previewRestore(src.backup.export(setOf(BackupSection.HISTORY))))
+        assertEquals(emptyList(), dst.seriesRepository.customVolumes(SRC, "sr").first())
     }
 
     // allChapters
@@ -466,13 +466,13 @@ class VolumesTest {
 
     @Test fun allChaptersWalksEverySectionInOrderAndEveryPage() = runBlocking<Unit> {
         val l = library()
-        assertEquals(listOf("e11", "e12", "e21", "e22", "e23"), l.allChapters(SRC, show).map { it.id })
+        assertEquals(listOf("e11", "e12", "e21", "e22", "e23"), l.seriesRepository.allChapters(SRC, show).map { it.id })
         l.scope.cancel()
     }
 
     @Test fun allChaptersFillsTheEntryRefFromTheSectionWhenTheSourceLeftItOut() = runBlocking<Unit> {
         val l = library()
-        val e = l.allChapters(SRC, show).first { it.id == "e23" }.entry!!
+        val e = l.seriesRepository.allChapters(SRC, show).first { it.id == "e23" }.entry!!
         assertEquals("s2", e.sectionId)
         assertEquals(2, e.section)
         assertEquals(3.0, e.number)
@@ -481,14 +481,14 @@ class VolumesTest {
 
     @Test fun allChaptersOfASeriesWithoutSectionsIsEmpty() = runBlocking<Unit> {
         val l = library()
-        assertEquals(emptyList(), l.allChapters(SRC, Series("sr", "Show", "https://example.org/sr", sections = emptyList())))
+        assertEquals(emptyList(), l.seriesRepository.allChapters(SRC, Series("sr", "Show", "https://example.org/sr", sections = emptyList())))
         l.scope.cancel()
     }
 
     @Test fun allChaptersLetsASourceErrorPropagate() = runBlocking<Unit> {
         val l = library(BROKEN_BUNDLE)
         val one = Series("sr", "Show", "https://example.org/sr", sections = listOf(section(1)))
-        assertFailsWith<Exception> { l.allChapters(SRC, one) }
+        assertFailsWith<Exception> { l.seriesRepository.allChapters(SRC, one) }
         l.scope.cancel()
     }
 }

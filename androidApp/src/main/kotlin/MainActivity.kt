@@ -18,21 +18,16 @@ import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
@@ -45,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 
 private var player: PlayerUi? = null
 
@@ -82,23 +78,21 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val lib = AndroidDownloads.library(applicationContext)
-        val platform = AndroidPlayerPlatform.get(applicationContext)
-        val p = player ?: run {
-            val downloads = AndroidDownloads.get(applicationContext)
-            val controller = PlayerController(lib, platform.engine, MainScope())
-            platform.media3.watchController = { controller.takeIf { lib.watchTogether.session.value != null } }
-            downloads.watchPlayback(controller, MainScope(), lib.clock)
-            Diagnostics.watchPlayback(controller.nowPlaying, MainScope())
-            PlayerUi(lib, controller, platform, downloads)
+        val lib = get<Library>()
+        val platform = get<AndroidPlayerPlatform>()
+        val p = player ?: get<PlayerUi>().also { ui ->
+            val downloads = AndroidDownloads.start(applicationContext, get())
+            platform.media3.watchController = { ui.controller.takeIf { lib.watchTogether.session.value != null } }
+            downloads.watchPlayback(ui.controller, MainScope(), lib.clock)
+            Diagnostics.watchPlayback(ui.controller.nowPlaying, MainScope())
         }.also { player = it }
         platform.attach(this)
         // without the permission downloads still run; only the notification is hidden
         lifecycleScope.launch {
-            AndroidDownloads.get(applicationContext).busy.first { it }
+            get<DownloadManager>().busy.first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val l = lock ?: lib.appLock(MainScope(), needsSecret = false).also { lock = it }
+        val l = lock ?: AppLock.following(lib, MainScope(), needsSecret = false).also { lock = it }
         val auth = AndroidOsAuth(this)
         val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
         // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
@@ -129,7 +123,7 @@ class MainActivity : FragmentActivity() {
         } else {
             null
         }
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false), watchEnd = watchEnd) }
+        setContent { App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -139,13 +133,13 @@ class MainActivity : FragmentActivity() {
 
     private fun openFrom(intent: Intent?) {
         if (intent?.action == WatchSessionService.ACTION_CONFIRM_END) {
-            val watch = AndroidDownloads.library(applicationContext).watchTogether
+            val watch = get<Library>().watchTogether
             WatchSessionService.creatorForEndRequest(intent.identifier, watch)?.let { watchEnd.value = it }
             intent.identifier = null
             return
         }
         intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
-            lifecycleScope.launch { AndroidDownloads.library(applicationContext).trackerLogin.complete(uri.toString()) }
+            lifecycleScope.launch { get<Library>().trackerLogin.complete(uri.toString()) }
             intent.data = null
             return
         }
@@ -162,9 +156,9 @@ class MainActivity : FragmentActivity() {
         val source = intent?.getStringExtra(AndroidUploads.EXTRA_SOURCE) ?: return
         val itemId = intent.getStringExtra(AndroidUploads.EXTRA_ITEM) ?: return
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
-        val lib = AndroidDownloads.library(applicationContext)
+        val lib = get<Library>()
         val open = {
-            lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+            lifecycleScope.launch { lib.feed.item(source, itemId)?.let { player?.open(it.toPlayItem()) } }
             Unit
         }
         // why: ADR 0012, an item opened from a notification waits for the unlock
@@ -177,7 +171,7 @@ class MainActivity : FragmentActivity() {
         lock?.back()
         backgroundReach?.refresh()
         syncOff?.cancel()
-        AndroidDownloads.library(applicationContext).syncHost.run {
+        get<Library>().syncHost.run {
             deviceSyncAllowed.value = true
             onScreen.value = true
         }
@@ -187,7 +181,7 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         AndroidUploads.inForeground = false
         lock?.away()
-        val lib = AndroidDownloads.library(applicationContext)
+        val lib = get<Library>()
         lib.syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
         syncOff?.cancel()

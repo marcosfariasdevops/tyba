@@ -104,19 +104,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -534,7 +525,7 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? {
     val library = LocalPlayerUi.current.library
     val custom = v.custom
-    val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
+    val own by remember(library, custom?.id) { custom?.let { library.artwork.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
     return own
 }
 
@@ -583,7 +574,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
+    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
@@ -623,7 +614,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
+    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
@@ -691,18 +682,18 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
 
         is VolumeDialog.Create -> VolumeForm(words, stringResource(words.new), null, true, { name, from, to ->
             scope.launch {
-                val made = library.addCustomVolume(source, seriesId, name, from, to, dialog.itemIds)
+                val made = library.seriesRepository.addCustomVolume(source, seriesId, name, from, to, dialog.itemIds)
                 body.shelf?.clearSelection()
                 body.shelf?.open("custom:${made.id}")
             }
         }, close)
 
         is VolumeDialog.Edit -> VolumeForm(words, stringResource(words.edit), dialog.volume, true, { name, from, to ->
-            scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to)) }
+            scope.launch { library.seriesRepository.updateCustomVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to)) }
         }, close)
 
         is VolumeDialog.Rename -> VolumeForm(words, stringResource(words.renameTitle), dialog.volume, false, { name, _, _ ->
-            scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name)) }
+            scope.launch { library.seriesRepository.updateCustomVolume(dialog.volume.copy(title = name)) }
         }, close)
 
         VolumeDialog.Move -> AlertDialog(
@@ -715,7 +706,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                             { Text(v.title) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
-                                scope.launch { library.moveToCustomVolume(source, seriesId, v.id, ids) }
+                                scope.launch { library.seriesRepository.moveToCustomVolume(source, seriesId, v.id, ids) }
                                 body.shelf?.clearSelection()
                                 close()
                             },
@@ -738,7 +729,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                 words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
                 ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
                 onSave = { size, overSource ->
-                    scope.launch { if (size == null) library.clearSeriesGrouping(source, seriesId) else library.setSeriesGrouping(source, seriesId, size, overSource) }
+                    scope.launch { if (size == null) library.seriesRepository.clearGrouping(source, seriesId) else library.seriesRepository.setGrouping(source, seriesId, size, overSource) }
                 },
                 onNewVolume = { change(VolumeDialog.Create()) },
                 onRestore = { change(VolumeDialog.Restore) },
@@ -750,7 +741,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             title = stringResource(words.restore),
             text = stringResource(words.restoreBody),
             confirmLabel = stringResource(Res.string.series_volume_restore_confirm),
-            onConfirm = { scope.launch { library.clearCustomVolumes(source, seriesId) } },
+            onConfirm = { scope.launch { library.seriesRepository.clearCustomVolumes(source, seriesId) } },
             onDismiss = close,
         )
     }

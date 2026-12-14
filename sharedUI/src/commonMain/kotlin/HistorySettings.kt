@@ -18,10 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -139,7 +137,7 @@ private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
             text = stringResource(Res.string.history_clear_body),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.clearHistory(ext.id) } },
+            onConfirm = { scope.launch { library.history.clear(ext.id) } },
             onDismiss = { confirm = false },
         )
     }

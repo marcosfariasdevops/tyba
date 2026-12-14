@@ -35,3 +35,13 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Comic reader](./reader.md): opening a chapter, spreads and right to left, the vertical column, resume and the next chapter. Its seed also holds the media-link fixtures (see browse-search.md): three works titled "Fixture Comic" across fake-channel and fake-sources, and the clips channel "Fake Channel Clips".
 - [Media links](./media-links.md): suggestions, making a media link with an unfollowed member, Recent, Continue per series, copies from the preferred source, a group with a media link ticked. **Proven end to end** (`journeys/media-links.journey`).
 - [Settings](./settings.md): extension pages, language switch, the other categories.
+
+## Journeys outside a feature file
+
+These starters in `journeys/` belong to a feature but are not walked through in its file; each carries a header comment saying what it checks.
+
+- `browse-search-desktop.journey`, `browse-search-phone.journey`: the adaptive Browse search (a full-screen search view on a phone, a docked dropdown on desktop). Feature: Browse and search.
+- `feed-adaptive-desktop.journey`, `feed-adaptive-tablet.journey`, `feed-adaptive-phone.journey`: the Feed's navigation, chips and `View` menu at each window size. Feature: Feed.
+- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Play and Continue on its page (docs/library.md). Feature: Library.
+- `tracking-desktop.journey`, `tracking-phone.journey`: adding a series to the library from its page, marking an episode watched and finding it in Library's lists and Statistics (docs/library.md). Feature: Library.
+- `perf-*.journey`: frame and heap timings, described in SKILL.md under Evidence.

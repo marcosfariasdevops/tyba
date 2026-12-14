@@ -50,8 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
@@ -60,12 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchMihonSourceHosts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchMihonSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -122,9 +115,9 @@ private const val NOT_IMPORTED_SHOWN = 50
 internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismiss: () -> Unit, onDone: (MihonImportResult, reposAdded: Int) -> Unit) {
     val importing = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) })
     val draft by produceState<MihonImportDraft?>(null, preview) {
-        val extensions = library.importExtensions()
-        val tags = trackTags(library.trackedWorks().first())
-        val m = library.matchMihonSources(preview, null)
+        val extensions = library.extensions.importExtensions()
+        val tags = trackTags(library.tracking.works().first())
+        val m = library.backup.matchMihonSources(preview, null)
         value = MihonImportDraft(preview, extensions, tags).also { it.matched(m, null) }
     }
     // why: read here, not only inside the dialog's content, so a draft that arrives from the loading thread recomposes the whole dialog
@@ -138,12 +131,12 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
                     {
                         val d = loaded ?: return@Button
                         importing.runIfIdle {
-                            val result = library.importMihon(preview, d.mapping())
+                            val result = library.backup.importMihon(preview, d.mapping())
                             var added = 0
                             for (check in d.repos.values) {
                                 val p = (check as? RepoCheck.Ready)?.preview ?: continue
                                 if (p.key is KeyCheck.FirstUse) {
-                                    library.trustRepo(p)
+                                    library.extensions.trustRepo(p)
                                     added++
                                 }
                             }
@@ -208,8 +201,8 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                                 fetching = true
                                 scope.launch {
                                     try {
-                                        val hosts = library.fetchMihonSourceHosts(preview.repos)
-                                        draft.matched(library.matchMihonSources(preview, hosts), hosts)
+                                        val hosts = library.extensions.fetchMihonSourceHosts(preview.repos)
+                                        draft.matched(library.backup.matchMihonSources(preview, hosts), hosts)
                                     } finally {
                                         fetching = false
                                     }
@@ -335,7 +328,7 @@ private fun LazyListScope.reposSection(library: Library, draft: MihonImportDraft
                     draft.repos[repo.url] = RepoCheck.Checking
                     scope.launch {
                         val next = try {
-                            val p = library.previewRepo(repo.url)
+                            val p = library.extensions.previewRepo(repo.url)
                             if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
                         } catch (e: CancellationException) {
                             throw e

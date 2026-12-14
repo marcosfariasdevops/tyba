@@ -31,10 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -59,7 +57,7 @@ class PlayerDetailsTest {
     @Composable
     private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
         val scope = rememberCoroutineScope()
-        val threads = fetch?.let { f -> remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = f) } }
+        val threads = fetch?.let { f -> remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
         val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
         CompositionLocalProvider(LocalPlayerActions provides host) {
@@ -126,7 +124,7 @@ class PlayerDetailsTest {
 
     @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithText("Unsubscribe").performClick()
@@ -157,7 +155,7 @@ class PlayerDetailsTest {
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
         val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithContentDescription("Show description").performClick()

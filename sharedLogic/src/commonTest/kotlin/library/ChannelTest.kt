@@ -61,22 +61,22 @@ class ChannelTest {
 
     @Test fun creatorChannel() = runBlocking<Unit> {
         val l = library()
-        assertTrue(l.supportsCreator("c.ext"))
+        assertTrue(l.channels.supportsCreator("c.ext"))
         assertEquals(
             ChannelInfo("c.ext", "ch1", "Chan", "https://e/c", "a", "b", "d", 1200, hasUploads = true, tabs = listOf(CreatorTab.VIDEOS)),
-            l.channelInfo("c.ext", "ch1"),
+            l.channels.info("c.ext", "ch1"),
         )
-        val first = l.channelUploads("c.ext", "ch1")
+        val first = l.channels.uploads("c.ext", "ch1")
         assertEquals(listOf("u1"), first.items.map { it.id })
         assertEquals("p2", first.nextCursor)
-        val second = l.channelUploads("c.ext", "ch1", first.nextCursor)
+        val second = l.channels.uploads("c.ext", "ch1", first.nextCursor)
         assertEquals(listOf("u2"), second.items.map { it.id })
         assertNull(second.nextCursor)
-        assertFailsWith<ExtensionRejected> { l.channelUploads("missing", "ch1") }
+        assertFailsWith<ExtensionRejected> { l.channels.uploads("missing", "ch1") }
     }
 
     @Test fun creatorFails() = runBlocking<Unit> {
-        val info = library().channelInfo("c.ext", "dead", "Fallback")
+        val info = library().channels.info("c.ext", "dead", "Fallback")
         assertEquals("Fallback", info.name)
         assertTrue(info.hasUploads)
         assertNotNull(info.error)
@@ -86,15 +86,15 @@ class ChannelTest {
         val l = library()
         l.db.subscriptions().upsert(Subscription("s.ext", "ch1", "Row", url = "https://e/row", avatar = "ra"))
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod", avatar = "pa"))
-        assertFalse(l.supportsCreator("s.ext"))
-        assertFalse(l.supportsCreator(RSS_SOURCE))
-        assertFalse(l.supportsCreator("missing"))
-        assertEquals(ChannelInfo("s.ext", "ch1", "Row", url = "https://e/row", avatar = "ra"), l.channelInfo("s.ext", "ch1", "Fallback"))
-        val rss = l.channelInfo(RSS_SOURCE, "https://p/feed")
+        assertFalse(l.channels.supportsCreator("s.ext"))
+        assertFalse(l.channels.supportsCreator(RSS_SOURCE))
+        assertFalse(l.channels.supportsCreator("missing"))
+        assertEquals(ChannelInfo("s.ext", "ch1", "Row", url = "https://e/row", avatar = "ra"), l.channels.info("s.ext", "ch1", "Fallback"))
+        val rss = l.channels.info(RSS_SOURCE, "https://p/feed")
         assertEquals(listOf("Pod", "pa"), listOf(rss.name, rss.avatar))
         assertFalse(rss.hasUploads)
         assertNull(rss.error)
-        assertEquals("x", l.channelInfo("missing", "x").name)
+        assertEquals("x", l.channels.info("missing", "x").name)
     }
 
     @Test fun localItemsAndUnsubscribe() = runBlocking<Unit> {
@@ -102,12 +102,12 @@ class ChannelTest {
         l.db.subscriptions().upsert(Subscription("s.ext", "a", "A"))
         l.db.subscriptions().upsert(Subscription("s.ext", "b", "B"))
         l.db.feed().upsertAll(listOf(feedItem("s.ext", "a", "a1"), feedItem("s.ext", "b", "b1")))
-        assertEquals(listOf("a1"), l.localChannelItems("s.ext", "a").first().map { it.itemId })
+        assertEquals(listOf("a1"), l.channels.localItems("s.ext", "a").first().map { it.itemId })
         assertEquals("A", l.subscriptions.of("s.ext", "a").first()?.name)
 
         l.subscriptions.remove("s.ext", "a")
         assertNull(l.subscriptions.of("s.ext", "a").first())
-        assertEquals(emptyList(), l.localChannelItems("s.ext", "a").first())
+        assertEquals(emptyList(), l.channels.localItems("s.ext", "a").first())
         assertEquals(listOf("b1"), l.db.feed().observe().first().map { it.itemId })
     }
 
@@ -116,46 +116,46 @@ class ChannelTest {
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         assertEquals(
             listOf(CreatorTab.VIDEOS, CreatorTab.SHORTS, CreatorTab.LIVE, CreatorTab.PLAYLISTS, CreatorTab.COMMUNITY),
-            l.channelInfo("t.ext", "tabs").tabs,
+            l.channels.info("t.ext", "tabs").tabs,
         )
-        assertEquals(listOf(CreatorTab.VIDEOS), l.channelInfo("c.ext", "ch1").tabs)
-        assertEquals(emptyList(), l.channelInfo(RSS_SOURCE, "https://p/feed").tabs)
+        assertEquals(listOf(CreatorTab.VIDEOS), l.channels.info("c.ext", "ch1").tabs)
+        assertEquals(emptyList(), l.channels.info(RSS_SOURCE, "https://p/feed").tabs)
     }
 
     @Test fun channelTabRoutes() = runBlocking<Unit> {
         val l = library()
-        assertEquals(listOf("m1"), l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS).items.map { it.id })
-        assertEquals("p2", l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS).nextCursor)
-        assertEquals(listOf("shorts1"), l.channelTab("t.ext", "tabs", CreatorTab.SHORTS).items.map { it.id })
-        assertEquals(listOf("live1"), l.channelTab("t.ext", "tabs", CreatorTab.LIVE).items.map { it.id })
-        assertEquals(listOf("pl1"), l.channelTab("t.ext", "tabs", CreatorTab.PLAYLISTS).playlists.map { it.id })
-        val posts = l.channelTab("t.ext", "tabs", CreatorTab.COMMUNITY)
+        assertEquals(listOf("m1"), l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS).items.map { it.id })
+        assertEquals("p2", l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS).nextCursor)
+        assertEquals(listOf("shorts1"), l.channels.tab("t.ext", "tabs", CreatorTab.SHORTS).items.map { it.id })
+        assertEquals(listOf("live1"), l.channels.tab("t.ext", "tabs", CreatorTab.LIVE).items.map { it.id })
+        assertEquals(listOf("pl1"), l.channels.tab("t.ext", "tabs", CreatorTab.PLAYLISTS).playlists.map { it.id })
+        val posts = l.channels.tab("t.ext", "tabs", CreatorTab.COMMUNITY)
         assertEquals(listOf("post1"), posts.posts.map { it.id })
         assertEquals("p2", posts.nextCursor)
-        assertNull(l.channelTab("t.ext", "tabs", CreatorTab.COMMUNITY, "p2").nextCursor)
-        val pl = l.remotePlaylist("t.ext", "x")
+        assertNull(l.channels.tab("t.ext", "tabs", CreatorTab.COMMUNITY, "p2").nextCursor)
+        val pl = l.channels.remotePlaylist("t.ext", "x")
         assertEquals(listOf("xa"), pl.items.map { it.id })
-        assertEquals(listOf("xb"), l.remotePlaylist("t.ext", "x", pl.nextCursor).items.map { it.id })
-        assertFailsWith<ExtensionRejected> { l.channelTab("missing", "tabs", CreatorTab.VIDEOS) }
+        assertEquals(listOf("xb"), l.channels.remotePlaylist("t.ext", "x", pl.nextCursor).items.map { it.id })
+        assertFailsWith<ExtensionRejected> { l.channels.tab("missing", "tabs", CreatorTab.VIDEOS) }
     }
 
     @Test fun cacheStaleWhileRevalidate() = runBlocking<Unit> {
         var now = 1_000_000L
         val l = library { now }
-        assertNull(l.cachedChannelInfo("t.ext", "tabs"))
-        assertNull(l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
-        val info = l.channelInfo("t.ext", "tabs")
-        val first = l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS)
-        assertEquals(info, l.cachedChannelInfo("t.ext", "tabs"))
-        assertEquals(listOf("jazz", "live music"), l.cachedChannelInfo("t.ext", "tabs")?.tags)
-        assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
-        l.channelTab("t.ext", "tabs", CreatorTab.VIDEOS, "p2")
-        assertEquals(first, l.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+        assertNull(l.channels.cachedInfo("t.ext", "tabs"))
+        assertNull(l.channels.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+        val info = l.channels.info("t.ext", "tabs")
+        val first = l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS)
+        assertEquals(info, l.channels.cachedInfo("t.ext", "tabs"))
+        assertEquals(listOf("jazz", "live music"), l.channels.cachedInfo("t.ext", "tabs")?.tags)
+        assertEquals(first, l.channels.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
+        l.channels.tab("t.ext", "tabs", CreatorTab.VIDEOS, "p2")
+        assertEquals(first, l.channels.cachedTab("t.ext", "tabs", CreatorTab.VIDEOS))
 
-        val ok = l.channelInfo("t.ext", "flaky")
-        assertEquals(ok, l.channelInfo("t.ext", "flaky"), "a fresh header does not ask the source")
+        val ok = l.channels.info("t.ext", "flaky")
+        assertEquals(ok, l.channels.info("t.ext", "flaky"), "a fresh header does not ask the source")
         now += ReuseHeaders.DAY_1.minutes * 60_000
-        val failed = l.channelInfo("t.ext", "flaky")
+        val failed = l.channels.info("t.ext", "flaky")
         assertNotNull(failed.error)
         assertEquals(ok, failed.copy(error = null))
         assertEquals(5, failed.tabs.size)
@@ -163,7 +163,7 @@ class ChannelTest {
 
     @Test fun membersOnlyMapping() = runBlocking<Unit> {
         val l = library()
-        l.subscribe("t.ext", CreatorRef("tabs", "T"))
+        l.subscriptions.subscribe("t.ext", CreatorRef("tabs", "T"), emptySet())
         assertTrue(l.db.feed().observeByCreator("t.ext", "tabs").first().single().membersOnly)
         assertTrue(Item("i", ContentType.VIDEO, "t", "https://e/i", membersOnly = true).toPlayItem("s").membersOnly)
     }

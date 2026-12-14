@@ -33,17 +33,19 @@ fun versionCodeOf(version: String): Int {
     return ((x * 100 + y) * 100 + z) * 1000 + pre
 }
 
-val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
-    version = wireproxyVersion
-    abis = wireproxyAbis.mapValues { it.value.first }
-    shas = wireproxyAbis.mapValues { it.value.second }
-    cache = layout.buildDirectory.dir("wireproxy-cache")
-    jniLibs = layout.buildDirectory.dir("generated/wireproxy/jniLibs")
+// why: Android execs only from nativeLibraryDir, so each ABI's binary goes into jniLibs as <abi>/libwireproxy.so
+val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
+    tasks.register<FetchArchive>("fetchWireproxy-$abi") {
+        url = "https://github.com/windtf/wireproxy/releases/download/$wireproxyVersion/wireproxy_${release.first}.tar.gz"
+        sha256 = release.second
+        entries = mapOf("wireproxy" to "$abi/libwireproxy.so")
+        into = layout.buildDirectory.dir("generated/wireproxy/$abi")
+    }
 }
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    // why: androidApp has no test sources (only src/main and src/debug), so lint's unit-test and android-test analyses of the debug variant read nothing of ours (#438)
+    // why: #438, lint checks the app's code, not its unit tests (src/test, plain JVM and Robolectric), so lint's unit-test and android-test analyses of the debug variant are skipped
     lint { ignoreTestSources = true }
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
@@ -96,7 +98,7 @@ android {
 androidComponents {
     beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
+        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
@@ -129,9 +131,16 @@ baselineProfile {
     saveInSrc = true
 }
 
+val hostSqliteNatives = configurations.dependencyScope("hostSqliteNatives")
+val hostSqlite = configurations.resolvable("hostSqlite") {
+    extendsFrom(hostSqliteNatives.get())
+    isTransitive = false
+}
+
 dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
+    implementation(libs.koin.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
@@ -163,7 +172,43 @@ dependencies {
     // why: the Android plugin does not pick kotlin-test's JUnit variant from the test task, as the JVM plugin does
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.koin.test)
     testRuntimeOnly(libs.junit.platform.launcher)
+    // why: #767, AndroidRoomTest opens the database with Android Room and the Android bundled driver on Robolectric
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testImplementation(libs.room.runtime)
+    testImplementation(libs.sqlite.bundled)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    add(hostSqliteNatives.name, libs.androidx.sqlite.bundled.jvm)
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+// why: #767, the Android bundled driver ships only Android ABIs, and it loads androidx.sqlite.driver.bundled.path/name before its own
+// library, so the unit tests point it at the same version's natives for the host from the JVM artifact
+val hostSqliteDir = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    when {
+        "windows" in os -> "windows_$arch"
+        "mac" in os -> "osx_$arch"
+        else -> "linux_$arch"
+    }
+}
+val unpackHostSqlite = tasks.register<Sync>("unpackHostSqlite") {
+    description = "Unpacks the host's bundled SQLite natives for the unit tests."
+    from({ hostSqlite.get().files.map { zipTree(it) } }) {
+        include("natives/$hostSqliteDir/*")
+        eachFile { path = name }
+    }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("host-sqlite"))
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    val natives = layout.buildDirectory.dir("host-sqlite")
+    inputs.files(unpackHostSqlite).withPropertyName("hostSqlite").withPathSensitivity(PathSensitivity.NONE)
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf("-Dandroidx.sqlite.driver.bundled.path=${natives.get().asFile}", "-Dandroidx.sqlite.driver.bundled.name=${System.mapLibraryName("sqliteJni")}")
+    }
+}

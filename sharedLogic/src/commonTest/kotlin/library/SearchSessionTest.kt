@@ -28,7 +28,7 @@ private class SearchFx(val scope: TestScope) {
     val distractions = MutableStateFlow(Distractions())
     var busy: Set<String> = emptySet()
     val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->
-        lib.searchScopedWith({ qq, targets ->
+        RoomBrowseRepository(lib).searchScopedWith({ qq, targets ->
             calls += qq to targets
             answer(qq, targets)
         }, c, q, s, m)

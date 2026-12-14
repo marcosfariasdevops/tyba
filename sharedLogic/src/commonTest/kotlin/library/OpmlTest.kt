@@ -25,14 +25,14 @@ class OpmlTest {
 
     @Test fun imports() = runTest {
         val lib = testLibrary()
-        lib.importOpml(OPML)
+        lib.backup.importOpml(OPML)
         assertEquals(setOf("Deep", "Tech"), lib.db.groups().list().map { it.name }.toSet())
         assertEquals(setOf(YOUTUBE_SOURCE, RSS_SOURCE), lib.db.subscriptions().list().map { it.source }.toSet())
     }
 
     @Test fun importNormalizesRssUrlsAndSkipsBadOnes() = runTest {
         val lib = testLibrary()
-        val r = lib.importOpml("""<opml version="2.0"><body><outline text="A" xmlUrl="example.com/feed.xml"/><outline text="B" xmlUrl="ftp://b.com/x"/></body></opml>""")
+        val r = lib.backup.importOpml("""<opml version="2.0"><body><outline text="A" xmlUrl="example.com/feed.xml"/><outline text="B" xmlUrl="ftp://b.com/x"/></body></opml>""")
         assertEquals(listOf("https://example.com/feed.xml"), lib.db.subscriptions().list().map { it.creatorId })
         assertEquals(1, r.skipped)
     }

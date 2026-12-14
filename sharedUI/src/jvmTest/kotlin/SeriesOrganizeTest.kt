@@ -12,11 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -59,7 +56,7 @@ globalThis.extension = {
     private fun library(code: String): Library {
         val lib = testLibrary(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }
 
@@ -70,7 +67,7 @@ globalThis.extension = {
     private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
     private fun ComposeUiTest.hasNo(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isEmpty()
-    private fun grouping(lib: Library) = runBlocking { lib.seriesGrouping(SRC, "m").first() }
+    private fun grouping(lib: Library) = runBlocking { lib.seriesRepository.grouping(SRC, "m").first() }
 
     private fun ComposeUiTest.openOrganize() {
         waitFor(hasContentDescription("More options"))
@@ -130,7 +127,7 @@ globalThis.extension = {
 
     @Test fun withOwnVolumesTheDialogSaysTheyShowInsteadAndOffersRestore() = runDesktopComposeUiTest(420, 2000) {
         val lib = library(pagedCode)
-        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         openOrganize()
         waitFor(hasText("Your own volumes are shown instead", substring = true))

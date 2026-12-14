@@ -19,9 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
@@ -94,7 +92,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = 
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -235,7 +233,7 @@ class SeriesManagerTest {
         t.lib.set(DownloadAheadPref, 1)
         t.m.start()
         t.lib.db.history().upsert(t.opened(3).copy(deviceId = "another", lastWatchedAtMillis = 5))
-        t.lib.recordPageProgress(chapter(1), 0, 10)
+        t.lib.history.recordPageProgress(chapter(1), 0, 10)
         threads.use {
             it.run { withTimeout(10_000) { t.dao.observe().first { rows -> rows.any { r -> r.itemId == "c2" } } } }
             assertNull(t.dao.get(SRC, "c4"), "the row synced from another device starts nothing")

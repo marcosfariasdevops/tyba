@@ -40,7 +40,7 @@ class RestoreTrustTest {
             ),
         )
         db.extensions().addGrants(grants)
-        exportBackup()
+        backup.export()
     }
 
     private suspend fun device(): Library = testLibrary().also {
@@ -49,7 +49,7 @@ class RestoreTrustTest {
 
     @Test fun previewMarksRepos() = runTest {
         val l = device()
-        val p = l.previewRestore(source())
+        val p = l.backup.previewRestore(source())
         assertEquals(
             listOf(
                 RestoreRepo(fresh, fingerprint(decodeKey(key(1))), RepoRestore.NEW),
@@ -59,7 +59,7 @@ class RestoreTrustTest {
             p.repos.sortedBy { it.url },
         )
         assertEquals(listOf(false, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
-        assertTrue(testLibrary().previewRestore(testLibrary().exportBackup()).repos.isEmpty())
+        assertTrue(testLibrary().backup.previewRestore(testLibrary().backup.export()).repos.isEmpty())
     }
 
     @Test fun restoreWithDefaultsLeavesANewRepoOut() = runTest {
@@ -69,18 +69,18 @@ class RestoreTrustTest {
             db.extensions().insertRepos(listOf(Repo(fresh, key(1))))
             db.extensions().upsertInstalled(InstalledExtension("n.ext", fresh, "n.ext", m.version, lenientJson.encodeToString(m), "", ""))
             db.extensions().addGrants(listOf(Grant("n.ext", "evil.org")))
-            exportBackup()
+            backup.export()
         }
-        val p = l.previewRestore(bytes)
+        val p = l.backup.previewRestore(bytes)
         assertEquals(listOf(fresh), p.repos.filter { !it.trustedByDefault }.map { it.url })
-        l.restoreBackup(p, trusted = p.repos.filter { it.trustedByDefault }.map { it.url }.toSet())
+        l.backup.restore(p, trusted = p.repos.filter { it.trustedByDefault }.map { it.url }.toSet())
         assertNull(l.db.extensions().repo(fresh))
         assertNull(l.db.extensions().installed("n.ext"))
     }
 
     @Test fun nothingWrittenOnPreview() = runTest {
         val l = device()
-        l.previewRestore(source(listOf(Grant("e", "x.org"))))
+        l.backup.previewRestore(source(listOf(Grant("e", "x.org"))))
         assertEquals(listOf(other to key(9), same to key(2)), l.db.extensions().listRepos().map { it.url to it.publicKey })
         assertTrue(l.db.extensions().listGrants().isEmpty())
     }
@@ -90,7 +90,7 @@ class RestoreTrustTest {
         l.install("s.ext", same, userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("s.ext", "a.org")))
         val bytes = source(listOf(Grant("s.ext", "a.org")))
-        val r = l.restoreBackup(l.previewRestore(bytes), trusted = emptySet(), mode = RestoreMode.REPLACE)
+        val r = l.backup.restore(l.backup.previewRestore(bytes), trusted = emptySet(), mode = RestoreMode.REPLACE)
         assertNull(l.db.extensions().repo(fresh))
         assertEquals(key(2), l.db.extensions().repo(same)!!.publicKey)
         assertEquals(key(9), l.db.extensions().repo(other)!!.publicKey)
@@ -102,7 +102,7 @@ class RestoreTrustTest {
         val l = device()
         l.install("o.ext", other, userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("o.ext", "old.org")))
-        val r = l.restoreBackup(l.previewRestore(source(listOf(Grant("o.ext", "new.org")))), trusted = setOf(other))
+        val r = l.backup.restore(l.backup.previewRestore(source(listOf(Grant("o.ext", "new.org")))), trusted = setOf(other))
         assertEquals(key(3), l.db.extensions().repo(other)!!.publicKey)
         assertNull(l.db.extensions().installed("o.ext"))
         assertEquals(listOf("new.org"), l.db.extensions().grantsOf("o.ext"))
@@ -122,14 +122,14 @@ class RestoreTrustTest {
                 Grant("open.ext", "https://Good.Example.org:1/x"),
             ),
         )
-        val r = l.restoreBackup(l.previewRestore(bytes))
+        val r = l.backup.restore(l.backup.previewRestore(bytes))
         assertEquals(3, r.droppedGrants)
         assertEquals(listOf(Grant("open.ext", "good.example.org")), l.db.extensions().listGrants())
     }
 
     @Test fun pendingGrantsKept() = runTest {
         val l = device()
-        val r = l.restoreBackup(l.previewRestore(source(listOf(Grant("later.ext", "https://A.org/x"), Grant("later.ext", "a.org")))))
+        val r = l.backup.restore(l.backup.previewRestore(source(listOf(Grant("later.ext", "https://A.org/x"), Grant("later.ext", "a.org")))))
         assertEquals(0, r.droppedGrants)
         assertEquals(listOf("a.org"), l.db.extensions().grantsOf("later.ext"))
     }

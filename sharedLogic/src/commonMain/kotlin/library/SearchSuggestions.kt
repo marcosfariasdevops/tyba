@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,7 +11,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,23 +37,7 @@ internal val SearchHistoryListPref: Pref<List<String>> = Pref(
 
 public const val SEARCH_HISTORY_MAX: Int = 50
 
-/** Newest first; empty while [SearchHistoryPref] is off, though the stored entries stay until cleared. */
-public fun Library.searchHistory(): Flow<List<String>> = combine(pref(SearchHistoryPref), pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
-
-/** [query] (trimmed) moves to the top; a case-only variant of it is replaced. Ignored while [SearchHistoryPref] is off. */
-public suspend fun Library.recordSearch(query: String) {
-    val q = query.trim()
-    if (q.isEmpty() || !prefValue(SearchHistoryPref)) return
-    set(SearchHistoryListPref, withSearch(prefValue(SearchHistoryListPref), q))
-}
-
 internal fun withSearch(list: List<String>, q: String): List<String> = (listOf(q) + list.filterNot { it.equals(q, ignoreCase = true) }).take(SEARCH_HISTORY_MAX)
-
-public suspend fun Library.removeSearch(query: String) {
-    set(SearchHistoryListPref, prefValue(SearchHistoryListPref).filterNot { it == query })
-}
-
-public suspend fun Library.clearSearchHistory(): Unit = set(SearchHistoryListPref, emptyList())
 
 /** What the search field offers under it: past searches that match first, then the sources' own suggestions without the repeats. */
 public data class SearchSuggestions(val history: List<String> = emptyList(), val sources: List<String> = emptyList()) {
@@ -128,11 +109,3 @@ public class SuggestionsSession internal constructor(
         flow.value = SearchSuggestions()
     }
 }
-
-/** [source]: a source key. Empty for an extension without `suggestions` (before API 1.20.0). */
-public suspend fun Library.suggestions(source: String, query: String): List<String> {
-    val (ext, sid) = parseSourceKey(source)
-    return callSource(ext, sid) { it.suggestions(query) }
-}
-
-public fun Library.suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, ::sourceBusy)

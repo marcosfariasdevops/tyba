@@ -70,7 +70,7 @@ class PendingProgressTest {
         val l = library()
         l.db.tracked().upsert(work(progress = 2))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a1"), pending("/chapter/a3", finished = false, page = 4), pending("/chapter/zz")))
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         val a1 = l.db.history().get(SRC, "a1")!!
         val a3 = l.db.history().get(SRC, "a3")!!
         assertTrue(a1.finished)
@@ -88,7 +88,7 @@ class PendingProgressTest {
         val l = library()
         l.db.subscriptions().upsert(Subscription(SRC, "sr", "Show", addedAtMillis = 1, kind = SubscriptionKind.SERIES))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a2")))
-        l.refresh()
+        l.feed.refresh()
         assertTrue(l.db.history().get(SRC, "a2")!!.finished)
         assertTrue(l.db.pendingProgress().list().isEmpty())
         l.scope.cancel()
@@ -100,7 +100,7 @@ class PendingProgressTest {
         l.db.history().upsert(HistoryEntry(SRC, "a1", ContentType.COMIC, "x", "u", positionMillis = 9, durationMillis = 20, lastWatchedAtMillis = 3, finished = true, entry = ref))
         l.db.history().upsert(HistoryEntry(SRC, "a3", ContentType.COMIC, "x", "u", positionMillis = 7, durationMillis = 20, lastWatchedAtMillis = 3, entry = ref))
         l.db.pendingProgress().insertAll(listOf(pending("/chapter/a1"), pending("/chapter/a3", finished = false, page = 2)))
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         assertEquals(9, l.db.history().get(SRC, "a1")!!.positionMillis)
         assertEquals(3, l.db.history().get(SRC, "a1")!!.lastWatchedAtMillis)
         assertEquals(7, l.db.history().get(SRC, "a3")!!.pageIndex)
@@ -120,7 +120,7 @@ class PendingProgressTest {
         l.db.tracked().insertAll(listOf(work(), work(seriesId = "other")))
         l.db.pendingProgress().insertAll(listOf(pending("/a"), pending("/a", seriesId = "other")))
         l.db.trackerRecords().upsertAll(listOf(record("sr"), record("other")))
-        l.untrack(SRC, "sr")
+        l.tracking.untrack(SRC, "sr")
         assertEquals(listOf("other"), l.db.pendingProgress().list().map { it.seriesId })
         assertEquals(listOf("other"), l.db.trackerRecords().list().map { it.seriesId })
         assertNull(l.db.tracked().get(SRC, "sr"))
@@ -128,7 +128,7 @@ class PendingProgressTest {
 
     @Test fun noPendingNoWork() = runBlocking<Unit> {
         val l = library()
-        l.sectionEntries(SRC, "sr", "s1")
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
         assertTrue(l.db.history().list().isEmpty())
         l.scope.cancel()
     }
@@ -138,14 +138,14 @@ class PendingProgressTest {
         src.db.pendingProgress().insertAll(listOf(pending("/a", number = 1.5), pending("/b", finished = false, page = 3)))
         src.db.trackerRecords().upsertAll(listOf(record("sr")))
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.backup.restore(src.backup.export())
         assertEquals(src.db.pendingProgress().list().toSet(), dst.db.pendingProgress().list().toSet())
         assertEquals(src.db.trackerRecords().list(), dst.db.trackerRecords().list())
 
         val merge = testLibrary()
         merge.db.pendingProgress().insertAll(listOf(pending("/a", number = 9.0)))
         merge.db.trackerRecords().upsertAll(listOf(record("sr", updated = 5, status = 3)))
-        merge.restoreBackup(src.exportBackup())
+        merge.backup.restore(src.backup.export())
         assertEquals(9.0, merge.db.pendingProgress().list().single { it.chapterUrl == "/a" }.number)
         assertEquals(2, merge.db.pendingProgress().list().size)
         assertEquals(1, merge.db.trackerRecords().list().single().status)
@@ -153,7 +153,7 @@ class PendingProgressTest {
         val replace = testLibrary()
         replace.db.pendingProgress().insertAll(listOf(pending("/old")))
         replace.db.trackerRecords().upsertAll(listOf(record("old")))
-        replace.restoreBackup(replace.previewRestore(src.exportBackup()), mode = RestoreMode.REPLACE)
+        replace.backup.restore(replace.backup.previewRestore(src.backup.export()), mode = RestoreMode.REPLACE)
         assertEquals(setOf("/a", "/b"), replace.db.pendingProgress().list().map { it.chapterUrl }.toSet())
         assertEquals(listOf("sr"), replace.db.trackerRecords().list().map { it.seriesId })
     }
@@ -162,10 +162,10 @@ class PendingProgressTest {
         val src = testLibrary()
         src.db.pendingProgress().insertAll(listOf(pending("/a")))
         src.db.trackerRecords().upsertAll(listOf(record("sr")))
-        val bytes = src.exportBackup(setOf(BackupSection.PLAYLISTS))
+        val bytes = src.backup.export(setOf(BackupSection.PLAYLISTS))
         val dst = testLibrary()
         dst.db.pendingProgress().insertAll(listOf(pending("/keep")))
-        dst.restoreBackup(dst.previewRestore(bytes), mode = RestoreMode.REPLACE)
+        dst.backup.restore(dst.backup.previewRestore(bytes), mode = RestoreMode.REPLACE)
         assertEquals(listOf("/keep"), dst.db.pendingProgress().list().map { it.chapterUrl })
         assertTrue(dst.db.trackerRecords().list().isEmpty())
     }

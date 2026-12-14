@@ -33,6 +33,9 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             api(libs.okio)
+            // why: #725, the Koin modules of this library are its public API, so the apps and sharedUI compile against koin-core
+            api(project.dependencies.platform(libs.koin.bom))
+            api(libs.koin.core)
         }
         // why: #714, the JVM-only network, TLS and discovery libraries serve the platform code only; commonMain reaches them through expect/actual
         getByName("jvmSharedMain").dependencies {

@@ -103,8 +103,8 @@ class TunnelControlProviderTest {
     @Test fun `files source ignores the provider until the source changes`() = runBlocking {
         val tunnel = FakeTunnel()
         val lib = lib(tunnel, files = true)
-        lib.importTunnelServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = a.example:51820\n")
-        lib.importTunnelServer("b.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = b.example:51820\n")
+        lib.tunnelControl.importServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = a.example:51820\n")
+        lib.tunnelControl.importServer("b.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = b.example:51820\n")
         lib.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("a") }
         lib.set(TunnelSourcePref, TunnelSource.PROVIDER)
@@ -125,9 +125,9 @@ class TunnelControlProviderTest {
 
     @Test fun `removing the last file keeps the tunnel on with a provider source`() = runBlocking {
         val lib = lib(FakeTunnel())
-        lib.importTunnelServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = a.example:51820\n")
+        lib.tunnelControl.importServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = a.example:51820\n")
         lib.set(TunnelOnPref, true)
-        lib.removeTunnelServer("a")
+        lib.tunnelControl.removeServer("a")
         assertTrue(lib.prefValue(TunnelOnPref))
     }
 }

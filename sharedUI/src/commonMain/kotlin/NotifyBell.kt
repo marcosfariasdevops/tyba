@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel_mode
@@ -55,7 +54,7 @@ internal fun NotifyMenuItems(library: Library, sub: Subscription, dismiss: () ->
             { Text(stringResource(Res.string.notify_channel_mode, mode.label())) },
             {
                 dismiss()
-                scope.launch { library.setNotify(sub, mode) }
+                scope.launch { library.subscriptions.setNotify(sub, mode) }
             },
             leadingIcon = { Icon(mode.icon, null) },
             trailingIcon = { if (sub.notify == mode) Icon(Icons.Default.Check, null) },

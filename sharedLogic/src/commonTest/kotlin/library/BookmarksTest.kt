@@ -16,7 +16,7 @@ class BookmarksTest {
     @Test fun addEditDeleteKeepItemMetadata() = runTest {
         var now = 100L
         val lib = testLibrary(clock = { now })
-        val id = lib.addBookmark(item("a"), 30_000, "  intro  ")
+        val id = lib.bookmarkRepository.add(item("a"), 30_000, "  intro  ")
         val b = lib.db.bookmarks().list().single()
         assertEquals("intro", b.note)
         assertEquals("Ta", b.title)
@@ -25,17 +25,17 @@ class BookmarksTest {
         assertEquals(90L, b.durationSeconds)
         assertEquals(100L, b.createdAtMillis)
         assertEquals(item("a"), b.toPlayItem())
-        lib.setBookmarkNote(id, "   ")
+        lib.bookmarkRepository.setNote(id, "   ")
         assertNull(lib.db.bookmarks().list().single().note)
-        lib.setBookmarkNote(id, "x".repeat(500))
+        lib.bookmarkRepository.setNote(id, "x".repeat(500))
         assertEquals(BOOKMARK_NOTE_MAX, lib.db.bookmarks().list().single().note!!.length)
-        lib.deleteBookmark(id)
+        lib.bookmarkRepository.delete(id)
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 
     @Test fun aBookHoldsATextOffset() = runTest {
         val lib = testLibrary()
-        assertTrue(lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000) >= 0)
+        assertTrue(lib.bookmarkRepository.add(item("a").copy(type = ContentType.BOOK), 5_000) >= 0)
         val b = lib.db.bookmarks().list().single()
         assertEquals(5_000L, b.positionMillis)
         assertEquals(ContentType.BOOK, b.type)
@@ -44,7 +44,7 @@ class BookmarksTest {
     @Test fun theBookBookmarkToggleKeepsTheBookLengthForThePercent() = runTest {
         val lib = testLibrary()
         val book = item("a").copy(type = ContentType.BOOK, durationSeconds = null)
-        assertTrue(lib.toggleBookBookmark(book, 2_500, 10_000))
+        assertTrue(lib.bookmarkRepository.toggleBook(book, 2_500, 10_000))
         val b = lib.db.bookmarks().list().single()
         assertEquals(2_500L, b.positionMillis)
         assertEquals(25, b.bookPercent)
@@ -53,12 +53,12 @@ class BookmarksTest {
     @Test fun theBookToggleRemovesTheBookmarksOnTheVisiblePageOnly() = runTest {
         val lib = testLibrary()
         val book = item("a").copy(type = ContentType.BOOK, durationSeconds = null)
-        val far = lib.addBookmark(book, 9_000, "far")
-        assertTrue(lib.toggleBookBookmark(book, 100, 10_000))
-        assertTrue(lib.addBookmark(book, 100L + BOOK_BOOKMARK_SPAN - 1) >= 0)
-        assertFalse(lib.toggleBookBookmark(book, 100, 10_000), "a bookmark inside the visible page drops")
+        val far = lib.bookmarkRepository.add(book, 9_000, "far")
+        assertTrue(lib.bookmarkRepository.toggleBook(book, 100, 10_000))
+        assertTrue(lib.bookmarkRepository.add(book, 100L + BOOK_BOOKMARK_SPAN - 1) >= 0)
+        assertFalse(lib.bookmarkRepository.toggleBook(book, 100, 10_000), "a bookmark inside the visible page drops")
         assertEquals(listOf(far), lib.db.bookmarks().list().map { it.id })
-        assertTrue(lib.toggleBookBookmark(book, 100 + BOOK_BOOKMARK_SPAN, 10_000), "one past the page is another spot")
+        assertTrue(lib.bookmarkRepository.toggleBook(book, 100 + BOOK_BOOKMARK_SPAN, 10_000), "one past the page is another spot")
     }
 
     @Test fun aBookTimelineRunsToTheBookLength() {
@@ -77,7 +77,7 @@ class BookmarksTest {
     @Test fun aComicChapterHoldsItsPageIndex() = runTest {
         val lib = testLibrary()
         val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
-        assertTrue(lib.addBookmark(chapter, 7) >= 0)
+        assertTrue(lib.bookmarkRepository.add(chapter, 7) >= 0)
         val b = lib.db.bookmarks().list().single()
         assertEquals(7L, b.positionMillis)
         assertEquals(ContentType.COMIC, b.type)
@@ -87,18 +87,18 @@ class BookmarksTest {
     @Test fun theChapterBookmarkToggles() = runTest {
         val lib = testLibrary()
         val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
-        assertTrue(lib.toggleChapterBookmark(chapter, 4))
+        assertTrue(lib.bookmarkRepository.toggleChapter(chapter, 4))
         assertEquals(listOf(4L), lib.db.bookmarks().list().map { it.positionMillis })
-        assertFalse(lib.toggleChapterBookmark(chapter, 4), "a second press on the page removes it")
+        assertFalse(lib.bookmarkRepository.toggleChapter(chapter, 4), "a second press on the page removes it")
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 
     @Test fun theToggleOnlyTouchesTheBookmarksOfThatPage() = runTest {
         val lib = testLibrary()
         val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
-        val noted = lib.addBookmark(chapter, 2, "keep me")
-        assertTrue(lib.toggleChapterBookmark(chapter, 6))
-        assertFalse(lib.toggleChapterBookmark(chapter, 6))
+        val noted = lib.bookmarkRepository.add(chapter, 2, "keep me")
+        assertTrue(lib.bookmarkRepository.toggleChapter(chapter, 6))
+        assertFalse(lib.bookmarkRepository.toggleChapter(chapter, 6))
         assertEquals(listOf(noted), lib.db.bookmarks().list().map { it.id })
         assertEquals("keep me", lib.db.bookmarks().list().single().note)
     }
@@ -112,13 +112,13 @@ class BookmarksTest {
     @Test fun aBookmarkKeepsTheEntryOfItsItem() = runTest {
         val lib = testLibrary()
         val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
-        lib.addBookmark(item("a").copy(entry = ref), 5_000)
+        lib.bookmarkRepository.add(item("a").copy(entry = ref), 5_000)
         assertEquals(ref, lib.db.bookmarks().list().single().toPlayItem().entry)
     }
 
     @Test fun blankNoteAndNegativePositionAreNormalized() = runTest {
         val lib = testLibrary()
-        lib.addBookmark(item("a"), -5, "")
+        lib.bookmarkRepository.add(item("a"), -5, "")
         val b = lib.db.bookmarks().list().single()
         assertNull(b.note)
         assertEquals(0L, b.positionMillis)
@@ -126,22 +126,22 @@ class BookmarksTest {
 
     @Test fun itemBookmarksComeByPositionAndOnlyForThatItem() = runTest {
         val lib = testLibrary()
-        lib.addBookmark(item("a"), 50_000)
-        lib.addBookmark(item("a"), 10_000)
-        lib.addBookmark(item("b"), 20_000)
-        assertEquals(listOf(10_000L, 50_000L), lib.bookmarksOf(item("a")).first().map { it.positionMillis })
+        lib.bookmarkRepository.add(item("a"), 50_000)
+        lib.bookmarkRepository.add(item("a"), 10_000)
+        lib.bookmarkRepository.add(item("b"), 20_000)
+        assertEquals(listOf(10_000L, 50_000L), lib.bookmarkRepository.of(item("a")).first().map { it.positionMillis })
     }
 
     @Test fun groupsByItemNewestFirst() = runTest {
         var now = 0L
         val lib = testLibrary(clock = { now })
         now = 1
-        lib.addBookmark(item("a"), 50_000)
+        lib.bookmarkRepository.add(item("a"), 50_000)
         now = 2
-        lib.addBookmark(item("b"), 5_000)
+        lib.bookmarkRepository.add(item("b"), 5_000)
         now = 3
-        lib.addBookmark(item("a"), 10_000)
-        val groups = groupBookmarks(lib.bookmarks().first())
+        lib.bookmarkRepository.add(item("a"), 10_000)
+        val groups = groupBookmarks(lib.bookmarkRepository.all().first())
         assertEquals(listOf("a", "b"), groups.map { it.item.itemId })
         assertEquals(listOf(10_000L, 50_000L), groups[0].bookmarks.map { it.positionMillis })
     }
@@ -152,20 +152,20 @@ class BookmarksTest {
         var now = 0L
         val lib = testLibrary(clock = { now })
         now = 1
-        lib.addBookmark(on("yt", "a", "c1", "Chan"), 1_000)
+        lib.bookmarkRepository.add(on("yt", "a", "c1", "Chan"), 1_000)
         now = 2
-        lib.addBookmark(on("pt", "b", "c1", "Chan"), 1_000)
+        lib.bookmarkRepository.add(on("pt", "b", "c1", "Chan"), 1_000)
         now = 3
-        lib.addBookmark(on("yt", "c", "c2", "Other"), 1_000)
+        lib.bookmarkRepository.add(on("yt", "c", "c2", "Other"), 1_000)
         now = 4
-        lib.addBookmark(on("yt", "d", "c1", "Chan renamed"), 1_000)
+        lib.bookmarkRepository.add(on("yt", "d", "c1", "Chan renamed"), 1_000)
         now = 5
-        lib.addBookmark(on("rss", "e", null, "Feed"), 1_000)
+        lib.bookmarkRepository.add(on("rss", "e", null, "Feed"), 1_000)
         now = 6
-        lib.addBookmark(on("rss", "f", null, "Another feed"), 1_000)
+        lib.bookmarkRepository.add(on("rss", "f", null, "Another feed"), 1_000)
         now = 7
-        lib.addBookmark(on("rss", "g", null, "Feed"), 2_000)
-        val channels = groupBookmarksByChannel(lib.bookmarks().first())
+        lib.bookmarkRepository.add(on("rss", "g", null, "Feed"), 2_000)
+        val channels = groupBookmarksByChannel(lib.bookmarkRepository.all().first())
         assertEquals(listOf("Feed", "Another feed", "Chan renamed", "Other", "Chan"), channels.map { it.name })
         assertEquals(listOf("g", "e"), channels[0].items.map { it.item.itemId })
         assertEquals(listOf("d", "a"), channels[2].items.map { it.item.itemId })

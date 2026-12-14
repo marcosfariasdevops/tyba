@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
@@ -51,6 +53,12 @@ public class LinkResolver(private val library: Library, private val limitMillis:
     } else {
         resolveCached(handle, context, handleCache) { lookupHandle(handle, context) }
     }
+
+    /** The item [claim] points at, from its source's detail; throws when the source call fails. */
+    public suspend fun item(claim: LinkClaim): PlayItem = library.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
+
+    /** The playlist [url] as [claim]'s source describes it; null when the source has none, fails, or names another playlist than [claim]'s. */
+    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
 
     // why: one timeout-and-cache path for URLs and @handles alike; a failure is a network blip, so only definite answers are cached
     private suspend fun resolveCached(key: String, context: LinkContext, cache: MutableMap<Pair<String, LinkContext>, LinkResolution>, lookup: suspend () -> LinkResolution): LinkResolution {

@@ -112,19 +112,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.copyCategoryToGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -266,7 +256,7 @@ internal fun GroupsScreen(
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.deleteGroup(g.id)
+                    library.groups.delete(g.id)
                     if (selected == g.id) closeEditor()
                 }
             },
@@ -299,8 +289,8 @@ private fun GroupsList(
     onFocusCategoryConsumed: () -> Unit = {},
 ) {
     // why: null until loaded, so the first frame is not the empty state
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val mode by remember { library.categoryMode() }.collectAsState(null)
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val mode by remember { library.groups.categoryMode() }.collectAsState(null)
     val hidden = rememberPref(library, HiddenCategoriesPref).value
     val installed = grouped?.extensions.orEmpty()
     val scope = rememberCoroutineScope()
@@ -342,7 +332,7 @@ private fun GroupsList(
                 val own = groups.orEmpty()
                 val to = own.indexOfFirst { groupKey(it) == onto }
                 val id = own.firstOrNull { groupKey(it) == from }?.id
-                if (id != null && to >= 0) scope.launch { library.moveGroup(id, to) }
+                if (id != null && to >= 0) scope.launch { library.groups.move(id, to) }
             }
             when {
                 groups == null || mode == null -> {}
@@ -380,7 +370,7 @@ private fun GroupsList(
                         val edit = { onEdit(g.id) }
                         val channels = { channelsOf = g }
                         val delete = { onDelete(g) }
-                        val move: (Int) -> Unit = { by -> scope.launch { library.moveGroup(g.id, i + by) } }
+                        val move: (Int) -> Unit = { by -> scope.launch { library.groups.move(g.id, i + by) } }
                         val trailing: @Composable () -> Unit = {
                             DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                             GroupMenu(edit, channels, delete)
@@ -410,12 +400,12 @@ private fun GroupsList(
                             val name = categoryLabelOrSourceName(c.name)
                             val isHidden = c.autoCategory in hidden
                             val hide = {
-                                scope.launch { library.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
+                                scope.launch { library.groups.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) }
                                 Unit
                             }
                             val copy = {
                                 scope.launch {
-                                    notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))
+                                    notices.show(getString(Res.string.groups_category_copied, library.groups.copyCategoryToGroup(c.id, name).name))
                                 }
                                 Unit
                             }
@@ -441,7 +431,7 @@ private fun GroupsList(
             if (c.autoCategory != null) categoryLabelOrSourceName(c.name) else c.name,
             grouped?.membersOf(c.id).orEmpty(),
             // why: a group of your own changes its channels in its editor; only a category takes a channel out here
-            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.removeFromCategory(c.id, sub.key) } } else null,
+            onRemove = if (c.autoCategory != null) { sub -> scope.launch { library.groups.removeFromCategory(c.id, sub.key) } } else null,
             onDismiss = { channelsOf = null },
         )
     }
@@ -661,9 +651,9 @@ fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, modi
 /** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
 @Composable
 internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
-    val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
+    val categories by remember { library.groups.channelCategories() }.collectAsState(emptyMap())
     val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val model = grouped
     DisposableEffect(model, categories) {

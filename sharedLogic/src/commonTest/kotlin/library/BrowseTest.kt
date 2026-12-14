@@ -66,13 +66,13 @@ class BrowseTest {
     @Test fun searchAllMergesPagesAndFailures() = runBlocking<Unit> {
         val l = library("a.ext" to A_BUNDLE, "b.ext" to B_BUNDLE, "c.ext" to C_BUNDLE)
         val sources = listOf("a.ext", "b.ext", "c.ext")
-        val page = l.searchAll("q", sources)
+        val page = l.browse.searchAll("q", sources)
         assertEquals(listOf("a0", "b0", "a1", "a2"), page.items.map { it.item.id })
         assertEquals(listOf("a.ext", "b.ext", "a.ext", "a.ext"), page.items.map { it.source })
         assertEquals(mapOf("a.ext" to "p2"), page.cursors)
         assertTrue("c.ext" in page.failed)
 
-        val next = l.searchAll("q", sources, page.cursors)
+        val next = l.browse.searchAll("q", sources, page.cursors)
         assertEquals(listOf(SourcedItem("a.ext", next.items.single().item)), next.items)
         assertEquals("a3", next.items.single().item.id)
         assertEquals(emptyMap(), next.cursors)
@@ -81,41 +81,41 @@ class BrowseTest {
 
     @Test fun searchAllDeduplicates() = runBlocking<Unit> {
         val l = library("d.ext" to DUP_BUNDLE)
-        assertEquals(listOf("x"), l.searchAll("q", listOf("d.ext")).items.map { it.item.id })
+        assertEquals(listOf("x"), l.browse.searchAll("q", listOf("d.ext")).items.map { it.item.id })
     }
 
     @Test fun searchAllMergesSharedIdSpacePreferringMusic() = runBlocking<Unit> {
         val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE, idSpace = "youtube")
-        val page = l.searchAll("q", listOf("yt.ext", "ytm.ext"))
+        val page = l.browse.searchAll("q", listOf("yt.ext", "ytm.ext"))
         assertEquals(listOf("s" to "ytm.ext", "v" to "yt.ext", "m" to "ytm.ext"), page.items.map { it.item.id to it.source })
     }
 
     @Test fun searchAllKeepsSameIdFromSeparateIdSpaces() = runBlocking<Unit> {
         val l = library("yt.ext" to VIDEO_BUNDLE, "ytm.ext" to MUSIC_BUNDLE)
-        assertEquals(listOf("s", "s", "v", "m"), l.searchAll("q", listOf("yt.ext", "ytm.ext")).items.map { it.item.id })
+        assertEquals(listOf("s", "s", "v", "m"), l.browse.searchAll("q", listOf("yt.ext", "ytm.ext")).items.map { it.item.id })
     }
 
     @Test fun searchPagesAndMapsToPlayItem() = runBlocking<Unit> {
         val l = library()
-        val page = l.search("test.ext", "cats")
+        val page = l.browse.search("test.ext", "cats")
         assertEquals("p2", page.nextCursor)
-        assertNull(l.search("test.ext", "cats", page.nextCursor).nextCursor)
+        assertNull(l.browse.search("test.ext", "cats", page.nextCursor).nextCursor)
         val play = page.items.single().toPlayItem("test.ext")
         assertEquals(listOf("test.ext", "v-cats", "ch1", "Chan"), listOf(play.source, play.itemId, play.creatorId, play.creatorName))
-        assertFailsWith<Exception> { l.search("missing", "x") }
+        assertFailsWith<Exception> { l.browse.search("missing", "x") }
     }
 
     @Test fun subscribeFillsFeedAndKeepsExistingSettings() = runBlocking<Unit> {
         val l = library()
-        l.subscribe("test.ext", CreatorRef("ch1", "Chan"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("ch1", "Chan"), emptySet())
         assertEquals(listOf("u1"), l.db.feed().observe().first().map { it.itemId })
         assertNull(l.db.subscriptions().get("test.ext", "ch1")!!.lastError)
 
         l.db.subscriptions().setAlwaysArchive("test.ext", "ch1", 7)
-        l.subscribe("test.ext", CreatorRef("ch1", "Renamed"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("ch1", "Renamed"), emptySet())
         assertEquals(7, l.db.subscriptions().get("test.ext", "ch1")!!.alwaysArchiveSinceMillis)
 
-        l.subscribe("test.ext", CreatorRef("dead", "Dead"))
+        l.subscriptions.subscribe("test.ext", CreatorRef("dead", "Dead"), emptySet())
         assertNotNull(l.db.subscriptions().get("test.ext", "dead")!!.lastError)
     }
 
@@ -126,15 +126,15 @@ class BrowseTest {
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         val mb = lenientJson.encodeToString(m)
         l.db.extensions().upsertInstalled(InstalledExtension("x", "https://repo.test/index.json", "X", "1.0.0", mb, SRC_BUNDLE, keys.sign(mb.encodeToByteArray(), SRC_BUNDLE.encodeToByteArray())))
-        val page = l.searchAll("q", listOf("x#videos", "x#live"))
+        val page = l.browse.searchAll("q", listOf("x#videos", "x#live"))
         // the shared id "x" shows once, under the first source
         assertEquals(listOf("q@videos" to "x#videos", "videos" to "x#videos", "live" to "x#live"), page.items.map { it.item.title to it.key })
         assertEquals(mapOf("x#live" to "n"), page.cursors)
         assertEquals(emptyList(), page.items.filter { it.sourceId == null })
-        assertEquals(listOf("q@live", "live"), l.searchAll("q", listOf("x#videos", "x#live"), page.cursors).items.map { it.item.title })
-        assertEquals("feed@live", l.feed("x", "", sourceId = "live").items.single().title)
+        assertEquals(listOf("q@live", "live"), l.browse.searchAll("q", listOf("x#videos", "x#live"), page.cursors).items.map { it.item.title })
+        assertEquals("feed@live", l.browse.sectionPage("x", "", sourceId = "live").items.single().title)
         assertEquals("live", page.items.last().item.toPlayItem("x", "live").sourceId)
-        val failing = l.searchAll("q", listOf("x#videos", "missing#a"))
+        val failing = l.browse.searchAll("q", listOf("x#videos", "missing#a"))
         assertEquals(setOf("missing#a"), failing.failed.keys)
     }
 }

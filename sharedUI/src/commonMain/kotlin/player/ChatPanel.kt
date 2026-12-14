@@ -38,7 +38,6 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendChat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.chat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -66,7 +65,7 @@ internal fun rememberChatState(library: Library, item: PlayItem, enabled: Boolea
     val state = remember(item.source, item.itemId) { ChatState() }
     LaunchedEffect(item.source, item.itemId, enabled) {
         if (!enabled) return@LaunchedEffect
-        library.chat(item.source, item.itemId).collect { ev ->
+        library.extensions.chat(item.source, item.itemId).collect { ev ->
             if (ev is ChatEvent.Messages) state.messages = appendChat(state.messages, ev.messages) else state.status = ev
         }
     }

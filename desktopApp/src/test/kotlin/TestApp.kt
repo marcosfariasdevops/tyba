@@ -1,0 +1,29 @@
+package io.gitlab.marcosfariasdev.tyba.desktop
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import org.koin.compose.KoinIsolatedContext
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+
+/** [App] on an isolated Koin graph of [library] and [player] (ADR 0002), for the shots and the journey; a build with no tracker clients. */
+@Composable
+internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = null) {
+    val koin = remember(library, player) {
+        koinApplication {
+            modules(
+                module {
+                    single { library }
+                    single { player }
+                    single { TrackerConfig(null, null, loopback = false) }
+                },
+            )
+        }
+    }
+    KoinIsolatedContext(koin) { App(desktop = desktop) }
+}

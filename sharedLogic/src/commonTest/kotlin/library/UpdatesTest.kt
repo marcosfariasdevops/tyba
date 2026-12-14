@@ -34,7 +34,7 @@ private class UpdatesFx {
     }
 
     suspend fun round() {
-        lib.refresh(RefreshMode.ALL)
+        lib.feed.refresh(RefreshMode.ALL)
     }
     suspend fun titles() = lib.db.updates().list().map { it.title }
 }
@@ -70,14 +70,14 @@ class UpdatesTest {
         val f = UpdatesFx()
         f.setUp()
         suspend fun sub() = f.lib.db.subscriptions().list().single()
-        f.lib.setNotify(sub(), NotifyMode.NEVER)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.NEVER)
         f.entries += "never" to START - HOUR
         f.round()
         f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
-        f.lib.setNotify(sub(), NotifyMode.DEFAULT)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.DEFAULT)
         f.entries += "chosen" to START - HOUR
         f.round()
-        f.lib.setNotify(sub(), NotifyMode.ALWAYS)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.ALWAYS)
         f.entries += "always" to START - HOUR
         f.round()
         assertEquals(listOf("always"), f.titles())
@@ -92,16 +92,16 @@ class UpdatesTest {
         f.entries += "b" to f.now - 30 * 60_000
         f.entries += "c" to f.now - HOUR
         f.round()
-        val rounds = f.lib.updateRounds().first()
+        val rounds = f.lib.updates.rounds().first()
         assertEquals(listOf(START + 2 * HOUR, START), rounds.map { it.atMillis })
         assertEquals(listOf(listOf("b", "c"), listOf("a")), rounds.map { r -> r.entries.map { it.title } })
-        f.lib.markUpdateRead(RSS_SOURCE, f.lib.db.updates().list().first { it.title == "b" }.itemId)
-        assertEquals(2, f.lib.unreadUpdates().first())
+        f.lib.updates.markRead(RSS_SOURCE, f.lib.db.updates().list().first { it.title == "b" }.itemId)
+        assertEquals(2, f.lib.updates.unread().first())
         f.now += HOUR
         f.round()
-        assertEquals(2, f.lib.unreadUpdates().first())
-        f.lib.markAllUpdatesRead()
-        assertEquals(0, f.lib.unreadUpdates().first())
+        assertEquals(2, f.lib.updates.unread().first())
+        f.lib.updates.markAllRead()
+        assertEquals(0, f.lib.updates.unread().first())
     }
 
     @Test fun roundsOlderThanNinetyDaysArePruned() = runBlocking {

@@ -58,7 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
@@ -135,7 +134,7 @@ private data class Bar(val label: String, val description: String, val millis: L
 internal fun WatchStatsView(library: Library, period: StatsPeriod, device: DeviceFilter) {
     val zone = remember { TimeZone.currentSystemDefault() }
     // why: null until the first query answers, so the first frame is blank and not "nothing watched"
-    val stats by remember(period, device) { library.watchStats(period, zone, device) }.collectAsState(null)
+    val stats by remember(period, device) { library.history.watchStats(period, zone, device) }.collectAsState(null)
     val current = stats ?: return
     if (current.watchedMillis == 0L) {
         EmptyState(Icons.Default.QueryStats, stringResource(Res.string.stats_empty))

@@ -20,8 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -63,10 +61,10 @@ internal fun BookmarksPanel(
             }
         }
         items(bookmarks, key = { it.id }) { b ->
-            BookmarkRow(b, { onSeek(b.positionMillis) }, { editing = b }, { scope.launch { library.deleteBookmark(b.id) } })
+            BookmarkRow(b, { onSeek(b.positionMillis) }, { editing = b }, { scope.launch { library.bookmarkRepository.delete(b.id) } })
         }
     }
     editing?.let { b ->
-        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.setBookmarkNote(b.id, it) } }, { editing = null })
+        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.bookmarkRepository.setNote(b.id, it) } }, { editing = null })
     }
 }

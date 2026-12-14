@@ -30,10 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -95,7 +91,7 @@ internal class BookSelection {
 /** Watches persistent highlights and supplies the renderer with both saved and temporary ranges. */
 @Composable
 internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selection: BookSelection): BookTextInteraction {
-    val rows by remember(library, item) { library.bookHighlightsOf(item) }.collectAsState(emptyList())
+    val rows by remember(library, item) { library.bookmarkRepository.highlightsOf(item) }.collectAsState(emptyList())
     val current = selection.range
     val selected = MaterialTheme.colorScheme.primary.copy(alpha = HIGHLIGHT_ALPHA)
     val backgrounds = remember(rows, current, selected) {
@@ -145,9 +141,9 @@ internal fun BookSelectionActions(
                 selection.clear()
                 scope.launch {
                     if (chosen != null) {
-                        library.setBookHighlightColor(chosen.id, color)
+                        library.bookmarkRepository.setHighlightColor(chosen.id, color)
                     } else if (range != null) {
-                        library.addBookHighlight(item, range.start, range.end, quote, color)
+                        library.bookmarkRepository.addHighlight(item, range.start, range.end, quote, color)
                     }
                 }
             }
@@ -157,7 +153,7 @@ internal fun BookSelectionActions(
                 }
                 TextButton(onClick = {
                     selection.clear()
-                    scope.launch { library.deleteBookHighlight(chosen.id) }
+                    scope.launch { library.bookmarkRepository.deleteHighlight(chosen.id) }
                 }) {
                     Text(stringResource(Res.string.book_highlight_delete))
                 }

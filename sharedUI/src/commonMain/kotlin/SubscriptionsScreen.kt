@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.setAlwaysArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -90,22 +89,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchAvatarsOnScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupsOfAll
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -151,18 +140,18 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val filter = scopeState.scope
     val groups = filter.groups
     val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
-    val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
+    val memberships by remember { library.groups.bySubscription() }.collectAsState(emptyMap())
     val extensions = rememberInstalled(library).orEmpty()
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
-    val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
+    val grouped by remember { library.groups.grouped() }.collectAsState(null)
+    val categoriesOf by remember(categoryMode) { library.groups.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     val scope = rememberCoroutineScope()
     val shell = LocalShell.current
     var groupsFor by remember { mutableStateOf<List<SubKey>?>(null) }
     // why: a media link row ticks the media link itself in the groups (ADR 0006), not its members one by one
     var groupsLink by remember { mutableStateOf<Long?>(null) }
     var linkFor by remember { mutableStateOf<Subscription?>(null) }
-    val links by remember { library.mediaLinks() }.collectAsState(null)
-    val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
+    val links by remember { library.mediaLinkRepository.mediaLinks() }.collectAsState(null)
+    val suggestions by remember { library.mediaLinkRepository.linkSuggestions() }.collectAsState(emptyList())
     var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
     val d = rememberDensity(library, LayoutScreen.SUBSCRIPTIONS)
@@ -185,8 +174,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
             val on = subscriptionsOnScreen(latestRows, keys.toSet())
-            library.fetchAvatarsOnScreen(on)
-            library.titlesOnScreen(on.map { it.key })
+            library.feed.fetchAvatarsOnScreen(on)
+            library.titles.onScreen(on.map { it.key })
         }
     }
 
@@ -329,7 +318,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             },
             confirmButton = {
                 ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
-                    scope.launch { library.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
+                    scope.launch { library.groups.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
                     groupsFor = null
                 })
             },
@@ -399,7 +388,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             { Text(stringResource(Res.string.subs_always_archive)) },
             {
                 dismiss()
-                scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
+                scope.launch { library.subscriptions.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
             },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },

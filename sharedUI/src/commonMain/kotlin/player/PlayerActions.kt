@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.dislikeVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
@@ -125,7 +124,7 @@ private class Action(
 internal fun rememberVotes(n: NowPlaying): Votes? {
     val library = LocalPlayerActions.current.player.library
     val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
-    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.dislikeVotes(n.item) else null }
+    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.streams.dislikeVotes(n.item) else null }
     return votes
 }
 

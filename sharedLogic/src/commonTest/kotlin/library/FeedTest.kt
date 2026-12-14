@@ -43,9 +43,9 @@ class FeedTest {
     }
 
     private suspend fun Library.ids(g: Group?, m: Set<SubKey> = emptySet(), f: FeedFilter = none): List<String> {
-        val id = g?.let { createGroup(it.name, it.types, it.sources, it.allChannels, m) }
-        val got = feed(f.copy(groupId = id)).first().map { it.itemId }.sorted()
-        id?.let { deleteGroup(it) }
+        val id = g?.let { groups.create(it.name, it.types, it.sources, it.allChannels, m) }
+        val got = feed.items(f.copy(groupId = id)).first().map { it.itemId }.sorted()
+        id?.let { groups.delete(it) }
         return got
     }
 
@@ -84,7 +84,7 @@ class FeedTest {
                 FeedItem("b", "3", "c3", "Tech", ContentType.VIDEO, "Kernel 100% done", "u3", publishedAtMillis = 1),
             ),
         )
-        suspend fun ids(text: String, f: FeedFilter = none) = l.feed(f, text = text).first().map { it.itemId }
+        suspend fun ids(text: String, f: FeedFilter = none) = l.feed.items(f, text = text).first().map { it.itemId }
         assertEquals(listOf("1", "2"), ids("PASTA"))
         assertEquals(listOf("1"), ids("cooking"))
         assertEquals(listOf("2", "3"), ids("tech"))
@@ -98,16 +98,16 @@ class FeedTest {
         val l = testLibrary()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1"), Subscription("b", "c1", "c1")))
         l.db.feed().upsertAll((0 until 30).map { item("i$it", source = if (it % 2 == 0) "a" else "b", at = 5) })
-        val all = l.feed(none, limit = 30).first()
+        val all = l.feed.items(none, limit = 30).first()
         assertEquals(all.sortedWith(newestFirst), all)
-        for (n in listOf(5, 10, 20)) assertEquals(all.take(n), l.feed(none, limit = n).first())
+        for (n in listOf(5, 10, 20)) assertEquals(all.take(n), l.feed.items(none, limit = n).first())
     }
 
     @Test fun nameMatchGroupFollowsSubscriptionNames() = runBlocking<Unit> {
         val l = filtered()
-        val id = l.createGroup("C1", rule = GroupRule(setOf(RuleField.NAME), "C1"))
-        val narrowed = l.createGroup("C1 on b", sources = setOf("b"), rule = GroupRule(setOf(RuleField.NAME), "c1"))
-        suspend fun ids(g: Long) = l.feed(none.copy(groupId = g)).first().map { it.itemId }.sorted()
+        val id = l.groups.create("C1", rule = GroupRule(setOf(RuleField.NAME), "C1"))
+        val narrowed = l.groups.create("C1 on b", sources = setOf("b"), rule = GroupRule(setOf(RuleField.NAME), "c1"))
+        suspend fun ids(g: Long) = l.feed.items(none.copy(groupId = g)).first().map { it.itemId }.sorted()
         assertEquals(listOf("1", "4"), ids(id))
         assertEquals(listOf("4"), ids(narrowed))
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "x9", "Another c1 fan")))
@@ -118,13 +118,13 @@ class FeedTest {
 
     @Test fun feedHonoursTheLimitAndFollowsGroupEdits() = runBlocking<Unit> {
         val l = filtered()
-        assertEquals(2, l.feed(none, limit = 2).first().map { it.itemId }.distinct().size)
-        val id = l.createGroup("g", members = listOf(SubKey("a", "c1")))
-        val group = l.feed(FeedFilter(groupId = id))
+        assertEquals(2, l.feed.items(none, limit = 2).first().map { it.itemId }.distinct().size)
+        val id = l.groups.create("g", members = listOf(SubKey("a", "c1")))
+        val group = l.feed.items(FeedFilter(groupId = id))
         assertEquals(listOf("1"), group.first().map { it.itemId })
-        l.setGroupsOf(SubKey("b", "c3"), setOf(id))
+        l.groups.setGroupsOf(SubKey("b", "c3"), setOf(id))
         assertEquals(listOf("1", "3"), group.first().map { it.itemId }.sorted())
-        l.deleteGroup(id)
+        l.groups.delete(id)
         assertEquals(4, group.first().size)
     }
 
@@ -132,11 +132,11 @@ class FeedTest {
         val l = testLibrary()
         for (k in listOf("c1", "c2")) l.db.subscriptions().upsert(Subscription("a", k, k))
         l.db.feed().upsertAll(listOf(item("old", at = 1), item("none", at = null), item("new", "a", "c2", at = 9)))
-        assertEquals(listOf("new", "old", "none"), l.feed(none).first().map { it.itemId })
-        assertEquals(listOf("new", "old"), l.feed(none, limit = 2).first().map { it.itemId })
+        assertEquals(listOf("new", "old", "none"), l.feed.items(none).first().map { it.itemId })
+        assertEquals(listOf("new", "old"), l.feed.items(none, limit = 2).first().map { it.itemId })
         l.db.feed().upsertAll(listOf(item("newer", at = 20)))
-        assertEquals("newer", l.feed(none).first().first().itemId)
-        assertEquals(4, l.feed(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
+        assertEquals("newer", l.feed.items(none).first().first().itemId)
+        assertEquals(4, l.feed.items(FeedFilter(groupId = 99)).first().size) // deleted group acts as no group
     }
 
     private var badOk = false
@@ -172,7 +172,7 @@ class FeedTest {
         val l = testLibrary(HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, now = 200 * day)
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/good", "Good"))
         l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 91 * day), item("fresh", RSS_SOURCE, "https://h/good").copy(fetchedAtMillis = 200 * day - 1 * day)))
-        l.refresh()
+        l.feed.refresh()
         assertTrue("old" !in l.db.feed().observe().first().map { it.itemId })
         assertTrue("fresh" in l.db.feed().observe().first().map { it.itemId })
     }
@@ -182,7 +182,7 @@ class FeedTest {
         val l = testLibrary(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }) { expectSuccess = true }, now = 200 * day)
         l.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))
         l.db.feed().upsertAll(listOf(item("old", RSS_SOURCE, "https://h/bad").copy(fetchedAtMillis = 200 * day - 91 * day)))
-        l.refresh()
+        l.feed.refresh()
         assertEquals(listOf("old"), l.db.feed().observe().first().map { it.itemId })
     }
 
@@ -197,8 +197,8 @@ class FeedTest {
             ) { expectSuccess = true },
         )
         l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
-        l.feed(none, limit = n).test {
-            assertEquals(n, l.refresh().refreshed)
+        l.feed.items(none, limit = n).test {
+            assertEquals(n, l.feed.refresh().refreshed)
             var emissions = 1
             while (awaitItem().size != n) emissions++
             expectNoEvents()
@@ -209,7 +209,7 @@ class FeedTest {
 
     @Test fun refreshReportsProgress() = runBlocking<Unit> {
         val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
-        mixedLibrary().refresh { seen += it }
+        mixedLibrary().feed.refresh { seen += it }
         val all = seen.toList()
         assertEquals(RefreshProgress(0, 4), all.first())
         assertEquals(RefreshProgress(4, 4), all.last())
@@ -219,7 +219,7 @@ class FeedTest {
 
     @Test fun refreshMixed() = runBlocking<Unit> {
         val l = mixedLibrary()
-        val r = l.refresh()
+        val r = l.feed.refresh()
         assertEquals(2, r.refreshed)
         assertEquals(1, r.noExtension)
         assertEquals(setOf(SubKey(RSS_SOURCE, "https://h/bad")), r.failed.keys)
@@ -237,9 +237,9 @@ class FeedTest {
 
     @Test fun refreshTalliesTheSameWithSmartPlaylistsCollecting() = runBlocking<Unit> {
         val l = mixedLibrary()
-        val all = l.createSmartPlaylist("All", SmartRules())
-        val none = l.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
-        val r = l.refresh()
+        val all = l.playlistRepository.createSmartPlaylist("All", SmartRules())
+        val none = l.playlistRepository.createSmartPlaylist("None", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "no such title"))))
+        val r = l.feed.refresh()
         assertEquals(RefreshResult(2, r.failed, 1), r)
         assertEquals(setOf(SubKey(RSS_SOURCE, "https://h/bad")), r.failed.keys)
         assertEquals(setOf("u1", "u2"), l.db.playlists().entries(all).filter { it.source == "test.ext" }.map { it.itemId }.toSet())
@@ -255,19 +255,19 @@ class FeedTest {
     @Test fun failedListAndRetry() = runBlocking<Unit> {
         badOk = false
         val l = mixedLibrary()
-        l.refresh()
+        l.feed.refresh()
         assertEquals(listOf("https://h/bad"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
         badOk = true
-        assertNull(l.refreshSubscription(RSS_SOURCE, "https://h/bad"))
+        assertNull(l.feed.refreshSubscription(RSS_SOURCE, "https://h/bad"))
         assertTrue(l.db.subscriptions().observeFailed().first().isEmpty())
-        assertNotNull(l.refreshSubscription("youtube", "yt1"))
+        assertNotNull(l.feed.refreshSubscription("youtube", "yt1"))
         assertEquals(listOf("yt1"), l.db.subscriptions().observeFailed().first().map { it.creatorId })
-        assertEquals("not subscribed", l.refreshSubscription("youtube", "nope"))
+        assertEquals("not subscribed", l.feed.refreshSubscription("youtube", "nope"))
     }
 
     @Test fun refreshSubscriptionMissingExtension() = runBlocking<Unit> {
         val l = mixedLibrary()
-        assertEquals("extension not installed: youtube", l.refreshSubscription("youtube", "yt1"))
+        assertEquals("extension not installed: youtube", l.feed.refreshSubscription("youtube", "yt1"))
         assertEquals("extension not installed: youtube", l.db.subscriptions().list().first { it.creatorId == "yt1" }.lastError)
     }
 
@@ -280,22 +280,22 @@ class FeedTest {
         var now = 1_000_000L
         val l = rssLibrary { now }
         l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
-        assertEquals(1, l.refresh().refreshed)
+        assertEquals(1, l.feed.refresh().refreshed)
         now += 60_000
-        val second = l.refresh()
+        val second = l.feed.refresh()
         assertEquals(0, second.refreshed)
         assertEquals(1, second.skipped)
-        assertEquals(1, l.refresh(RefreshMode.ALL).refreshed)
+        assertEquals(1, l.feed.refresh(RefreshMode.ALL).refreshed)
         l.set(SmartUpdatesPref, false)
-        assertEquals(1, l.refresh().refreshed)
+        assertEquals(1, l.feed.refresh().refreshed)
     }
 
     @Test fun refreshStateIsSharedWhileARoundRuns() = runBlocking<Unit> {
         val l = rssLibrary { 1_000_000L }
         l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/one", "One")))
         val seen = mutableListOf<Boolean>()
-        l.refresh { seen += l.updates.value.running }
+        l.feed.refresh { seen += l.feed.updates.value.running }
         assertTrue(seen.all { it } && seen.isNotEmpty())
-        assertTrue(!l.updates.value.running)
+        assertTrue(!l.feed.updates.value.running)
     }
 }

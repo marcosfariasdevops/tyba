@@ -17,8 +17,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 
 /**
  * Keeps device sync (and relaying, ADR 0007) alive with the app off screen while "Keep this device reachable" is on (ADR 0007).
@@ -50,7 +51,7 @@ class SyncKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val lib = AndroidDownloads.library(applicationContext)
+        val lib = get<Library>()
         if (intent?.action == ACTION_STOP) {
             MainScope().launch { lib.set(SyncReachablePref, false) }
             stopSelf()
@@ -84,7 +85,7 @@ class SyncKeepAliveService : Service() {
         releaseLocks()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
-            val lib = AndroidDownloads.library(applicationContext)
+            val lib = get<Library>()
             MainScope().launch { runCatching { lib.deviceSync.stop() } }
         }
         super.onDestroy()

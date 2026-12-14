@@ -50,19 +50,19 @@ class WatchSessionsTest {
     @Test fun recordSkipsShortAndPausedAndFollowsHistory() = runTest {
         var now = 10 * day
         val lib = testLibrary(clock = { now })
-        lib.recordWatch(item("short"), now, WATCH_MIN_MILLIS - 1)
-        lib.recordWatch(item("a"), now, 20_000)
-        lib.recordWatch(item("a"), now, 40_000)
-        lib.recordWatch(item("old"), 0, 50_000)
+        lib.history.recordWatch(item("short"), now, WATCH_MIN_MILLIS - 1)
+        lib.history.recordWatch(item("a"), now, 20_000)
+        lib.history.recordWatch(item("a"), now, 40_000)
+        lib.history.recordWatch(item("old"), 0, 50_000)
         lib.set(HistoryPausedPref, true)
-        lib.recordWatch(item("b"), now, 50_000)
+        lib.history.recordWatch(item("b"), now, 50_000)
         lib.set(HistoryPausedPref, false)
         assertEquals(listOf("a" to 40_000L, "old" to 50_000L), lib.db.watchSessions().list().map { it.itemId to it.watchedMillis }.sortedBy { it.first })
-        assertEquals(40_000, lib.watchStats(StatsPeriod.WEEK).first().watchedMillis)
-        assertEquals(90_000, lib.watchStats(StatsPeriod.ALL).first().watchedMillis)
-        lib.removeFromHistory("rss", "a")
+        assertEquals(40_000, lib.history.watchStats(StatsPeriod.WEEK).first().watchedMillis)
+        assertEquals(90_000, lib.history.watchStats(StatsPeriod.ALL).first().watchedMillis)
+        lib.history.remove("rss", "a")
         assertEquals(listOf("old"), lib.db.watchSessions().list().map { it.itemId })
-        lib.clearHistory()
+        lib.history.clear()
         assertTrue(lib.db.watchSessions().list().isEmpty())
     }
 }

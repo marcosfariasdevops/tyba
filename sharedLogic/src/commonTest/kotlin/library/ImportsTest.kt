@@ -29,14 +29,14 @@ class ImportsTest {
         assertEquals(listOf("UC1", "UC2", "UC3"), p.subs.map { it.creatorId })
         assertEquals("Two, \"the\" best", p.subs[1].name)
         val lib = testLibrary()
-        assertEquals(ImportResult(3, 0, 0), lib.importTakeout(takeout))
-        assertEquals(ImportResult(0, 3, 0), lib.importTakeout(takeout))
+        assertEquals(ImportResult(3, 0, 0), lib.backup.importTakeout(takeout))
+        assertEquals(ImportResult(0, 3, 0), lib.backup.importTakeout(takeout))
     }
 
     @Test
     fun freeTube() = runTest {
         val lib = testLibrary()
-        assertEquals(ImportResult(3, 0, 2), lib.importFreeTube(freeTube))
+        assertEquals(ImportResult(3, 0, 2), lib.backup.importFreeTube(freeTube))
         val p = parseFreeTube(freeTube)
         assertEquals(listOf("Music", "News"), p.groups.map { it.first })
         assertEquals(2, p.groups.count { SubKey(YOUTUBE_SOURCE, "UC2") in it.second })
@@ -84,7 +84,7 @@ class ImportsTest {
             {"service_id":3,"url":"https://media.ccc.de/c/x","name":"X"},
             {"service_id":0,"url":"https://www.youtube.com/@handle","name":"H"}]}"""
         val lib = testLibrary()
-        assertEquals(ImportResult(1, 0, 0, 2), lib.importNewPipe(j.encodeToByteArray()))
+        assertEquals(ImportResult(1, 0, 0, 2), lib.backup.importNewPipe(j.encodeToByteArray()))
     }
 
     @Test
@@ -113,8 +113,8 @@ class ImportsTest {
         assertEquals(listOf("A", "B"), p.groups.map { it.first })
         assertEquals(1, p.skipped)
         val lib = testLibrary()
-        assertEquals(ImportResult(2, 0, 2, 1), lib.importNewPipe(bytes))
-        assertEquals(ImportResult(0, 2, 2, 1), lib.importNewPipe(bytes))
+        assertEquals(ImportResult(2, 0, 2, 1), lib.backup.importNewPipe(bytes))
+        assertEquals(ImportResult(0, 2, 2, 1), lib.backup.importNewPipe(bytes))
         assertFailsWith<IllegalArgumentException> {
             parseNewPipeZip(
                 ByteArrayOutputStream().also {
@@ -138,24 +138,24 @@ class ImportsTest {
     fun importFileDispatchesByNameAndSniff() = runTest {
         fun imported(r: ImportOutcome) = (r as ImportOutcome.Imported).result
         val lib = testLibrary()
-        assertEquals(3, imported(lib.importFile("Subs.CSV", takeout.encodeToByteArray())).added)
-        assertEquals(ImportResult(0, 3, 0), imported(lib.importFile("s.csv", takeout.encodeToByteArray())))
-        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().importFile("ft.db", freeTube.encodeToByteArray())))
-        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().importFile("ft.json", freeTube.encodeToByteArray())))
+        assertEquals(3, imported(lib.backup.importFile("Subs.CSV", takeout.encodeToByteArray())).added)
+        assertEquals(ImportResult(0, 3, 0), imported(lib.backup.importFile("s.csv", takeout.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().backup.importFile("ft.db", freeTube.encodeToByteArray())))
+        assertEquals(ImportResult(3, 0, 2), imported(testLibrary().backup.importFile("ft.json", freeTube.encodeToByteArray())))
         val np = """{"app_version":"0.27","subscriptions":[{"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"}]}"""
-        assertEquals(ImportResult(1, 0, 0), imported(testLibrary().importFile("np.json", np.encodeToByteArray())))
+        assertEquals(ImportResult(1, 0, 0), imported(testLibrary().backup.importFile("np.json", np.encodeToByteArray())))
         val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
-        assertEquals(1, imported(testLibrary().importFile("a.opml", opml.encodeToByteArray())).added)
-        assertEquals(1, imported(testLibrary().importFile("a.xml", opml.encodeToByteArray())).added)
+        assertEquals(1, imported(testLibrary().backup.importFile("a.opml", opml.encodeToByteArray())).added)
+        assertEquals(1, imported(testLibrary().backup.importFile("a.xml", opml.encodeToByteArray())).added)
         val emptyZip = ByteArrayOutputStream().also {
             ZipOutputStream(it).use { z ->
                 z.putNextEntry(ZipEntry("x"))
                 z.closeEntry()
             }
         }.toByteArray()
-        assertFailsWith<IllegalArgumentException> { lib.importFile("np.zip", emptyZip) }
-        assertEquals(ImportOutcome.Unknown, lib.importFile("notes.txt", "garbage".encodeToByteArray()))
-        assertEquals(ImportOutcome.Unknown, lib.importFile("noext", ByteArray(0)))
+        assertFailsWith<IllegalArgumentException> { lib.backup.importFile("np.zip", emptyZip) }
+        assertEquals(ImportOutcome.Unknown, lib.backup.importFile("notes.txt", "garbage".encodeToByteArray()))
+        assertEquals(ImportOutcome.Unknown, lib.backup.importFile("noext", ByteArray(0)))
     }
 
     @Test

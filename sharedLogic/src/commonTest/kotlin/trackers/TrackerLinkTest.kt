@@ -44,9 +44,9 @@ class TrackerLinkTest {
 
     @Test fun searchUsesTheSignedInAccount() = runTest {
         val lib = testLibrary(http = http("""{"data":{"Page":{"media":[{"id":7,"title":{"romaji":"Moon Saga","english":null},"format":"MANGA","chapters":12}]}}}"""))
-        assertFailsWith<IllegalStateException> { lib.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true) }
+        assertFailsWith<IllegalStateException> { lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true) }
         lib.set(trackerAccountPref(TrackerService.ANILIST), account("tok"))
-        val found = lib.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true)
+        val found = lib.tracking.searchTracker(TrackerService.ANILIST, "Moon Saga", comic = true)
         assertEquals(listOf("7"), found.map { it.id })
         val (req, body) = requests.single()
         assertEquals("Bearer tok", req.headers[HttpHeaders.Authorization])
@@ -56,7 +56,7 @@ class TrackerLinkTest {
     @Test fun malSearchSendsTheBearerToken() = runTest {
         val lib = testLibrary(http = http("""{"data":[{"node":{"id":42,"title":"Moon Saga"}}]}"""))
         lib.set(trackerAccountPref(TrackerService.MAL), account("mtok"))
-        assertEquals(listOf("42"), lib.searchTracker(TrackerService.MAL, "Moon Saga", comic = false).map { it.id })
+        assertEquals(listOf("42"), lib.tracking.searchTracker(TrackerService.MAL, "Moon Saga", comic = false).map { it.id })
         val req = requests.single().first
         assertEquals("Bearer mtok", req.headers[HttpHeaders.Authorization])
         assertEquals("/v2/anime", req.url.encodedPath)
@@ -64,14 +64,14 @@ class TrackerLinkTest {
 
     @Test fun linkingStoresAConfirmedUserId() = runTest {
         val lib = testLibrary(now = 5)
-        lib.linkTracker(work, TrackerService.MAL, "42")
+        lib.tracking.link(work, TrackerService.MAL, "42")
         val key = LocalKeys.tracked("s", "1")
-        assertEquals(mapOf(TrackerService.MAL to "42"), lib.trackerLinks("s", "1").first())
+        assertEquals(mapOf(TrackerService.MAL to "42"), lib.tracking.links("s", "1").first())
         assertEquals(
             ExternalId(key, "mal", "42", ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = 5),
             lib.db.externalIds().get(key, "mal"),
         )
-        lib.unlinkTracker(work, TrackerService.MAL)
-        assertEquals(emptyMap(), lib.trackerLinks("s", "1").first())
+        lib.tracking.unlink(work, TrackerService.MAL)
+        assertEquals(emptyMap(), lib.tracking.links("s", "1").first())
     }
 }

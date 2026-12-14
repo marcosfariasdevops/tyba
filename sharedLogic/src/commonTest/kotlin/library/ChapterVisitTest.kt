@@ -60,8 +60,8 @@ class ChapterVisitTest {
 
     private fun refOf(id: String) = ref(if (id in volumeTwo) 2 else 1)
 
-    private suspend fun Library.next(from: String) = readerNext(SOURCE, refOf(from), from)?.id
-    private suspend fun Library.previous(from: String) = readerPrevious(SOURCE, refOf(from), from)?.id
+    private suspend fun Library.next(from: String) = seriesRepository.readerNext(SOURCE, refOf(from), from)?.id
+    private suspend fun Library.previous(from: String) = seriesRepository.readerPrevious(SOURCE, refOf(from), from)?.id
 
     @Test fun nextLeavesTheOtherTranslationsOfTheOpenChapterBehind() = runBlocking<Unit> {
         val l = library()
@@ -118,9 +118,9 @@ class ChapterVisitTest {
 
     @Test fun skipReadPassesOverAnEntryWhoseOpenedTranslationIsFinished() = runBlocking<Unit> {
         val l = library()
-        l.recordPageProgress(PlayItem(SOURCE, "c2a", ContentType.COMIC, "Chapter 2", "u", entry = EntryRef("cm", "Comic", "v1", 1, 2.0)), 4, 5)
-        assertEquals("c3a", l.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
-        assertEquals("c2a", l.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
+        l.history.recordPageProgress(PlayItem(SOURCE, "c2a", ContentType.COMIC, "Chapter 2", "u", entry = EntryRef("cm", "Comic", "v1", 1, 2.0)), 4, 5)
+        assertEquals("c3a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
+        assertEquals("c2a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
         l.scope.cancel()
     }
 

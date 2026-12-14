@@ -1,13 +1,13 @@
 # Architecture
 
-Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-no-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
+Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
 
 ## Modules
 
 | Module | What it holds |
 |---|---|
 | `extension-api` | The contract between the app and an extension (`Api.kt`): capabilities, models, API versions. Apache-2.0, so extensions can depend on it. |
-| `sharedLogic` | Everything below the UI. `library` is the Room database and `Library`, the one object the app is built around; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
+| `sharedLogic` | Everything below the UI. `library` is the Room database, the repositories over it (one per data type, each an interface, the filled ones over their DAOs: `HistoryRepository`, `GroupRepository`, `SubscriptionRepository`, `FeedRepository`, `BrowseRepository`, `ExtensionRepository`, `ChannelRepository`, `SeriesRepository`, `BookmarkRepository`, `LocalBookRepository`, `PlaylistRepository`, `QueueRepository`, `MediaLinkRepository`, `TrackingRepository`, `UpdatesRepository`, `BackupRepository`, `StreamRepository`; the last twelve are empty slots, filled as #724 moves their domains) and `Library`, which still holds the domains not yet moved into a repository; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
 | `sharedUI` | Every screen, in Compose with Material 3 Adaptive, reading and writing through `Library`. |
 | `androidApp` | The Android shell: activity, Media3 player engine, foreground services, notifications, QR scanner, background work. |
 | `desktopApp` | The desktop shell: window frame, libmpv player engine, tray, notifications, picture-in-picture, packaging for Flatpak, Windows and macOS. |
@@ -16,27 +16,86 @@ Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-
 | `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
-Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
+Extensions themselves live in the `tyba-official-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
 
 ## Conventions
 
 - `desktopApp` is a plain `kotlin("jvm")` module with `src/main` and `src/test`.
 - Packages: `io.gitlab.marcosfariasdev.tyba.sharedlogic`, `...sharedui` (resources in `...sharedui.resources`), `io.gitlab.marcosfariasdev.tyba` for `androidApp` and `...tyba.desktop` for `desktopApp`. A source file's directory is its package relative to the module's base package (`sharedLogic/src/commonMain/kotlin/library/Database.kt`), never the full `io/gitlab/...` chain.
-- The shared modules target `jvm()` and Android, and `commonMain` is platform-neutral: `CommonMainJdkImportsTest` rejects imports from `java`, `javax`, `okhttp3` and `org.bouncycastle`. Platform code goes to `androidMain` or `jvmMain` behind `expect`/`actual` functions or interfaces; an `actual` identical on both targets sits in `jvmSharedMain`, the intermediate source set of the JVM and Android targets ([ADR 0002](docs/adr/0002-module-layout-and-no-di.md)).
-- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm`, `tyba.android.application` (each with `tyba.detekt`, `tyba.spotless` and the app version from `-PappVersion`), `tyba.kover` (the modules the root coverage report measures), `tyba.pitest` (PIT over a multiplatform module's jvm target, `:sharedLogic:pitest`) and `tyba.compose` (the Compose compiler and JetBrains Compose plugins, the stability configuration and, in a multiplatform module, the Material 3 opt-ins, for a module that draws UI: `sharedUI`, `androidApp`, `desktopApp`). A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
-- No DI container. The entry points (`MainActivity`, `Main.kt`) build the graph once. `App`, the screens and the platform interfaces take what they need as parameters or, for the whole tree, through a `CompositionLocal` (`LocalPlayerUi`, `LocalDesktop`). Tests build the same graph with `testLibrary(...)` and `AppFixture` from `testing`.
+- The shared modules target `jvm()` and Android, and `commonMain` is platform-neutral: `CommonMainJdkImportsTest` rejects imports from `java`, `javax`, `okhttp3` and `org.bouncycastle`. Platform code goes to `androidMain` or `jvmMain` behind `expect`/`actual` functions or interfaces; an `actual` identical on both targets sits in `jvmSharedMain`, the intermediate source set of the JVM and Android targets ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
+- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm`, `tyba.android.application` and `tyba.android.test` (the Android test module of `baselineprofile`; each with `tyba.detekt`, `tyba.spotless` and the app version from `-PappVersion`), `tyba.kover` (the modules the root coverage report measures), `tyba.pitest` (PIT over a multiplatform module's jvm target, `:sharedLogic:pitest`) and `tyba.compose` (the Compose compiler and JetBrains Compose plugins, the stability configuration and, in a multiplatform module, the Material 3 opt-ins, for a module that draws UI: `sharedUI`, `androidApp`, `desktopApp`). A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
+- Koin builds the graph ([ADR 0002](docs/adr/0002-module-layout-and-di.md)): `sharedLogicModules` (`di/Modules.kt`, one module per domain, the repositories in `repositoryModule`), `uiModule` in `sharedUI`, and a platform module in each app (`androidModule`, `desktopModule`) for `Library`, the player engine and platform, the download host, the app scope and the tracker clients. `TybaApp` and `Main.kt` call `startKoin`; Android components take what they need with `get()` or `inject()`. `App` takes the graph with `koinInject` and passes it down as parameters or, for the whole tree, through a `CompositionLocal` (`LocalPlayerUi`, `LocalDesktop`); `ArchitectureTest` holds `koinInject` and `koinViewModel` to destinations and keeps every other composable away from the container. Tests build the same graph with `testLibrary(...)` and `AppFixture` from `testing` and hand it to `App` on an isolated Koin application (`TestApp`).
 - Shared code accesses local storage through the `systemFileSystem()` accessor in `sharedLogic`, backed by Okio in `jvmSharedMain`.
 - Gradle task paths are `:sharedLogic:jvmTest` and `:sharedUI:jvmTest`. Nothing persisted depends on package names: sync messages carry explicit `@SerialName`s.
 
 ## How data moves
 
 1. A repo's signed `index.json` lists extensions; an installed extension is a JS bundle run in QuickJS, and its HTTP goes through the app's own client, limited to the hosts it declares or the user grants ([ADR 0003](docs/adr/0003-extensions-are-sandboxed-scripts.md), [ADR 0004](docs/adr/0004-extension-trust.md)).
-2. `Library` calls extensions (and RSS feeds directly) to refresh subscriptions, search and resolve streams, and keeps the results in the database.
-3. The UI observes `Library`'s flows; the platform shells pass `Library` down to it, with no DI framework ([ADR 0002](docs/adr/0002-module-layout-and-no-di.md)).
-4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress back to `Library`.
+2. `FeedRepository` runs the refresh rounds that call extensions (and RSS feeds directly) for the subscriptions' uploads, `BrowseRepository` calls them to search and to page through their sections, and `StreamRepository` calls them to resolve streams; they keep the results in the database.
+3. The UI observes the repositories' flows (history through `HistoryRepository`, groups and categories through `GroupRepository`, subscriptions through `SubscriptionRepository`, the feed and its refresh through `FeedRepository`, Browse and search through `BrowseRepository`) and, for the domains not yet split, `Library`'s; `App` takes `Library` from Koin and passes it down, and Koin hands out each repository ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
+4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress through `HistoryRepository`.
 5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md)).
 
+The flowchart follows those steps: extensions fill the `Library` database, the UI reads it through flows, the player writes history back, and sync copies tables between devices.
+
+```mermaid
+flowchart LR
+    index["Signed repo index.json"] --> runtime["ExtensionRuntime<br/>QuickJS"]
+    runtime --> library["Library"]
+    rss["RSS feeds"] --> library
+    library --> room[("Room TybaDatabase<br/>table history and others")]
+    history["HistoryRepository"] --> room
+    library --> history
+    room --> flows["Repository and Library flows"]
+    flows --> ui["sharedUI App"]
+    ui --> controller["PlayerController"]
+    controller --> engine["PlayerEngine<br/>Media3 or libmpv"]
+    controller --> history
+    room <--> sync["SyncService<br/>SyncStore"]
+    sync <--> other[("Database of a paired device")]
+```
+
+## Koin graph
+
+The graph shows which Koin modules `startKoin` loads and what each provides; the platform module is the only one that differs per app.
+
+```mermaid
+flowchart LR
+    tyba["TybaApp (Android)"] --> androidModule
+    main["Main.kt (desktop)"] --> desktopModule
+    tyba --> sharedLogicModules
+    main --> sharedLogicModules
+    tyba --> uiModule
+    main --> uiModule
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>HistoryRepository, GroupRepository,<br/>SubscriptionRepository, FeedRepository,<br/>BrowseRepository, and the empty slots<br/>for the domains still on Library (on Library)"]
+    sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
+    sharedLogicModules --> playerModule["playerModule<br/>PlayerController"]
+    uiModule --> playerUi["PlayerUi"]
+    androidModule --> platform["Library, PlayerEngine, PlayerPlatform,<br/>DownloadHost, TrackerConfig, AppScope"]
+    desktopModule --> platform
+    platform -->|"Library.history, groups, subscriptions, feed"| repositoryModule
+    platform --> app["App takes Library, PlayerUi and TrackerConfig with koinInject"]
+    playerUi --> app
+```
+
 ## Module dependencies
+
+The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it uses). Solid arrows are production dependencies; dotted arrows are test-only (`testing` from `sharedLogic`, `sharedUI` and `desktopApp` test source sets, which is why production code has no `sharedLogic` and `testing` cycle) or build-time (`androidApp` takes `baselineprofile` as its baseline profile producer, not as an import). The table lists everything a module can import, including what comes through `api` dependencies, so it has no row for `baselineprofile`.
+
+```mermaid
+flowchart LR
+    androidApp --> sharedUI
+    androidApp -.-> baselineprofile
+    desktopApp --> sharedUI
+    desktopApp -.-> testing
+    sharedUI --> sharedLogic
+    sharedUI -.-> testing
+    harness --> sharedLogic
+    sharedLogic --> extensionApi["extension-api"]
+    sharedLogic -.-> testing
+    testing --> sharedLogic
+    architecture
+```
 
 | module | imports |
 |---|---|

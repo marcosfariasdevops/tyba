@@ -5,8 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import kotlinx.coroutines.flow.first
@@ -49,9 +47,9 @@ class SyncReviewTest {
         val d = reviewing()
         val third = testLibrary()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
-        val theirs = third.createPlaylist("Theirs")
+        val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
-        val mine = d.library.createPlaylist("Mine")
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
         d.longOff()
 
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
@@ -69,8 +67,8 @@ class SyncReviewTest {
 
     @Test fun restoringSendsTheRowAsALocalEdit() = runTest {
         val d = reviewing()
-        val mine = d.library.createPlaylist("Mine")
-        val other = d.library.createPlaylist("Other")
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
+        val other = d.library.playlistRepository.createPlaylist("Other")
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
         val before = checkNotNull(d.entry(mine))
@@ -87,8 +85,8 @@ class SyncReviewTest {
 
     @Test fun deletingTravelsAsTombstonesWithTheChildren() = runTest {
         val d = reviewing()
-        val mine = d.library.createPlaylist("Mine")
-        d.library.addToPlaylist(mine, PlayItem("yt", "v1", ContentType.VIDEO, "V1", "https://x/v1"))
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
+        d.library.playlistRepository.addToPlaylist(mine, PlayItem("yt", "v1", ContentType.VIDEO, "V1", "https://x/v1"))
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
         assertEquals(setOf("playlists", "playlist_items"), d.store.review().first().map { it.key.table }.toSet())
@@ -109,7 +107,7 @@ class SyncReviewTest {
         val d = reviewing()
         val third = testLibrary()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
-        val theirs = third.createPlaylist("Theirs")
+        val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
@@ -125,11 +123,11 @@ class SyncReviewTest {
         val d = reviewing(members = listOf("peer", "third"))
         val third = testLibrary()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
-        val theirs = third.createPlaylist("Theirs")
+        val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
         val peer = testLibrary()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
-        val gone = peer.createPlaylist("Gone")
+        val gone = peer.playlistRepository.createPlaylist("Gone")
         d.store.apply(peerStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
         d.longOff()
 
@@ -148,7 +146,7 @@ class SyncReviewTest {
 
     @Test fun aLaterPeerThatDidNotWriteTheRowLeavesItInReview() = runTest {
         val d = reviewing(members = listOf("peer", "other"))
-        val mine = d.library.createPlaylist("Mine")
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
         d.selection.exchange("other").caughtUp(Selection.ALL.tables)
@@ -158,7 +156,7 @@ class SyncReviewTest {
 
     @Test fun aLocalEditOfARowInReviewSendsIt() = runTest {
         val d = reviewing()
-        val mine = d.library.createPlaylist("Mine")
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
         d.library.db.playlists().rename(mine, "Edited")
@@ -170,7 +168,7 @@ class SyncReviewTest {
         val file = File.createTempFile("tyba-review", ".db").also { it.delete() }
         val first = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
         val d = reviewing(first)
-        val mine = d.library.createPlaylist("Mine")
+        val mine = d.library.playlistRepository.createPlaylist("Mine")
         d.longOff()
         d.selection.exchange("peer").caughtUp(Selection.ALL.tables)
         first.close()

@@ -48,10 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -89,13 +85,13 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     var cursor by remember(route) { mutableStateOf<String?>(null) }
     val loader = rememberActionRunner(route)
     val saver = rememberActionRunner(route)
-    val savedPlaylist by remember(route) { library.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
+    val savedPlaylist by remember(route) { library.playlistRepository.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
     val saved = savedPlaylist != null
 
     fun load(more: Boolean) {
         loader.runIfIdle {
             try {
-                val page = library.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
+                val page = library.channels.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
                 items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
                 cursor = page.nextCursor
             } finally {
@@ -139,7 +135,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                     } else {
                         HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
                             saver.runIfIdle {
-                                library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
+                                library.playlistRepository.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
                             }
                         }, enabled = !saver.busy)
                     }

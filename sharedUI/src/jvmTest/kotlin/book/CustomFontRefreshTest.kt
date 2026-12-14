@@ -4,7 +4,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.fontsDir
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlin.test.Test
@@ -22,8 +21,8 @@ class CustomFontRefreshTest {
             }
         }
         onNodeWithText("missing").assertExists()
-        library.fontsDir.toFile().mkdirs()
-        java.io.File(library.fontsDir.toFile(), "$hash.font").writeBytes(byteArrayOf(0, 1, 0, 0, 0))
+        library.localBooks.fontsDir.toFile().mkdirs()
+        java.io.File(library.localBooks.fontsDir.toFile(), "$hash.font").writeBytes(byteArrayOf(0, 1, 0, 0, 0))
         notifyFontsChanged()
         waitForIdle()
         onNodeWithText("ready").assertExists()

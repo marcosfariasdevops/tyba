@@ -51,11 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markPartHeard
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.observePartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
@@ -138,7 +133,7 @@ internal fun SidePanel(
     requestedTab: PanelTab? = null,
     onTabShown: () -> Unit = {},
 ) {
-    val entries by player.library.queue().collectAsState(emptyList())
+    val entries by player.library.queueRepository.queue().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.chapters
@@ -183,15 +178,15 @@ internal fun SidePanel(
 
             PanelTab.PARTS -> if (showsEntries(n)) {
                 val ids = remember(n.entries) { n.entries.map { it.id } }
-                val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
+                val progress by remember(n.item.source, ids) { player.library.seriesRepository.progress(n.item.source, ids) }.collectAsState(emptyMap())
                 EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
-                val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
+                val progress by remember(n.item) { player.library.history.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
                 val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
                     null
                 } else {
-                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.markPartHeard(n.item, p, heard) } } }
+                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.history.markPartHeard(n.item, p, heard) } } }
                 }
                 PartsList(n, progress, player.controller::playPart, content, positionMillis, onHeard)
             }
@@ -212,7 +207,7 @@ internal fun SidePanel(
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 playing = n.item,
-                onPlay = { scope.launch { player.library.playFromQueue(it.id)?.let { q -> player.open(q) } } },
+                onPlay = { scope.launch { player.library.queueRepository.playFromQueue(it.id)?.let { q -> player.open(q) } } },
                 modifier = content,
                 thumbnail = thumbnail,
             )

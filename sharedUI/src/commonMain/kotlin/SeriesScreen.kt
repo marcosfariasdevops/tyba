@@ -82,8 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -105,30 +103,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.untrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
@@ -185,7 +168,7 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 @Composable
 internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
     var reload by remember(route) { mutableIntStateOf(0) }
-    val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
+    val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesRepository.info(route.source, route.seriesId) }
     // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
     val titles = titlesChanges(library, route.source)
     LaunchedEffect(titles) { if (titles > 0) reload++ }
@@ -198,15 +181,15 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var confirmUnfollow by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     var trackerLinking by remember { mutableStateOf<TrackerService?>(null) }
-    val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
-    val allTracked by remember { library.trackedWorks() }.collectAsState(emptyList())
+    val tracked by remember(route) { library.tracking.work(route.source, route.seriesId) }.collectAsState(null)
+    val allTracked by remember { library.tracking.works() }.collectAsState(emptyList())
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     val isLocal = route.source == LOCAL_SOURCE
     var copyChanges by remember(route) { mutableIntStateOf(0) }
-    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }
+    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.localBooks.hasCopy(route.seriesId) } }
     var confirmRemoveCopy by remember { mutableStateOf(false) }
     val nav = LocalShell.current.nav
     val openBookFile = rememberBookFilePicker(library) { hash, title ->
@@ -231,8 +214,8 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val shell = LocalShell.current
     // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
-    val browsesTags by produceState(false, route.source) { value = library.browsesTags(route.source) }
-    val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
+    val browsesTags by produceState(false, route.source) { value = library.seriesRepository.browsesTags(route.source) }
+    val customCover by remember(route) { library.artwork.customCover(route.source, route.seriesId) }.collectAsState(null)
     val cover: Any? = customCover ?: series?.poster ?: route.poster
     var viewingCover by remember { mutableStateOf(false) }
     val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
@@ -248,9 +231,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloadVolume: (Volume) -> Unit = { v ->
         body.shelf?.let { shelf -> queue { downloads.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
     }
-    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> scope.launch { library.deleteCustomVolume(route.source, route.seriesId, v.id) } }
+    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> scope.launch { library.seriesRepository.deleteCustomVolume(route.source, route.seriesId, v.id) } }
 
-    val continuing by remember(route) { library.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
+    val continuing by remember(route) { library.seriesRepository.seriesContinue(route.source, route.seriesId) }.collectAsState(null)
 
     val resume = continuing != null
     val target = continuing?.item ?: body.first
@@ -410,7 +393,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             cover,
             series?.title ?: route.title.orEmpty(),
             pickCover,
-            onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
+            onReset = if (customCover != null) ({ scope.launch { library.artwork.resetCustomCover(route.source, route.seriesId) } }) else null,
         ) { viewingCover = false }
     }
     if (picking) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { picking = false } }
@@ -433,7 +416,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 route.source,
                 CreatorRef(s.id, s.title, s.poster),
                 { following = false },
-                follow = { ids, names -> library.followSeries(route.source, s, ids, names) },
+                follow = { ids, names -> library.seriesRepository.followSeries(route.source, s, ids, names) },
             )
         }
     }
@@ -441,9 +424,9 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         series?.let { s ->
             val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
             LibraryDialog(
-                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
+                tracked ?: library.tracking.newWork(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
                 onSave = { row, follow ->
-                    scope.launch { library.saveTracked(row) }
+                    scope.launch { library.tracking.save(row) }
                     if (follow && !followed) following = true
                     if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
                 },
@@ -461,7 +444,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             onConfirm = {
                 editing = false
                 scope.launch {
-                    library.untrack(route.source, route.seriesId)
+                    library.tracking.untrack(route.source, route.seriesId)
                     if (followed) library.subscriptions.remove(route.source, route.seriesId)
                 }
             },
@@ -477,7 +460,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    library.removeLocalCopy(route.seriesId)
+                    library.localBooks.removeCopy(route.seriesId)
                     copyChanges++
                     reload++
                 }
@@ -550,7 +533,7 @@ internal fun rememberSeriesBody(
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     var savedVolume by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val holder = remember(source, seriesId) { library.seriesSections(scope, source, seriesId, savedSection, savedVolume, selectable) }
+    val holder = remember(source, seriesId) { library.seriesRepository.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsState()
     val series = info?.series
@@ -749,7 +732,7 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 // why: linking is the user's choice (docs/library.md), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
-    val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())
+    val links by remember(library, work.source, work.seriesId) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
     for (service in TrackerService.entries) {
         if (rememberPref(library, trackerAccountPref(service)).value == null) continue
         val anilist = service == TrackerService.ANILIST

@@ -15,22 +15,22 @@ class CustomCoverTest {
     @Test
     fun aChosenImageStandsForTheWorkUntilReset() = runBlocking {
         val l = Library(testDatabase())
-        assertNull(l.customCover("src", "w").first())
-        l.setCustomCover("src", "w", png)
-        assertContentEquals(png, l.customCover("src", "w").first())
-        assertEquals(setOf("src" to "w"), l.customCovers().first().keys)
-        assertNull(l.customCover("src", "other").first())
-        l.resetCustomCover("src", "w")
-        assertNull(l.customCover("src", "w").first())
+        assertNull(l.artwork.customCover("src", "w").first())
+        l.artwork.setCustomCover("src", "w", png)
+        assertContentEquals(png, l.artwork.customCover("src", "w").first())
+        assertEquals(setOf("src" to "w"), l.artwork.customCovers().first().keys)
+        assertNull(l.artwork.customCover("src", "other").first())
+        l.artwork.resetCustomCover("src", "w")
+        assertNull(l.artwork.customCover("src", "w").first())
     }
 
     @Test
     fun aFileThatIsNoImageOrTooLargeIsRefused() = runBlocking {
         val l = Library(testDatabase())
-        val notImage = assertFailsWith<CoverRejected> { l.setCustomCover("src", "w", "hello".encodeToByteArray()) }
+        val notImage = assertFailsWith<CoverRejected> { l.artwork.setCustomCover("src", "w", "hello".encodeToByteArray()) }
         assertEquals(CoverRejected.Reason.NOT_AN_IMAGE, notImage.reason)
-        val big = assertFailsWith<CoverRejected> { l.setCustomCover("src", "w", png + ByteArray(CUSTOM_COVER_MAX_BYTES)) }
+        val big = assertFailsWith<CoverRejected> { l.artwork.setCustomCover("src", "w", png + ByteArray(CUSTOM_COVER_MAX_BYTES)) }
         assertEquals(CoverRejected.Reason.TOO_LARGE, big.reason)
-        assertNull(l.customCover("src", "w").first())
+        assertNull(l.artwork.customCover("src", "w").first())
     }
 }

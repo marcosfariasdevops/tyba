@@ -16,11 +16,11 @@ import kotlin.test.assertTrue
 class NetworkPreferencesTest {
     @Test fun `picking a service selects its default variant`() = runTest {
         val lib = testLibrary()
-        lib.pickDohService(DohService.QUAD9)
+        NetworkPreferences(lib).pickDohService(DohService.QUAD9)
         assertEquals(DohProvider.QUAD9, lib.prefValue(DohPref))
-        lib.pickDohVariant(DohProvider.QUAD9_UNFILTERED)
+        NetworkPreferences(lib).pickDohVariant(DohProvider.QUAD9_UNFILTERED)
         assertEquals(DohProvider.QUAD9_UNFILTERED, lib.prefValue(DohPref))
-        lib.pickDohService(DohService.OFF)
+        NetworkPreferences(lib).pickDohService(DohService.OFF)
         assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
     }
 
@@ -32,19 +32,19 @@ class NetworkPreferencesTest {
 
     @Test fun `a custom URL survives switching service`() = runTest {
         val lib = testLibrary()
-        assertTrue(lib.setCustomDohUrl(" https://dns.example/dns-query "))
+        assertTrue(NetworkPreferences(lib).setCustomDohUrl(" https://dns.example/dns-query "))
         assertEquals(DohProvider.CUSTOM, lib.prefValue(DohPref))
-        lib.pickDohService(DohService.GOOGLE)
+        NetworkPreferences(lib).pickDohService(DohService.GOOGLE)
         assertEquals("https://dns.example/dns-query", lib.prefValue(DohUrlPref))
-        lib.pickDohService(DohService.CUSTOM)
+        NetworkPreferences(lib).pickDohService(DohService.CUSTOM)
         assertEquals(DohProvider.CUSTOM, lib.prefValue(DohPref))
     }
 
     @Test fun `an invalid custom URL never leaves a custom choice without a URL`() = runTest {
         val lib = testLibrary()
-        listOf("", "  ", "http://dns.example", "dns.example").forEach { assertFalse(lib.setCustomDohUrl(it), it) }
+        listOf("", "  ", "http://dns.example", "dns.example").forEach { assertFalse(NetworkPreferences(lib).setCustomDohUrl(it), it) }
         assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
-        lib.pickDohService(DohService.CUSTOM)
+        NetworkPreferences(lib).pickDohService(DohService.CUSTOM)
         assertEquals(DohProvider.OFF, lib.prefValue(DohPref))
         assertEquals("", lib.prefValue(DohUrlPref))
     }
@@ -63,13 +63,13 @@ class NetworkPreferencesTest {
 
     @Test fun `the proxy login is stored with the proxy and dropped with it, and never backed up`() = runTest {
         val lib = testLibrary()
-        lib.setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
-        assertEquals("ana", lib.storedProxy()?.user)
-        assertEquals("s3cret", lib.storedProxy()?.password)
+        NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
+        assertEquals("ana", NetworkPreferences(lib).storedProxy()?.user)
+        assertEquals("s3cret", NetworkPreferences(lib).storedProxy()?.password)
         assertEquals(PrefScope.DEVICE, ProxyUserPref.scope)
         assertEquals(PrefScope.DEVICE, ProxyPasswordPref.scope)
-        lib.setProxy(null)
-        assertEquals(null, lib.storedProxy())
+        NetworkPreferences(lib).setProxy(null)
+        assertEquals(null, NetworkPreferences(lib).storedProxy())
         assertEquals("", lib.prefValue(ProxyPasswordPref))
     }
 
@@ -97,18 +97,18 @@ class NetworkPreferencesTest {
 
     @Test fun `a custom URL from a backup or a peer waits, and Use applies it`() = runTest {
         val lib = testLibrary()
-        lib.pickDohService(DohService.CLOUDFLARE)
-        lib.applyNetwork()
+        NetworkPreferences(lib).pickDohService(DohService.CLOUDFLARE)
+        NetworkPreferences(lib).applyStored()
         lib.arrive(DohProvider.CUSTOM, evil)
-        lib.applyNetwork()
+        NetworkPreferences(lib).applyStored()
         try {
             assertEquals(DohProvider.CLOUDFLARE, AppNetwork.settings.doh)
-            assertEquals(evil, lib.pendingDohUrl().first())
-            lib.confirmDohUrl()
-            lib.applyNetwork()
+            assertEquals(evil, NetworkPreferences(lib).pendingDohUrl().first())
+            NetworkPreferences(lib).confirmDohUrl()
+            NetworkPreferences(lib).applyStored()
             assertEquals(DohProvider.CUSTOM, AppNetwork.settings.doh)
             assertEquals(evil, AppNetwork.settings.dohUrl)
-            assertEquals(null, lib.pendingDohUrl().first())
+            assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())
         }
@@ -116,15 +116,15 @@ class NetworkPreferencesTest {
 
     @Test fun `Keep current puts the active choice back and clears the pending URL`() = runTest {
         val lib = testLibrary()
-        lib.pickDohService(DohService.CLOUDFLARE)
-        lib.applyNetwork()
+        NetworkPreferences(lib).pickDohService(DohService.CLOUDFLARE)
+        NetworkPreferences(lib).applyStored()
         lib.arrive(DohProvider.CUSTOM, evil)
-        lib.applyNetwork()
+        NetworkPreferences(lib).applyStored()
         try {
-            lib.keepCurrentDoh()
+            NetworkPreferences(lib).keepCurrentDoh()
             assertEquals(DohProvider.CLOUDFLARE, lib.prefValue(DohPref))
             assertEquals("", lib.prefValue(DohUrlPref))
-            assertEquals(null, lib.pendingDohUrl().first())
+            assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())
         }
@@ -132,13 +132,13 @@ class NetworkPreferencesTest {
 
     @Test fun `a preset from elsewhere applies at once`() = runTest {
         val lib = testLibrary()
-        lib.pickDohService(DohService.CLOUDFLARE)
-        lib.applyNetwork()
+        NetworkPreferences(lib).pickDohService(DohService.CLOUDFLARE)
+        NetworkPreferences(lib).applyStored()
         lib.arrive(DohProvider.QUAD9)
-        lib.applyNetwork()
+        NetworkPreferences(lib).applyStored()
         try {
             assertEquals(DohProvider.QUAD9, AppNetwork.settings.doh)
-            assertEquals(null, lib.pendingDohUrl().first())
+            assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())
         }
@@ -147,10 +147,10 @@ class NetworkPreferencesTest {
     @Test fun `a first start with an existing custom URL keeps it with nothing pending`() = runTest {
         val lib = testLibrary()
         lib.arrive(DohProvider.CUSTOM, "https://mine.example/dns-query")
-        lib.applyNetwork()
+        NetworkPreferences(lib).applyStored()
         try {
             assertEquals(DohProvider.CUSTOM, AppNetwork.settings.doh)
-            assertEquals(null, lib.pendingDohUrl().first())
+            assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())
         }
@@ -158,12 +158,12 @@ class NetworkPreferencesTest {
 
     @Test fun `a URL typed on this device applies with no prompt`() = runTest {
         val lib = testLibrary()
-        lib.applyNetwork()
-        lib.setCustomDohUrl(evil)
-        lib.applyNetwork()
+        NetworkPreferences(lib).applyStored()
+        NetworkPreferences(lib).setCustomDohUrl(evil)
+        NetworkPreferences(lib).applyStored()
         try {
             assertEquals(DohProvider.CUSTOM, AppNetwork.settings.doh)
-            assertEquals(null, lib.pendingDohUrl().first())
+            assertEquals(null, NetworkPreferences(lib).pendingDohUrl().first())
         } finally {
             AppNetwork.apply(NetworkSettings())
         }

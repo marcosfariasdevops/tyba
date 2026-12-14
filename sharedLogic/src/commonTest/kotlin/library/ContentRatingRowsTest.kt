@@ -27,9 +27,9 @@ class ContentRatingRowsTest {
         l.db.history().insertAll(ratings.map { historyEntry(it.first, it.second) })
     }
 
-    private suspend fun Library.feedIds() = feed(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
+    private suspend fun Library.feedIds() = feed.items(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
 
-    private suspend fun Library.historyIds() = history().first().map { it.itemId }.sorted()
+    private suspend fun Library.historyIds() = history.entries().first().map { it.itemId }.sorted()
 
     private val mixed = arrayOf("safe" to ContentRating.SAFE, "ero" to ContentRating.EROTICA)
 
@@ -157,15 +157,15 @@ class ContentRatingRowsTest {
 
     @Test fun theQueueReportsSfwModeWhenItOnlyHasHiddenRows() = runBlocking {
         val l = testLibrary()
-        l.enqueue(playItem("ero", ContentRating.EROTICA))
+        l.queueRepository.enqueue(playItem("ero", ContentRating.EROTICA))
         l.hideEroticaForSfw()
         assertEquals(HiddenBy.SFW_MODE, l.hiddenBy(StoredList.Queue).first())
     }
 
     @Test fun aPlaylistReportsTheAgeLimitWhenEveryRowIsAboveIt() = runBlocking {
         val l = testLibrary()
-        val id = l.createPlaylist("Mix")
-        l.addToPlaylist(id, playItem("ero", ContentRating.EROTICA))
+        val id = l.playlistRepository.createPlaylist("Mix")
+        l.playlistRepository.addToPlaylist(id, playItem("ero", ContentRating.EROTICA))
         l.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
         assertEquals(HiddenBy.AGE_LIMIT, l.hiddenBy(StoredList.Playlist(id)).first())
     }

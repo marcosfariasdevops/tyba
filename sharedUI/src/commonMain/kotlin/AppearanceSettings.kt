@@ -37,7 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_auto
@@ -151,7 +152,7 @@ private fun InterfaceRow(library: Library) {
 private fun LayoutRow(library: Library, screen: LayoutScreen) {
     val d = rememberDensity(library, screen)
     val scope = rememberCoroutineScope()
-    val set: (FeedDensity) -> Unit = { n -> scope.launch { library.setDensity(screen, n) } }
+    val set: (FeedDensity) -> Unit = { n -> scope.launch { library.set(screen.pref, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit
     val counts = listOf<Int?>(null) + (1..(if (d.list) FEED_MAX_LIST else FEED_MAX_GRID))
     SettingRow(screen.catalogueEntry, modifier = Modifier.testTag("layout-row-${screen.name}")) {

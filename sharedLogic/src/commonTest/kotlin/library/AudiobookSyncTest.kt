@@ -37,38 +37,40 @@ class AudiobookSyncTest {
         lib.db.extensions().upsertInstalled(InstalledExtension(m.id, REPO, "Test", "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())))
     }
 
-    private suspend fun pull() = lib.callSource(book.source) { lib.pullProgress(it, book, parts) }
+    private val roomStreams get() = lib.streams as RoomStreamRepository
+
+    private suspend fun pull() = lib.callSource(book.source) { roomStreams.pullProgress(it, book, parts) }
 
     private suspend fun resumesAt(): Pair<String?, Long> {
-        val id = lib.resumePart(book, parts.map { it.id })
-        return id to (id?.let { lib.resumePartPosition(book, it) } ?: 0)
+        val id = lib.history.resumePart(book, parts.map { it.id })
+        return id to (id?.let { lib.history.resumePartPosition(book, it) } ?: 0)
     }
 
     @Test fun thePushReachesTheSourceWithTheItemChapterPositionAndFinished() = runBlocking {
         install()
-        lib.pushProgress(book, "c2", 90_500, finished = false)
-        lib.markPartHeard(book, parts[2], heard = true)
+        lib.history.pushProgress(book, "c2", 90_500, finished = false)
+        lib.history.markPartHeard(book, parts[2], heard = true)
         assertEquals(listOf("set/b/c2/90.5/false", "set/b/c3/300/true"), server.calls)
     }
 
     @Test fun aSourceWithoutTheCapabilityIsNeverCalled() = runBlocking {
         install(capabilities = setOf(Capability.SEARCH))
-        lib.pushProgress(book, "c2", 90_500, finished = false)
-        lib.markPartHeard(book, parts[0], heard = true)
+        lib.history.pushProgress(book, "c2", 90_500, finished = false)
+        lib.history.markPartHeard(book, parts[0], heard = true)
         pull()
         assertEquals(emptyList(), server.calls)
     }
 
     @Test fun aSourceThatExportsOnlyOneOfTheCallsIsNeverCalled() = runBlocking {
         install(code = """globalThis.extension = { async setProgress(id) { await http.get("https://example.org/set/" + id); } };""")
-        lib.pushProgress(book, "c2", 90_500, finished = false)
+        lib.history.pushProgress(book, "c2", 90_500, finished = false)
         pull()
         assertEquals(emptyList(), server.calls)
     }
 
     @Test fun aSourceClockBehindStillWinsOnceItsPlaceChanges() = runBlocking {
         install()
-        lib.recordPartProgress(book, PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
+        lib.history.recordPartProgress(book, PartRef("c1", 1, 3, "parts"), 100_000, 600_000)
         server.clock = 10
         server.write("c2", 60.0)
         pull()
@@ -85,7 +87,7 @@ class AudiobookSyncTest {
         server.write("c2", 60.0)
         pull()
         assertEquals("c2" to 60_000L, resumesAt())
-        lib.recordPartProgress(book, PartRef("c3", 3, 3, "parts"), 40_000, 300_000)
+        lib.history.recordPartProgress(book, PartRef("c3", 3, 3, "parts"), 40_000, 300_000)
         pull()
         assertEquals("c3" to 40_000L, resumesAt())
     }
@@ -93,8 +95,8 @@ class AudiobookSyncTest {
     @Test fun theEchoOfTheLastPushDoesNotMoveTheListenerBack() = runBlocking {
         install()
         server.clock = 5
-        lib.pushProgress(book, "c2", 100_000, finished = false)
-        lib.recordPartProgress(book, PartRef("c2", 2, 3, "parts"), 200_000, 1_200_000)
+        lib.history.pushProgress(book, "c2", 100_000, finished = false)
+        lib.history.recordPartProgress(book, PartRef("c2", 2, 3, "parts"), 200_000, 1_200_000)
         pull()
         assertEquals("c2" to 200_000L, resumesAt())
         assertTrue(server.calls.last().startsWith("progress/"))

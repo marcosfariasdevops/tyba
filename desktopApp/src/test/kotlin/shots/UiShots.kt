@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.desktop.TestApp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
@@ -59,17 +60,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
@@ -205,7 +202,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { TestApp(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
                 settle()
                 fun capture(file: String) = ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$sizeName/$file.png").apply { parentFile.mkdirs() })
                 try {
@@ -227,7 +224,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) = PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e ->
-        runBlocking { e.library.setDensity(screen, d) }
+        runBlocking { e.library.set(screen.pref, d) }
         settle()
     }
     private fun prefs(vararg s: Scenario): Steps = { e ->
@@ -240,7 +237,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0006). */
     private fun linkTwo(e: Env) = runBlocking {
         val subs = e.library.subscriptions.all().first()
-        e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
+        e.library.mediaLinkRepository.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
     }
     private val audioOnly = setting(AudioOnlyPref, true)
 
@@ -773,7 +770,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Main part")
         }
         shot("player-tabs-empty-queue") { e ->
-            runBlocking { e.library.clearQueue() }
+            runBlocking { e.library.queueRepository.clearQueue() }
             fcPlayerAtTwo(e)
             click("Up next")
             expectCard("Related video 1")
@@ -784,7 +781,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectText("Liked")
         }
         shot("player-disliked") { e ->
-            runBlocking { e.library.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
+            runBlocking { e.library.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
             expectText("Disliked")

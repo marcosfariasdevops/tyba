@@ -22,7 +22,6 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels_title
@@ -60,8 +59,8 @@ class GroupsPanesTest {
     @Test fun onACompactWindowTheListGivesWayToTheEditorAndBackComesBack() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
         runBlocking {
-            library.createGroup("Retro")
-            library.createGroup("Chill")
+            library.groups.create("Retro")
+            library.groups.create("Chill")
         }
         setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
@@ -79,7 +78,7 @@ class GroupsPanesTest {
 
     @Test fun onACompactWindowBackAsksBeforeDroppingADraft() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        runBlocking { library.createGroup("Retro") }
+        runBlocking { library.groups.create("Retro") }
         setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
@@ -94,8 +93,8 @@ class GroupsPanesTest {
     @Test fun onAWideWindowTooTheEditorReplacesTheList() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
         runBlocking {
-            library.createGroup("Retro")
-            library.createGroup("Chill")
+            library.groups.create("Retro")
+            library.groups.create("Chill")
         }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
@@ -109,7 +108,7 @@ class GroupsPanesTest {
 
     @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
-        runBlocking { library.createGroup("Retro") }
+        runBlocking { library.groups.create("Retro") }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}) } }
         waitUntilAtLeastOneExists(rows)
         onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
