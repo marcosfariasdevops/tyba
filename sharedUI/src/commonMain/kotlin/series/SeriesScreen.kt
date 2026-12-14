@@ -67,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -89,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
@@ -100,22 +98,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
@@ -156,16 +152,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -209,11 +202,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
-import io.gitlab.marcosfariasdev.tyba.sharedui.titlesChanges
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -231,21 +224,17 @@ import kotlin.time.Clock
 @Serializable
 internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
+// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val info = state.info
-    // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
-    val titles = titlesChanges(library, route.source)
-    DisposableEffect(titles) {
-        if (titles > 0) viewModel.reload()
-        onDispose {}
-    }
     val sub = state.subscription
     val followed = state.followed
-    // why: the installed extensions, the player and the pickers come from the platform and the content gate, which read the Library until those features move
-    val extensions = rememberInstalled(library).orEmpty()
+    val settings = state.settings
+    val extensions = settings.sources.installed.orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     val tracked = state.tracked
@@ -254,14 +243,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val isLocal = route.source == LOCAL_SOURCE
     val hasCopy = state.hasCopy
     val nav = LocalShell.current.nav
-    val openBookFile = rememberBookFilePicker(library) { hash, title ->
+    val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title ->
         if (hash == route.seriesId) viewModel.bookImported() else nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
     }
 
     val series = info?.series
-    // why: the score scale is a setting read by the tracked type, so it keeps reading the prefs until the settings screens move
-    val scale = rememberPref(library.prefs, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
-    val body = rememberSeriesBody(library, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true) { viewModel.settled() }
+    val scale = settings.scale
+    val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
+    val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true) { viewModel.settled() }
     val shelfState = body.shelfState
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
@@ -273,7 +262,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
     val customCover = state.customCover?.bytes
     val cover: Any? = customCover ?: series?.poster ?: route.poster
-    val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
+    val pickCover = rememberCoverPicker(viewModel::setCover, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
     val queuing = rememberActionRunner(describe = { getString(body.words.queueFailed, it.errorText()) }, report = { notices.show(it) })
     val queue: (suspend () -> Int) -> Unit = { start ->
@@ -297,7 +286,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val width = maxWidth
         // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
-        val seriesDensity = rememberDensity(library.prefs, LayoutScreen.SERIES)
+        val seriesDensity = settings.density
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
@@ -306,10 +295,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             } else {
                 AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                     series?.takeIf { it.languages.size >= 2 }?.let { s ->
-                        WorkLanguagesAction(library, route.source, s) { viewModel.refresh() }
+                        WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                     }
-                    if (!body.shelved) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
-                    sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
+                    if (!body.shelved) ViewAction(LayoutScreen.SERIES, seriesDensity, width, viewModel::setDensity)
+                    sub?.takeIf { followed }?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
                     OverflowAction { close ->
                         if (isLocal && hasCopy) {
                             OverflowItem(stringResource(Res.string.local_remove), Icons.Default.Delete, enabled = series != null) {
@@ -350,7 +339,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             viewModel.show(SeriesDialog.LINK)
                         }
                         tracked?.takeIf { it.type in TRACKER_TYPES }?.let { w ->
-                            TrackerLinkItems(library, w) { service ->
+                            TrackerLinkItems(state.items.trackers, state.items.trackerLinks) { service ->
                                 close()
                                 viewModel.linkTracker(service)
                             }
@@ -401,7 +390,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { viewModel.show(SeriesDialog.DOWNLOAD) }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
-                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
+                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, { p -> player.open(p) }, startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -427,7 +416,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     )
                                 }
                             } else {
-                                seriesBody(body, layout, library, volumeActions) { player.open(it) }
+                                seriesBody(body, layout, volumeActions) { player.open(it) }
                             }
                         }
                     }
@@ -455,19 +444,14 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             s?.url,
             s?.type ?: tracked?.type,
         )
-        AddToMediaLinkPicker(library, member) { viewModel.hide(SeriesDialog.LINK) }
+        AddToMediaLinkScreen(member) { viewModel.hide(SeriesDialog.LINK) }
     }
-    // why: the tracker dialogs sign in and search through the Library until the tracking features move
-    state.trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(library, w, service) { viewModel.linkTracker(null) } } }
+    state.trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
     if (state.shows(SeriesDialog.FOLLOW)) {
         series?.let { s ->
-            SubscribeDialog(
-                library,
-                route.source,
-                CreatorRef(s.id, s.title, s.poster),
-                { viewModel.hide(SeriesDialog.FOLLOW) },
-                follow = { ids, names -> viewModel.follow(s, ids, names) },
-            )
+            SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true) { ids, names ->
+                viewModel.follow(s, ids, names)
+            }
         }
     }
     if (state.shows(SeriesDialog.EDIT)) {
@@ -537,6 +521,8 @@ internal class SeriesBody(
     val selectable: Boolean = false,
     /** What [LocalContentGate] hides is dropped from the entries before they reach the lazy grid. */
     val gate: ContentGate = ContentGate(),
+    /** What the entries and the shelf's own covers are drawn from, and what their menus do. */
+    val items: SeriesItemsUi,
 ) {
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic)
@@ -549,13 +535,20 @@ internal class SeriesBody(
         if (shelved) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
 }
 
+/** Makes the sections holder of a series in the caller's scope: `SeriesRepository.sections`, handed down from a destination's ViewModel. */
+internal fun interface SectionsFactory {
+    fun sections(scope: CoroutineScope, source: String, seriesId: String, chosenSection: String?, chosenVolume: String?, selectable: Boolean): SeriesSections
+}
+
 /**
- * The [SeriesBody] of series [seriesId] on [source] once [info] is known: the open section's entries are fetched again whenever
- * [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown.
+ * The [SeriesBody] of series [seriesId] on [source] once [info] is known, its holder made by [sections] and its entries drawn from [items]: the open
+ * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown.
  */
+// why: the holder lives in the composition's scope, as long as the page shows this series: a media link's tab shows one member's series at a time
 @Composable
 internal fun rememberSeriesBody(
-    library: Library,
+    sections: SectionsFactory,
+    items: SeriesItemsUi,
     source: String,
     seriesId: String,
     info: SeriesInfo?,
@@ -567,7 +560,7 @@ internal fun rememberSeriesBody(
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     var savedVolume by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val holder = remember(source, seriesId) { library.seriesRepository.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
+    val holder = remember(source, seriesId) { sections.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsState()
     val series = info?.series
@@ -596,48 +589,24 @@ internal fun rememberSeriesBody(
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current, items)
 }
 
 /**
- * How a screen on a ViewModel draws a series' entries: each from [statuses] with its menu doing what [menu] says, and [onSfwOff] the way out
- * of a section the gate empties.
+ * How a series' entries are drawn: each from [statuses] with its menu doing what [menu] says, [onSfwOff] the way out of a section the gate
+ * empties, and an own volume's cover from [covers] (by source and ref, `ArtworkRepository.customCovers`), changed through [setCover].
  */
 @Stable
-internal class SeriesItemsUi(val statuses: ItemStatuses, val menu: ItemMenuEvents, val onSfwOff: () -> Unit)
-
-/** What [seriesBody] draws its entries with: over the Library, or over a ViewModel's [SeriesItemsUi]. */
-private interface SeriesSlots {
-    @Composable
-    fun GateEmpty(hiddenBy: HiddenBy)
-
-    @Composable
-    fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?)
-}
-
-private class LibrarySeriesSlots(private val library: Library) : SeriesSlots {
-    @Composable
-    override fun GateEmpty(hiddenBy: HiddenBy) = GateOrEmpty(library, hiddenBy) {}
-
-    @Composable
-    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?) = MediaEntry(play, onClick, layout, meta = meta, status = status, statusColor = statusColor, progress = progress, creatorLink = false, badge = badge)
-}
-
-private class StateSeriesSlots(private val ui: SeriesItemsUi) : SeriesSlots {
-    @Composable
-    override fun GateEmpty(hiddenBy: HiddenBy) = GateOrEmpty(hiddenBy, ui.onSfwOff) {}
-
-    @Composable
-    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?, status: String?, statusColor: Color, progress: Float?, badge: String?) = MediaEntry(ui.statuses.of(play), ui.menu, onClick, layout, meta = meta, status = status, statusColor = statusColor, progress = progress, creatorLink = false, badge = badge)
-}
+internal class SeriesItemsUi(
+    val statuses: ItemStatuses,
+    val menu: ItemMenuEvents,
+    val onSfwOff: () -> Unit,
+    val covers: Map<Pair<String, String>, ByteArray>,
+    val setCover: suspend (source: String, refId: String, image: ByteArray) -> Unit,
+)
 
 /** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, library: Library, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) = seriesBody(b, layout, LibrarySeriesSlots(library), volumeActions, open)
-
-/** [seriesBody] drawn from a ViewModel's [items]. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, items: SeriesItemsUi, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) = seriesBody(b, layout, StateSeriesSlots(items), volumeActions, open)
-
-private fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, slots: SeriesSlots, volumeActions: VolumeActions?, open: (PlayItem) -> Unit) {
+internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
@@ -680,7 +649,7 @@ private fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, slots: S
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
 
         hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            slots.GateEmpty(hiddenBy)
+            GateOrEmpty(hiddenBy, b.items.onSfwOff) {}
         }
 
         section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
@@ -692,14 +661,16 @@ private fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, slots: S
         else -> {
             items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
-                slots.Entry(
-                    play,
+                MediaEntry(
+                    b.items.statuses.of(play),
+                    b.items.menu,
                     { open(play) },
                     layout,
                     meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
                     status = entryStatus(play),
                     statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     progress = seen?.let { it.progress.fraction },
+                    creatorLink = false,
                     badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
                 )
             }
@@ -801,12 +772,10 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
 
-// why: linking is the user's choice (docs/library.md), so each signed-in tracker gets an item, worded as a change when the work is already linked.
+// why: linking is the user's choice (docs/library.md), so each tracker the user is [signedIn] to gets an item, worded as a change when the work is already linked.
 @Composable
-private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
-    val links by remember(library, work.source, work.seriesId) { library.tracking.links(work.source, work.seriesId) }.collectAsState(emptyMap())
-    for (service in TrackerService.entries) {
-        if (rememberPref(library.prefs, trackerAccountPref(service)).value == null) continue
+private fun TrackerLinkItems(signedIn: List<TrackerService>, links: Map<TrackerService, String>, onPick: (TrackerService) -> Unit) {
+    for (service in signedIn) {
         val anilist = service == TrackerService.ANILIST
         val label = when {
             service in links -> if (anilist) Res.string.tracker_linked_anilist else Res.string.tracker_linked_mal

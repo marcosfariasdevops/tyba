@@ -66,7 +66,6 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +95,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfVolume
@@ -145,7 +143,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneAdaptiveInfo
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -232,7 +229,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -568,19 +564,14 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
-@Composable
-private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? {
-    val library = LocalPlayerUi.current.library
-    val custom = v.custom
-    val own by remember(library, custom?.id) { custom?.let { library.artwork.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
-    return own
-}
+private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
 
 // why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable
 private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
     val custom = v.custom ?: return {}
-    return rememberCoverPicker(LocalPlayerUi.current.library, b.source, volumeCoverRef(custom), rememberCoroutineScope(), LocalNotices.current)
+    val ref = volumeCoverRef(custom)
+    return rememberCoverPicker({ bytes -> b.items.setCover(b.source, ref, bytes) }, rememberCoroutineScope(), LocalNotices.current)
 }
 
 /**
@@ -620,8 +611,8 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val shown = entry.shown
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
-    val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
+    val ui = b.items.statuses.of(play)
+    val status = ui.status
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
@@ -634,13 +625,15 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         else -> MaterialTheme.colorScheme.onSurface
     }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
+        ui, b.items.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
         meta = listOfNotNull(shown.language?.let(::languageName), shown.group, pageProgress(seen), shown.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
         metaLeading = entryFlags(entry),
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        watched = read, downloaded = status.downloaded, creatorLink = false,
+        // why: a chapter row is led by its number, not artwork with a progress bar
+        progress = null,
+        creatorLink = false,
         leading = {
             Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(play.entry?.number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
@@ -660,14 +653,13 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val shown = entry.shown
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
-    val library = LocalPlayerUi.current.library
-    val status by remember(library, play.source, play.itemId) { library.history.status(play.source, play.itemId) }.collectAsState(library.history.statusNow(play.source, play.itemId))
+    val ui = b.items.statuses.of(play)
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
     val picked = entry.itemIds.any { it in st.selected }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
+        ui, b.items.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
         meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, shown.language?.let(::languageName), shown.publishedAtMillis?.let { relativeTime(it) })
             .joinToString(" · ").ifEmpty { null },
@@ -675,7 +667,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = seen?.takeIf { !it.finished }?.progress?.fraction,
-        watched = status.watched, downloaded = status.downloaded, creatorLink = false,
+        creatorLink = false,
         badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,

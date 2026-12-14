@@ -49,7 +49,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,7 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
@@ -85,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BarKind
@@ -93,7 +91,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
-import io.gitlab.marcosfariasdev.tyba.sharedui.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
@@ -116,6 +113,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
@@ -127,9 +128,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberExtensionIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberInstalled
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
@@ -160,16 +158,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unlink_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SectionsFactory
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -179,19 +182,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Serializable
 internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
-/** The members' source icons side by side, each labelled with its source's name. */
-@Composable
-internal fun SourceIcons(library: Library, sources: List<String>, size: Dp = 16.dp) {
-    val icons = rememberExtensionIcons(library)
-    val extensions = rememberInstalled(library).orEmpty()
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        sources.distinct().forEach { s -> ExtensionIcon(sourceLabel(s, extensions), icons[s], size, label = true) }
-    }
-}
-
-private val MemberView.tabKey: String get() = key.source + "/" + key.kind + "/" + key.refId
-
-/** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions. */
+/** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
 internal class MediaLinkEvents(
     val onTab: (String) -> Unit,
     val onRenaming: (Boolean) -> Unit,
@@ -205,41 +196,61 @@ internal class MediaLinkEvents(
     val onFollow: (MemberKey) -> Unit,
     val onUnfollow: (MemberKey) -> Unit,
     val onUnlink: (MemberKey) -> Unit,
+    val onDensity: (FeedDensity) -> Unit,
+    val onSfwOff: () -> Unit,
+    val setOwnCover: suspend (source: String, refId: String, image: ByteArray) -> Unit,
+    val menu: ItemMenuEvents,
+    val links: LinkEvents,
+    val playlistArt: PlaylistArt,
+    val tabs: (CoroutineScope, String, String) -> ChannelTabs,
+    val sections: SectionsFactory,
 )
 
 /**
  * A media link's page (ADR 0006 "The page"), laid out as the channel and series pages: the header (avatar, name, member chips, actions)
  * beside the content from an expanded width and its first row when narrower, a Continue row, then Recent and one tab per member.
  */
-// why: library still feeds the parts the page shares with other screens (the View button and layout, installed sources and their icons, the member's own channel or series body,
-// the add-member picker); they leave it as those features get their own ViewModels and PrefStore (#716, #943)
+// why: library is the route's argument until App stops passing it (#1031); the page reads everything from its ViewModel
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    val events = MediaLinkEvents(
-        viewModel::selectTab,
-        viewModel::showRename,
-        viewModel::showEditMembers,
-        viewModel::showAddMember,
-        viewModel::refresh,
-        viewModel::rename,
-        viewModel::setAvatar,
-        viewModel::setPreferredSource,
-        viewModel::reorder,
-        viewModel::follow,
-        viewModel::unfollow,
-        viewModel::unlink,
-    )
-    MediaLinkContent(state, events, library, route, onBack)
+    val items by viewModel.items.collectAsState()
+    val events = remember(viewModel) {
+        MediaLinkEvents(
+            viewModel::selectTab,
+            viewModel::showRename,
+            viewModel::showEditMembers,
+            viewModel::showAddMember,
+            viewModel::refresh,
+            viewModel::rename,
+            viewModel::setAvatar,
+            viewModel::setPreferredSource,
+            viewModel::reorder,
+            viewModel::follow,
+            viewModel::unfollow,
+            viewModel::unlink,
+            viewModel::setDensity,
+            viewModel::sfwOff,
+            viewModel::setOwnCover,
+            viewModel.menu,
+            viewModel.links,
+            viewModel.playlistArt,
+            viewModel.tabs,
+            viewModel.sections,
+        )
+    }
+    MediaLinkContent(state, items, events, route, onBack)
 }
 
 @Composable
-private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, library: Library, route: MediaLinkRoute, onBack: () -> Unit) {
+private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onBack: () -> Unit) {
     val page = state.page
     val link = page?.link
-    val density = rememberDensity(library.prefs, LayoutScreen.CHANNEL)
-    val extensions = rememberInstalled(library).orEmpty()
-    val icons = rememberExtensionIcons(library)
+    val density = items.density
+    val sources = items.sources
+    val extensions = sources.installed.orEmpty()
+    val icons = sources.extensionIcons
     val player = LocalPlayerUi.current
     val shell = LocalShell.current
     val tabKey = state.tabKey
@@ -248,21 +259,20 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
     val selected = page?.members?.firstOrNull { it.view.tabKey == tabKey }
     // why: only the open member's body is composed, so each member's own page is fetched when its tab is first opened
     val memberKey = selected?.view?.key
+    val content = items.member?.takeIf { it.key == memberKey }
     val channel = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.CHANNEL && !memberKey.isReference) {
         key(memberKey) {
-            val info by produceState<ChannelInfo?>(null, memberKey, reload) {
-                value = library.channels.cachedInfo(memberKey.source, memberKey.refId)
-                value = library.channels.info(memberKey.source, memberKey.refId, selected.view.name)
-            }
-            rememberChannelBody(library, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, info)
+            val scope = rememberCoroutineScope()
+            val holder = remember(memberKey) { events.tabs(scope, memberKey.source, memberKey.refId) }
+            rememberChannelBody(holder, content?.local, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, content?.channel)
         }
     } else {
         null
     }
     val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) {
         key(memberKey) {
-            val info by produceState<SeriesInfo?>(null, memberKey, reload) { value = library.seriesRepository.info(memberKey.source, memberKey.refId) }
-            rememberSeriesBody(library, memberKey.source, memberKey.refId, info, reload, selected.view.member.type)
+            val seriesItems = SeriesItemsUi(items.statuses, events.menu, events.onSfwOff, items.covers, events.setOwnCover)
+            rememberSeriesBody(events.sections, seriesItems, memberKey.source, memberKey.refId, content?.series, reload, selected.view.member.type)
         }
     } else {
         null
@@ -274,7 +284,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 // why: a series tab lists its entries as rows, as the series page does, so the View button is only for the card grids
-                if (series == null) ViewAction(library, LayoutScreen.CHANNEL, density, width)
+                if (series == null) ViewAction(LayoutScreen.CHANNEL, density, width, events.onDensity)
                 if (link != null) {
                     OverflowAction { close ->
                         OverflowItem(stringResource(Res.string.media_link_rename), Icons.Default.Edit) {
@@ -300,7 +310,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
             val p = page ?: return@Column
             val d = density
             val header: @Composable (Dp) -> Unit = { inset ->
-                LinkHeader(library, p, state.watchedMillis, extensions, inset, events)
+                LinkHeader(p, state.watchedMillis, sources, inset, events)
             }
             HeaderBeside(width, "link", { inset, _ -> header(inset) }) { mainWidth, beside ->
                 val layout = if (series != null) gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false) else gridLayout(d, mainWidth)
@@ -309,14 +319,14 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset) }
                         if (p.continues.isNotEmpty()) {
                             item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                                ContinueRow(library, p.continues, state.progress, layout.inset)
+                                ContinueRow(p.continues, state.progress, layout.inset)
                             }
                         }
                         item(key = "link-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                             MemberTabs(p, tabKey, layout.inset, events.onTab)
                         }
                         if (selected == null) {
-                            recentItems(p.recent, layout, extensions, icons) { player.open(it) }
+                            recentItems(p.recent, layout, extensions, icons, items.statuses, events.menu) { player.open(it) }
                         } else {
                             selected.error?.let { e ->
                                 item(key = "member-error", span = { GridItemSpan(maxLineSpan) }) {
@@ -328,9 +338,12 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_reference_note), Modifier.heightIn(max = 320.dp))
                                 }
 
-                                channel != null -> channelBody(channel, layout, mainWidth, library, { player.open(it) }, shell.nav::openPlaylist)
+                                channel != null -> {
+                                    val channelItems = ChannelItemsUi(items.statuses, events.menu, events.links, content?.hiddenBy, events.onSfwOff, events.playlistArt) { player.open(it) }
+                                    channelBody(channel, layout, mainWidth, channelItems, { player.open(it) }, shell.nav::openPlaylist)
+                                }
 
-                                series != null -> seriesBody(series, layout, library) { player.open(it) }
+                                series != null -> seriesBody(series, layout) { player.open(it) }
                             }
                         }
                     }
@@ -355,8 +368,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
             dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
-    if (state.editing && l != null) EditMembersDialog(library, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
-    if (state.addingMember && l != null) AddMemberPicker(library, l) { events.onAddingMember(false) }
+    if (state.editing && l != null) EditMembersDialog(sources, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
+    if (state.addingMember && l != null) AddMemberScreen(l) { events.onAddingMember(false) }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     val backNow by rememberUpdatedState(onBack)
     val gone = state.gone
@@ -370,13 +383,13 @@ private fun MediaLinkContent(state: MediaLinkUiState, events: MediaLinkEvents, l
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LinkHeader(
-    library: Library,
     page: MediaLinkPage,
     watchedMillis: Long,
-    extensions: List<InstalledExtension>,
+    sources: InstalledSources,
     inset: Dp,
     events: MediaLinkEvents,
 ) {
+    val extensions = sources.installed.orEmpty()
     val link = page.link
     var preferring by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
@@ -396,7 +409,7 @@ private fun LinkHeader(
             }
         }
         FlowRow(Modifier.padding(top = Spacing.md).testTag("link-members"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            page.members.forEach { m -> MemberChip(library, m, extensions) { events.onTab(m.view.tabKey) } }
+            page.members.forEach { m -> MemberChip(m, sources) { events.onTab(m.view.tabKey) } }
         }
         FlowRow(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             TextButton({ events.onRenaming(true) }) { Text(stringResource(Res.string.media_link_rename)) }
@@ -455,14 +468,14 @@ private fun memberDescription(m: MemberState, extensions: List<InstalledExtensio
 
 /** A member as a chip: its source and type icons and its name; tonal when followed, outlined when not, with an error mark when it failed. */
 @Composable
-private fun MemberChip(library: Library, m: MemberState, extensions: List<InstalledExtension>, onClick: () -> Unit) {
+private fun MemberChip(m: MemberState, sources: InstalledSources, onClick: () -> Unit) {
     val v = m.view
-    val description = memberDescription(m, extensions)
+    val description = memberDescription(m, sources.installed.orEmpty())
     AssistChip(
         onClick = onClick,
         label = { Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("link-member").semantics { contentDescription = description },
-        leadingIcon = { MemberIcons(library, listOf(v.key to v.member.type), 16.dp) },
+        leadingIcon = { MemberIcons(listOf(v.key to v.member.type), sources, 16.dp) },
         trailingIcon = m.error?.let { { Icon(Icons.Default.Warning, null, Modifier.size(AssistChipDefaults.IconSize), tint = MaterialTheme.colorScheme.error) } },
         colors = if (v.followed) AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else AssistChipDefaults.assistChipColors(),
         border = if (v.followed) null else AssistChipDefaults.assistChipBorder(true),
@@ -472,7 +485,7 @@ private fun MemberChip(library: Library, m: MemberState, extensions: List<Instal
 /** One button per series member with history (docs/library.md), labelled in its own terms: "Comic · Ch. 40 · p. 8/20". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ContinueRow(library: Library, continues: List<MemberContinue>, progress: Map<String, HistoryEntry>, inset: Dp) {
+private fun ContinueRow(continues: List<MemberContinue>, progress: Map<String, HistoryEntry>, inset: Dp) {
     val player = LocalPlayerUi.current
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.xs)) {
         Text(stringResource(Res.string.media_link_continue), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -527,6 +540,8 @@ private fun LazyGridScope.recentItems(
     layout: GridLayout,
     extensions: List<InstalledExtension>,
     icons: Map<String, ByteArray>,
+    statuses: ItemStatuses,
+    menu: ItemMenuEvents,
     open: (PlayItem) -> Unit,
 ) {
     if (recent.isEmpty()) {
@@ -540,7 +555,7 @@ private fun LazyGridScope.recentItems(
             val also = r.otherCopies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
             val actions = r.otherCopies.mapIndexed { i, copy -> ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
             val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
-            MediaEntry(play, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
+            MediaEntry(statuses.of(play), menu, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
         }
     }
 }
@@ -550,8 +565,8 @@ private fun LazyGridScope.recentItems(
  * removes the media link once one member is left (the page then closes); [onAddMember] opens Add member.
  */
 @Composable
-private fun EditMembersDialog(library: Library, link: MediaLinkView, states: List<MemberState>, error: String?, events: MediaLinkEvents, onAddMember: () -> Unit, onDismiss: () -> Unit) {
-    val extensions = rememberInstalled(library).orEmpty()
+private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, states: List<MemberState>, error: String?, events: MediaLinkEvents, onAddMember: () -> Unit, onDismiss: () -> Unit) {
+    val extensions = sources.installed.orEmpty()
     var removing by remember { mutableStateOf<MemberView?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -593,7 +608,7 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
                         Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).semantics(mergeDescendants = true) { contentDescription = description }) {
                             Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                MemberIcons(library, listOf(m.key to m.member.type), 14.dp)
+                                MemberIcons(listOf(m.key to m.member.type), sources, 14.dp)
                                 val status = when {
                                     m.key.isReference -> stringResource(Res.string.media_link_reference)
                                     !m.followed -> stringResource(Res.string.media_link_not_followed)

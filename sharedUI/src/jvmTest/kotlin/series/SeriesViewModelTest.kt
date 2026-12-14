@@ -1,11 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.seriesHandleOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSeriesViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -18,26 +29,36 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** SeriesViewModel over the test library's repositories (docs/ui.md): what the page shows, and the open dialogs that survive process death in its SavedStateHandle. */
+/** SeriesViewModel over the test library's repositories (docs/ui.md): what the page shows, the open dialogs that survive process death in its SavedStateHandle, and the settings and items it reads. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeriesViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     private val route = SeriesRoute("s.ext", "m", "Title")
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = seriesHandleOf(route)): SeriesViewModel = testSeriesViewModel(testLibrary(), route, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(handle: SavedStateHandle = seriesHandleOf(route), library: Library = testLibrary()): SeriesViewModel = testSeriesViewModel(library, route, handle).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun startsWithNothingLoadedAndNoDialog() {
-        val state = testSeriesViewModel(testLibrary(), route).uiState.value
+        val state = testSeriesViewModel(testLibrary(), route).also { made += it }.uiState.value
         assertNull(state.info)
         assertTrue(state.dialogs.isEmpty())
         assertTrue(state.hasCopy)
@@ -62,5 +83,37 @@ class SeriesViewModelTest {
         viewModel(handle).show(SeriesDialog.LINK)
         val vm = viewModel(handle.restored())
         assertEquals(setOf(SeriesDialog.LINK), vm.uiState.first { it.dialogs.isNotEmpty() }.dialogs)
+    }
+
+    @Test fun theFollowDialogsGroupsLoadOnlyWhileItIsOpen() = runTest {
+        val vm = viewModel()
+        assertNull(vm.uiState.first { it.info != null }.items.grouped)
+        vm.show(SeriesDialog.FOLLOW)
+        assertNotNull(vm.uiState.first { it.items.grouped != null }.items.grouped)
+        vm.hide(SeriesDialog.FOLLOW)
+        assertNull(vm.uiState.first { it.items.grouped == null }.items.grouped)
+    }
+
+    @Test fun onlyTheTrackersSignedInToAreOffered() = runTest {
+        val library = testLibrary()
+        val vm = viewModel(library = library)
+        assertEquals(emptyList(), vm.uiState.first { it.info != null }.items.trackers)
+        library.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("tok", null, Long.MAX_VALUE, "me", "cid"))
+        assertEquals(listOf(TrackerService.ANILIST), vm.uiState.first { it.items.trackers.isNotEmpty() }.items.trackers)
+    }
+
+    @Test fun theViewButtonsPickIsStoredForSeriesPages() = runTest {
+        val library = testLibrary()
+        val vm = viewModel(library = library)
+        vm.setDensity(FeedDensity(list = true))
+        assertTrue(vm.uiState.first { it.settings.density.list }.settings.density.list)
+        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.SERIES.pref).first { it != null })
+    }
+
+    @Test fun turningSfwModeOffStoresIt() = runTest {
+        val library = testLibrary()
+        library.prefs.set(SfwModePref, true)
+        viewModel(library = library).sfwOff()
+        assertFalse(library.prefs.pref(SfwModePref).first { !it })
     }
 }

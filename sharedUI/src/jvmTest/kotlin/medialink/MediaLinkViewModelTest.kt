@@ -1,14 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaLinkHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedui.testMediaLinkViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -20,15 +28,22 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** MediaLinkViewModel over a test library (docs/ui.md): the page of the route's link, its actions, and the state that survives process death in its SavedStateHandle. */
+/** MediaLinkViewModel over a test library (docs/ui.md): the page of the route's link, its actions, the state that survives process death in its SavedStateHandle, the open member's own page and the layout. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MediaLinkViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
 
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
     private val clips = Subscription("other", "clips", "Alpha clips")
@@ -40,13 +55,17 @@ class MediaLinkViewModelTest {
         return library.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
     }
 
-    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = mediaLinkHandle(MediaLinkRoute(id))): MediaLinkViewModel = testMediaLinkViewModel(library, MediaLinkRoute(id), handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = mediaLinkHandle(MediaLinkRoute(id))): MediaLinkViewModel = testMediaLinkViewModel(library, MediaLinkRoute(id), handle).also { vm ->
+        made += vm
+        backgroundScope.launch { vm.uiState.collect {} }
+        backgroundScope.launch { vm.items.collect {} }
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
     @Test fun startsLoadingOnTheRecentTab() = runTest {
-        val vm = testMediaLinkViewModel(library, MediaLinkRoute(link()))
+        val vm = testMediaLinkViewModel(library, MediaLinkRoute(link())).also { made += it }
         assertTrue(vm.uiState.value.loading)
         assertEquals(RECENT_TAB, vm.uiState.value.tabKey)
     }
@@ -86,5 +105,26 @@ class MediaLinkViewModelTest {
         val key = vm.uiState.first { !it.loading }.page!!.link.members.first().key
         vm.unlink(key)
         assertTrue(vm.uiState.first { it.gone }.gone)
+    }
+
+    @Test fun recentHasNoMemberPage() = runTest {
+        val vm = viewModel(link())
+        vm.uiState.first { !it.loading }
+        assertNull(vm.items.value.member)
+    }
+
+    @Test fun aChannelTabLoadsThatChannelsPage() = runTest {
+        val vm = viewModel(link())
+        vm.selectTab("rss/CHANNEL/https://h/alpha")
+        val member = vm.items.first { it.member?.channel != null }.member
+        assertEquals(MemberKey("rss", SubscriptionKind.CHANNEL, "https://h/alpha"), member?.key)
+        assertEquals("Alpha", member?.channel?.name)
+    }
+
+    @Test fun theViewButtonsPickIsStoredAsTheChannelLayout() = runTest {
+        val vm = viewModel(link())
+        vm.setDensity(FeedDensity(list = true))
+        assertTrue(vm.items.first { it.density.list }.density.list)
+        assertEquals(FeedDensity(list = true), library.prefs.pref(LayoutScreen.CHANNEL.pref).first { it != null })
     }
 }

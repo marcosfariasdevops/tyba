@@ -4,23 +4,59 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SectionsFactory
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.playlistArt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -29,6 +65,33 @@ import kotlinx.coroutines.launch
 
 /** The tab of Recent, the first one; a member's tab is its key. */
 internal const val RECENT_TAB = "recent"
+
+/** A member's tab: its key's source, kind and ref. */
+internal val MemberView.tabKey: String get() = key.source + "/" + key.kind + "/" + key.refId
+
+/**
+ * The open member tab's own page, for [key]: its channel's header ([channel], null until it loads), with the stored items ([local]) of a channel
+ * whose source lists no uploads of its own and what the gate hides of them ([hiddenBy]); or its series ([series], null until it loads).
+ */
+internal class MemberContent(
+    val key: MemberKey,
+    val channel: ChannelInfo? = null,
+    val local: List<ChannelItem>? = null,
+    val hiddenBy: HiddenBy? = null,
+    val series: SeriesInfo? = null,
+)
+
+/**
+ * What the page's items read (docs/ui.md): the layout of its grids ([density]), the installed extensions ([sources]), every item's status
+ * ([statuses]), the own covers by source and ref ([covers], a series member's own volumes among them), and the open member's own page ([member]).
+ */
+internal class MediaLinkItems(
+    val density: FeedDensity = LayoutScreen.CHANNEL.default,
+    val sources: InstalledSources = InstalledSources(),
+    val statuses: ItemStatuses = ItemStatuses.EMPTY,
+    val covers: Map<Pair<String, String>, ByteArray> = emptyMap(),
+    val member: MemberContent? = null,
+)
 
 /**
  * What a media link's page draws (ADR 0006, docs/ui.md). [loading] until the first answer, then [page] is null once the link is gone; [watchedMillis] is the
@@ -54,7 +117,9 @@ internal data class MediaLinkUiState(
 
 /**
  * A media link's page state over the repositories (ADR 0006): the page and its watch time, the open tab, the open dialogs and the actions on the link and
- * its members. The link is the route's, read from [handle]; the tab and the open dialogs live in [handle], so they survive process death.
+ * its members. The link is the route's, read from [handle]; the tab and the open dialogs live in [handle], so they survive process death. The open member's
+ * own page comes from [channels] or [series]; the shared use cases give the items' status ([itemStatus]) and menu ([actions]), the layout, the installed
+ * extensions, the content gate and what a post's links do ([linkTrust]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MediaLinkViewModel(
@@ -62,6 +127,16 @@ internal class MediaLinkViewModel(
     history: HistoryRepository,
     private val series: SeriesRepository,
     private val feed: FeedRepository,
+    private val channels: ChannelRepository,
+    playlists: PlaylistRepository,
+    private val artwork: ArtworkRepository,
+    private val prefs: PrefStore,
+    itemStatus: ItemStatusUseCase,
+    actions: ItemActions,
+    layout: LayoutDensityUseCase,
+    sources: InstalledSourcesUseCase,
+    private val gate: ContentGateUseCase,
+    linkTrust: LinkTrustUseCase,
     handle: SavedStateHandle,
 ) : ViewModel() {
     private val id = handle.toRoute<MediaLinkRoute>().id
@@ -90,6 +165,67 @@ internal class MediaLinkViewModel(
     val uiState: StateFlow<MediaLinkUiState> = combine(data, shown, work) { (p, w, pr), s, k ->
         MediaLinkUiState(false, p, w, pr, s.tab, s.renaming, s.editing, s.addingMember, k.refreshing, k.reload, k.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), MediaLinkUiState())
+
+    // why: read from the page's state, so the page, which fetches the unfollowed members, is still collected once
+    private val openMember: Flow<MemberView?> = uiState
+        .map { s -> s.page?.members?.firstOrNull { it.view.tabKey == s.tabKey }?.view?.takeIf { !it.key.isReference && it.key.kind in OWN_PAGES } }
+        .distinctUntilChanged { a, b -> a?.key == b?.key }
+
+    // why: only the open member's own page is fetched, when its tab is first opened, and again on each refresh
+    private val member: Flow<MemberContent?> = openMember.flatMapLatest { v ->
+        when {
+            v == null -> flowOf(null)
+            v.key.kind == SubscriptionKind.CHANNEL -> channelOf(v)
+            else -> seriesOf(v.key)
+        }
+    }
+
+    private val density = layout.density(LayoutScreen.CHANNEL)
+
+    val items: StateFlow<MediaLinkItems> = combine(
+        density,
+        sources.sources().onStart { emit(InstalledSources()) },
+        itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
+        artwork.customCovers().onStart { emit(emptyMap()) },
+        member.onStart { emit(null) },
+    ) { d, s, statuses, covers, m -> MediaLinkItems(d, s, statuses, covers, m) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), MediaLinkItems(density.value, statuses = itemStatus.statusesNow()))
+
+    /** What the items' menus offer and do. */
+    val menu: ItemMenuEvents = actions.menuEvents()
+
+    /** What a channel member's posts' links do. */
+    val links: LinkEvents = linkTrust.events()
+
+    /** A channel member's playlist mosaics. */
+    val playlistArt: PlaylistArt = playlists.playlistArt()
+
+    /** Makes a channel member's paged tabs in the page's scope (they live as long as its tab is open). */
+    val tabs: (CoroutineScope, String, String) -> ChannelTabs = channels::tabs
+
+    /** Makes a series member's sections holder in the page's scope (it lives as long as its tab is open). */
+    val sections: SectionsFactory = SectionsFactory(series::sections)
+
+    private fun channelOf(v: MemberView): Flow<MemberContent> {
+        val k = v.key
+        val info: Flow<ChannelInfo?> = reload.flatMapLatest {
+            flow {
+                emit(channels.cachedInfo(k.source, k.refId))
+                emit(channels.info(k.source, k.refId, v.name))
+            }
+        }
+        return info.flatMapLatest { i ->
+            if (i.uploads != ChannelUploads.LOCAL) {
+                flowOf(MemberContent(k, channel = i))
+            } else {
+                combine(channels.channelItems(k.source, k.refId), gate.hiddenBy(StoredList.ChannelItems(k.source, k.refId))) { local, hidden -> MemberContent(k, i, local, hidden) }
+                    .onStart { emit(MemberContent(k, channel = i)) }
+            }
+        }
+    }
+
+    // why: a refresh keeps the series shown until the new one arrives
+    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.flatMapLatest { flow { emit(MemberContent(k, series = series.info(k.source, k.refId))) } }.onStart { emit(MemberContent(k)) }
 
     private fun progressOf(continues: List<MemberContinue>): Flow<Map<String, HistoryEntry>> = if (continues.isEmpty()) {
         flowOf(emptyMap())
@@ -139,6 +275,19 @@ internal class MediaLinkViewModel(
         }
     }
 
+    /** Stores the layout the View button picked. */
+    fun setDensity(d: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.CHANNEL.pref, d) }
+    }
+
+    /** Turns SFW mode off, the way out of a tab it emptied. */
+    fun sfwOff() {
+        viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
+    /** Makes [image] the own cover of [refId] on [source] (a series member's own volume's); throws CoverRejected when it cannot be one. */
+    suspend fun setOwnCover(source: String, refId: String, image: ByteArray) = artwork.setCustomCover(source, refId, image)
+
     fun rename(name: String) = act { mediaLinks.renameMediaLink(id, name) }
 
     fun setAvatar(key: MemberKey) = act { mediaLinks.setMediaLinkAvatar(id, key) }
@@ -178,6 +327,9 @@ internal class MediaLinkViewModel(
         const val RENAMING = "renaming"
         const val EDITING = "editing"
         const val ADDING = "adding"
+
+        // why: a reference member lists nothing of its own, and only channels and series have their own page
+        val OWN_PAGES = setOf(SubscriptionKind.CHANNEL, SubscriptionKind.SERIES)
 
         // why: the page keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
