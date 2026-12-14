@@ -61,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
@@ -240,7 +239,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     /** A media link of Retro Bytes and Fake Channel, named after Retro Bytes (ADR 0006). */
     private fun linkTwo(e: Env) = runBlocking {
         val subs = e.library.subscriptions.all().first()
-        e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
+        e.library.mediaLinkRepository.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
     }
     private val audioOnly = setting(AudioOnlyPref, true)
 

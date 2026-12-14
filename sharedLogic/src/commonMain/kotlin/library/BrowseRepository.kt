@@ -104,7 +104,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         library.distractions(),
         library.autoload(AutoloadList.EXPLORE),
         library::sourceBusy,
-        library.sourceOrder(),
+        library.mediaLinkRepository.sourceOrder(),
         library.pref(BrowseShelvesPref),
         { library.set(BrowseShelvesPref, it) },
         library.pref(BrowseShelfLabelsPref),

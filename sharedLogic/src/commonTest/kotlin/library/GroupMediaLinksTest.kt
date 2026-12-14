@@ -20,9 +20,9 @@ class GroupMediaLinksTest {
 
     @Test fun aTickedLinkBringsItsFollowedMembersAndNotTheUnfollowedOnes() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
-        lib.addToMediaLink(link, ghost)
-        lib.addToMediaLink(link, bob.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        lib.mediaLinkRepository.addToMediaLink(link, ghost)
+        lib.mediaLinkRepository.addToMediaLink(link, bob.asMember())
         lib.subscriptions.remove(bob.source, bob.creatorId)
         val g = lib.groups.create("G")
         assertEquals(emptySet(), lib.members(g))
@@ -34,8 +34,8 @@ class GroupMediaLinksTest {
 
     @Test fun settingReplacesTheTickedLinks() = runTest {
         val lib = seeded()
-        val one = lib.newMediaLink(yt.asMember(), pt.asMember())
-        val two = lib.newMediaLink(rss.asMember(), bob.asMember())
+        val one = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        val two = lib.mediaLinkRepository.newMediaLink(rss.asMember(), bob.asMember())
         val g = lib.groups.create("G")
         lib.groups.setMediaLinks(g, setOf(one, two))
         assertEquals(setOf(yt.key, pt.key, rss.key, bob.key), lib.members(g))
@@ -47,7 +47,7 @@ class GroupMediaLinksTest {
 
     @Test fun aLinkTickedInOneGroupDoesNotReachAnother() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val a = lib.groups.create("A")
         val b = lib.groups.create("B")
         lib.groups.setMediaLinks(a, setOf(link))
@@ -56,7 +56,7 @@ class GroupMediaLinksTest {
 
     @Test fun aTickedSubscriptionDoesNotPullItsLinksOtherMembersIn() = runTest {
         val lib = seeded()
-        lib.newMediaLink(yt.asMember(), pt.asMember())
+        lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val g = lib.groups.create("G")
         lib.groups.setGroupsOf(yt.key, setOf(g))
         assertEquals(setOf(yt.key), lib.members(g))
@@ -66,7 +66,7 @@ class GroupMediaLinksTest {
 
     @Test fun aBanOfAMemberWinsOverTheTickedLinkAndBansNoOneElse() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val g = lib.groups.create("G", banned = listOf(pt.key))
         lib.groups.setMediaLinks(g, setOf(link))
         assertEquals(setOf(yt.key), lib.members(g))
@@ -76,8 +76,8 @@ class GroupMediaLinksTest {
 
     @Test fun groupRulesNeverMatchMediaLinks() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
-        lib.renameMediaLink(link, "Zebra")
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        lib.mediaLinkRepository.renameMediaLink(link, "Zebra")
         val byName = lib.groups.create("Z", rule = GroupRule(setOf(RuleField.NAME), "zebra"))
         assertEquals(emptySet(), lib.members(byName))
         val byLink = lib.groups.create("Alice", rule = GroupRule(setOf(RuleField.NAME), "alice"))
@@ -87,7 +87,7 @@ class GroupMediaLinksTest {
 
     @Test fun aRuleGroupTakesTickedLinksOnTopOfItsMatches() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(bob.asMember(), rss.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(bob.asMember(), rss.asMember())
         val g = lib.groups.create("G", rule = GroupRule(setOf(RuleField.NAME), "peertube"))
         assertEquals(setOf(pt.key), lib.members(g))
         lib.groups.setMediaLinks(g, setOf(link))
@@ -96,7 +96,7 @@ class GroupMediaLinksTest {
 
     @Test fun sourceNarrowingStillAppliesToATickedLink() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val g = lib.groups.create("G", sources = setOf(YOUTUBE_SOURCE))
         lib.groups.setMediaLinks(g, setOf(link))
         assertEquals(setOf(yt.key), lib.members(g))
@@ -104,24 +104,24 @@ class GroupMediaLinksTest {
 
     @Test fun deletingTheLinkOrTheGroupDropsTheTick() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val g = lib.groups.create("G")
         lib.groups.setMediaLinks(g, setOf(link))
-        lib.removeFromMediaLink(link, pt.memberKey)
+        lib.mediaLinkRepository.removeFromMediaLink(link, pt.memberKey)
         assertEquals(emptySet(), lib.members(g))
-        val again = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val again = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         lib.groups.setMediaLinks(g, setOf(again))
         lib.groups.delete(g)
-        assertEquals(setOf(again), lib.mediaLinks().first().links.map { it.id }.toSet())
+        assertEquals(setOf(again), lib.mediaLinkRepository.mediaLinks().first().links.map { it.id }.toSet())
     }
 
     @Test fun opmlListsTheFollowedMembersOfATickedLinkOnceEach() = runTest {
         val lib = seeded()
         val rss2 = Subscription(RSS_SOURCE, "http://alice2", "Alice's podcast")
         lib.db.subscriptions().insertIgnore(listOf(rss2))
-        val link = lib.newMediaLink(rss.asMember(), rss2.asMember())
-        lib.addToMediaLink(link, ghost)
-        lib.addToMediaLink(link, yt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(rss.asMember(), rss2.asMember())
+        lib.mediaLinkRepository.addToMediaLink(link, ghost)
+        lib.mediaLinkRepository.addToMediaLink(link, yt.asMember())
         lib.subscriptions.remove(yt.source, yt.creatorId)
         val g = lib.groups.create("Mine", members = listOf(rss.key))
         lib.groups.setMediaLinks(g, setOf(link))
@@ -132,8 +132,8 @@ class GroupMediaLinksTest {
 
     @Test fun backupRestoresTheTickedLinks() = runTest {
         val src = seeded()
-        val link = src.newMediaLink(yt.asMember(), pt.asMember())
-        src.newMediaLink(rss.asMember(), bob.asMember())
+        val link = src.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        src.mediaLinkRepository.newMediaLink(rss.asMember(), bob.asMember())
         val g = src.groups.create("G")
         src.groups.create("Empty")
         src.groups.setMediaLinks(g, setOf(link))
@@ -143,21 +143,21 @@ class GroupMediaLinksTest {
         val restored = groups.userGroups.single { it.name == "G" }
         assertEquals(setOf(yt.key, pt.key), groups.membersOf(restored.id).map { it.key }.toSet())
         assertEquals(emptyList(), groups.membersOf(groups.userGroups.single { it.name == "Empty" }.id))
-        assertEquals(2, dst.mediaLinks().first().links.size)
+        assertEquals(2, dst.mediaLinkRepository.mediaLinks().first().links.size)
     }
 
     @Test fun statsCountASubscriptionInTwoLinksUnderTheOldestSoTheShareAddsUp() = runTest {
         var now = 1_000L
         // why: links made in the same millisecond tie on createdAtMillis and fall back to their random ids
         val lib = testLibrary(clock = { now++ }).also { it.db.subscriptions().insertIgnore(listOf(yt, pt, rss, bob)) }
-        val older = lib.newMediaLink(yt.asMember(), pt.asMember())
-        val newer = lib.newMediaLink(yt.asMember(), rss.asMember())
+        val older = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        val newer = lib.mediaLinkRepository.newMediaLink(yt.asMember(), rss.asMember())
         lib.db.mediaLinks().rename(older, "Older")
         fun s(source: String, item: String, creator: String, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         val stats = watchStats(
             listOf(s(yt.source, "a", yt.creatorId, 0, 60_000), s(pt.source, "b", pt.creatorId, 10, 30_000), s(rss.source, "c", rss.creatorId, 20, 10_000), s(bob.source, "d", bob.creatorId, 30, 100_000)),
             TimeZone.UTC,
-            lib.mediaLinks().first(),
+            lib.mediaLinkRepository.mediaLinks().first(),
         )
         assertEquals(stats.watchedMillis, stats.channels.sumOf { it.watchedMillis })
         assertEquals(stats.items, stats.channels.sumOf { it.items })
@@ -170,9 +170,9 @@ class GroupMediaLinksTest {
 
     @Test fun mediaLinkTotalsCountEveryMemberFollowedOrNotEachSessionOnce() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
-        val other = lib.newMediaLink(yt.asMember(), rss.asMember())
-        lib.addToMediaLink(link, ghost)
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        val other = lib.mediaLinkRepository.newMediaLink(yt.asMember(), rss.asMember())
+        lib.mediaLinkRepository.addToMediaLink(link, ghost)
         lib.subscriptions.remove(pt.source, pt.creatorId)
         fun s(source: String, item: String, creator: String, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         lib.db.watchSessions().upsert(s(yt.source, "a", yt.creatorId, 100, 60_000))
@@ -192,7 +192,7 @@ class GroupMediaLinksTest {
 
     @Test fun mediaLinkTotalsOfALinkWithNoSessionsAreEmpty() = runTest {
         val lib = seeded()
-        val link = lib.newMediaLink(yt.asMember(), pt.asMember())
+        val link = lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
         val t = lib.mediaLinkTotals(link, StatsPeriod.ALL, TimeZone.UTC).first()
         assertEquals(MediaLinkTotals(0, 0, null), t)
     }

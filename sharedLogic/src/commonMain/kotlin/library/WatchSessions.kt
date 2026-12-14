@@ -143,7 +143,7 @@ public fun watchStats(sessions: List<WatchSession>, zone: TimeZone, links: Media
 /** Stats of [period], of the sessions [device] played (docs/sync.md). */
 public fun Library.watchStats(period: StatsPeriod, zone: TimeZone = TimeZone.currentSystemDefault(), device: DeviceFilter = DeviceFilter.All): Flow<WatchStats> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
+    return combine(db.watchSessions().observeSince(since), mediaLinkRepository.mediaLinks()) { rows, links -> watchStats(rows.filter { device.takes(it.deviceId) }, zone, links) }
 }
 
 /** A media link's own watch total (ADR 0006): over every member, followed or not, each session once. [lastAtMillis] is null when none. */
@@ -159,5 +159,5 @@ internal fun mediaLinkTotals(sessions: List<WatchSession>, link: MediaLinkView?)
 /** The watch total of media link [id] over [period], kept up to date; zero once the link is gone. [period] counts back from now, so [zone] changes nothing yet; it matches [watchStats]. */
 public fun Library.mediaLinkTotals(id: Long, period: StatsPeriod = StatsPeriod.ALL, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<MediaLinkTotals> {
     val since = period.days?.let { clock() - it * 24 * 60 * 60 * 1000 } ?: 0
-    return combine(db.watchSessions().observeSince(since), mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
+    return combine(db.watchSessions().observeSince(since), mediaLinkRepository.mediaLinks()) { rows, links -> mediaLinkTotals(rows, links.byId(id)) }
 }

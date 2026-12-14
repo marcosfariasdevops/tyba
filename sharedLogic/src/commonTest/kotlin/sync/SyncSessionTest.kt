@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
@@ -25,11 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
@@ -264,25 +259,25 @@ class SyncSessionTest {
         val (a, b) = pair()
         a.add("s0", "s1")
         val manga = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "av", url = "http://m")
-        val id = a.library.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
-        a.library.addToMediaLink(id, manga)
-        a.library.renameMediaLink(id, "Both")
+        val id = a.library.mediaLinkRepository.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
+        a.library.mediaLinkRepository.addToMediaLink(id, manga)
+        a.library.mediaLinkRepository.renameMediaLink(id, "Both")
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        val seen = b.library.mediaLinks().first().links.single()
+        val seen = b.library.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals(id, seen.id)
         assertEquals("Both", seen.name)
         assertEquals(listOf("s0", "s1", "m1"), seen.members.map { it.member.refId })
         assertEquals(listOf(true, true, false), seen.members.map { it.followed })
         first.cut()
 
-        a.library.removeFromMediaLink(id, manga.key)
-        a.library.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
+        a.library.mediaLinkRepository.removeFromMediaLink(id, manga.key)
+        a.library.mediaLinkRepository.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertTrue(b.library.mediaLinks().first().isEmpty())
+        assertTrue(b.library.mediaLinkRepository.mediaLinks().first().isEmpty())
         again.cut()
     }
 
@@ -291,7 +286,7 @@ class SyncSessionTest {
         a.add("s0", "s1")
         val s0 = Subscription("yt", "s0", "s0")
         val s1 = Subscription("yt", "s1", "s1")
-        val link = a.library.newMediaLink(s0.asMember(), s1.asMember())
+        val link = a.library.mediaLinkRepository.newMediaLink(s0.asMember(), s1.asMember())
         val group = a.library.groups.create("G")
         a.library.groups.setMediaLinks(group, setOf(link))
         val first = Pipe()

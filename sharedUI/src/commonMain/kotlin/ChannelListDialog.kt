@@ -25,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -44,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun rememberChannelTargets(source: String, itemId: String?, creators: List<CreatorRef>): List<ChannelTarget> {
     val library = LocalPlayerUi.current.library
     val copies by produceState(emptyList<FeedItem>(), source, itemId) {
-        value = itemId?.let { library.channelCopies(source, it) }.orEmpty()
+        value = itemId?.let { library.mediaLinkRepository.channelCopies(source, it) }.orEmpty()
     }
     return remember(source, creators, copies) { channelTargets(source, creators, copies) }
 }

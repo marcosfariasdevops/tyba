@@ -372,8 +372,8 @@ class SeriesTest {
 
         val l = library()
         l.db.subscriptions().insertIgnore(listOf(channel, series))
-        val id = l.newMediaLink(channel.asMember(), series.asMember())
-        assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinks().first().byId(id)!!.keys)
+        val id = l.mediaLinkRepository.newMediaLink(channel.asMember(), series.asMember())
+        assertEquals(listOf(channel.memberKey, series.memberKey), l.mediaLinkRepository.mediaLinks().first().byId(id)!!.keys)
         l.scope.cancel()
     }
 
