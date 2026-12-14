@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -64,7 +63,7 @@ class ComicPortraitTest {
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
-            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+            lib.updates.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Comic", "u", lastWatchedAtMillis = 2))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
         }
@@ -79,7 +78,7 @@ class ComicPortraitTest {
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
-            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+            lib.updates.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
         }
@@ -99,7 +98,7 @@ class ComicPortraitTest {
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
-            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+            lib.updates.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }

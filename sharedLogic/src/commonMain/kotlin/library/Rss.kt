@@ -4,9 +4,7 @@ import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.parseFeedDateMillis
-import io.ktor.client.request.get
 
 public data class ParsedFeed(val title: String, val link: String?, val image: String?, val items: List<FeedItem>)
 
@@ -77,22 +75,6 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
         )
     }
     return ParsedFeed(title, link, image, items)
-}
-
-private const val MAX_FEED_BYTES = 8L * 1024 * 1024
-
-public suspend fun Library.fetchFeed(feedUrl: String): ParsedFeed {
-    val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
-    val now = clock()
-    val parsed = parseFeed(feedUrl, xml, now)
-    // why: a future date is clamped to now, and without the stored time it would move to the newest refresh on every fetch
-    return parsed.copy(
-        items = parsed.items.map { item ->
-            if (item.publishedAtMillis != now) return@map item
-            val first = db.feed().get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
-            item.copy(publishedAtMillis = first)
-        },
-    )
 }
 
 public fun normalizeFeedUrl(input: String): String {

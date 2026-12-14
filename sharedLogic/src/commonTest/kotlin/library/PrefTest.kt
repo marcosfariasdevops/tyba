@@ -120,12 +120,12 @@ class PrefTest {
 
     @Test fun density() = runTest {
         val lib = testLibrary()
-        lib.setDensity(LayoutScreen.FEED, FeedDensity.AUTO)
+        lib.updates.setDensity(LayoutScreen.FEED, FeedDensity.AUTO)
         assertEquals(FeedDensity.AUTO.encode(), lib.db.settings().get(LayoutScreen.FEED.setting))
         // why: garbage in an own key reads as the screen's default, not the fallback
-        lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+        lib.updates.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
         lib.db.settings().put(Setting(LayoutScreen.CHANNEL.setting, "bogus"))
-        assertEquals(FeedDensity.AUTO, lib.density(LayoutScreen.CHANNEL).first())
+        assertEquals(FeedDensity.AUTO, lib.updates.density(LayoutScreen.CHANNEL).first())
     }
 
     @Test fun unknownSearchTriggerReadsAsDefault() = runTest {

@@ -18,10 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markAllUpdatesRead
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markUpdateRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateRounds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -37,7 +34,7 @@ import kotlin.time.Instant
 @Composable
 internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
-    val rounds by remember { library.updateRounds() }.collectAsState(null)
+    val rounds by remember { library.updates.rounds() }.collectAsState(null)
     val density = rememberDensity(library, LayoutScreen.HISTORY)
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
@@ -47,7 +44,7 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(bar.title, bar.onBack, scroll = scroll) {
-            BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
+            BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.updates.markAllRead() } }, enabled = unread > 0)
         }
         val current = rounds
         val layout = gridLayout(density, width)
@@ -65,7 +62,7 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             MediaEntry(
                                 item,
                                 {
-                                    scope.launch { library.markUpdateRead(e.source, e.itemId) }
+                                    scope.launch { library.updates.markRead(e.source, e.itemId) }
                                     onPlay(item)
                                 },
                                 layout,

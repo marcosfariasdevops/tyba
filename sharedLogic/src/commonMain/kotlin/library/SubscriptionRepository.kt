@@ -146,7 +146,7 @@ internal class RoomSubscriptionRepository(private val library: Library) : Subscr
 
     override suspend fun addRssFeed(input: String): Subscription {
         val url = normalizeFeedUrl(input)
-        val feed = library.fetchFeed(url)
+        val feed = library.updates.fetchFeed(url)
         val now = library.clock()
         val sub = Subscription(
             RSS_SOURCE,
