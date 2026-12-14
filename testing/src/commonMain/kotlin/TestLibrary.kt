@@ -2,7 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -27,6 +33,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.random.Random
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
@@ -55,25 +63,51 @@ public fun Library(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-): Library = Library(
-    db,
-    http,
-    extensionHttp,
-    scope,
-    clock,
-    chatConnector,
-    pacers,
-    lazy { StoreWrites(scope, ioDispatcher) },
-    cacheDir,
-    booksDir,
-    ioDispatcher,
-    defaultDispatcher,
-    PrefStore(db, scope, secretVault),
-    relayPeers,
-    syncHost,
-    tunnel,
-    webView,
-)
+): Library {
+    val prefs = PrefStore(db, scope, secretVault)
+    lateinit var library: Library
+    // why: the repositories that left Library come from Koin; a library built by hand gets its own graph over the same parts
+    val graph = koinApplication {
+        modules(
+            coreModule(ioDispatcher, defaultDispatcher),
+            repositoryModule,
+            module {
+                single<TybaDatabase> { db }
+                single<HttpClient> { http }
+                single<HttpFetcher> { extensionHttp }
+                single<CoroutineScope>(BackgroundScope) { scope }
+                single<() -> Long>(Clock) { clock }
+                single<ChatConnector> { chatConnector }
+                single { pacers }
+                single { prefs }
+                single(CacheDir) { cacheDir }
+                single(BooksDir) { booksDir }
+                single { library }
+            },
+        )
+    }.koin
+    library = Library(
+        db,
+        http,
+        extensionHttp,
+        scope,
+        clock,
+        chatConnector,
+        pacers,
+        lazy { StoreWrites(scope, ioDispatcher) },
+        cacheDir,
+        booksDir,
+        ioDispatcher,
+        defaultDispatcher,
+        prefs,
+        graph,
+        relayPeers,
+        syncHost,
+        tunnel,
+        webView,
+    )
+    return library
+}
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },

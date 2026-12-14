@@ -1,7 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.queue
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_PLAYED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newRowId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toQueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -50,13 +62,12 @@ public interface QueueRepository {
     public suspend fun playFromQueue(id: Long): PlayItem?
 }
 
-// why: takes Library for the content gate, which hides rows the player must skip
-internal class RoomQueueRepository(private val library: Library) : QueueRepository {
-    private val db get() = library.db
+/** [QueueRepository] over the Room queue table, in write transactions of [db]; [gatekeeper] hides the rows the player must skip. */
+internal class RoomQueueRepository(private val db: TybaDatabase, private val gatekeeper: ContentGatekeeper) : QueueRepository {
 
-    override fun queue(): Flow<List<QueueEntry>> = library.gatekeeper.gated(db.queue().observe())
+    override fun queue(): Flow<List<QueueEntry>> = gatekeeper.gated(db.queue().observe())
 
-    override fun navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), library.gatekeeper.contentGate()) { list, gate ->
+    override fun navigationQueue(): Flow<List<QueueEntry>> = combine(db.queue().observe(), gatekeeper.contentGate()) { list, gate ->
         val shown = gate.visible(list).mapTo(HashSet()) { it.id }
         list.filter { it.current || it.id in shown }
     }
@@ -137,7 +148,7 @@ internal class RoomQueueRepository(private val library: Library) : QueueReposito
     }
 
     override suspend fun advanceQueue(): PlayItem? {
-        val gate = library.gatekeeper.contentGateNow()
+        val gate = gatekeeper.contentGateNow()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.queue()
@@ -154,7 +165,7 @@ internal class RoomQueueRepository(private val library: Library) : QueueReposito
     }
 
     override suspend fun retreatQueue(playing: PlayItem): PlayItem? {
-        val gate = library.gatekeeper.contentGateNow()
+        val gate = gatekeeper.contentGateNow()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val dao = db.queue()
