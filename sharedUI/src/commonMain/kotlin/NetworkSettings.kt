@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.MullvadAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderAdd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderFailure
@@ -70,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
@@ -77,26 +79,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addMullvadProvider
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addWindscribeProvider
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.confirmDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.keepCurrentDoh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pendingDohUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeProvider
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setCustomDohUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -207,22 +197,22 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
         if (pick == DohService.CUSTOM) {
             editUrl = true
         } else {
-            scope.launch { library.pickDohService(pick) }
+            scope.launch { NetworkPreferences(library).pickDohService(pick) }
         }
     }
     val variants = doh.service.variants
     if (variants.size > 1) {
         val labels = variants.map { it to stringResource(variantName(it.variant)) }
-        ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { library.pickDohVariant(pick) } }
+        ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { NetworkPreferences(library).pickDohVariant(pick) } }
     }
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
-    val pendingUrl by library.pendingDohUrl().collectAsState(null)
+    val pendingUrl by NetworkPreferences(library).pendingDohUrl().collectAsState(null)
     pendingUrl?.let { url ->
         Column(Modifier.testTag("doh-pending")) {
             SettingNote(stringResource(Res.string.net_doh_pending, url))
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Button({ scope.launch { library.confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(Res.string.net_doh_pending_use)) }
-                OutlinedButton({ scope.launch { library.keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(Res.string.net_doh_pending_keep)) }
+                Button({ scope.launch { NetworkPreferences(library).confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(Res.string.net_doh_pending_use)) }
+                OutlinedButton({ scope.launch { NetworkPreferences(library).keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(Res.string.net_doh_pending_keep)) }
             }
         }
     }
@@ -232,13 +222,13 @@ internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
-            scope.launch { library.setProxy(next) }
+            scope.launch { NetworkPreferences(library).setProxy(next) }
         }
     }
     if (editUrl) {
         UrlDialog(dohUrl, { editUrl = false }) { url ->
             editUrl = false
-            scope.launch { library.setCustomDohUrl(url) }
+            scope.launch { NetworkPreferences(library).setCustomDohUrl(url) }
         }
     }
 }
@@ -269,7 +259,7 @@ internal fun WireGuardRows(library: Library) {
         if (!files.isNullOrEmpty()) {
             scope.launch {
                 invalid = files.mapNotNull { f ->
-                    (library.importTunnelServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
+                    (library.tunnelControl.importServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
                 }
             }
         }
@@ -279,7 +269,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = library.addWindscribeProvider(file.readBytes().decodeToString()) as? ProviderAdd.Failed
+                addFailure = TunnelProviders(library).addWindscribe(file.readBytes().decodeToString()) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -288,7 +278,7 @@ internal fun WireGuardRows(library: Library) {
     val importText = { text: String ->
         scope.launch {
             val name = qrServerName(text)
-            invalid = ((library.importTunnelServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
+            invalid = ((library.tunnelControl.importServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
         }
         Unit
     }
@@ -407,7 +397,7 @@ internal fun WireGuardRows(library: Library) {
                             library.set(TunnelSourcePref, TunnelSource.FILES)
                         }
                     }) {
-                        scope.launch { library.removeTunnelServer(server.name) }
+                        scope.launch { library.tunnelControl.removeServer(server.name) }
                     }
                 }
             }
@@ -436,7 +426,7 @@ internal fun WireGuardRows(library: Library) {
             scope.launch {
                 adding = true
                 addFailure = null
-                addFailure = library.addMullvadProvider(number) as? ProviderAdd.Failed
+                addFailure = TunnelProviders(library).addMullvad(number) as? ProviderAdd.Failed
                 adding = false
             }
         }
@@ -448,7 +438,7 @@ internal fun WireGuardRows(library: Library) {
             onConfirm = {
                 confirmRemove = false
                 removeFailed = false
-                scope.launch { if (!library.removeProvider()) removeFailed = true }
+                scope.launch { if (!TunnelProviders(library).remove()) removeFailed = true }
             },
             onDismiss = { confirmRemove = false },
             text = stringResource(Res.string.net_tunnel_provider_remove_text) +

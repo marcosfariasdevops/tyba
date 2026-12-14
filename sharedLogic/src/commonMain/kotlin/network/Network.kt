@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -17,11 +13,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.readByteArray
 import okio.IOException
@@ -247,48 +239,4 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<S
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@execute null
     res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
-}
-
-/** Reads the stored settings into [AppNetwork] once; call before the first request. */
-public suspend fun Library.applyNetwork() {
-    // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
-    val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
-    seedDoh()
-    val doh = resolveDoh(prefValue(DohPref), prefValue(DohUrlPref), prefValue(DohTrustedUrlPref), prefValue(DohActivePref)).use
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
-}
-
-// why: an install that already had a custom resolver keeps it; only what arrives later is held
-private suspend fun Library.seedDoh() {
-    val wanted = prefValue(DohPref)
-    val url = prefValue(DohUrlPref)
-    if (prefValue(DohTrustedUrlPref) == null) set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
-    if (prefValue(DohActivePref) == null) set(DohActivePref, resolveDoh(wanted, url, prefValue(DohTrustedUrlPref), null).use)
-}
-
-private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
-
-/** Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one. */
-public suspend fun Library.setProxy(proxy: ProxySetting?) {
-    set(ProxyPref, proxy)
-    set(ProxyUserPref, proxy?.user.orEmpty())
-    set(ProxyPasswordPref, proxy?.password.orEmpty())
-}
-
-/** The stored proxy with its login. */
-public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref))
-
-/** Keeps [AppNetwork] on the stored settings as they change. */
-public fun Library.watchNetwork(): Job = scope.launch {
-    // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
-    launch { dohResolution().collect { if (it.pending == null && prefValue(DohActivePref) != it.use) set(DohActivePref, it.use) } }
-    // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
-    val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
-    val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
-    combine(
-        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
-            NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
-        },
-        tunnel,
-    ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }
