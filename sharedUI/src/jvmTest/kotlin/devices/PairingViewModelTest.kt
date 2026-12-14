@@ -63,11 +63,16 @@ class PairingViewModelTest {
     @Test fun closingEndsPairing() {
         val library = testLibrary()
         val vm = PairingViewModel(library.deviceSync)
-        vm.whileCollected {
-            vm.open(null)
-            vm.close()
-            assertNull(vm.uiState.first { it.pair.pairing == null }.pair.pairing)
+        try {
+            vm.whileCollected {
+                vm.open(null)
+                vm.close()
+                assertNull(vm.uiState.first { it.pair.pairing == null }.pair.pairing)
+            }
+            assertNull(library.deviceSync.pairing.value)
+        } finally {
+            // why: opening pairing starts the sync service, whose dial loop would otherwise outlive the test and reach for Main after resetMain
+            runBlocking { library.deviceSync.stop() }
         }
-        assertNull(library.deviceSync.pairing.value)
     }
 }

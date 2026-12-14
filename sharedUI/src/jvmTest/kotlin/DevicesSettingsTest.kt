@@ -135,16 +135,21 @@ class DevicesSettingsTest {
     @Test
     fun anOpenedLinkAsksBeforePairing() = runComposeUiTest {
         val library = testLibrary()
-        showPair(library, PairRequest(phoneLink, scanned = false))
-        waitForIdle()
-        onNodeWithText("Pair with Phone at 10.0.0.5:47110?").assertExists()
-        onNodeWithTag("pair-dialog").assertDoesNotExist()
-        assertFalse(library.deviceSync.isRunning)
-        assertNull(library.deviceSync.pairing.value)
-        onNodeWithTag("pair-confirm").performClick()
-        // why: pairing opens in the ViewModel's scope, on the main thread rather than the composition's test clock
-        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
-        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        try {
+            showPair(library, PairRequest(phoneLink, scanned = false))
+            waitForIdle()
+            onNodeWithText("Pair with Phone at 10.0.0.5:47110?").assertExists()
+            onNodeWithTag("pair-dialog").assertDoesNotExist()
+            assertFalse(library.deviceSync.isRunning)
+            assertNull(library.deviceSync.pairing.value)
+            onNodeWithTag("pair-confirm").performClick()
+            // why: pairing opens in the ViewModel's scope, on the main thread rather than the composition's test clock
+            waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+            onNodeWithTag("pair-confirm").assertDoesNotExist()
+        } finally {
+            // why: the sync service outlives the test otherwise, and its dial loop then fails a later test that has reset the Main dispatcher
+            runBlocking { library.deviceSync.stop() }
+        }
     }
 
     @Test
@@ -163,11 +168,16 @@ class DevicesSettingsTest {
     @Test
     fun aScannedLinkPairsAtOnce() = runComposeUiTest {
         val library = testLibrary()
-        showPair(library, PairRequest(phoneLink, scanned = true))
-        waitForIdle()
-        onNodeWithTag("pair-confirm").assertDoesNotExist()
-        onNodeWithTag("pair-dialog").assertExists()
-        waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+        try {
+            showPair(library, PairRequest(phoneLink, scanned = true))
+            waitForIdle()
+            onNodeWithTag("pair-confirm").assertDoesNotExist()
+            onNodeWithTag("pair-dialog").assertExists()
+            waitUntil(timeoutMillis = 5_000) { library.deviceSync.isRunning && library.deviceSync.pairing.value != null }
+        } finally {
+            // why: as in anOpenedLinkAsksBeforePairing, the started sync service must not outlive the test
+            runBlocking { library.deviceSync.stop() }
+        }
     }
 
     private fun ComposeUiTest.assertInvalidLink(library: Library) {
