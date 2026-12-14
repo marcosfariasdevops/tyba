@@ -1,5 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.checkModulePrefs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 

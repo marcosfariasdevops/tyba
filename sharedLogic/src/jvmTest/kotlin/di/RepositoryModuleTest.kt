@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
@@ -24,9 +23,9 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertSame
 
-/** The repositories Koin builds from their own dependencies are the ones the library hands out (ADR 0002). */
+/** The repositories Koin builds from their own dependencies are single instances of the graph (ADR 0002). */
 class RepositoryModuleTest {
-    @Test fun theLibraryHandsOutTheGraphsFeedRepositories() {
+    @Test fun theGraphBuildsOneOfEachFeedRepository() {
         val dir = Files.createTempDirectory("repositories").toFile().also { it.deleteOnExit() }
         val koin = koinApplication {
             modules(
@@ -40,12 +39,11 @@ class RepositoryModuleTest {
             )
         }.koin
         try {
-            val library = koin.get<Library>()
-            assertSame(koin.get<ChannelRepository>(), library.channels)
-            assertSame(koin.get<SubscriptionRepository>(), library.subscriptions)
-            assertSame(koin.get<FeedRepository>(), library.feed)
-            assertSame(koin.get<GroupRepository>(), library.groups)
-            assertSame(koin.get<PlaylistRepository>(), library.playlistRepository)
+            assertSame(koin.get<ChannelRepository>(), koin.get<ChannelRepository>())
+            assertSame(koin.get<SubscriptionRepository>(), koin.get<SubscriptionRepository>())
+            assertSame(koin.get<FeedRepository>(), koin.get<FeedRepository>())
+            assertSame(koin.get<GroupRepository>(), koin.get<GroupRepository>())
+            assertSame(koin.get<PlaylistRepository>(), koin.get<PlaylistRepository>())
         } finally {
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.get<TybaDatabase>().close()

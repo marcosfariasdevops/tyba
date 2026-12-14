@@ -1,11 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -51,13 +49,12 @@ class CoreModuleTest {
         }
     }
 
-    @Test fun theLibraryHoldsTheGraphsDeviceStateAndNetworkPolicy() {
+    @Test fun theGraphHoldsOneDeviceStateAndNetworkPolicyAndThePlatformsSyncHost() {
         val dir = Files.createTempDirectory("core").toFile().also { it.deleteOnExit() }
         val host = SyncHost()
         val koin = koinApplication {
             modules(
                 coreModule,
-                libraryModule,
                 module {
                     single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
                     single(CacheDir) { dir.resolve("cache").toOkioPath() }
@@ -67,9 +64,8 @@ class CoreModuleTest {
             )
         }.koin
         try {
-            val library = koin.get<Library>()
-            assertSame(koin.get<DeviceState>(), library.device)
-            assertSame(koin.get<NetworkPolicy>(), library.networkPolicy)
+            assertSame(koin.get<DeviceState>(), koin.get<DeviceState>())
+            assertSame(koin.get<NetworkPolicy>(), koin.get<NetworkPolicy>())
             assertSame(host, koin.get<SyncHost>())
         } finally {
             koin.get<CoroutineScope>(BackgroundScope).cancel()
@@ -78,7 +74,7 @@ class CoreModuleTest {
         }
     }
 
-    @Test fun theLibraryHandsOutTheSeriesMediaLinkAndBackupRepositoriesKoinBuilds() {
+    @Test fun theGraphBuildsOneSeriesMediaLinkAndBackupRepository() {
         val dir = Files.createTempDirectory("core").toFile().also { it.deleteOnExit() }
         val koin = koinApplication {
             modules(
@@ -92,10 +88,9 @@ class CoreModuleTest {
             )
         }.koin
         try {
-            val library = koin.get<Library>()
-            assertSame(koin.get<SeriesRepository>(), library.seriesRepository)
-            assertSame(koin.get<MediaLinkRepository>(), library.mediaLinkRepository)
-            assertSame(koin.get<BackupRepository>(), library.backup)
+            assertSame(koin.get<SeriesRepository>(), koin.get<SeriesRepository>())
+            assertSame(koin.get<MediaLinkRepository>(), koin.get<MediaLinkRepository>())
+            assertSame(koin.get<BackupRepository>(), koin.get<BackupRepository>())
         } finally {
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             koin.get<TybaDatabase>().close()
