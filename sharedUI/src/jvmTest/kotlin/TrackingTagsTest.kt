@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
@@ -32,7 +31,7 @@ class TrackingTagsTest {
         runBlocking {
             library.set(StartSectionPref, LibrarySection.TRACKING)
             listOf(work("a", "Alpha", TrackStatus.CURRENT, "Cozy"), work("b", "Beta", TrackStatus.COMPLETED, "Cozy"), work("c", "Gamma", TrackStatus.CURRENT))
-                .forEach { library.saveTracked(it) }
+                .forEach { library.tracking.save(it) }
         }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(library, onPlay = {}) } }
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
