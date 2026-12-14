@@ -6,6 +6,7 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there
 # - every hook an agent role in .claude/agents names exists
 # - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
+# - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
 # --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore) and .claude/agents
 # (rebuilt from .agents/roles).
@@ -100,6 +101,9 @@ done
 for hook in $(grep -rhoE '\.claude/hooks/[A-Za-z0-9_.-]+' .claude/agents | sort -u); do
     [ -f "$hook" ] || miss ".claude/agents: names the hook $hook, which does not exist. Create it, or remove the reference from the agent file."
 done
+
+[ "$(head -n 1 CLAUDE.md 2>/dev/null)" = "@AGENTS.md" ] ||
+    miss "CLAUDE.md: its first line must be @AGENTS.md, or Claude Code stops reading AGENTS.md. Put the import back on line 1."
 
 expected_deny > "$want"
 jq -r '.permissions.deny[]' .claude/settings.json | sort -u > "$have"
