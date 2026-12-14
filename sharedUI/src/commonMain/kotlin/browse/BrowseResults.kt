@@ -81,7 +81,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun SearchResults(
-    session: BrowseViewModel,
+    session: SearchField,
     st: SearchState,
     view: BrowseView,
     keys: List<String>,

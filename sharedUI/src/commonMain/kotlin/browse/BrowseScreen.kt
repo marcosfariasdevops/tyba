@@ -108,7 +108,7 @@ import org.jetbrains.compose.resources.stringResource
 @Suppress("ContentSlotReused")
 internal fun BrowseFrame(
     library: Library,
-    session: BrowseViewModel,
+    session: SearchField,
     place: BrowsePlace,
     scopeKeys: List<String>,
     hint: String,
@@ -189,7 +189,7 @@ internal fun BrowseScreen(session: BrowseViewModel) {
     val type = pickedType(view.state.types, state.type)
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
-    ScrollToTopOnReselect(Routes.BROWSE, session.grid)
+    ScrollToTopOnReselect(Routes.BROWSE, session.field.grid)
     ScrollToTopOnReselect(Routes.BROWSE, session.homeGrid)
     LaunchedEffect(type) {
         if (session.homeType != type) {
@@ -204,7 +204,7 @@ internal fun BrowseScreen(session: BrowseViewModel) {
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
     val density = rememberDensity(library.prefs, LayoutScreen.BROWSE)
     BrowseFrame(
-        library, session, BrowsePlace.Home, if (whole) everything else own, hint,
+        library, session.field, BrowsePlace.Home, if (whole) everything else own, hint,
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
         title = stringResource(Res.string.nav_browse),
         actions = { width ->

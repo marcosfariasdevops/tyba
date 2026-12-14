@@ -368,7 +368,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
                             overlays.closeAll()
                             navigator.select(Destination.Browse)
-                            search.requestFocus()
+                            search.field.requestFocus()
                             return@onPreviewKeyEvent true
                         }
                         val action = e.appShortcut(typing || overlays.anyOpen, keymap) ?: return@onPreviewKeyEvent false
@@ -456,7 +456,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                                     library,
                                                     onOpenSubscriptions = navigator::openSubscriptions,
                                                     onSearchSources = { q ->
-                                                        search.submit(q, BrowsePlace.Home)
+                                                        search.field.submit(q, BrowsePlace.Home)
                                                         navigator.showSearch()
                                                     },
                                                 )

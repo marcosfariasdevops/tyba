@@ -143,7 +143,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
     }
     BrowseFrame(
         library,
-        session,
+        session.field,
         BrowsePlace.Source(route.source),
         if (searchable) listOf(route.source) else emptyList(),
         hint = stringResource(Res.string.browse_hint_source, name),

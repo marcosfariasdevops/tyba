@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowseSearchBar(
-    session: BrowseViewModel,
+    session: SearchField,
     state: SearchBarState,
     hint: String,
     scope: List<String>,
