@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,13 +64,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -92,7 +89,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -106,8 +102,56 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_ON_OPEN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.Badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ContextMenuBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.CreateFabMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.FabClearance
+import io.gitlab.marcosfariasdev.tyba.sharedui.FabItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.OriginChips
+import io.gitlab.marcosfariasdev.tyba.sharedui.OriginKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedui.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.SkeletonRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SyncedBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.hoverTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
@@ -155,6 +199,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
@@ -183,47 +228,28 @@ internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: St
     )
 }
 
+/**
+ * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
+ * [library] is still here for what other features share until they move (view prefs, sources, content gate).
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
-    var open by rememberSaveable { mutableStateOf<Long?>(null) }
+internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: PlaylistsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsState()
     // why: null until the first query answers, so the first frame is a skeleton
-    val summaries by remember { library.playlistRepository.playlists() }.collectAsState(null)
+    val summaries = state.playlists
+    val folders = state.folders
     val scope = rememberCoroutineScope()
     val player = LocalPlayerUi.current
-    var creating by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<Playlist?>(null) }
-    var deleting by remember { mutableStateOf<Playlist?>(null) }
-    var cloning by remember { mutableStateOf<Playlist?>(null) }
-    var importing by remember { mutableStateOf(false) }
-    var creatingSmart by remember { mutableStateOf(false) }
-    var editingSmart by remember { mutableStateOf<Playlist?>(null) }
-    var folder by rememberSaveable { mutableStateOf<Long?>(null) }
-    var foldersFor by remember { mutableStateOf<Playlist?>(null) }
-    var creatingFolder by remember { mutableStateOf(false) }
-    var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
-    var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
-    val folders by remember { library.playlistRepository.playlistFolders() }.collectAsState(emptyList())
-    DisposableEffect(folders, folder) {
-        if (folder != null && folders.none { it.folder.id == folder }) folder = null
-        onDispose {}
-    }
     val d = rememberDensity(library.prefs, LayoutScreen.PLAYLISTS)
     val contentsDensity = rememberDensity(library.prefs, LayoutScreen.PLAYLIST)
     val layout = gridLayout(contentsDensity, width)
 
-    if (creatingSmart || editingSmart != null) {
-        val done = {
-            creatingSmart = false
-            editingSmart = null
-        }
-        SmartPlaylistEditor(library, editingSmart, onBack = done, onDone = {
-            done()
-            open = it
-        })
+    state.smart?.let { target ->
+        SmartPlaylistEditor((target as? SmartTarget.Edit)?.playlist, onBack = { viewModel.editSmart(null) }, onDone = viewModel::smartDone)
         return
     }
-    val id = open
+    val id = state.open
     val scroll = rememberBarScroll()
     if (id == null) {
         Box(Modifier.fillMaxSize()) {
@@ -233,8 +259,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 AppBar(bar.title, bar.onBack, scroll = scroll) {
                     ViewAction(library, LayoutScreen.PLAYLISTS, d, width)
                 }
-                val picked = folders.firstOrNull { it.folder.id == folder }
-                if (folders.isNotEmpty()) FolderChips(folders, picked, { folder = it }, { renamingFolder = it }, { deletingFolder = it })
+                val picked = folders.firstOrNull { it.folder.id == state.folder }
+                if (folders.isNotEmpty()) {
+                    FolderChips(folders, picked, viewModel::pickFolder, { viewModel.showDialog(PlaylistDialog.RenameFolder(it)) }, { viewModel.showDialog(PlaylistDialog.DeleteFolder(it)) })
+                }
                 val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
                 PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                     if (list == null) {
@@ -245,11 +273,15 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                         }
                     } else {
                         items(list, key = { it.playlist.id }) { s ->
-                            val menu = PlaylistMenuActions({ foldersFor = s.playlist }, { renaming = s.playlist }, { deleting = s.playlist })
+                            val menu = PlaylistMenuActions(
+                                { viewModel.showDialog(PlaylistDialog.PickFolders(s.playlist)) },
+                                { viewModel.showDialog(PlaylistDialog.Rename(s.playlist)) },
+                                { viewModel.showDialog(PlaylistDialog.Delete(s.playlist)) },
+                            )
                             if (d.list) {
-                                PlaylistRow(library, s, { open = s.playlist.id }, menu)
+                                PlaylistRow(library, s, { viewModel.open(s.playlist.id) }, menu)
                             } else {
-                                PlaylistCard(library, s, { open = s.playlist.id }, menu)
+                                PlaylistCard(library, s, { viewModel.open(s.playlist.id) }, menu)
                             }
                         }
                     }
@@ -258,32 +290,27 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             CreateFabMenu(
                 stringResource(Res.string.playlists_new_menu),
                 listOf(
-                    FabItem(stringResource(Res.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { creating = true },
-                    FabItem(stringResource(Res.string.smart_new), Icons.Default.AutoAwesome) { creatingSmart = true },
-                    FabItem(stringResource(Res.string.folders_new), Icons.Default.Folder) { creatingFolder = true },
-                    FabItem(stringResource(Res.string.playlists_import), Icons.Default.Link) { importing = true },
+                    FabItem(stringResource(Res.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { viewModel.showDialog(PlaylistDialog.Create) },
+                    FabItem(stringResource(Res.string.smart_new), Icons.Default.AutoAwesome) { viewModel.editSmart(SmartTarget.New) },
+                    FabItem(stringResource(Res.string.folders_new), Icons.Default.Folder) { viewModel.showDialog(PlaylistDialog.CreateFolder) },
+                    FabItem(stringResource(Res.string.playlists_import), Icons.Default.Link) { viewModel.showDialog(PlaylistDialog.Import) },
                 ),
             )
         }
     } else {
         val summary = summaries?.firstOrNull { it.playlist.id == id }
         val playlist = summary?.playlist
-        DisposableEffect(summaries, id) {
-            if (summaries != null && playlist == null) open = null
-            onDispose {}
-        }
-        BackHandler { open = null }
-        val items by remember(id) { library.playlistRepository.playlistItems(id) }.collectAsState(null)
+        BackHandler { viewModel.open(null) }
+        val items = state.items
         val entries = remember(items) { items?.map { it.entry } }
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-        val syncer = rememberActionRunner(id)
-        val sync: () -> Unit = { syncer.runIfIdle { library.playlistRepository.syncPlaylist(id) } }
+        val syncing = state.syncing
         val synced = playlist?.synced == true
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         DisposableEffect(id, synced) {
             val at = playlist?.syncedAtMillis
-            if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) sync()
+            if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) viewModel.sync()
             onDispose {}
         }
         val play: (Boolean) -> Unit = { shuffle ->
@@ -291,12 +318,12 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             if (all.isNotEmpty()) scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
         }
         Column(Modifier.fillMaxSize()) {
-            AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {
+            AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { viewModel.open(null) }) {
                 ViewAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
             }
-            if (syncer.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val current = items
-            RefreshBox(syncer.busy, sync, enabled = synced) {
+            RefreshBox(syncing, viewModel::sync, enabled = synced) {
                 MediaGrid(layout, gridState) {
                     if (summary != null) {
                         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
@@ -312,23 +339,23 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                                 val any = !current.isNullOrEmpty()
                                 HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                                 HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
-                                if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncer.busy)
-                                if (p.smart) HeaderButton(Icons.Default.Tune, stringResource(Res.string.smart_edit), { editingSmart = p })
-                                HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
-                                HeaderButton(Icons.Default.Folder, stringResource(Res.string.folders_pick), { foldersFor = p })
+                                if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), viewModel::sync, enabled = !syncing)
+                                if (p.smart) HeaderButton(Icons.Default.Tune, stringResource(Res.string.smart_edit), { viewModel.editSmart(SmartTarget.Edit(p)) })
+                                HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { viewModel.showDialog(PlaylistDialog.Clone(p)) }, enabled = any)
+                                HeaderButton(Icons.Default.Folder, stringResource(Res.string.folders_pick), { viewModel.showDialog(PlaylistDialog.PickFolders(p)) })
                                 if (p.builtin == null) {
-                                    if (!p.synced && !p.smart) HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { renaming = p })
-                                    HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { deleting = p })
+                                    if (!p.synced && !p.smart) HeaderButton(Icons.Default.Edit, stringResource(Res.string.playlists_rename), { viewModel.showDialog(PlaylistDialog.Rename(p)) })
+                                    HeaderButton(Icons.Default.Delete, stringResource(Res.string.playlists_delete), { viewModel.showDialog(PlaylistDialog.Delete(p)) })
                                 }
                             }
                         }
                     }
                     if (unmatchedCount > 0) {
                         item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
-                            UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.playlistRepository.removeUnmatched(id) } }
+                            UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { viewModel.removeUnmatched(id) }
                         }
                     }
-                    syncer.error?.let { msg ->
+                    state.syncError?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.playlists_sync_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
@@ -358,9 +385,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                                             emptyList()
                                         } else {
                                             listOf(
-                                                ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
-                                                    scope.launch { library.playlistRepository.removeFromPlaylist(id, e.source, e.itemId) }
-                                                },
+                                                ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) { viewModel.removeItem(id, e.source, e.itemId) },
                                             )
                                         },
                                     )
@@ -374,76 +399,87 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         }
     }
 
-    cloning?.let { p ->
-        PlaylistNameDialog(
+    PlaylistDialogs(state, viewModel)
+}
+
+/** The dialog [PlaylistsUiState.dialog] names, over either page. */
+@Composable
+private fun PlaylistDialogs(state: PlaylistsUiState, viewModel: PlaylistsViewModel) {
+    val close = { viewModel.showDialog(null) }
+    when (val dialog = state.dialog) {
+        null -> Unit
+
+        is PlaylistDialog.Clone -> PlaylistNameDialog(
             stringResource(Res.string.playlists_clone),
-            stringResource(Res.string.playlists_clone_name, playlistLabel(p)),
+            stringResource(Res.string.playlists_clone_name, playlistLabel(dialog.playlist)),
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { open = library.playlistRepository.clonePlaylist(p.id, name) } },
-            { cloning = null },
+            { name -> viewModel.clone(dialog.playlist, name) },
+            close,
         )
-    }
-    if (importing) ImportPlaylistDialog(library, onAdded = { open = it }, onDismiss = { importing = false })
-    if (creating) {
-        PlaylistNameDialog(
+
+        PlaylistDialog.Import -> ImportPlaylistDialog(viewModel::importLink, onAdded = viewModel::open, onDismiss = close)
+
+        PlaylistDialog.Create -> PlaylistNameDialog(
             stringResource(Res.string.playlists_new),
             "",
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { library.playlistRepository.createPlaylist(name) } },
-            { creating = false },
+            viewModel::create,
+            close,
         )
-    }
-    renaming?.let { p ->
-        PlaylistNameDialog(
+
+        is PlaylistDialog.Rename -> PlaylistNameDialog(
             stringResource(Res.string.playlists_rename),
-            p.name,
+            dialog.playlist.name,
             stringResource(Res.string.playlists_save),
             Icons.Default.Check,
-            { name -> scope.launch { library.playlistRepository.renamePlaylist(p.id, name) } },
-            { renaming = null },
+            { name -> viewModel.rename(dialog.playlist, name) },
+            close,
         )
-    }
-    foldersFor?.let { p -> FoldersDialog(p, folders, { f, on -> scope.launch { library.playlistRepository.setInFolder(f, p.id, on) } }, { name -> scope.launch { library.playlistRepository.setInFolder(library.playlistRepository.createFolder(name), p.id, true) } }, { foldersFor = null }) }
-    if (creatingFolder) {
-        PlaylistNameDialog(
+
+        is PlaylistDialog.PickFolders -> FoldersDialog(
+            dialog.playlist,
+            state.folders,
+            { f, on -> viewModel.setInFolder(f, dialog.playlist, on) },
+            { name -> viewModel.createFolderFor(dialog.playlist, name) },
+            close,
+        )
+
+        PlaylistDialog.CreateFolder -> PlaylistNameDialog(
             stringResource(Res.string.folders_new),
             "",
             stringResource(Res.string.playlists_create),
             Icons.Default.Add,
-            { name -> scope.launch { folder = library.playlistRepository.createFolder(name) } },
-            { creatingFolder = false },
+            viewModel::createFolder,
+            close,
         )
-    }
-    renamingFolder?.let { f ->
-        PlaylistNameDialog(
+
+        is PlaylistDialog.RenameFolder -> PlaylistNameDialog(
             stringResource(Res.string.folders_rename),
-            f.name,
+            dialog.folder.name,
             stringResource(Res.string.playlists_save),
             Icons.Default.Check,
-            { name -> scope.launch { library.playlistRepository.renameFolder(f.id, name) } },
-            { renamingFolder = null },
+            { name -> viewModel.renameFolder(dialog.folder, name) },
+            close,
         )
-    }
-    deletingFolder?.let { f ->
-        ConfirmDialog(
-            title = stringResource(Res.string.folders_delete_title, f.name),
+
+        is PlaylistDialog.DeleteFolder -> ConfirmDialog(
+            title = stringResource(Res.string.folders_delete_title, dialog.folder.name),
             text = stringResource(Res.string.folders_delete_body),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = { scope.launch { library.playlistRepository.deleteFolder(f.id) } },
-            onDismiss = { deletingFolder = null },
+            onConfirm = { viewModel.deleteFolder(dialog.folder) },
+            onDismiss = close,
         )
-    }
-    deleting?.let { p ->
-        ConfirmDialog(
-            title = stringResource(Res.string.playlists_delete_title, p.name),
+
+        is PlaylistDialog.Delete -> ConfirmDialog(
+            title = stringResource(Res.string.playlists_delete_title, dialog.playlist.name),
             text = stringResource(Res.string.playlists_delete_body),
             confirmLabel = stringResource(Res.string.common_delete),
             destructive = true,
-            onConfirm = { scope.launch { library.playlistRepository.deletePlaylist(p.id) } },
-            onDismiss = { deleting = null },
+            onConfirm = { viewModel.delete(dialog.playlist) },
+            onDismiss = close,
         )
     }
 }

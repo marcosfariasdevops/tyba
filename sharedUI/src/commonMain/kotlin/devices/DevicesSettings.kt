@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.MDNS_PORT
 import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
-import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
 import io.gitlab.marcosfariasdev.tyba.sharedui.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.Setting
@@ -94,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
