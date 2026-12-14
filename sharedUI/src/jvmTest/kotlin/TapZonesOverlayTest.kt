@@ -24,7 +24,7 @@ class TapZonesOverlayTest {
         val library = testLibrary()
         setContent {
             TestHost(library) {
-                val hint = rememberTapZonesHint(library, TapZones.EDGES)
+                val hint = rememberTapZonesHint(library.prefs, TapZones.EDGES)
                 TapZonesOverlay(hint, TapZones.EDGES, ReadingMode.PAGED_LTR)
             }
         }
@@ -41,7 +41,7 @@ class TapZonesOverlayTest {
         runBlocking { library.prefs.set(TapZonesSeenPref, true) }
         setContent {
             TestHost(library) {
-                val hint = rememberTapZonesHint(library, TapZones.KINDLE)
+                val hint = rememberTapZonesHint(library.prefs, TapZones.KINDLE)
                 TapZonesOverlay(hint, TapZones.KINDLE, ReadingMode.PAGED_RTL)
                 Button(hint::show) { Text("again") }
             }
@@ -56,7 +56,7 @@ class TapZonesOverlayTest {
         val library = testLibrary()
         setContent {
             TestHost(library) {
-                TapZonesOverlay(rememberTapZonesHint(library, TapZones.OFF), TapZones.OFF, ReadingMode.PAGED_LTR)
+                TapZonesOverlay(rememberTapZonesHint(library.prefs, TapZones.OFF), TapZones.OFF, ReadingMode.PAGED_LTR)
             }
         }
         onNodeWithTag("tap-zones-overlay").assertDoesNotExist()

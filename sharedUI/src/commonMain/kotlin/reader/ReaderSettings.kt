@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
@@ -70,11 +68,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
@@ -153,7 +152,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start_hint
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -234,10 +232,10 @@ internal enum class ReaderTab(val title: StringResource) {
 
 // why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (docs/reader.md).
 @Composable
-internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
-    val global = rememberPref(library.prefs, default)
+internal fun <T : Any> rememberReaderPref(prefs: PrefStore, default: Pref<T>, chapter: PlayItem): PrefState<T> {
+    val global = rememberPref(prefs, default)
     val seriesId = chapter.entry?.seriesId ?: return global
-    val work = rememberPref(library.prefs, workReaderPref(default, chapter.source, seriesId))
+    val work = rememberPref(prefs, workReaderPref(default, chapter.source, seriesId))
     val value = remember(work, global) { derivedStateOf { work.value ?: global.value } }
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
@@ -245,13 +243,20 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
 // why: every change is saved for this work and Use defaults drops them (docs/reader.md).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {
+internal fun ReaderSettings(
+    prefs: PrefStore,
+    levels: Levels,
+    chapter: PlayItem,
+    mode: ReadingMode,
+    overridden: Boolean,
+    onUseDefaults: () -> Unit,
+    onShowZones: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val seriesId = chapter.entry?.seriesId
-    val workMode = seriesId?.let { rememberPref(library.prefs, workReadingModePref(chapter.source, it)) }
-    val defaultMode = rememberPref(library.prefs, ReadingModePref)
-    val overridden by remember(seriesId) { seriesId?.let { library.workReader.overridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
-    val levels = LocalPlayerUi.current.platform.levels
-    val systemBrightness = rememberPref(library.prefs, SystemBrightnessPref).value
+    val workMode = seriesId?.let { rememberPref(prefs, workReadingModePref(chapter.source, it)) }
+    val defaultMode = rememberPref(prefs, ReadingModePref)
+    val systemBrightness = rememberPref(prefs, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -272,39 +277,39 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
             when (tab) {
                 ReaderTab.READING -> {
                     Choice(stringResource(Res.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
-                    WorkChoice(library, chapter, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    WorkChoice(prefs, chapter, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
                         close()
                     }
-                    WorkToggle(library, chapter, SkipReadPref, Res.string.reader_skip_read, Res.string.reader_skip_read_hint)
+                    WorkToggle(prefs, chapter, SkipReadPref, Res.string.reader_skip_read, Res.string.reader_skip_read_hint)
                     // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold
                     if (!LocalDesktop.current) {
-                        WorkChoice(library, chapter, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
-                        WorkChoice(library, chapter, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
+                        WorkChoice(prefs, chapter, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
+                        WorkChoice(prefs, chapter, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }
                 }
 
                 ReaderTab.LAYOUT -> if (mode == ReadingMode.VERTICAL) {
-                    WorkChoice(library, chapter, PageGapPref, Res.string.reader_gap, null, PageGap.entries) { it.label }
-                    WorkToggle(library, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
+                    WorkChoice(prefs, chapter, PageGapPref, Res.string.reader_gap, null, PageGap.entries) { it.label }
+                    WorkToggle(prefs, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
                 } else {
-                    WorkChoice(library, chapter, PagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
-                    WorkChoice(library, chapter, PageFitPref, Res.string.reader_fit, null, PageFit.entries) { it.label }
-                    WorkChoice(library, chapter, ZoomStartPref, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, ZoomStart.entries) { it.label }
-                    WorkToggle(library, chapter, FirstPageAlonePref, Res.string.reader_first_alone, Res.string.reader_first_alone_hint)
-                    WorkToggle(library, chapter, SplitWidePagesPref, Res.string.reader_split_wide, Res.string.reader_split_wide_hint)
-                    WorkToggle(library, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
+                    WorkChoice(prefs, chapter, PagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
+                    WorkChoice(prefs, chapter, PageFitPref, Res.string.reader_fit, null, PageFit.entries) { it.label }
+                    WorkChoice(prefs, chapter, ZoomStartPref, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, ZoomStart.entries) { it.label }
+                    WorkToggle(prefs, chapter, FirstPageAlonePref, Res.string.reader_first_alone, Res.string.reader_first_alone_hint)
+                    WorkToggle(prefs, chapter, SplitWidePagesPref, Res.string.reader_split_wide, Res.string.reader_split_wide_hint)
+                    WorkToggle(prefs, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
                 }
 
                 ReaderTab.DISPLAY -> {
-                    WorkChoice(library, chapter, ReaderBackgroundPref, Res.string.reader_background, null, ReaderBackground.entries) { it.label }
-                    WorkToggle(library, chapter, PageChipPref, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint)
-                    WorkToggle(library, chapter, GrayscalePref, Res.string.reader_grayscale, Res.string.reader_grayscale_hint)
-                    WorkToggle(library, chapter, InvertColorsPref, Res.string.reader_invert, Res.string.reader_invert_hint)
+                    WorkChoice(prefs, chapter, ReaderBackgroundPref, Res.string.reader_background, null, ReaderBackground.entries) { it.label }
+                    WorkToggle(prefs, chapter, PageChipPref, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint)
+                    WorkToggle(prefs, chapter, GrayscalePref, Res.string.reader_grayscale, Res.string.reader_grayscale_hint)
+                    WorkToggle(prefs, chapter, InvertColorsPref, Res.string.reader_invert, Res.string.reader_invert_hint)
                     BrightnessRow(levels, systemBrightness)
-                    WorkChoice(library, chapter, PageDimPref, Res.string.reader_dim, Res.string.reader_dim_hint, PageDim.entries) { it.label }
-                    WorkToggle(library, chapter, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
+                    WorkChoice(prefs, chapter, PageDimPref, Res.string.reader_dim, Res.string.reader_dim_hint, PageDim.entries) { it.label }
+                    WorkToggle(prefs, chapter, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
                 }
             }
             Text(
@@ -314,7 +319,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (seriesId != null) {
-                TextButton({ scope.launch { library.workReader.reset(chapter.source, seriesId) } }, Modifier.testTag("reader-use-defaults"), enabled = overridden) {
+                TextButton(onUseDefaults, Modifier.testTag("reader-use-defaults"), enabled = overridden) {
                     Text(stringResource(Res.string.reader_use_defaults))
                 }
             }
@@ -322,15 +327,17 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     }
 }
 
+/** A choice of [options] for [pref], saved in [prefs] for [chapter]'s work. */
 @Composable
-internal fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
-    val state = rememberReaderPref(library, pref, chapter)
+internal fun <T : Any> WorkChoice(prefs: PrefStore, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
+    val state = rememberReaderPref(prefs, pref, chapter)
     Choice(stringResource(title), hint?.let { stringResource(it) }, options, state.value, label, state::set)
 }
 
+/** A switch for [pref], saved in [prefs] for [chapter]'s work. */
 @Composable
-internal fun WorkToggle(library: Library, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
-    val state = rememberReaderPref(library, pref, chapter)
+internal fun WorkToggle(prefs: PrefStore, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
+    val state = rememberReaderPref(prefs, pref, chapter)
     Toggle(stringResource(title), stringResource(hint), state.value, state::set)
 }
 

@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,8 +74,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
@@ -86,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -160,7 +160,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_use_defaults
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -229,20 +228,25 @@ private enum class BookSettingsTab(val title: StringResource) {
     READING(Res.string.reader_tab_reading),
 }
 
-/** The book reader's settings (docs/reader.md, docs/reader.md): every change is saved for this work, and Use defaults drops them (docs/reader.md). */
+/**
+ * The book reader's settings (docs/reader.md, docs/reader.md): every change is saved in [prefs] for this work, and Use defaults ([onUseDefaults], enabled
+ * while the work has settings of its own, [overridden]) drops them (docs/reader.md). [books] holds the imported fonts.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookSettingsSheet(
-    library: Library,
     item: PlayItem,
+    prefs: PrefStore,
+    books: LocalBookRepository,
+    overridden: Boolean,
+    onUseDefaults: () -> Unit,
     onShowZones: () -> Unit,
     sessionPaged: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val seriesId = item.entry?.seriesId
-    val overridden by remember(seriesId) { seriesId?.let { library.workReader.overridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
-    val flow = rememberReaderPref(library, BookFlowPref, item).value
+    val flow = rememberReaderPref(prefs, BookFlowPref, item).value
     // why: half open, the sheet hides most of a tab
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
@@ -261,35 +265,35 @@ internal fun BookSettingsSheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) {
             when (tab) {
                 BookSettingsTab.TEXT -> {
-                    FontPicker(library, item)
-                    TextSize(library, item)
-                    WorkChoice(library, item, BookAlignmentPref, Res.string.book_alignment, null, BookAlignment.entries) { it.label }
-                    if (hyphenationSupported) WorkToggle(library, item, BookHyphenationPref, Res.string.book_hyphenation, Res.string.book_hyphenation_hint)
-                    WorkChoice(library, item, BookLineSpacingPref, Res.string.book_line_spacing, null, BookLineSpacing.entries) { it.label }
-                    WorkChoice(library, item, BookParagraphSpacingPref, Res.string.book_paragraph_spacing, null, BookParagraphSpacing.entries) { it.label }
+                    FontPicker(prefs, books, item)
+                    TextSize(prefs, item)
+                    WorkChoice(prefs, item, BookAlignmentPref, Res.string.book_alignment, null, BookAlignment.entries) { it.label }
+                    if (hyphenationSupported) WorkToggle(prefs, item, BookHyphenationPref, Res.string.book_hyphenation, Res.string.book_hyphenation_hint)
+                    WorkChoice(prefs, item, BookLineSpacingPref, Res.string.book_line_spacing, null, BookLineSpacing.entries) { it.label }
+                    WorkChoice(prefs, item, BookParagraphSpacingPref, Res.string.book_paragraph_spacing, null, BookParagraphSpacing.entries) { it.label }
                 }
 
                 BookSettingsTab.LAYOUT -> {
-                    if (!sessionPaged) WorkChoice(library, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
+                    if (!sessionPaged) WorkChoice(prefs, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
                     if (sessionPaged || flow == BookFlow.PAGED) {
-                        WorkChoice(library, item, BookPagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
+                        WorkChoice(prefs, item, BookPagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
                     }
-                    WorkChoice(library, item, BookMarginsPref, Res.string.book_margins, null, BookMargins.entries) { it.label }
-                    WorkChoice(library, item, BookColumnWidthPref, Res.string.book_column_width, null, BookColumnWidth.entries) { it.label }
+                    WorkChoice(prefs, item, BookMarginsPref, Res.string.book_margins, null, BookMargins.entries) { it.label }
+                    WorkChoice(prefs, item, BookColumnWidthPref, Res.string.book_column_width, null, BookColumnWidth.entries) { it.label }
                 }
 
                 BookSettingsTab.READING -> {
-                    ThemePicker(library, item)
-                    WorkToggle(library, item, BookStatusBarPref, Res.string.book_status_bar, Res.string.book_status_bar_hint)
-                    WorkToggle(library, item, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
-                    WorkChoice(library, item, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    ThemePicker(prefs, item)
+                    WorkToggle(prefs, item, BookStatusBarPref, Res.string.book_status_bar, Res.string.book_status_bar_hint)
+                    WorkToggle(prefs, item, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
+                    WorkChoice(prefs, item, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
                         close()
                     }
                     if (!LocalDesktop.current) {
-                        WorkChoice(library, item, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
-                        WorkChoice(library, item, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
+                        WorkChoice(prefs, item, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
+                        WorkChoice(prefs, item, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }
                 }
             }
@@ -300,7 +304,7 @@ internal fun BookSettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (seriesId != null) {
-                TextButton({ scope.launch { library.workReader.reset(item.source, seriesId) } }, Modifier.testTag("book-use-defaults"), enabled = overridden) {
+                TextButton(onUseDefaults, Modifier.testTag("book-use-defaults"), enabled = overridden) {
                     Text(stringResource(Res.string.reader_use_defaults))
                 }
             }
@@ -310,12 +314,12 @@ internal fun BookSettingsSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FontPicker(library: Library, item: PlayItem) {
-    val state = rememberReaderPref(library, BookFontPref, item)
-    val customPref = rememberReaderPref(library, BookCustomFontPref, item)
-    val custom = rememberCustomFont(library, customPref.value)
+private fun FontPicker(prefs: PrefStore, books: LocalBookRepository, item: PlayItem) {
+    val state = rememberReaderPref(prefs, BookFontPref, item)
+    val customPref = rememberReaderPref(prefs, BookCustomFontPref, item)
+    val custom = rememberCustomFont(books, customPref.value)
     var importFailed by remember { mutableStateOf(false) }
-    val import = rememberFontImporter(library) { ref ->
+    val import = rememberFontImporter(books) { ref ->
         importFailed = ref == null
         if (ref != null) customPref.set(ref)
     }
@@ -367,8 +371,8 @@ private fun FontPicker(library: Library, item: PlayItem) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemePicker(library: Library, item: PlayItem) {
-    val state = rememberReaderPref(library, BookThemePref, item)
+private fun ThemePicker(prefs: PrefStore, item: PlayItem) {
+    val state = rememberReaderPref(prefs, BookThemePref, item)
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Text(stringResource(Res.string.book_theme), style = MaterialTheme.typography.titleSmall)
@@ -404,8 +408,8 @@ private fun ThemePicker(library: Library, item: PlayItem) {
 }
 
 @Composable
-private fun TextSize(library: Library, item: PlayItem) {
-    val state = rememberReaderPref(library, BookTextSizePref, item)
+private fun TextSize(prefs: PrefStore, item: PlayItem) {
+    val state = rememberReaderPref(prefs, BookTextSizePref, item)
     val label = stringResource(Res.string.book_size_sp, state.value)
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

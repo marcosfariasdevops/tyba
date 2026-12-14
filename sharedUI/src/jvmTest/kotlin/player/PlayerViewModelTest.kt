@@ -1,0 +1,151 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** PlayerViewModel (docs/ui.md) over the in-memory repositories of testLibrary(): the reads follow the item the screen shows, the writes reach the stores. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayerViewModelTest {
+    // why: viewModelScope runs on Main, which the JVM test classpath has none of
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest fun reset() = Dispatchers.resetMain()
+
+    private fun item(id: String) = PlayItem("s", id, ContentType.VIDEO, id, "u")
+
+    private fun TestScope.viewModel(library: Library, streams: StreamRepository = library.streams) = PlayerViewModel(
+        library.queueRepository,
+        library.bookmarkRepository,
+        streams,
+        library.extensions,
+        library.subscriptions,
+        library.groups,
+        library.seriesRepository,
+        library.history,
+        library.watchTogether,
+        library.prefs,
+    ).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    // why: the test library has no source that answers, so the comment calls and the votes come from here; the rest is the library's
+    private class TestStreams(base: StreamRepository) : StreamRepository by base {
+        val sorts = mutableMapOf<String, CompletableDeferred<List<CommentSort>>>()
+
+        override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flowOf(CommentSurfaces(below = Surface()))
+
+        override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = sorts.getValue(source).await()
+
+        override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, flowOf(false)) { Page(emptyList()) }
+
+        override suspend fun dislikeVotes(item: PlayItem): Votes = Votes(likes = 10, dislikes = 2)
+    }
+
+    @Test fun anotherSourcesCommentSortsLoadAgainBeforeTheThreads() = runTest {
+        val library = testLibrary()
+        val streams = TestStreams(library.streams)
+        streams.sorts["s1"] = CompletableDeferred(listOf(CommentSort.TOP))
+        val next = CompletableDeferred<List<CommentSort>>()
+        streams.sorts["s2"] = next
+        val vm = viewModel(library, streams)
+        vm.show(NowPlaying(PlayItem("s1", "a", ContentType.VIDEO, "a", "u"), loading = false))
+        vm.uiState.first { it.comments.sorts == listOf(CommentSort.TOP) && it.comments.below != null }
+        vm.show(NowPlaying(PlayItem("s2", "b", ContentType.VIDEO, "b", "u"), loading = false))
+        // why: the first item's sorts must not stand in for the second's, or the threads below would load once with them and again after
+        vm.uiState.first { it.comments.sorts == null && it.comments.below == null }
+        next.complete(listOf(CommentSort.NEWEST))
+        vm.uiState.first { it.comments.sorts == listOf(CommentSort.NEWEST) && it.comments.below != null }
+    }
+
+    @Test fun dislikeVotesShowOnlyWithReturnYouTubeDislikeOn() = runTest {
+        val library = testLibrary()
+        val vm = viewModel(library, TestStreams(library.streams))
+        vm.show(NowPlaying(item("a"), loading = false))
+        assertNull(vm.uiState.first { it.comments.surfaces != null }.votes)
+        library.prefs.set(IntegrationSwitch.RYD.pref, true)
+        assertEquals(Votes(likes = 10, dislikes = 2), vm.uiState.first { it.votes != null }.votes)
+    }
+
+    @Test fun theQueueIsListedAndCleared() = runTest {
+        val library = testLibrary()
+        library.queueRepository.enqueue(item("a"))
+        library.queueRepository.enqueue(item("b"))
+        val vm = viewModel(library)
+        assertEquals(listOf("a", "b"), vm.uiState.first { it.queue.size == 2 }.queue.map { it.itemId })
+        vm.clearQueue()
+        vm.uiState.first { it.queue.isEmpty() }
+    }
+
+    @Test fun bookmarksFollowTheItemShownAndTakeEdits() = runTest {
+        val library = testLibrary()
+        library.bookmarkRepository.add(item("a"), 1_000L, "intro")
+        val vm = viewModel(library)
+        vm.show(NowPlaying(item("a"), loading = false))
+        val mark = vm.uiState.first { it.bookmarks.isNotEmpty() }.bookmarks.single()
+        vm.setBookmarkNote(mark.id, "opening")
+        assertEquals("opening", vm.uiState.first { it.bookmarks.singleOrNull()?.note == "opening" }.bookmarks.single().note)
+        vm.show(NowPlaying(item("b"), loading = false))
+        vm.uiState.first { it.bookmarks.isEmpty() }
+        vm.addBookmark(item("b"), 2_000L, "")
+        assertEquals(2_000L, vm.uiState.first { it.bookmarks.isNotEmpty() }.bookmarks.single().positionMillis)
+        vm.deleteBookmark(vm.uiState.value.bookmarks.single().id)
+        vm.uiState.first { it.bookmarks.isEmpty() }
+    }
+
+    @Test fun aNewItemClosesTheSubscribeDialog() = runTest {
+        val vm = viewModel(testLibrary())
+        val target = ChannelTarget("s", CreatorRef("UC1", "Alice"))
+        vm.show(NowPlaying(item("a"), loading = false))
+        vm.showSubscribe(target)
+        assertEquals(target, vm.uiState.first { it.subscribing != null }.subscribing)
+        vm.show(NowPlaying(item("a"), loading = true))
+        assertEquals(target, vm.uiState.value.subscribing, "the same item, loaded further, keeps the dialog")
+        vm.show(NowPlaying(item("b"), loading = false))
+        assertNull(vm.uiState.first { it.subscribing == null }.subscribing)
+    }
+
+    @Test fun settingsReadTheStoreAndWriteToIt() = runTest {
+        val library = testLibrary()
+        library.prefs.set(PlayerPanelWidthPref, 2)
+        val vm = viewModel(library)
+        vm.uiState.first { it.settings.panelWidth == 2 }
+        vm.setPanelWidth(1)
+        vm.setCommentsMode(CommentsMode.OVERLAY)
+        library.prefs.pref(PlayerPanelWidthPref).first { it == 1 }
+        library.prefs.pref(CommentsModePref).first { it == CommentsMode.OVERLAY }
+        assertEquals(CommentsMode.OVERLAY, vm.uiState.first { it.settings.commentsMode == CommentsMode.OVERLAY }.settings.commentsMode)
+    }
+}
