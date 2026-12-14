@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

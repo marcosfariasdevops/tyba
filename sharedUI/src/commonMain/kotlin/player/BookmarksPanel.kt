@@ -20,9 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -30,9 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.dialogFits
+import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
@@ -65,8 +66,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_unsaved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_to
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import kotlin.random.Random
 
 internal const val PICKER_SEARCH_AFTER = 12
 
@@ -74,28 +77,33 @@ internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> 
 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> = if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
 
+// why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the picker takes a key of its own and starts with no filter. The key is saved, so a restored picker finds its state again
 @Composable
-internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+private fun saveToPlaylistViewModel(item: PlayItem): SaveToPlaylistViewModel {
+    val session = rememberSaveable { Random.nextLong() }
+    return koinViewModel(key = "save-to-playlist-$session") { parametersOf(item) }
+}
+
+/** The picker that saves [item] to playlists: a grid of the user's playlists to tick, a search past [PICKER_SEARCH_AFTER] and a card to start a new one. Its state is [viewModel]'s. */
+@Composable
+internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), viewModel: SaveToPlaylistViewModel = saveToPlaylistViewModel(item), onDismiss: () -> Unit) {
     // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
-    AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding -> PickerBody(item, columns = if (wide) 3 else 2, onDismiss, padding) }
+    AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding -> PickerBody(viewModel, columns = if (wide) 3 else 2, onDismiss, padding) }
 }
 
 @Composable
-private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modifier: Modifier) {
-    val library = LocalPlayerUi.current.library
-    val scope = rememberCoroutineScope()
-    val all by remember(library) { library.playlistRepository.playlists() }.collectAsState(null)
-    val containing by remember(library, item) { library.playlistRepository.playlistsContaining(item) }.collectAsState(emptySet())
-    var query by remember { mutableStateOf("") }
-    var naming by remember { mutableStateOf(false) }
-    val mine = all?.let(::pickerPlaylists)
+private fun PickerBody(viewModel: SaveToPlaylistViewModel, columns: Int, onDismiss: () -> Unit, modifier: Modifier) {
+    val state by viewModel.uiState.collectAsState()
+    val query = viewModel.query
+    val containing = state.containing
+    val mine = state.playlists?.let(::pickerPlaylists)
     val shown = mine?.let { pickerFilter(it, query) }
     Column(modifier) {
         Text(stringResource(Res.string.playlists_save_to), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (mine != null && mine.size > PICKER_SEARCH_AFTER) {
             OutlinedTextField(
                 query,
-                { query = it },
+                viewModel::filter,
                 Modifier.fillMaxWidth().padding(top = Spacing.md),
                 label = { Text(stringResource(Res.string.playlists_pick_filter)) },
                 singleLine = true,
@@ -107,13 +115,13 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item(key = "new") { NewPlaylistCard { naming = true } }
+            item(key = "new") { NewPlaylistCard { viewModel.naming(true) } }
             if (shown == null) {
                 items(columns, key = { "skeleton$it" }) { Box(Modifier.testTag("picker-skeleton").fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest)) }
             } else {
                 items(shown, key = { it.playlist.id }) { s ->
                     val on = s.playlist.id in containing
-                    PickerCard(s, on) { scope.launch { library.playlistRepository.setInPlaylist(s.playlist.id, item, !on) } }
+                    PickerCard(s, on) { viewModel.set(s.playlist.id, !on) }
                 }
                 if (mine.isNullOrEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_first)) }
@@ -126,14 +134,8 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
             TextButton(onDismiss) { Text(stringResource(Res.string.playlists_done)) }
         }
     }
-    if (naming) {
-        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = { name ->
-            scope.launch {
-                val id = library.playlistRepository.createPlaylist(name)
-                library.playlistRepository.addToPlaylist(id, item)
-            }
-            query = ""
-        }, onDismiss = { naming = false })
+    if (state.naming) {
+        PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = viewModel::create, onDismiss = { viewModel.naming(false) })
     }
 }
 

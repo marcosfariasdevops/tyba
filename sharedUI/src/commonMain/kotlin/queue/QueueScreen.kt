@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.queue
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,11 +71,38 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.DragGrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePane
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberLazyReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
@@ -101,150 +128,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.sectionNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.slots
+import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
-internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
-    /** docs/library.md: the tracking lists; which status shows is the screen's own state. */
-    TRACKING(Res.string.tracking_title, Icons.Outlined.CollectionsBookmark),
-    UPDATES(Res.string.updates_tab, Icons.Default.Notifications),
-    HISTORY(Res.string.history_title, Icons.Default.History),
-    QUEUE(Res.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
-    BOOKMARKS(Res.string.bookmarks_title, Icons.Default.Flag),
-    PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
-    DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
-}
-
-// why: `device.` keeps it out of backups, like the layout choices
-private const val START_SECTION_SETTING = "device.library.start"
-
-/** The section Library opens on when the app starts; picking another tab lasts until the app closes. */
-internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
-
-/** What a section's bar shows: its title, and a Back arrow where the sections are a separate page. */
-internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
-
-// why: ADR 0014 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
+/** Library › Queue (docs/ui.md): the entries played and up next, with now playing beside or inside them. Its state is [viewModel]'s. */
+// why: library still feeds the parts the Queue shares with other screens (the content gate, undoing a swipe-remove through the queue repository)
 @Composable
-fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
-    // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
-    val start = rememberPref(library.prefs, StartSectionPref).value
-    var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
-    var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
-    var trackTag by rememberSaveable { mutableStateOf<String?>(null) }
-    val section = picked ?: start
-    val sectionState = rememberSaveableStateHolder()
-    // why: Library opens on its start section, with the list one Back away
-    var onSection by rememberSaveable { mutableStateOf(true) }
-    val select = { s: LibrarySection ->
-        picked = s
-        onSection = true
-    }
-    val margin = LocalShell.current.window.windowMargin
-    CompositionLocalProvider(LocalGridMargin provides margin) {
-        ListDetail(
-            selected = if (onSection) section else null,
-            onSelect = { s -> if (s == null) onSection = false else select(s) },
-            tag = "library",
-            modifier = modifier,
-            listWidth = Sizes.sideNav,
-            anchors = LibraryPaneAnchors,
-            list = {
-                Column(Modifier.fillMaxSize()) {
-                    val nav = LocalShell.current.nav
-                    val openBookFile = rememberBookFilePicker(library) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
-                    AppBar(stringResource(Res.string.nav_library)) {
-                        SfwAction(library)
-                        OverflowAction { close ->
-                            OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
-                                close()
-                                openBookFile()
-                            }
-                        }
-                    }
-                    SectionList(library, section, trackStatus, trackTag, margin, select, {
-                        trackStatus = it
-                        trackTag = null
-                        select(LibrarySection.TRACKING)
-                    }) {
-                        trackTag = it
-                        select(LibrarySection.TRACKING)
-                    }
-                }
-            },
-            detail = { key, pane ->
-                val shown = key ?: section
-                val bar = SectionBar(stringResource(shown.label), pane.back)
-                val width = pane.width
-                sectionState.SaveableStateProvider(shown.name) {
-                    when (shown) {
-                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back)) { trackTag = it }
-                        LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
-                        LibrarySection.QUEUE -> QueueSection(library, width, bar)
-                        LibrarySection.HISTORY -> HistoryScreen(library, onPlay, width, bar)
-                        LibrarySection.BOOKMARKS -> BookmarksSection(library, width, bar)
-                        LibrarySection.PLAYLISTS -> PlaylistsSection(library, onPlay, width, bar)
-                        LibrarySection.DOWNLOADS -> DownloadsSection(library, onPlay, width, bar)
-                    }
-                }
-            },
-        )
-    }
-}
-
-// why: the list pane's width snaps to the side list's width or a wider one
-private val LibraryPaneAnchors = listOf(
-    PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
-    PaneExpansionAnchor.Offset.fromStart(320.dp),
-)
-
-@Composable
-private fun SectionList(
-    library: Library,
-    selected: LibrarySection,
-    trackStatus: TrackStatus,
-    trackTag: String?,
-    margin: Dp,
-    onSelect: (LibrarySection) -> Unit,
-    onTrack: (TrackStatus) -> Unit,
-    onTag: (String) -> Unit,
-) {
-    val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
-            LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
-                NavigationDrawerItem(
-                    label = { Text(stringResource(s.label)) },
-                    selected = s == selected,
-                    onClick = { onSelect(s) },
-                    icon = { Icon(s.icon, null) },
-                    modifier = Modifier.semantics { role = Role.RadioButton },
-                )
-            }
-        }
-        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
-    }
-}
-
-@Composable
-private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
+internal fun QueueScreen(library: Library, width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
     val player = LocalPlayerUi.current
+    val state by viewModel.uiState.collectAsState()
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
-    val loaded by remember { library.queueRepository.queue() }.collectAsState(null)
+    val loaded = state.entries
     val nowPlaying by player.controller.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
     val undo = stringResource(Res.string.player_undo)
-    var confirmClear by remember { mutableStateOf(false) }
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -254,11 +162,11 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
             OverflowAction { close ->
                 OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) {
                     close()
-                    scope.launch { library.queueRepository.clearPlayed() }
+                    viewModel.clearPlayed()
                 }
                 OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) {
                     close()
-                    confirmClear = true
+                    viewModel.askClear(true)
                 }
             }
         }
@@ -276,25 +184,25 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                 val upNextRows = entries.upNext()
                 val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
                 val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
-                    indexOf[onto]?.let { to -> scope.launch { library.queueRepository.moveInQueue(from as Long, to) } }
+                    indexOf[onto]?.let { to -> viewModel.move(from as Long, to) }
                 }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
                         val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
-                        val move: (Int) -> Unit = { by -> scope.launch { library.queueRepository.moveInQueue(e.id, i + by) } }
+                        val move: (Int) -> Unit = { by -> viewModel.move(e.id, i + by) }
                         Box(Modifier.reorderShift(reorder, e.id)) {
                             SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                                 MediaRow(
                                     item,
                                     {
                                         scope.launch {
-                                            library.queueRepository.playFromQueue(e.id)
+                                            viewModel.playFromQueue(e.id)
                                             player.open(item)
                                         }
                                     },
                                     Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
-                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.queueRepository.removeFromQueue(e.id) } }),
+                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { viewModel.remove(e.id) }),
                                     queueActions = false,
                                     thumbnail = l.thumbnail,
                                     large = l.cardRows,
@@ -358,52 +266,13 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
         }
     }
 
-    if (confirmClear) {
+    if (state.confirmClear) {
         ConfirmDialog(
             title = stringResource(Res.string.queue_clear_title),
             confirmLabel = stringResource(Res.string.common_clear),
             destructive = true,
-            onConfirm = { scope.launch { library.queueRepository.clearQueue() } },
-            onDismiss = { confirmClear = false },
+            onConfirm = viewModel::clear,
+            onDismiss = { viewModel.askClear(false) },
         )
     }
-}
-
-private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
-
-/** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
-internal class BookFileImport(val message: String, val hash: String?, val title: String?)
-
-/** Imports the book file in [input] (an EPUB, FB2, Markdown or text file, docs/reader.md); a refused book is a notice, not a failure. */
-internal suspend fun importBookFile(library: Library, bytes: ByteArray, fileName: String? = null): BookFileImport = try {
-    val book = library.localBooks.importBook(Buffer().write(bytes), fileName)
-    BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
-} catch (e: BookRejected) {
-    val reason = when (e.reason) {
-        BookRejection.DRM -> Res.string.local_refused_drm
-        BookRejection.FIXED_LAYOUT -> Res.string.local_refused_fixed
-        else -> Res.string.local_refused_broken
-    }
-    BookFileImport(getString(reason), null, null)
-}
-
-/**
- * Open a book file: a function that opens the file picker for an `.epub`, `.fb2`, `.md` or `.txt` file, imports the pick, tells the user how it went and calls [onOpen]
- * with the work's id and title. The file is read once and its place forgotten (docs/reader.md).
- */
-@Composable
-internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit {
-    val notices = LocalNotices.current
-    val runner = rememberActionRunner()
-    val open by rememberUpdatedState(onOpen)
-    val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = BOOK_FILE_EXTENSIONS)) { file ->
-        if (file != null) {
-            runner.run {
-                val result = importBookFile(library, file.readBytes(), file.name)
-                notices.show(result.message)
-                result.hash?.let { open(it, result.title.orEmpty()) }
-            }
-        }
-    }
-    return { picker.launch() }
 }

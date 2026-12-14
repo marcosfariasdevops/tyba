@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_add
@@ -30,18 +32,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_unknow
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+/** Asks for a playlist link and adds it through [addLink], which answers the new playlist's id, or null when no source knows the link. */
 @Composable
-internal fun ImportPlaylistDialog(library: Library, onAdded: (Long) -> Unit, onDismiss: () -> Unit) {
+internal fun ImportPlaylistDialog(addLink: suspend (String) -> Long?, onAdded: (Long) -> Unit, onDismiss: () -> Unit) {
     var link by remember { mutableStateOf("") }
     val adding = rememberActionRunner(describe = { getString(Res.string.playlists_import_failed, it.errorText()) })
     val add: () -> Unit = {
         if (link.isNotBlank()) {
             adding.runIfIdle {
-                val found = library.playlistRepository.resolvePlaylistLink(link)
-                if (found == null) {
+                val added = addLink(link)
+                if (added == null) {
                     adding.error = getString(Res.string.playlists_import_unknown)
                 } else {
-                    onAdded(library.playlistRepository.addSyncedPlaylist(found.first, found.second))
+                    onAdded(added)
                     onDismiss()
                 }
             }
