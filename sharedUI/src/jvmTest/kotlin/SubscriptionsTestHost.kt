@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsViewMo
 internal class TestCore(library: Library) {
     val status = ItemStatusUseCase(library.history, library.artwork, library.queueRepository)
 
-    // why: the player's downloads exist only once a test asks for them
+    // why: the menu's actions need the test player's downloads, which only the ViewModels with an item menu read
     val actions by lazy { ItemActions(library.history, library.channels, library.playlistRepository, library.queueRepository, testPlayerUi(library).downloads) }
     val links = LinkTrustUseCase(library.linkResolver, library.gatekeeper)
     val gate = ContentGateUseCase(library.prefs, library.gatekeeper)
