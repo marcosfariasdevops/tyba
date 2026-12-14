@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchPending
@@ -31,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CancellationException
 
 /**

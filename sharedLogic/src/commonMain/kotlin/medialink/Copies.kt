@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.forCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
@@ -26,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce

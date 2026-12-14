@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui
+package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,9 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinRequest
@@ -54,14 +52,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.RejectReason
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchGuest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
+import io.gitlab.marcosfariasdev.tyba.sharedui.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -81,7 +87,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_decline
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_declined
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_end_and_quit
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ended
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_everyone_leaves
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_extension_missing
@@ -105,19 +110,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_link_copied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_load_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_loading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_mismatch
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_network_error
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_new_invite
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_not_found
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_other_failure
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_participants
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ready
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_region_blocked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_host_only
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_invalid
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_no_item
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_host
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_not_participant
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_reject_permission_denied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_removed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_single_use
@@ -129,12 +127,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_participant
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import okio.IOException
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 internal fun parseWatchInvite(link: String): WatchInvite? = WatchInvite.parse(link)
@@ -174,125 +168,17 @@ internal fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = w
     }
 }
 
-private val RejectReason.message: StringResource
-    get() = when (this) {
-        RejectReason.HOST_ONLY -> Res.string.watch_reject_host_only
-        RejectReason.NOT_HOST -> Res.string.watch_reject_not_host
-        RejectReason.NO_ITEM -> Res.string.watch_reject_no_item
-        RejectReason.INVALID -> Res.string.watch_reject_invalid
-        RejectReason.NOT_PARTICIPANT -> Res.string.watch_reject_not_participant
-        RejectReason.PERMISSION_DENIED -> Res.string.watch_reject_permission_denied
-    }
-
-internal class WatchUi(
-    private val library: Library,
-    val scope: CoroutineScope,
-    val notices: Notices,
-) {
-    val watch = library.watchTogether
-    var enteringLink by mutableStateOf(false)
-    var link by mutableStateOf<String?>(null)
-    var joining by mutableStateOf<WatchJoin?>(null)
-    var working by mutableStateOf(false)
-        private set
-    var participants by mutableStateOf<SessionControl?>(null)
-    var ending by mutableStateOf<WatchEndRequest?>(null)
-        private set
-    var invitation by mutableStateOf<Pair<WatchHost, WatchInvite>?>(null)
-        private set
-
-    fun start(item: PlayItem, positionMillis: Long, reader: ReaderPosition?) {
-        if (watch.active.value != null) return
-        act {
-            val host = watch.host()
-            watch.session.value?.command(Command.Open(item.toWire(), positionMillis.coerceAtLeast(0), reader))
-            issueInvite(host)
-        }
-    }
-
-    fun newInvite(host: WatchHost) = act { issueInvite(host) }
-
-    private suspend fun issueInvite(host: WatchHost) {
-        if ((watch.active.value as? ActiveWatch.Hosting)?.host !== host) return
-        val invite = try {
-            host.invite()
-        } catch (e: IllegalStateException) {
-            if ((watch.active.value as? ActiveWatch.Hosting)?.host !== host || host.port.value == null) return
-            throw e
-        }
-        invitation = host to invite
-        participants = null
-    }
-
-    fun closeInvite() {
-        invitation = null
-    }
-
-    fun join(invite: WatchInvite) = act {
-        joining = WatchJoin(invite, watch.join(invite, library.deviceSync.name()))
-        link = null
-    }
-
-    fun requestEnd(expected: ActiveWatch, quit: ((ActiveWatch.Hosting) -> Unit)? = null) {
-        if (watch.active.value !== expected) return
-        when (expected) {
-            is ActiveWatch.Hosting -> ending = WatchEndRequest(expected, quit)
-            is ActiveWatch.Guesting -> end(expected)
-        }
-    }
-
-    fun cancelEnd() {
-        ending = null
-    }
-
-    fun confirmEnd(request: WatchEndRequest) {
-        if (ending !== request) return
-        ending = null
-        participants = null
-        val quit = request.quit
-        if (quit == null) end(request.active) else quit(request.active)
-    }
-
-    private fun end(expected: ActiveWatch) = act {
-        participants = null
-        watch.end(expected)
-    }
-
-    private fun act(action: suspend () -> Unit) {
-        if (working) return
-        working = true
-        scope.launch {
-            try {
-                action()
-            } catch (_: IOException) {
-                notices.show(getString(Res.string.watch_network_error))
-            } finally {
-                working = false
-            }
-        }
-    }
-}
-
-internal data class WatchJoin(val invite: WatchInvite, val guest: WatchGuest)
-
-internal data class WatchEndRequest(val active: ActiveWatch.Hosting, val quit: ((ActiveWatch.Hosting) -> Unit)?)
-
-internal val LocalWatchUi = staticCompositionLocalOf<WatchUi?> { null }
+internal val LocalWatchUi = staticCompositionLocalOf<WatchTogetherViewModel?> { null }
 
 @Composable
-internal fun WatchNotices(ui: WatchUi) {
-    LaunchedEffect(ui) {
-        var wasActive = false
-        ui.watch.session.collectLatest { session ->
-            if (session == null && wasActive) ui.notices.show(getString(Res.string.watch_ended))
-            wasActive = session != null
-            session?.rejections?.collect { ui.notices.show(getString(it.message)) }
-        }
+internal fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
+    LaunchedEffect(ui, notices) {
+        ui.messages.collect { notices.show(it) }
     }
 }
 
 @Composable
-internal fun WatchTogetherUi(ui: WatchUi, session: SessionControl?) {
+internal fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     val active by ui.watch.active.collectAsState()
     val host = (active as? ActiveWatch.Hosting)?.host
     val requests = host?.requests?.collectAsState()?.value.orEmpty()
@@ -338,7 +224,7 @@ internal fun WatchJoinRow() {
 }
 
 @Composable
-private fun WatchLinkEntry(ui: WatchUi) {
+private fun WatchLinkEntry(ui: WatchTogetherViewModel) {
     val scanner = LocalQrScanner.current
     var text by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
@@ -383,7 +269,7 @@ private fun WatchLinkEntry(ui: WatchUi) {
 }
 
 @Composable
-private fun WatchLinkConfirmation(ui: WatchUi, link: String) {
+private fun WatchLinkConfirmation(ui: WatchTogetherViewModel, link: String) {
     val invite = remember(link) { parseWatchInvite(link) }
     val active by ui.watch.active.collectAsState()
     val close = { ui.link = null }
@@ -540,7 +426,7 @@ internal fun WatchStartOverflow(onStart: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchInviteSheet(ui: WatchUi, host: WatchHost, invite: WatchInvite) {
+private fun WatchInviteSheet(ui: WatchTogetherViewModel, host: WatchHost, invite: WatchInvite) {
     val copy = rememberTextCopier()
     var copied by remember(invite) { mutableStateOf(false) }
     val encoded = remember(invite) { invite.encode() }
@@ -567,7 +453,7 @@ private fun WatchInviteSheet(ui: WatchUi, host: WatchHost, invite: WatchInvite) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchParticipantsSheet(ui: WatchUi, session: SessionControl, active: ActiveWatch) {
+private fun WatchParticipantsSheet(ui: WatchTogetherViewModel, session: SessionControl, active: ActiveWatch) {
     val state by session.state.collectAsState()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
@@ -624,7 +510,7 @@ private fun WatchSheetTitle(title: StringResource, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun WatchEndConfirmation(ui: WatchUi, request: WatchEndRequest) {
+private fun WatchEndConfirmation(ui: WatchTogetherViewModel, request: WatchEndRequest) {
     val title = if (request.quit == null) Res.string.watch_end else Res.string.watch_end_and_quit
     AlertDialog(
         onDismissRequest = ui::cancelEnd,
