@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
@@ -69,7 +70,7 @@ class ComicPortraitTest {
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Comic", "u", lastWatchedAtMillis = 2))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen(lib, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         val all = onAllNodesWithTag("card-thumb", useUnmergedTree = true)
         val ratios = (0..1).map { all[it].getBoundsInRoot().let { b -> b.height.value / b.width.value } }.sorted()
         assertEquals(9f / 16f, ratios[0], 0.01f)
@@ -84,7 +85,7 @@ class ComicPortraitTest {
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen(lib, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         val comicCard = onNode(hasContentDescription("Moon Saga", substring = true)).fetchSemanticsNode().boundsInRoot
         val videoCard = onNode(hasContentDescription("A video whose", substring = true)).fetchSemanticsNode().boundsInRoot
         val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -103,6 +104,6 @@ class ComicPortraitTest {
             lib.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen(lib, {}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
     }
 }

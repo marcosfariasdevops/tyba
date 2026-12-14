@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app

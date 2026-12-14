@@ -118,6 +118,11 @@ internal fun rememberBarSearch(): BarSearch {
     return BarSearch(state, query, { query = it }, scope)
 }
 
+/** A search whose [query] a ViewModel keeps (docs/ui.md), changed through [onQuery]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberBarSearch(query: String, onQuery: (String) -> Unit): BarSearch = BarSearch(rememberSearchBarState(), query, onQuery, rememberCoroutineScope())
+
 /** What an [AppBar] needs for its search; see [BarSearch.spec]. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class SearchSpec(
