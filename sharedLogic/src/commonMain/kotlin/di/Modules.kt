@@ -55,7 +55,7 @@ public val repositoryModule: Module = module {
     single<SeriesRepository> { get<Library>().seriesRepository }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
     single<LocalBookRepository> {
-        // why: SourceRelay has no definition of its own yet (#946); this is the one SourceCalls routes through
+        // why: SourceRelay has no definition of its own until #946 lands; this is the one SourceCalls routes through, to replace with get() then
         RoomLocalBookRepository(get(), get(), get(), get<SourceCalls>().relay, get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock))
     }
     single<PlaylistRepository> { get<Library>().playlistRepository }

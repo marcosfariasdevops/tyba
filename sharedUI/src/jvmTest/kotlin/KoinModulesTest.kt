@@ -43,7 +43,6 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
-import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
 /** The shared Koin modules resolve over what a platform module provides, here the fakes from :testing (ADR 0002). */
@@ -92,15 +91,13 @@ class KoinModulesTest {
             assertSame(f.library.mediaLinkRepository, koin.get<MediaLinkRepository>())
             assertSame(f.library.backup, koin.get<BackupRepository>())
             assertSame(f.library.streams, koin.get<StreamRepository>())
-            // why: Koin builds these from their own dependencies (over the fixture's database), not from Library
-            listOf(
-                koin.get<ArtworkRepository>(),
-                koin.get<BookmarkRepository>(),
-                koin.get<LocalBookRepository>(),
-                koin.get<QueueRepository>(),
-                koin.get<TrackingRepository>(),
-                koin.get<UpdatesRepository>(),
-            ).forEach { assertNotNull(it) }
+            // why: Koin builds these from their own dependencies (over the fixture's database), not from Library, once each
+            assertSame(koin.get<ArtworkRepository>(), koin.get<ArtworkRepository>())
+            assertSame(koin.get<BookmarkRepository>(), koin.get<BookmarkRepository>())
+            assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
+            assertSame(koin.get<QueueRepository>(), koin.get<QueueRepository>())
+            assertSame(koin.get<TrackingRepository>(), koin.get<TrackingRepository>())
+            assertSame(koin.get<UpdatesRepository>(), koin.get<UpdatesRepository>())
         } finally {
             koin.close()
             f.close()
