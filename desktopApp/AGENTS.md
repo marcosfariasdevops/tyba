@@ -1,0 +1,9 @@
+# desktopApp
+
+Rules for work in the desktop shell; the root `AGENTS.md` still applies.
+
+- Only what is desktop-specific lives here: the window frame, the libmpv player engine, the tray, notifications, picture-in-picture and packaging (with `packaging/` and `scripts/package/`). A plain `kotlin("jvm")` module with `src/main` and `src/test`, package `io.gitlab.marcosfariasdev.tyba.desktop`.
+- Run: `./gradlew :desktopApp:run` needs `libmpv`, so playback is tested in the Flatpak (`sh scripts/package/flatpak.sh`; `--fast` skips ProGuard for a local test, `--bundle` and releases keep it), and offscreen UI checks go through `.agents/skills/verify-tyba`.
+- UI iteration with Compose Hot Reload (UI edits apply to the running window, no libmpv needed to see them): `./gradlew :desktopApp:hotRun --mainClass io.gitlab.marcosfariasdev.tyba.desktop.MainKt`, then `./gradlew :desktopApp:reload` or auto-reload from the IDE. Development only: packaging and the Flatpak do not use it.
+- Windows MSI or macOS DMG: `./gradlew :desktopApp:packageReleaseDistributionForCurrentOS` on that OS (Compose `nativeDistributions`, to `desktopApp/build/compose/binaries/main-release`). A change here also builds them in CI (`.github/workflows/desktop.yml`).
+- How it behaves: [docs/player.md](../docs/player.md) and [docs/platforms.md](../docs/platforms.md#build-details); Flatpak manifest rules in `.agents/skills/flatpak-compliance`.

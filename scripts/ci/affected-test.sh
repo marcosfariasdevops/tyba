@@ -22,6 +22,10 @@ bl="check coverageRatchet :build-logic:convention:test"
 expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
+sharedUI/AGENTS.md
+build-logic/AGENTS.md
+.codex/agents/reviewer.toml
+.codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh

@@ -11,7 +11,7 @@ A milestone lands as many small pull requests, often worked on in parallel. Each
 - A pull request into `milestone/*` runs a light gate: the seconds-long `checks` job, the formatting check and a compile job (the main and test Kotlin of the affected modules for the JVM and Android). It skips static analysis, tests and lint, and the desktop package builds. The mode depends only on the pull request's base branch.
 - The branch reaches `dev` through one pull request (`milestone.sh finish`), which runs the full gate as every pull request into `dev` does; `dev` merges into the branch through another (`milestone.sh sync`).
 - A milestone closes once its last issue is closed and its branch has merged into `dev` (or it has none).
-- The jobs and the scripts are described in [docs/testing.md](../testing.md) and [AGENTS.md](../../AGENTS.md).
+- The jobs and the scripts are described in [docs/testing.md](../testing.md) and the [tyba-flow skill](../../.agents/skills/tyba-flow/SKILL.md).
 
 ## Alternatives
 - The full gate on every pull request: correct, and the cost this replaces.

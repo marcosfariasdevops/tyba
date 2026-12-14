@@ -1,7 +1,7 @@
 # Named file scopes for the optional Delegate skills from Claude Dev Skills: a delegated unit run with
 # --scope <name> may write only the write paths and read only those plus the read paths (top-level files stay readable).
 # check is the unit's check, run outside the sandbox: a compile through tyba-gradle, never tests or static checks, which only
-# CI runs (AGENTS.md, Checks).
+# CI runs (AGENTS.md, Workflow).
 
 [scope.extension-api]
 write = ["extension-api"]
