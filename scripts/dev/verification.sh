@@ -10,7 +10,7 @@
 # the key servers. An artifact whose signer's key no key server has, or that is not signed, gets its SHA-256 instead of the key.
 # It resolves from the repositories of the settings files, as a local build does; CI's mirror of Maven Central serves the same files
 # (scripts/ci/maven-central-mirror.init.gradle). Runs through tyba-gradle (one Gradle at a time on the machine, scripts/dev/setup.sh)
-# when it is installed. Takes 3 to 15 minutes, most of it fetching keys; commit both files.
+# when it is installed, in an empty Gradle home of its own. Takes about 20 minutes, most of it downloading; commit both files.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -20,7 +20,10 @@ ktlint=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
 compose=$(sed -n 's/^compose = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
 [ -n "$ktlint" ] && [ -n "$compose" ] || { echo "verification.sh: no ktlint or compose version in gradle/libs.versions.toml" >&2; exit 1; }
 
-tmp=$(mktemp -d)
+# why: the empty Gradle home below fills with every dependency of the build (several GB), more than a tmpfs /tmp may hold; build/ is
+# on the checkout's disk and ignored by git
+mkdir -p build
+tmp=$(mktemp -d "$PWD/build/verification.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 # why: Gradle writes metadata only for what the build resolves; a task that resolves every configuration covers what no single task
 # graph does (the release, nightly and packaging tasks' configurations, every Android variant)
@@ -118,8 +121,14 @@ resolve() {
     rm -f gradle/verification-keyring.dryrun.gpg
 }
 
-# why: Gradle remembers for a day that a key server lacked a key; asking again keeps a key it now has from turning into checksums
-resolve --refresh-keys
+# why: Gradle writes only what it resolves, and with a warm Gradle home it answers some requests from its caches without resolving them
+# again (a BOM that a POM imports, for one), so those would be missing; an empty Gradle home makes it fetch everything, keys included
+home=$tmp/gradle-home
+mkdir -p "$home"
+user_home=${GRADLE_USER_HOME:-$HOME/.gradle}
+[ ! -f "$user_home/gradle.properties" ] || cp "$user_home/gradle.properties" "$home/"
+[ ! -d "$user_home/wrapper" ] || ln -s "$user_home/wrapper" "$home/wrapper"
+GRADLE_USER_HOME=$home resolve --no-daemon
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,
