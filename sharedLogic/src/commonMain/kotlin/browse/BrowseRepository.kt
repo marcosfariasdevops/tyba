@@ -1,14 +1,49 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseCatalog
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_KEY_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryListPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionsSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.dedupe
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.interleave
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -76,15 +111,25 @@ public interface BrowseRepository {
     public fun searchKeyOverrides(): Flow<Map<String, String>>
 }
 
-// why: takes Library for what is not Browse's own: the extension calls, the page cache, the distractions, autoload and source order prefs, the titles reload and the extension settings
-internal class RoomBrowseRepository(private val library: Library) : BrowseRepository {
-    private val db get() = library.db
+/** [BrowseRepository] over the source calls and their page cache, the channels' distractions and autoload, the source order, the titles reload and the extension settings. */
+public class RoomBrowseRepository(
+    private val settings: SettingsDao,
+    private val extensionDao: ExtensionDao,
+    private val prefs: PrefStore,
+    private val sourceCalls: SourceCalls,
+    private val channels: ChannelRepository,
+    private val mediaLinks: MediaLinkRepository,
+    private val extensions: ExtensionRepository,
+    private val titles: TitlesReload,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : BrowseRepository {
 
-    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.search(query, cursor) }
+    override suspend fun search(source: String, query: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.search(query, cursor) }
 
-    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = library.sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+    override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
-    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = library.sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+    override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
     // shortcut: results are not streamed, so one slow source holds the page until its call timeout
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {
@@ -103,21 +148,21 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     override fun catalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
         scope,
         // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (docs/network.md)
-        { key -> library.sourceCalls.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
+        { key -> sourceCalls.cachedOrFetch(CacheEntry.exploreSections(key)) { parseSourceKey(key).let { (e, s) -> sections(e, s) } } },
         { key, section, cursor ->
             val fetch = suspend { parseSourceKey(key).let { (e, s) -> sectionPage(e, section, cursor, s) } }
-            if (cursor != null) fetch() else library.sourceCalls.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
+            if (cursor != null) fetch() else sourceCalls.cachedOrFetch(CacheEntry.explorePage(key, section)) { fetch() }
         },
-        library.channels.distractions(),
-        library.channels.autoload(AutoloadList.EXPLORE),
-        library.channels::sourceBusy,
-        library.mediaLinkRepository.sourceOrder(),
-        library.prefs.pref(BrowseShelvesPref),
-        { library.prefs.set(BrowseShelvesPref, it) },
-        library.prefs.pref(BrowseShelfLabelsPref),
-        { library.prefs.set(BrowseShelfLabelsPref, it) },
-        library.titles.changed,
-        combine(library.extensions.installed(), library.prefs.prefRows.filterNotNull()) { exts, rows ->
+        channels.distractions(),
+        channels.autoload(AutoloadList.EXPLORE),
+        channels::sourceBusy,
+        mediaLinks.sourceOrder(),
+        prefs.pref(BrowseShelvesPref),
+        { prefs.set(BrowseShelvesPref, it) },
+        prefs.pref(BrowseShelfLabelsPref),
+        { prefs.set(BrowseShelfLabelsPref, it) },
+        titles.changed,
+        combine(extensions.installed(), prefs.prefRows.filterNotNull()) { exts, rows ->
             exts.mapNotNull { ext ->
                 val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
                 ext.id.takeIf { hasUnsetServerSetting(m, rows) }
@@ -126,30 +171,30 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
         extensionSettingsChanged(),
     )
 
-    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(library.clock), { c, q, s, m -> searchScoped(c, q, s, m) }, library.channels.distractions(), library.channels.autoload(AutoloadList.SEARCH), library.channels::sourceBusy, ::recordSearch)
+    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
-        return library.sourceCalls.callSource(ext, sid) { it.suggestions(query) }
+        return sourceCalls.callSource(ext, sid) { it.suggestions(query) }
     }
 
-    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), library.prefs.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, library.channels::sourceBusy)
+    override fun suggestionsSession(scope: CoroutineScope): SuggestionsSession = SuggestionsSession(scope, searchHistory(), prefs.pref(SourceSuggestionsPref), { s, q -> suggestions(s, q) }, channels::sourceBusy)
 
-    override fun searchHistory(): Flow<List<String>> = combine(library.prefs.pref(SearchHistoryPref), library.prefs.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
+    override fun searchHistory(): Flow<List<String>> = combine(prefs.pref(SearchHistoryPref), prefs.pref(SearchHistoryListPref)) { on, list -> if (on) list else emptyList() }
 
     override suspend fun recordSearch(query: String) {
         val q = query.trim()
-        if (q.isEmpty() || !library.prefs.prefValue(SearchHistoryPref)) return
-        library.prefs.set(SearchHistoryListPref, withSearch(library.prefs.prefValue(SearchHistoryListPref), q))
+        if (q.isEmpty() || !prefs.prefValue(SearchHistoryPref)) return
+        prefs.set(SearchHistoryListPref, withSearch(prefs.prefValue(SearchHistoryListPref), q))
     }
 
     override suspend fun removeSearch(query: String) {
-        library.prefs.set(SearchHistoryListPref, library.prefs.prefValue(SearchHistoryListPref).filterNot { it == query })
+        prefs.set(SearchHistoryListPref, prefs.prefValue(SearchHistoryListPref).filterNot { it == query })
     }
 
-    override suspend fun clearSearchHistory(): Unit = library.prefs.set(SearchHistoryListPref, emptyList())
+    override suspend fun clearSearchHistory(): Unit = prefs.set(SearchHistoryListPref, emptyList())
 
-    override fun searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
+    override fun searchKeyOverrides(): Flow<Map<String, String>> = settings.observePrefix(SEARCH_KEY_PREFIX).map { rows ->
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
     }
 
@@ -176,7 +221,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
      * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
      */
     private suspend fun mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
-        val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { db.extensions().installed(it)?.manifestOrNull()?.idSpace ?: it }
+        val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { extensionDao.installed(it)?.manifestOrNull()?.idSpace ?: it }
         val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
         val merged = dedupe(interleave(lists.map { it.second }), id)
         if (shown.isEmpty()) return merged
@@ -223,7 +268,7 @@ internal class RoomBrowseRepository(private val library: Library) : BrowseReposi
     /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
     internal fun extensionSettingsChanged(): Flow<String> = flow {
         var previous: Map<String, Map<String, String>>? = null
-        combine(library.prefs.prefRows.filterNotNull(), library.extensions.grants()) { rows, grantList ->
+        combine(prefs.prefRows.filterNotNull(), extensions.grants()) { rows, grantList ->
             val byExtension = mutableMapOf<String, MutableMap<String, String>>()
             rows.forEach { (key, value) ->
                 val ext = extensionIdFromSettingKey(key) ?: return@forEach

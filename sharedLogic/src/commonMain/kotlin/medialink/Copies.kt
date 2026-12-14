@@ -6,8 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MATCH_INPUTS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
@@ -67,6 +69,25 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 // why: the feed writes, the refresh, device sync and the media link, subscription and history repositories call it, so it is an internal
 // collaborator rather than a repository method
+
+/**
+ * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
+ * number) gets only a finished mark, as a row at position 0 when it has none. The history repository and [Copies] both run it.
+ */
+internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: HistoryDao, matches: MatchDao, tracking: TrackingRepository) {
+    for (c in matches.copiesOf(entry.source, entry.itemId)) {
+        val ref = c.entry
+        if (ref == null) {
+            history.upsert(entry.forCopy(c))
+            continue
+        }
+        if (!entry.finished) continue
+        val row = history.get(c.source, c.itemId)
+        if (row?.finished == true) continue
+        history.upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
+        tracking.recountTracked(c.source, ref.seriesId)
+    }
+}
 
 /**
  * The match groups and what reads or shares through them. Koin builds it in `repositoryModule`; [RoomMediaLinkRepository] rebuilds the groups through it
@@ -136,20 +157,7 @@ internal class Copies(
      * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
      * number) gets only a finished mark, as a row at position 0 when it has none.
      */
-    suspend fun shareWithCopies(entry: HistoryEntry) {
-        for (c in db.matches().copiesOf(entry.source, entry.itemId)) {
-            val ref = c.entry
-            if (ref == null) {
-                db.history().upsert(entry.forCopy(c))
-                continue
-            }
-            if (!entry.finished) continue
-            val row = db.history().get(c.source, c.itemId)
-            if (row?.finished == true) continue
-            db.history().upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
-            tracking.recountTracked(c.source, ref.seriesId)
-        }
-    }
+    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
 
     /**
      * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])

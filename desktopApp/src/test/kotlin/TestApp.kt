@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -27,6 +27,7 @@ internal fun TestApp(library: Library, player: PlayerUi, desktop: DesktopUi? = n
                     single<HistoryRepository> { library.history }
                     single { library.prefs }
                     single { player }
+                    single { library.startup }
                     single { TrackerConfig(null, null, loopback = false) }
                 },
             )

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePlan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
@@ -39,12 +40,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.plainChild
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.plan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readAudiobookIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readChapterIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.ANISKIP_TYPES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
@@ -59,6 +63,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseSponsorBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseChaptersJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rankTranscripts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.transcriptToVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
@@ -71,8 +101,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
@@ -90,6 +123,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.Path
 import okio.Path.Companion.toPath
 
 /**
@@ -177,9 +211,26 @@ private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 // why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
 private const val PULL_TIMEOUT_MILLIS = 5_000L
 
-// why: takes Library for what is not a stream's own: the extensions it calls, the downloads table, history's resume point, the tracker links, the settings and the HTTP client
-internal class RoomStreamRepository(private val library: Library) : StreamRepository {
-    private val db get() = library.db
+/** [StreamRepository] over the source calls, the downloads table, history's resume point, the tracker links, the settings and the HTTP client. */
+public class RoomStreamRepository(
+    private val feedDao: FeedDao,
+    private val extensionDao: ExtensionDao,
+    private val mediaLinkDao: MediaLinkDao,
+    private val downloads: DownloadDao,
+    private val prefs: PrefStore,
+    private val sourceCalls: SourceCalls,
+    private val history: HistoryRepository,
+    private val tracking: TrackingRepository,
+    private val channels: ChannelRepository,
+    private val extensions: ExtensionRepository,
+    private val http: HttpClient,
+    /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
+    private val ioDispatcher: CoroutineDispatcher,
+    /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
+    private val cacheDir: Path,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) : StreamRepository {
 
     override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
@@ -187,7 +238,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
         // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
-        return library.sourceCalls.callSource(item.source, item.sourceId) {
+        return sourceCalls.callSource(item.source, item.sourceId) {
             val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
@@ -195,14 +246,14 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
-                val i = part ?: parts.map { p -> p.id }.let { ids -> library.history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
+                val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
                 ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
             }
         }
     }
 
     override suspend fun podcastExtras(source: String, itemId: String): PodcastExtras {
-        val row = db.feed().get(source, itemId) ?: return PodcastExtras(emptyList(), null)
+        val row = feedDao.get(source, itemId) ?: return PodcastExtras(emptyList(), null)
         val chapters = row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson).orEmpty()
         var vtt: String? = null
         for (t in rankTranscripts(decodeTranscripts(row.transcripts))) {
@@ -213,7 +264,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     private suspend fun fetchText(url: String): String? = try {
-        library.http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
+        http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
     } catch (e: CancellationException) {
         // why: a cancelled caller must stop, not get null extras back
         throw e
@@ -230,7 +281,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         try {
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
             val remote = withContext(dispatcher) { withTimeoutOrNull(PULL_TIMEOUT_MILLIS) { if (rt.hasProgress()) rt.progress(item.itemId) else null } } ?: return
-            library.history.adoptProgress(item, parts, remote)
+            history.adoptProgress(item, parts, remote)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -245,9 +296,9 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         val base = podcastStreams(item)
         val vtt = extras?.transcriptVtt
         val track = vtt?.let {
-            val f = withContext(library.ioDispatcher) {
+            val f = withContext(ioDispatcher) {
                 val fs = systemFileSystem()
-                val dir = library.cacheDir / TRANSCRIPTS_DIR
+                val dir = cacheDir / TRANSCRIPTS_DIR
                 fs.createDirectories(dir)
                 val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
                 (dir / "$name.vtt").also { f -> fs.write(f) { writeUtf8(it) } }
@@ -258,18 +309,18 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
     }
 
-    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatching { library.sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
+    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
 
-    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { library.sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
+    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
 
-    override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), { library.channels.sourceBusy(source) }) { cursor -> library.sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
+    override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, channels.autoload(AutoloadList.COMMENTS), { channels.sourceBusy(source) }) { cursor -> sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
     override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flow {
         val comments = hasComments(source, sourceId)
-        val chat = library.extensions.hasChat(source, sourceId)
+        val chat = extensions.hasChat(source, sourceId)
         val timed = hasTimedComments(source, sourceId)
         emitAll(
-            combine(library.prefs.pref(CommentsBelowPref), library.prefs.pref(commentsPref(source))) { all, one ->
+            combine(prefs.pref(CommentsBelowPref), prefs.pref(commentsPref(source))) { all, one ->
                 CommentSurfaces(
                     below = Surface(
                         when {
@@ -301,23 +352,23 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         )
     }
 
-    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
+    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = extensionDao.installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
 
     override fun timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack = TimedCommentsTrack(
         fetch = { from ->
-            library.sourceCalls.callSource(source, sourceId) { it.timedComments(playId, from) }
+            sourceCalls.callSource(source, sourceId) { it.timedComments(playId, from) }
         },
-        clock = library.clock,
+        clock = clock,
     )
 
     override fun segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
         val cats = SegmentCategory.entries
-        return combine(cats.map { library.prefs.pref(segmentActionPref(it)) }) { values -> cats.zip(values).toMap() }
+        return combine(cats.map { prefs.pref(segmentActionPref(it)) }) { values -> cats.zip(values).toMap() }
     }
 
     override fun segmentColors(): Flow<Map<SegmentCategory, Long>> {
         val cats = SegmentCategory.entries
-        return combine(cats.map { library.prefs.pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
+        return combine(cats.map { prefs.pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
     }
 
     override suspend fun fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
@@ -327,7 +378,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
     private suspend fun extensionSegments(item: PlayItem): List<Segment> {
-        val matching = db.extensions().observeInstalled().first().filter {
+        val matching = extensionDao.observeInstalled().first().filter {
             val m = it.manifestOrNull()
             m != null && Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
         }
@@ -336,7 +387,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
                 async {
                     try {
                         withTimeoutOrNull(10_000) {
-                            library.sourceCalls.callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
+                            sourceCalls.callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
                         } ?: emptyList()
                     } catch (e: CancellationException) {
                         throw e
@@ -353,12 +404,12 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
      * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0005).
      */
     private suspend fun malIdFor(source: String, seriesId: String): String? {
-        val links = library.tracking.links(source, seriesId).first()
+        val links = tracking.links(source, seriesId).first()
         links[TrackerService.MAL]?.let { return it }
         mediaLinkMalId(source, seriesId)?.let { return it }
         val anilist = links[TrackerService.ANILIST] ?: return null
         return try {
-            AniListClient(library.http).malId(anilist)
+            AniListClient(http).malId(anilist)
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {
@@ -368,7 +419,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     private suspend fun mediaLinkMalId(source: String, seriesId: String): String? {
-        val dao = db.mediaLinks()
+        val dao = mediaLinkDao
         return dao.membersFor(source, seriesId).map { it.linkId }.distinct().firstNotNullOfOrNull { id ->
             dao.members(id).firstNotNullOfOrNull { m ->
                 if (m.key.isReference) {
@@ -381,7 +432,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     override suspend fun aniSkipSegments(item: PlayItem): List<Segment> {
-        if (!library.prefs.pref(IntegrationSwitch.ANISKIP.pref).first()) return emptyList()
+        if (!prefs.pref(IntegrationSwitch.ANISKIP.pref).first()) return emptyList()
         val entry = item.entry ?: return emptyList()
         if (item.type != ContentType.VIDEO) return emptyList()
         val episode = entry.number?.takeIf { it >= 1 && it == kotlin.math.floor(it) }?.toLong() ?: return emptyList()
@@ -389,7 +440,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         val server = integrationServer(IntegrationServer.ANISKIP).first()
         return try {
             withTimeoutOrNull(10_000) {
-                val body = library.http.get("$server/v2/skip-times/$mal/$episode") {
+                val body = http.get("$server/v2/skip-times/$mal/$episode") {
                     ANISKIP_TYPES.forEach { parameter("types", it) }
                     parameter("episodeLength", item.durationSeconds ?: 0)
                 }.bodyAsText()
@@ -403,25 +454,25 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         }
     }
 
-    override fun integrationServer(s: IntegrationServer): Flow<String> = library.prefs.pref(s.pref)
+    override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
 
     override suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
         if (raw.isBlank()) {
-            library.prefs.set(s.pref, s.default)
+            prefs.set(s.pref, s.default)
             return true
         }
         val url = normalizeServer(raw) ?: return false
-        library.prefs.set(s.pref, url)
+        prefs.set(s.pref, url)
         return true
     }
 
     override suspend fun sponsorBlockSegments(item: PlayItem): List<Segment> {
-        if (!library.prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
+        if (!prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
         val id = youtubeVideoId(item.url) ?: return emptyList()
         val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
         return try {
             withTimeoutOrNull(10_000) {
-                val body = library.http.get("$server/api/skipSegments/${hashPrefix(id)}") {
+                val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
                     // why: SponsorBlock has no recap category
                     parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
                 }.bodyAsText()
@@ -436,22 +487,22 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     override fun deArrowConfig(): Flow<DeArrowConfig?> = combine(
-        library.prefs.pref(IntegrationSwitch.DEARROW.pref),
-        library.prefs.pref(IntegrationSwitch.DEARROW_TITLES.pref),
-        library.prefs.pref(IntegrationSwitch.DEARROW_THUMBNAILS.pref),
+        prefs.pref(IntegrationSwitch.DEARROW.pref),
+        prefs.pref(IntegrationSwitch.DEARROW_TITLES.pref),
+        prefs.pref(IntegrationSwitch.DEARROW_THUMBNAILS.pref),
         integrationServer(IntegrationServer.DEARROW),
         integrationServer(IntegrationServer.DEARROW_THUMBNAILS),
     ) { on, titles, thumbs, server, thumbServer ->
         if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
-    }.combine(library.prefs.pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
+    }.combine(prefs.pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
     override suspend fun dislikeVotes(item: PlayItem): Votes? {
-        if (!library.prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
+        if (!prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
         val id = youtubeVideoId(item.url) ?: return null
         val server = integrationServer(IntegrationServer.RYD).first()
         return try {
             withTimeoutOrNull(10_000) {
-                parseVotes(library.http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
+                parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
             }
         } catch (e: CancellationException) {
             throw e
@@ -462,7 +513,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {
-        val e = db.downloads().get(source, itemId) ?: return null
+        val e = downloads.get(source, itemId) ?: return null
         if (e.type.readable || e.type.downloadsChapters) return null
         val path = e.path ?: return null
         if (e.status != DownloadStatus.DONE || !path.toPath().isFile()) return null
@@ -470,7 +521,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     override suspend fun localPages(source: String, itemId: String): Pages? {
-        val e = db.downloads().get(source, itemId) ?: return null
+        val e = downloads.get(source, itemId) ?: return null
         val dir = e.path?.toPath() ?: return null
         if (!e.type.paged || e.status != DownloadStatus.DONE || !dir.isChapterDir()) return null
         val index = readChapterIndex(dir)?.takeIf { it.pages.isNotEmpty() } ?: return null
@@ -480,10 +531,10 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
     }
 
     override suspend fun localBook(source: String, itemId: String): OpenedBook? {
-        val e = db.downloads().get(source, itemId) ?: return null
+        val e = downloads.get(source, itemId) ?: return null
         if (e.type != ContentType.BOOK || e.status != DownloadStatus.DONE) return null
         val path = e.path?.toPath() ?: return null
-        return withContext(library.ioDispatcher) {
+        return withContext(ioDispatcher) {
             when {
                 path.isBookFile() -> openEpubFile(path)
                 path.isBookDir() -> openBookFolder(path, e.title, itemId)
@@ -492,11 +543,11 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         }
     }
 
-    override suspend fun bookContent(source: String, itemId: String): BookContent = library.sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+    override suspend fun bookContent(source: String, itemId: String): BookContent = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
 
     /** The downloaded audiobook [itemId], or null unless its row is DONE, of type AUDIOBOOK and every chapter's file is there. */
     private suspend fun localAudiobook(source: String, itemId: String): LocalAudiobook? {
-        val e = db.downloads().get(source, itemId) ?: return null
+        val e = downloads.get(source, itemId) ?: return null
         if (e.type != ContentType.AUDIOBOOK || e.status != DownloadStatus.DONE) return null
         val dir = e.path?.toPath()?.takeIf { it.isAudiobookDir() } ?: return null
         val index = readAudiobookIndex(dir)?.takeIf { it.parts.isNotEmpty() } ?: return null
@@ -515,7 +566,7 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
         val parts = book.detail.parts
         if (part == null) {
             try {
-                library.sourceCalls.callSourceOrNull(item.source, item.sourceId) { pullProgress(it, item, parts) }
+                sourceCalls.callSourceOrNull(item.source, item.sourceId) { pullProgress(it, item, parts) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -524,11 +575,11 @@ internal class RoomStreamRepository(private val library: Library) : StreamReposi
             }
         }
         val ids = parts.map { it.id }
-        val i = part?.takeIf { it in parts.indices } ?: library.history.resumePart(item, ids)?.let(ids::indexOf) ?: 0
+        val i = part?.takeIf { it in parts.indices } ?: history.resumePart(item, ids)?.let(ids::indexOf) ?: 0
         val file = book.files[i]
         val local = LocalMedia(file.toString(), book.audioOnly, book.detail, emptyList())
         return ResolvedMedia(book.detail, Streams(listOf(Stream(file.toString(), StreamKind.PROGRESSIVE))), i, local)
     }
 
-    override suspend fun archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? = if (!item.type.archivable || item.kind == ItemKind.SERIES) null else library.prefs.prefValue(ArchiveRulesPref).plan(item, height, audioOnly)
+    override suspend fun archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? = if (!item.type.archivable || item.kind == ItemKind.SERIES) null else prefs.prefValue(ArchiveRulesPref).plan(item, height, audioOnly)
 }
