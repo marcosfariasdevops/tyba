@@ -35,7 +35,7 @@ flowchart TD
     hooks --> commit
     commit --> push["git push<br/>pre-push: scripts/check/fast.sh"]
     push --> pr["sh scripts/dev/pr.sh<br/>draft pull request into dev"]
-    pr --> review["reviewer comment review"]
+    pr --> review["reviewer comment review<br/>at the tier review-tier.sh names, none for skip"]
     pr --> ci["CI: required check"]
     review --> fixes["apply every finding, one push"]
     ci --> fixes
