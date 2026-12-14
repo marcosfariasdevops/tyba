@@ -2,13 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi

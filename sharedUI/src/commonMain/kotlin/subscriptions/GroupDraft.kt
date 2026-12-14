@@ -8,8 +8,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
