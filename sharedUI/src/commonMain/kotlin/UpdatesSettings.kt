@@ -58,11 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelUpdates
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasFrequentChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedInteger
@@ -145,7 +140,7 @@ private fun NotificationRows(library: Library) {
     val on = rememberPref(library, NewUploadsPref)
     val minimizes = rememberPref(library, CloseMinimizesPref)
     val notifyFor = rememberPref(library, NotifyForPref)
-    val frequent by remember { library.hasFrequentChannels() }.collectAsState(true)
+    val frequent by remember { library.feed.hasFrequentChannels() }.collectAsState(true)
     SwitchRow(Setting.notifyUploads, library)
     if (!on.value) return
     ChoiceRow(Setting.notifyFor, library, NotifyFor.entries.map { it to notifyForLabel(it) })
@@ -204,14 +199,14 @@ private fun AutoloadRows(library: Library) {
 
 @Composable
 private fun SmartRows(library: Library) {
-    val updates by library.updates.collectAsState()
+    val updates by library.feed.updates.collectAsState()
     Box(Modifier.testTag("updates-refresh")) {
         ActionRow(
             Setting.updatesRefreshNow,
             stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
             hint = updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
                 ?: stringResource(Res.string.updates_refresh_now_hint),
-        ) { if (updates.running) library.stopRefresh() else library.refreshLater() }
+        ) { if (updates.running) library.feed.stopRefresh() else library.feed.refreshLater() }
     }
     Box(Modifier.testTag("smart-updates")) {
         SwitchRow(Setting.updatesSmart, library)
@@ -234,7 +229,7 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
 private fun SourceCards(library: Library) {
-    val overview by remember { library.updateOverview() }.collectAsState(emptyList())
+    val overview by remember { library.feed.updateOverview() }.collectAsState(emptyList())
     val installed = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
@@ -376,7 +371,7 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
 
 @Composable
 private fun ChannelsList(library: Library, source: String, name: String, onDismiss: () -> Unit) {
-    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = library.channelUpdates(source) }
+    val lines by produceState<List<ChannelUpdate>?>(null, source) { value = library.feed.channelUpdates(source) }
     val now = remember { library.clock() }
     val body: @Composable () -> Unit = {
         LazyColumn(Modifier.testTag("channel-cadences")) {

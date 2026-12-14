@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -36,7 +35,7 @@ class FeedFrequencyFilterTest {
                     FeedItem("rss", "d$it", "daily", "Daily", ContentType.VIDEO, "Daily upload $it", "d$it", publishedAtMillis = now - it * day, fetchedAtMillis = now)
                 } + FeedItem("rss", "r1", "rare", "Rare", ContentType.VIDEO, "Rare upload", "r1", publishedAtMillis = now - day / 2, fetchedAtMillis = now),
             )
-            lib.refresh()
+            lib.feed.refresh()
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
         onNode(hasText("Rarely")).performClick()

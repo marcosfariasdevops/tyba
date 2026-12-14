@@ -84,26 +84,26 @@ class HiddenWordsTest {
     @Test fun theFeedLeavesOutHiddenWordsAndStillFillsThePage() = runBlocking {
         val l = feedLibrary()
         l.addHiddenWord(HiddenWord("spoiler"))
-        val page = l.feed(FeedFilter(), limit = 10).first()
+        val page = l.feed.items(FeedFilter(), limit = 10).first()
         assertEquals(10, page.size)
         assertTrue(page.none { it.title.startsWith("Spoiler") })
         assertEquals((1..14).filter { it % 3 != 0 }.map { "v$it" }, page.map { it.itemId })
-        assertEquals(20, l.feed(FeedFilter(), limit = 50).first().size)
+        assertEquals(20, l.feed.items(FeedFilter(), limit = 50).first().size)
     }
 
     @Test fun theFeedMatchesTheChannelNameOnlyWhenAsked() = runBlocking {
         val l = feedLibrary()
         l.addHiddenWord(HiddenWord("chan"))
-        assertEquals(30, l.feed(FeedFilter(), limit = 50).first().size)
+        assertEquals(30, l.feed.items(FeedFilter(), limit = 50).first().size)
         l.addHiddenWord(HiddenWord("chan", inChannel = true))
-        assertEquals(0, l.feed(FeedFilter(), limit = 50).first().size)
+        assertEquals(0, l.feed.items(FeedFilter(), limit = 50).first().size)
     }
 
     @Test fun removingAWordBringsTheItemsBack() = runBlocking {
         val l = feedLibrary()
         l.addHiddenWord(HiddenWord("spoiler"))
         l.removeHiddenWord(HiddenWord("spoiler"))
-        assertEquals(30, l.feed(FeedFilter(), limit = 50).first().size)
+        assertEquals(30, l.feed.items(FeedFilter(), limit = 50).first().size)
     }
 
     @Test fun smartPlaylistsDoNotCollectHiddenItems() = runBlocking {

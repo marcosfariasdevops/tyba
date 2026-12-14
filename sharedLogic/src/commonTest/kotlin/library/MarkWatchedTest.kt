@@ -50,7 +50,7 @@ class MarkWatchedTest {
         )
         l.history.markWatched(video)
         l.history.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)
-        suspend fun ids() = l.feed(FeedFilter()).first().map { it.itemId }
+        suspend fun ids() = l.feed.items(FeedFilter()).first().map { it.itemId }
         assertEquals(listOf("v1", "v2"), ids())
         l.set(HideWatchedPref, true)
         assertEquals(listOf("v2"), ids())

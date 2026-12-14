@@ -29,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -118,7 +117,7 @@ class UploadsWorker(context: Context, params: WorkerParameters) :
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
         if (lib.prefValue(SyncOnPref) && lib.syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
         lib.onBattery.value = !isCharging(applicationContext)
-        lib.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
+        lib.feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
         if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
         return Result.success()
     }

@@ -34,7 +34,7 @@ private class UpdatesFx {
     }
 
     suspend fun round() {
-        lib.refresh(RefreshMode.ALL)
+        lib.feed.refresh(RefreshMode.ALL)
     }
     suspend fun titles() = lib.db.updates().list().map { it.title }
 }

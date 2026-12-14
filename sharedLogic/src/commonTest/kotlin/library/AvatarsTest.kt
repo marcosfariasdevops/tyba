@@ -39,7 +39,7 @@ class AvatarsTest {
             ),
         )
         val dao = l.db.subscriptions()
-        assertEquals(2, l.fetchMissingAvatars())
+        assertEquals(2, l.feed.fetchMissingAvatars())
         assertEquals("https://img/a", dao.get("test.ext", "a")?.avatar)
         assertEquals("https://img/b", dao.get("test.ext", "b")?.avatar)
         assertEquals("keep", dao.get("test.ext", "c")?.avatar)
@@ -50,7 +50,7 @@ class AvatarsTest {
         assertNotNull(dao.get("test.ext", "bad")?.lastError)
         assertNull(dao.get(RSS_SOURCE, "https://h/x")?.avatar)
         assertNull(dao.get(RSS_SOURCE, "https://h/x")?.lastError)
-        assertEquals(0, l.fetchMissingAvatars())
+        assertEquals(0, l.feed.fetchMissingAvatars())
         assertEquals("https://img/a", dao.get("test.ext", "a")?.avatar)
 
         l.subscriptions.importAll(listOf(Subscription("test.ext", "d", "D")))

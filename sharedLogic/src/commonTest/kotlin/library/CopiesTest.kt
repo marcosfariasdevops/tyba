@@ -44,7 +44,7 @@ class CopiesTest {
     private fun channel(sub: Subscription, vararg items: FeedItem) = MemberItems(sub.memberKey, ContentType.VIDEO, items.toList())
     private fun series(sub: Subscription, type: ContentType?, vararg items: FeedItem) = MemberItems(sub.memberKey, type, items.toList())
 
-    private suspend fun Library.feedKeys() = feed(FeedFilter()).first().map { it.itemId }.toSet()
+    private suspend fun Library.feedKeys() = feed.items(FeedFilter()).first().map { it.itemId }.toSet()
 
     // ---- copyGroups, pure
 

@@ -39,7 +39,7 @@ class DistractionsTest {
         assertFalse(Distractions().hidesPost(Post("p", "u", membersOnly = true)))
     }
 
-    private suspend fun Library.ids() = feed(FeedFilter()).first().map { it.itemId }
+    private suspend fun Library.ids() = feed.items(FeedFilter()).first().map { it.itemId }
 
     @Test fun theFeedLeavesOutShortsAndLivesWhenHidden() = runBlocking {
         val l = testLibrary()

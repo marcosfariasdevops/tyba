@@ -22,7 +22,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Velocity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 
 /**
  * Pull to refresh with the loading indicator the Feed uses (docs/ui.md). [onRefresh] starts the screen's own network refresh and
@@ -70,6 +69,6 @@ private class WheelGuard : NestedScrollConnection {
 /** [RefreshBox] over the feed round every subscription list shares: pulling starts a smart round and shows while one runs. */
 @Composable
 internal fun RoundRefreshBox(library: Library, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val updates by library.updates.collectAsState()
-    RefreshBox(updates.running, { library.refreshLater() }, modifier, content = content)
+    val updates by library.feed.updates.collectAsState()
+    RefreshBox(updates.running, { library.feed.refreshLater() }, modifier, content = content)
 }

@@ -98,7 +98,7 @@ class UpdatesSettingsTest {
         runBlocking {
             library.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
             withTimeout(10_000) { library.sourceStats("yt").first { it.lastRoundMillis != null } }
-            withTimeout(10_000) { library.updates.first { !it.running } }
+            withTimeout(10_000) { library.feed.updates.first { !it.running } }
             library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }
         show(library, SettingsSection.UPDATES_SMART)

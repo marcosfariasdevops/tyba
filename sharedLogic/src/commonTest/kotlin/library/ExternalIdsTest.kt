@@ -103,7 +103,7 @@ class ExternalIdsTest {
     @Test fun theDetailsSweepStoresTheExtensionsIdsToo() = runTest {
         val l = library()
         l.db.subscriptions().upsert(Subscription("c.ext", "ch1", "Chan", addedAtMillis = 1))
-        l.fetchMissingAvatars()
+        l.feed.fetchMissingAvatars()
         assertEquals(listOf("youtube"), l.ids(LocalKeys.member(MemberKey("c.ext", SubscriptionKind.CHANNEL, "ch1"))).map { it.scheme })
     }
 

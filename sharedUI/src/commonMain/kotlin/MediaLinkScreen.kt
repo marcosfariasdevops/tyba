@@ -90,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
@@ -178,7 +177,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val selected = page?.members?.firstOrNull { it.view.tabKey == tabKey }
     val refresh: () -> Unit = {
         val members = link?.followed.orEmpty()
-        refresher.runIfIdle { members.forEach { library.refreshSubscription(it.source, it.creatorId) } }
+        refresher.runIfIdle { members.forEach { library.feed.refreshSubscription(it.source, it.creatorId) } }
         reload++
     }
 

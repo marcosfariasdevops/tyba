@@ -161,7 +161,7 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
     try {
         for ((source, ofSource) in subs.groupBy { it.source }) {
             val heavy = isHeavyLoad(source)
-            if (heavy) updates.first { !it.running }
+            if (heavy) feed.updates.first { !it.running }
             val pause = if (heavy) HEAVY_CATEGORY_PAUSE_MILLIS else 0
             val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
             val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()

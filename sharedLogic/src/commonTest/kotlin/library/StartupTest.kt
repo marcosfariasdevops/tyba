@@ -93,12 +93,12 @@ class StartupTest {
         )
         l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad")))
         val round = l.refreshAndReport(RefreshMode.ALL)
-        withTimeout(10_000) { l.updates.first { it.running } }
+        withTimeout(10_000) { l.feed.updates.first { it.running } }
         screen.cancel()
         gate.complete(Unit)
         withTimeout(10_000) { round.join() }
         assertEquals(StartupNotice.RefreshFailed(1), withTimeout(10_000) { l.startupNotices.first() })
-        assertTrue(!l.updates.value.running)
+        assertTrue(!l.feed.updates.value.running)
         assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
     }
 

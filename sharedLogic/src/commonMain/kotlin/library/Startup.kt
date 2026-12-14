@@ -79,8 +79,8 @@ public fun Library.start(
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
         launch { attempt { watchTitlesLanguage() } }
-        attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
-        fetchMissingAvatarsLater()
+        attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
+        feed.fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
         launch { runTrackerPush() }
         launch {
@@ -113,7 +113,7 @@ internal suspend fun Library.runDeviceSync() = coroutineScope {
  * the round without its finish, and its stats and retries would not be stored. Its notices go where the start-up ones go ([startupNotices]).
  */
 public fun Library.refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = scope.launch {
-    refresh(mode).notices().forEach { startupChannel.send(it) }
+    feed.refresh(mode).notices().forEach { startupChannel.send(it) }
 }
 
 /** The notices [start] reports; they wait in a buffer until collected, each reaching one collector. */

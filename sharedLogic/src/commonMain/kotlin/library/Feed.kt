@@ -31,14 +31,7 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-/**
- * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
- * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
- * with hidden words set it reads more as needed to fill the page.
- */
-public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> = gated(feedBeforeGate(filter, limit, text))
-
-/** The rows [feed] reads, before the content gate drops any. */
+/** The rows [FeedRepository.items] reads, before the content gate drops any. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun Library.feedBeforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)

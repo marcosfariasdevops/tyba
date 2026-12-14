@@ -82,13 +82,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
@@ -182,8 +179,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     // why: the pager lives in the tab's memory, so a return to the Feed shows its last page in the first frame (#433); when the memory is new
     // (the activity was recreated), the saved limit makes the new pager, so the scroll position survives that too
     val memory = rememberTabMemory()
-    val pager = rememberSaveable(memory, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { limit -> memory.value("feed.pager") { s -> library.feedPager(s, limit) } })) {
-        memory.value("feed.pager") { s -> library.feedPager(s) }
+    val pager = rememberSaveable(memory, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { limit -> memory.value("feed.pager") { s -> library.feed.pager(s, limit) } })) {
+        memory.value("feed.pager") { s -> library.feed.pager(s) }
     }
     DisposableEffect(pager) {
         pager.resume()
@@ -205,7 +202,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val player = LocalPlayerUi.current
     val archiveOffer by rememberRetained("feed.archiveOffer", library, false) { library.archiveOfferShown() }
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
-    val updates = library.updates.collectAsState()
+    val updates = library.feed.updates.collectAsState()
     val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
@@ -292,7 +289,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                 BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
                 // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) {
-                    BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
+                    BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library.feed::stopRefresh)
                 } else if (LocalDesktop.current) {
                     BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
                 }
@@ -397,7 +394,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
 
 @Composable
 private fun RefreshStrips(library: Library, installed: List<InstalledExtension>, onOpenHeavy: () -> Unit) {
-    val updates by library.updates.collectAsState()
+    val updates by library.feed.updates.collectAsState()
     HeavyLoadStrip(updates.heavy, installed, onOpenHeavy)
     updates.progress?.takeIf { updates.running && it.total > 0 }?.let { p ->
         Column(Modifier.fillMaxWidth().testTag("feed-progress")) {

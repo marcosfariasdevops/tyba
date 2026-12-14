@@ -94,7 +94,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unhideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
@@ -220,7 +219,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             scope.launch {
                 refreshingLocal = true
                 try {
-                    library.refreshSubscription(route.source, route.creatorId)
+                    library.feed.refreshSubscription(route.source, route.creatorId)
                 } finally {
                     refreshingLocal = false
                 }

@@ -153,7 +153,7 @@ class GroupsTest {
         val id = lib.groups.create("G", members = listOf(added.key, addedBanned.key), rule = GroupRule(name, "lofi"), banned = listOf(matchedBanned.key, addedBanned.key))
         val expected = setOf(matched.key, added.key)
         assertEquals(expected, lib.groupedSubscriptions().first().membersOf(id).map { it.key }.toSet())
-        assertEquals(expected.map { "i-" + it.creatorId }.toSet(), lib.feed(FeedFilter(groupId = id)).first().map { it.itemId }.toSet())
+        assertEquals(expected.map { "i-" + it.creatorId }.toSet(), lib.feed.items(FeedFilter(groupId = id)).first().map { it.itemId }.toSet())
     }
 
     @Test fun tickingAddsOrLiftsABanAndUntickingBansOrDropsTheAdd() = runTest {

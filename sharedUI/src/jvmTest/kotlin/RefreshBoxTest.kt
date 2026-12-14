@@ -81,6 +81,6 @@ class RefreshBoxTest {
         val before = clockReads.get()
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitUntil(timeoutMillis = 10_000) { clockReads.get() > before }
-        waitUntil(timeoutMillis = 10_000) { !library.updates.value.running }
+        waitUntil(timeoutMillis = 10_000) { !library.feed.updates.value.running }
     }
 }
