@@ -115,6 +115,9 @@ internal fun testAppModule(library: Library, player: PlayerUi): Module = module 
     single<SubscriptionRepository> { library.subscriptions }
     single<UpdatesRepository> { library.updates }
     single { library.prefs }
+    // why: coreModule's, which this graph leaves out
+    single { library.syncHost }
+    single { library.networkPolicy }
     single { player }
     single { library.startup }
     single { TrackerConfig(null, null, loopback = false) }

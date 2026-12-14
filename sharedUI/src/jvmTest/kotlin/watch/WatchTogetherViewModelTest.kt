@@ -5,9 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
@@ -58,7 +58,8 @@ class WatchTogetherViewModelTest {
         assertNull(restored.link)
     }
 
-    @Test fun noNoticeShowsBeforeASessionRuns() = runTest {
+    // why: real time, not runTest's: a notice is sent after its string loads on another thread, which virtual time would skip past and never see
+    @Test fun noNoticeShowsBeforeASessionRuns() = runBlocking {
         val vm = viewModel()
         vm.cancelEnd()
         vm.closeInvite()
