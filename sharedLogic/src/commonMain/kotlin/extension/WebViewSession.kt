@@ -3,11 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.http.Url
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -66,7 +67,9 @@ internal class DbWebViewSessionStore(
     private val extensionId: String,
     initialCookies: List<WebViewCookie>,
     initialUserAgent: String?,
-    private val library: Library,
+    private val settings: SettingsDao,
+    private val prefs: PrefStore,
+    private val writes: StoreWrites,
 ) : WebViewSessionStore {
     private val memory = MemoryWebViewSessionStore(initialCookies, initialUserAgent)
     private val lock = Any()
@@ -100,11 +103,10 @@ internal class DbWebViewSessionStore(
     }
 
     private fun persist(cookies: List<WebViewCookie>, userAgent: String?) {
-        val settings = library.db.settings()
         val encoded = cookiesPref.encode(cookies)
         val ua = userAgent?.takeIf { it.isNotBlank() }
-        library.storeWrites.trySend {
-            if (encoded.isEmpty()) settings.delete(cookiesPref.key) else library.prefs.secrets.put(cookiesPref.key, encoded)
+        writes.trySend {
+            if (encoded.isEmpty()) settings.delete(cookiesPref.key) else prefs.secrets.put(cookiesPref.key, encoded)
             if (ua == null) settings.delete(uaPref.key) else settings.put(Setting(uaPref.key, ua))
         }
     }

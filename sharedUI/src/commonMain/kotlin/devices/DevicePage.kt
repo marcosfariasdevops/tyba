@@ -58,10 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.CheckLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.DeviceLines
-import io.gitlab.marcosfariasdev.tyba.sharedui.Mark
 import io.gitlab.marcosfariasdev.tyba.sharedui.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing

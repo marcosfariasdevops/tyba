@@ -120,8 +120,8 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all

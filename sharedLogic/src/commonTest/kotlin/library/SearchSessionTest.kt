@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -28,7 +29,7 @@ private class SearchFx(val scope: TestScope) {
     val distractions = MutableStateFlow(Distractions())
     var busy: Set<String> = emptySet()
     val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->
-        RoomBrowseRepository(lib).searchScopedWith({ qq, targets ->
+        (lib.browse as RoomBrowseRepository).searchScopedWith({ qq, targets ->
             calls += qq to targets
             answer(qq, targets)
         }, c, q, s, m)

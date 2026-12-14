@@ -50,9 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +60,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingFailure
@@ -85,7 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.MDNS_PORT
-import io.gitlab.marcosfariasdev.tyba.sharedui.NetworkCheckDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrCode
@@ -175,7 +171,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_send
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_tunnels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_up_to_date
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchJoinRow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -200,9 +195,12 @@ internal class DevicesEvents(
     val onDiscard: (List<RowKey>) -> Unit,
 )
 
-// why: [library] only feeds the pairing and connection-check dialogs, which still read it until the pairing flow gets its own ViewModel (#716)
+/**
+ * Settings › Devices: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
+ * why: [pairing] is read only while a dialog is open, so discovery, the pair link and the device list are not collected for a page that shows neither
+ */
 @Composable
-internal fun DevicesSettings(library: Library, state: DevicesUiState, events: DevicesEvents, shown: SettingsSection?) {
+internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents, shown: SettingsSection?) {
     DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             events.onOpen(it)
@@ -219,7 +217,7 @@ internal fun DevicesSettings(library: Library, state: DevicesUiState, events: De
         onDispose {}
     }
     Section(SettingsSection.THIS_DEVICE, shown) {
-        ThisDeviceCard(library, state, events)
+        ThisDeviceCard(state, events, pairing, pairingEvents)
         LocalBackgroundReach.current?.let {
             ReachableRows(state, events, it)
             NetworkPolicyRows(state, events, it)
@@ -252,12 +250,12 @@ internal val SyncType.setting: Setting
 // why: one card holds what this device is and what it can do now, so turning sync on, pairing and pausing sit together, out of a list of rows
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThisDeviceCard(library: Library, state: DevicesUiState, events: DevicesEvents) {
+private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) {
     val on = state.syncOn
     val paused = state.paused
     val port = state.port
     var renaming by remember { mutableStateOf(false) }
-    var pairing by remember { mutableStateOf(false) }
+    var pairingOpen by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address }.map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
     val shownName = state.name
@@ -280,7 +278,7 @@ private fun ThisDeviceCard(library: Library, state: DevicesUiState, events: Devi
             }
             if (on) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
+                    FilledTonalButton({ pairingOpen = true }, Modifier.testTag("pair-device")) {
                         Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(Setting.devicesPair.title))
@@ -306,7 +304,7 @@ private fun ThisDeviceCard(library: Library, state: DevicesUiState, events: Devi
             if (on) CheckButton(running = false, onContainer = true, modifier = Modifier.testTag("check-connection")) { checking = true }
         }
     }
-    if (checking) NetworkCheckDialog(library) { checking = false }
+    if (checking) NetworkCheckDialog(pairing().check, pairingEvents) { checking = false }
     if (renaming) {
         PlaylistNameDialog(
             stringResource(Setting.devicesName.title),
@@ -320,7 +318,7 @@ private fun ThisDeviceCard(library: Library, state: DevicesUiState, events: Devi
             onDismiss = { renaming = false },
         )
     }
-    if (pairing) PairDialog(library) { pairing = false }
+    if (pairingOpen) PairDialog(pairing(), pairingEvents) { pairingOpen = false }
 }
 
 // why: only where the platform can keep running in the background (Android, ADR 0007); asking for the battery exemption happens when the switch is turned on, never earlier
@@ -517,19 +515,16 @@ private fun ConnectionRows(state: DevicesUiState) {
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
 }
 
-/** [request]: a link the platform pushed (docs/sync.md); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once; a link that cannot be read shows an error and starts nothing. */
+/**
+ * [request]: a link the platform pushed (docs/sync.md); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once; a link that cannot be read shows an error and starts nothing.
+ * [pairing] and [events] are [PairingViewModel]'s.
+ */
 @Composable
-internal fun PairDialog(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
-    val sync = library.deviceSync
+internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request: PairRequest? = null, onDismiss: () -> Unit) {
     val scanner = LocalQrScanner.current
-    val scope = rememberCoroutineScope()
-    val state by sync.pairing.collectAsState()
-    val found by sync.found.collectAsState()
-    val members by remember(sync) { sync.devices() }.collectAsState(emptyList())
+    val state = pairing.pair.pairing
     var address by remember { mutableStateOf("") }
-    val me by produceState<String?>(null) { value = sync.identity().id }
-    val port by sync.boundPort.collectAsState()
-    val qr by produceState<PairLink?>(null, port) { value = sync.pairLink() }
+    val qr = pairing.pair.link
     var checking by remember { mutableStateOf(false) }
     // why: a link opened from outside (a web page, another app) must not start the server and dial without the user's say
     val link = remember(request) { request?.let { PairLink.parse(it.link) } }
@@ -538,11 +533,9 @@ internal fun PairDialog(library: Library, request: PairRequest? = null, onDismis
     var confirmed by remember(request) { mutableStateOf(false) }
     val started = !invalid && (asked == null || confirmed)
     LaunchedEffect(started) {
-        if (!started) return@LaunchedEffect
-        sync.openPairing()
-        if (request != null && (request.scanned || asked != null)) sync.pairTo(request.link)
+        if (started) events.onOpen(request?.link?.takeIf { request.scanned || asked != null })
     }
-    DisposableEffect(Unit) { onDispose { sync.closePairing() } }
+    DisposableEffect(Unit) { onDispose { events.onClose() } }
     if (invalid) {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -576,17 +569,17 @@ internal fun PairDialog(library: Library, request: PairRequest? = null, onDismis
                             QrCode(text, stringResource(Res.string.pair_qr_description), Modifier.widthIn(max = 240.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag("pair-qr"))
                             SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
-                        val others = found.filter { f -> f.deviceId != me && members.none { it.id == f.deviceId } }
+                        val others = pairing.pair.others
                         if (others.isEmpty()) {
                             Text(stringResource(Res.string.pair_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         others.forEach { f ->
-                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(f.addresses, expect = f.deviceId) } })
+                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { events.onPairFound(f) })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
-                            FilledTonalButton({ scope.launch { sync.pairTo(address) } }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
+                            FilledTonalButton({ events.onPairTo(address) }, enabled = address.isNotBlank()) { Text(stringResource(Res.string.pair_action)) }
                         }
                         // why: docs/sync.md, the scan result reopens this dialog through App's pairLink flow, so this one closes first
                         scanner?.let { s ->
@@ -631,21 +624,21 @@ internal fun PairDialog(library: Library, request: PairRequest? = null, onDismis
         },
         confirmButton = {
             when (val s = state) {
-                is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { sync.answer(s.peerId, true) }, Modifier.testTag("pair-match"))
-                is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { scope.launch { sync.openPairing() } })
+                is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { events.onAnswer(s.peerId, true) }, Modifier.testTag("pair-match"))
+                is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { events.onOpen(null) })
                 else -> ConfirmButton(stringResource(Res.string.pair_close), Icons.Default.Close, onDismiss)
             }
         },
         dismissButton = {
             when (val s = state) {
-                is PairingState.Compare -> TextButton({ sync.answer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
+                is PairingState.Compare -> TextButton({ events.onAnswer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
                 is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
                 is PairingState.Paired, null, PairingState.Open -> {}
                 else -> TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
             }
         },
     )
-    if (checking) NetworkCheckDialog(library) { checking = false }
+    if (checking) NetworkCheckDialog(pairing.check, events) { checking = false }
 }
 
 private val PairingFailure.text

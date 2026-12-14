@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -27,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.networkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -80,13 +79,14 @@ internal data class DevicesUiState(
 )
 
 /**
- * Settings › Devices over [sync], [host] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
- * The open device lives in [handle], so it survives process death.
+ * Settings › Devices over [sync], [host], [networkPolicy] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
+ * The open device lives in [handle], so it survives process death. The state starts from the stored settings, so the first frame never shows a default (sync Off) for a moment.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DevicesViewModel(
     private val sync: SyncService,
     private val host: SyncHost,
+    networkPolicy: NetworkPolicy,
     private val prefs: PrefStore,
     private val handle: SavedStateHandle,
 ) : ViewModel() {
@@ -95,22 +95,28 @@ internal class DevicesViewModel(
     // why: one check per visit of a device's page, so a page opened later starts from nothing
     private val check = MutableStateFlow<ConnectionCheck?>(null)
 
+    private val syncOn = prefs.prefState(SyncOnPref)
+    private val paused = prefs.prefState(SyncPausedPref)
+    private val deviceName = prefs.prefState(DeviceNamePref)
+    private val reachable = prefs.prefState(SyncReachablePref)
     private val policy = prefs.prefState(SyncNetworkPolicyPref)
     private val wifi = prefs.prefState(SyncWifiNetworksPref)
     private val vpn = prefs.prefState(SyncWifiVpnPref)
+    private val relayOn = prefs.prefState(RelayOnPref)
+    private val proxy = prefs.prefState(ProxyPref)
+    private val typeOn = SyncType.entries.map { prefs.prefState(it.onPref) }
 
-    private val card = combine(prefs.prefState(SyncOnPref), prefs.prefState(SyncPausedPref), prefs.prefState(DeviceNamePref), sync.boundPort) { on, paused, name, port ->
-        Card(on, paused, name ?: host.deviceName, port)
-    }
+    private val card = combine(syncOn, paused, deviceName, sync.boundPort) { on, paused, name, port -> Card(on, paused, name ?: host.deviceName, port) }
 
-    private val verdict = combine(policy, wifi, vpn, host.network, host.onScreen, ::networkVerdict).distinctUntilChanged()
+    // why: the same verdict the sync service runs by, so the page never says another than the one in force
+    private val verdict = networkPolicy.syncNetworkVerdict()
 
-    private val network = combine(prefs.prefState(SyncReachablePref), policy, wifi, vpn, host.network) { reachable, p, w, v, n -> NetworkUiState(reachable, p, w, v, n) }
+    private val network = combine(reachable, policy, wifi, vpn, host.network) { r, p, w, v, n -> NetworkUiState(r, p, w, v, n) }
         .let { prefsAndNet -> combine(prefsAndNet, verdict) { n, v -> n.copy(verdict = v) } }
 
-    private val relay = combine(prefs.prefState(RelayOnPref), host.relayAllowed, prefs.prefState(ProxyPref)) { on, allowed, proxy -> Relay(on, allowed, proxy != null) }
+    private val relay = combine(relayOn, host.relayAllowed, proxy) { on, allowed, proxy -> Relay(on, allowed, proxy != null) }
 
-    private val types = combine(SyncType.entries.map { prefs.prefState(it.onPref) }) { on -> SyncType.entries.filterIndexed { i, _ -> on[i] }.toSet() }
+    private val types = combine(typeOn) { on -> SyncType.entries.filterIndexed { i, _ -> on[i] }.toSet() }
 
     // why: no value until the first answer, so the list shows nothing instead of "no devices paired"
     private val overview: Flow<SyncOverview?> = sync.overview().onStart<SyncOverview?> { emit(null) }
@@ -128,7 +134,7 @@ internal class DevicesViewModel(
 
     val uiState: StateFlow<DevicesUiState> = combine(card, network, relay, data) { c, n, r, d ->
         DevicesUiState(c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), DevicesUiState(name = host.deviceName))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), stored())
 
     fun setSyncOn(on: Boolean) = write(SyncOnPref, on)
 
@@ -187,6 +193,20 @@ internal class DevicesViewModel(
     fun discard(keys: List<RowKey>) {
         viewModelScope.launch { sync.store.discard(keys) }
     }
+
+    // why: prefState holds the stored value already, so the first frame shows the switches as they are instead of animating from their defaults
+    private fun stored() = DevicesUiState(
+        syncOn = syncOn.value,
+        paused = paused.value,
+        name = deviceName.value ?: host.deviceName,
+        port = sync.boundPort.value,
+        net = NetworkUiState(reachable.value, policy.value, wifi.value, vpn.value, host.network.value),
+        relayOn = relayOn.value,
+        relayAllowed = host.relayAllowed.value,
+        proxied = proxy.value != null,
+        syncedTypes = SyncType.entries.filterIndexed { i, _ -> typeOn[i].value }.toSet(),
+        open = open.value,
+    )
 
     private fun <T> write(pref: Pref<T>, value: T) {
         viewModelScope.launch { prefs.set(pref, value) }
