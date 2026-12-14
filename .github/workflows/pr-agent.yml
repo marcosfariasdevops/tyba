@@ -27,7 +27,17 @@ jobs:
         shell: bash
         env:
           COMMENT: ${{ github.event.comment.body }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
         run: |
+          if [[ "$IS_PR" != true || "$SENDER_TYPE" == Bot ]]; then
+            exit 0
+          fi
+          case "$AUTHOR_ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) ;;
+            *) exit 0 ;;
+          esac
           shopt -s nocasematch
           if [[ "$COMMENT" =~ ^[[:space:]]*/(review|improve|describe|ask)($|[[:space:]]) ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"

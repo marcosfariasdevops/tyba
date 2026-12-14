@@ -17,7 +17,8 @@ grep -Fq '["OWNER","MEMBER","COLLABORATOR"]' "$workflow"
 
 expect() {
     : > "$tmp/output"
-    COMMENT="$2" GITHUB_OUTPUT="$tmp/output" bash -e -o pipefail "$tmp/requested"
+    COMMENT="$2" IS_PR="${3:-true}" SENDER_TYPE="${4:-User}" AUTHOR_ASSOCIATION="${5:-OWNER}" \
+        GITHUB_OUTPUT="$tmp/output" bash -e -o pipefail "$tmp/requested"
     [ "$(cat "$tmp/output")" = "$1" ]
 }
 
@@ -29,3 +30,9 @@ How does this work?'
 expect '' 'What does /review do?'
 expect '' '/reviewed'
 expect '' '/unknown'
+expect run=true '/review' true User MEMBER
+expect run=true '/review' true User COLLABORATOR
+expect '' '/review' false User OWNER
+expect '' '/review' true Bot OWNER
+expect '' '/review' true User CONTRIBUTOR
+expect '' '/review' true User NONE
