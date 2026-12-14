@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
@@ -22,12 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import org.koin.core.module.Module
-import org.koin.core.qualifier.Qualifier
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
-
-/** The app's process-wide `CoroutineScope` on the main thread, which the platform module binds (ADR 0002). */
-public val AppScope: Qualifier = named("appScope")
 
 /**
  * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). They live on the
@@ -65,7 +62,8 @@ public val playerModule: Module = module {
 }
 
 /**
- * The Koin modules of the graph below the UI, one per domain (ADR 0002). `Library` (the database, network, extensions and
- * sync it holds), the `PlayerEngine`, the `DownloadHost` and [AppScope] come from the entry point's platform module.
+ * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain. `Library`
+ * (built over [coreModule] with `newLibrary`), the `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names
+ * come from the entry point's platform module.
  */
-public val sharedLogicModules: List<Module> = listOf(repositoryModule, downloadModule, playerModule)
+public val sharedLogicModules: List<Module> = listOf(coreModule, repositoryModule, downloadModule, playerModule)

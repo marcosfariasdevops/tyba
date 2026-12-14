@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.library
 import android.app.Application
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.androidCoreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
@@ -13,6 +15,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.koinApplication
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -34,7 +38,11 @@ class AndroidRoomTest {
     }
 
     @Test fun openLibraryCreatesTheDatabaseFileAndKeepsAPref() = runBlocking {
-        val library = openLibrary(app)
+        val koin = koinApplication {
+            androidContext(app)
+            modules(coreModule, androidCoreModule)
+        }.koin
+        val library = koin.openLibrary(app)
         try {
             library.set(BookCustomFontPref, "Atkinson")
             assertEquals("Atkinson", library.prefValue(BookCustomFontPref))
@@ -44,6 +52,7 @@ class AndroidRoomTest {
             // jobs; Robolectric resets the ConnectivityManager shadow and gives each test a new Application and data dir, and the
             // open tyba.db connection goes with the test JVM
             library.scope.cancel()
+            koin.close()
         }
     }
 

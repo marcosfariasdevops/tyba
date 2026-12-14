@@ -2,9 +2,9 @@ package io.gitlab.marcosfariasdev.tyba
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -17,12 +17,12 @@ class AndroidModuleTest {
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
-            // why: the plain values the definitions supply themselves, not from the graph: Library's db (openLibrary opens it) and
-            // TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's constructor is
-            // internal, which verify() does not check; DownloadManager, PlayerController and PlayerUi take only graph types, the
-            // interface definitions have no constructor, and parameters with defaults are skipped.
+            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
+            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
+            // constructor is internal, which verify() does not check; Library, DownloadManager, PlayerController and PlayerUi take only
+            // graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
-            extraTypes = listOf(TybaDatabase::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
+            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class),
         )
     }
 }

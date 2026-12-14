@@ -1,16 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
-import okio.Path.Companion.toOkioPath
+import org.koin.core.Koin
 import java.io.File
 
-public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
-    dataDir.mkdirs()
-    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir().toOkioPath(), booksDir = File(dataDir, "books").toOkioPath(), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
-}
+/** The desktop's [Library] over the core graph, with its sync host and WireGuard tunnel. */
+public fun Koin.openLibrary(appVersion: String? = null): Library = newLibrary(SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion), WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")))
 
 // why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {
