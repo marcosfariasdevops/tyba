@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
@@ -23,9 +24,9 @@ internal fun seriesHandleOf(route: SeriesRoute): SavedStateHandle = SavedStateHa
     },
 )
 
-/** The series page's ViewModel over [library], as Koin builds it at the destination (docs/ui.md). */
-internal fun testSeriesViewModel(library: Library, route: SeriesRoute, handle: SavedStateHandle = seriesHandleOf(route)): SeriesViewModel = SeriesViewModel(
-    library.seriesRepository,
+/** The series page's ViewModel over [library], as Koin builds it at the destination (docs/ui.md); [series] stands in for its series repository. */
+internal fun testSeriesViewModel(library: Library, route: SeriesRoute, handle: SavedStateHandle = seriesHandleOf(route), series: SeriesRepository = library.seriesRepository): SeriesViewModel = SeriesViewModel(
+    series,
     library.subscriptions,
     library.tracking,
     library.artwork,

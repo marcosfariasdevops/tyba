@@ -121,6 +121,26 @@ class MediaLinkViewModelTest {
         assertEquals("Alpha", member?.channel?.name)
     }
 
+    @Test fun aChannelWhoseSourceListsNoUploadsShowsItsStoredItems() = runTest {
+        val vm = viewModel(link())
+        vm.selectTab("rss/CHANNEL/https://h/alpha")
+        // why: no extension is installed for rss here, so the channel has no uploads of its own and its page is what the feed stored
+        val member = vm.items.first { it.member?.local != null }.member
+        assertEquals(emptyList(), member?.local)
+        assertNull(member?.hiddenBy)
+    }
+
+    @Test fun aSeriesTabLoadsThatSeries() = runTest {
+        val saga = Subscription("s.ext", "saga", "Saga", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(alpha, saga))
+        val id = library.mediaLinkRepository.newMediaLink(alpha.asMember(), saga.asMember())
+        val vm = viewModel(id)
+        vm.selectTab("s.ext/SERIES/saga")
+        val member = vm.items.first { it.member?.series != null }.member
+        assertEquals(MemberKey("s.ext", SubscriptionKind.SERIES, "saga"), member?.key)
+        assertNull(member?.channel)
+    }
+
     @Test fun theViewButtonsPickIsStoredAsTheChannelLayout() = runTest {
         val vm = viewModel(link())
         vm.setDensity(FeedDensity(list = true))

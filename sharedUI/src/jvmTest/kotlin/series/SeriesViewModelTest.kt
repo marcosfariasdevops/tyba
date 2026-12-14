@@ -7,7 +7,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -49,7 +55,11 @@ class SeriesViewModelTest {
 
     private val route = SeriesRoute("s.ext", "m", "Title")
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = seriesHandleOf(route), library: Library = testLibrary()): SeriesViewModel = testSeriesViewModel(library, route, handle).also { vm ->
+    private fun TestScope.viewModel(
+        handle: SavedStateHandle = seriesHandleOf(route),
+        library: Library = testLibrary(),
+        series: SeriesRepository = library.seriesRepository,
+    ): SeriesViewModel = testSeriesViewModel(library, route, handle, series).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -115,5 +125,28 @@ class SeriesViewModelTest {
         library.prefs.set(SfwModePref, true)
         viewModel(library = library).sfwOff()
         assertFalse(library.prefs.pref(SfwModePref).first { !it })
+    }
+
+    @Test fun aLoadAsksTheSourceOnceAndARefreshOnceMore() = runTest {
+        val library = testLibrary()
+        var calls = 0
+        val counted = object : SeriesRepository by library.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo = library.seriesRepository.info(source, seriesId).also { calls++ }
+        }
+        val vm = viewModel(library = library, series = counted)
+        vm.uiState.first { it.info != null }
+        assertEquals(1, calls)
+        vm.refresh()
+        vm.uiState.first { it.reload == 1 && calls == 2 }
+        assertEquals(2, calls)
+    }
+
+    @Test fun theBellSetsHowTheFollowedSeriesNotifies() = runTest {
+        val db = testDatabase()
+        db.subscriptions().insertIgnore(listOf(Subscription(route.source, route.seriesId, "Title", kind = SubscriptionKind.SERIES)))
+        val vm = viewModel(library = testLibrary(db))
+        vm.uiState.first { it.subscription != null }
+        vm.setNotify(NotifyMode.ALWAYS)
+        assertEquals(NotifyMode.ALWAYS, vm.uiState.first { it.subscription?.notify == NotifyMode.ALWAYS }.subscription?.notify)
     }
 }
