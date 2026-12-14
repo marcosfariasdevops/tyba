@@ -94,7 +94,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
@@ -138,14 +137,16 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Library › Queue (docs/ui.md): the entries played and up next, with now playing beside or inside them. Its state is [viewModel]'s. */
+/**
+ * Library › Queue (docs/ui.md): the entries played and up next, with now playing beside or inside them. Its state is [viewModel]'s; an entry's
+ * tap plays it through [onPlay], and now playing's opens the player through [onShowPlayer].
+ */
 @Composable
-internal fun QueueScreen(width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
-    val player = LocalPlayerUi.current
+internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
     val loaded = state.entries
-    val nowPlaying by player.controller.nowPlaying.collectAsState()
+    val nowPlaying by viewModel.nowPlaying.collectAsState()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
@@ -198,7 +199,7 @@ internal fun QueueScreen(width: Dp, bar: SectionBar, viewModel: QueueViewModel =
                                     {
                                         scope.launch {
                                             viewModel.playFromQueue(e.id)
-                                            player.open(item)
+                                            onPlay(item)
                                         }
                                     },
                                     Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
@@ -232,7 +233,7 @@ internal fun QueueScreen(width: Dp, bar: SectionBar, viewModel: QueueViewModel =
                                     MediaRow(
                                         MediaItemUi(current),
                                         viewModel.menu,
-                                        { player.expanded = true },
+                                        onShowPlayer,
                                         status = stringResource(Res.string.queue_now_playing),
                                         statusColor = MaterialTheme.colorScheme.primary,
                                         queueActions = false,
@@ -253,7 +254,7 @@ internal fun QueueScreen(width: Dp, bar: SectionBar, viewModel: QueueViewModel =
                         side = {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
                                 SectionHeader(stringResource(Res.string.queue_now_playing))
-                                MediaCard(MediaItemUi(current), viewModel.menu, { player.expanded = true }, large = true, queueActions = false)
+                                MediaCard(MediaItemUi(current), viewModel.menu, onShowPlayer, large = true, queueActions = false)
                             }
                         },
                     )

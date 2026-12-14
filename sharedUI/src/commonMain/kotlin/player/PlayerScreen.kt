@@ -239,7 +239,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -251,11 +251,11 @@ import kotlin.math.roundToInt
 
 /**
  * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside the
- * NavHost, so [viewModel] is App's and follows the item playing.
+ * NavHost, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, viewModel: PlayerViewModel = koinViewModel()) {
+internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, together: WatchControls, viewModel: PlayerViewModel = koinViewModel()) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -377,7 +377,8 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
 
     val votes = rememberUpdatedState(state.votes)
     val upNext = rememberUpdatedState(state.upNext)
-    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
+    val togetherNow = rememberUpdatedState(together)
+    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { togetherNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
@@ -799,7 +800,7 @@ private fun Controls(
             val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
             val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
             val insertedInLoop = insertAfterQuality || insertBeforeId != null
-            val watchStart = rememberWatchStart(n.item, position = { controller.engine.state.value.positionMillis })
+            val watchStart = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis })
             val watchLabel = stringResource(Res.string.watch_together)
             val optionRows = buildList {
                 options.forEach { row ->
@@ -1207,7 +1208,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
                 when {
-                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.player::open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
                     d == null && n.error == null -> DetailsLoading()
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1227,7 +1228,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
                         }
                     } else {
                         CommentsBelow(
-                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.player::open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
                             chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
                         )
                     }

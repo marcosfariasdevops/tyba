@@ -71,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
@@ -164,10 +163,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Subscriptions (docs/ui.md): the channels and media links, narrowed by the scope bar and the media link chip. Its state is [viewModel]'s. */
-// why: the destination keeps its library parameter, unused, until the shell stops passing it
-@Suppress("UNUSED_PARAMETER")
 @Composable
-internal fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SubscriptionsViewModel = koinViewModel()) {
+internal fun SubscriptionsScreen(onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SubscriptionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = SubscriptionsEvents(
         viewModel::setLinksOnly, viewModel::selectScope, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,

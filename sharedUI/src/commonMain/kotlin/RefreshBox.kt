@@ -8,8 +8,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +19,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Velocity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 
 /**
  * Pull to refresh with the loading indicator the Feed uses (docs/ui.md). [onRefresh] starts the screen's own network refresh and
@@ -64,14 +61,4 @@ private class WheelGuard : NestedScrollConnection {
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = if (wheel) available else Offset.Zero
     override suspend fun onPostFling(consumed: Velocity, available: Velocity) = if (wheel) available else Velocity.Zero
-}
-
-/**
- * [RefreshBox] over the feed round every subscription list shares: pulling starts a smart round and shows while one runs. A screen on a
- * ViewModel takes [RefreshBox] itself, with `FeedRepository.updates`' running flag in its state and `refreshLater` as the refresh.
- */
-@Composable
-internal fun RoundRefreshBox(library: Library, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val updates by library.feed.updates.collectAsState()
-    RefreshBox(updates.running, { library.feed.refreshLater() }, modifier, content = content)
 }

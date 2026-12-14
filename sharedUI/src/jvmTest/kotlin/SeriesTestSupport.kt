@@ -31,6 +31,7 @@ internal fun testSeriesViewModel(library: Library, route: SeriesRoute, handle: S
     library.tracking,
     library.artwork,
     library.localBooks,
+    fixtureOf(library).downloads,
     library.groups,
     library.prefs,
     seriesItemStatus(library),

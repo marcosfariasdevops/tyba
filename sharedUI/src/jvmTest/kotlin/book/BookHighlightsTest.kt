@@ -24,10 +24,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -54,9 +55,9 @@ class BookHighlightsTest {
         val book = item(hash)
         lateinit var ui: PlayerUi
         setContent {
-            TestHost(library) {
-                ui = LocalPlayerUi.current
-                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui) }
+            PlayerTestHost(library) { player ->
+                ui = player
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui, WatchControls.None) }
             }
         }
         waitForIdle()

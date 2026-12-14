@@ -35,7 +35,7 @@ class HelpButtonTest {
 
     private fun ComposeUiTest.devices(desktop: Boolean) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = desktop), desktop = desktop) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = desktop), desktop = desktop) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
     }
 
     @Test fun theSyncSectionsHelpOpensARichTooltipOnTheDesktop() = runComposeUiTest {

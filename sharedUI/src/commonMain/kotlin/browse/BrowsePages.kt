@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
@@ -53,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
@@ -90,14 +90,14 @@ internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, Cr
     return { to = it }
 }
 
-/** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap do. */
+/** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap ([onPlay]) do. */
 @Composable
-internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
+internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
     val browse = ui.sources.browseSources.orEmpty()
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
     val names = ui.sources.names + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, LocalPlayerUi.current::open, ui.statuses, onSubscribe)
+    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, onPlay, ui.statuses, onSubscribe)
 }
 
 @Composable
@@ -115,7 +115,7 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 
 /** A source's page: a search field that asks only this source, its header, then the pinned sections as shelves and the rest as chips. */
 @Composable
-internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onBack: () -> Unit) {
+internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsState()
     val browse = ui.sources.browseSources.orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
@@ -141,6 +141,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         hint = stringResource(Res.string.browse_hint_source, name),
         where = name,
         title = name,
+        onPlay = onPlay,
         header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
     ) { env ->
         if (cat == null) {
@@ -154,7 +155,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
 
 /** A section's page: its feed as a paged grid, with a pin action in the bar. */
 @Composable
-internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onBack: () -> Unit) {
+internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsState()
     val browse = ui.sources.browseSources.orEmpty()
     val view = rememberCatalogView(session, browse.feedable())
@@ -173,7 +174,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
     val subtitle = section?.type?.let { stringResource(Res.string.browse_pair, sourceName, browseTypeName(it)) } ?: sourceName
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(ui, session.menu, width, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe)
         Column(Modifier.fillMaxSize()) {
             AppBar(title, onBack = onBack, subtitle = subtitle) {
                 if (!view.provisional && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
@@ -213,7 +214,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 
 /** "See all N": every result of a search in one source, paged. */
 @Composable
-internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onBack: () -> Unit) {
+internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsState()
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
@@ -238,7 +239,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
     val name = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(ui, session.menu, width, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe)
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
             LoadingBar(st.loading)

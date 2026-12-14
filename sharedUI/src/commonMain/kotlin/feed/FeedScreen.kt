@@ -66,8 +66,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
@@ -114,7 +114,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -181,11 +180,13 @@ import org.koin.compose.viewmodel.koinViewModel
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
 
+/**
+ * The Feed destination (docs/ui.md): the subscriptions' items by day, filtered by the scope bar and the search, all [viewModel]'s; an item's tap
+ * and a copy's Play on go to [onPlay].
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-// why: the destination keeps its library parameter, unused, until the shell stops passing it
-@Suppress("UNUSED_PARAMETER")
-internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
+internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val filter = state.scope
@@ -203,7 +204,6 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
     val installed = state.installed
     val icons = state.sources.sourceIcons
     val matches = state.matches
-    val player = LocalPlayerUi.current
     val archiveOffer = state.archiveOffer
     val refreshing = state.running
     val gridState = rememberLazyGridState()
@@ -356,9 +356,9 @@ internal fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modif
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
                                     val ui = remember(play, state.statuses) { state.statuses.of(play) }
-                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons, player::open)
+                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
                                     val creator = creatorLine(play, extras.copies)
-                                    val open = remember(play, player) { { player.open(play) } }
+                                    val open = remember(play, onPlay) { { onPlay(play) } }
                                     val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
                                     MediaEntry(
                                         ui,

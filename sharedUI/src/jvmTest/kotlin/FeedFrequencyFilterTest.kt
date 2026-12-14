@@ -36,7 +36,7 @@ class FeedFrequencyFilterTest {
             )
             lib.feed.refresh()
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNode(hasText("Rarely")).performClick()
 
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()

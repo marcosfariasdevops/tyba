@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
@@ -45,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.loadingSkeletons
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -70,19 +70,18 @@ internal class BookmarkEvents(
 /**
  * Library › Bookmarks. By channel (the default) shows one card per channel in the playlists grid; a card opens the channel's items with a timeline each,
  * and an item opens its own page with every bookmark, beside the items where the window has two panes. All lists every bookmark under its item, the item with the newest bookmark first.
- * Its state is [viewModel]'s.
+ * Its state is [viewModel]'s; an item plays through [onPlay], and from a bookmark through [onPlayFrom].
  */
 @Composable
-internal fun BookmarksScreen(width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
+internal fun BookmarksScreen(onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete, viewModel::turnSfwOff)
-    BookmarksContent(state, viewModel.menu, events, width, bar)
+    BookmarksContent(state, viewModel.menu, events, onPlay, onPlayFrom, width, bar)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, events: BookmarkEvents, width: Dp, bar: SectionBar) {
-    val player = LocalPlayerUi.current
+private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, events: BookmarkEvents, onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, width: Dp, bar: SectionBar) {
     val groups = state.groups
     val channels = state.channels
     val channel = state.channel
@@ -91,7 +90,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
     when {
         channel != null -> {
             BackHandler { events.onChannel(null) }
-            BookmarkChannelPage(channel, state.itemKey, events.onItem, { events.onChannel(null) }, events.onEdit, events.onDelete)
+            BookmarkChannelPage(channel, state.itemKey, menu, onPlay, onPlayFrom, events.onItem, { events.onChannel(null) }, events.onEdit, events.onDelete)
         }
 
         else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -119,11 +118,11 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
                     MediaGrid(listLayout, gridState) {
                         groups.forEach { g ->
                             item(key = "item/${g.item.source}/${g.item.itemId}", span = { GridItemSpan(maxLineSpan) }, contentType = "item") {
-                                MediaEntry(state.items[g.key] ?: MediaItemUi(g.item), menu, { player.open(g.item) }, listLayout)
+                                MediaEntry(state.items[g.key] ?: MediaItemUi(g.item), menu, { onPlay(g.item) }, listLayout)
                             }
                             items(g.bookmarks.size, key = { "b/${g.bookmarks[it].id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "bookmark" }) { i ->
                                 val b = g.bookmarks[i]
-                                BookmarkRow(b, { player.open(g.item, b.positionMillis) }, { events.onEdit(b) }, { events.onDelete(b) })
+                                BookmarkRow(b, { onPlayFrom(g.item, b.positionMillis) }, { events.onEdit(b) }, { events.onDelete(b) })
                             }
                         }
                     }

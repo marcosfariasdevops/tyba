@@ -34,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -169,8 +168,6 @@ internal fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = w
     }
 }
 
-internal val LocalWatchUi = staticCompositionLocalOf<WatchTogetherViewModel?> { null }
-
 @Composable
 internal fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
     LaunchedEffect(ui, notices) {
@@ -200,7 +197,7 @@ internal fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl
 
         ui.enteringLink -> WatchLinkEntry({ ui.link = it }) { ui.enteringLink = false }
 
-        join != null -> key(join) { WatchJoinDialog(join) { if (ui.joining === join) ui.joining = null } }
+        join != null -> key(join) { WatchJoinDialog(join, { ui.scope.launch { join.guest.leave() } }) { if (ui.joining === join) ui.joining = null } }
 
         host != null && requests.isNotEmpty() -> WatchRequestDialog(host, requests.first())
 
@@ -224,12 +221,12 @@ internal fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl
     }
 }
 
+/** Settings › Devices' row that asks for a Watch together link to join, through [onJoin]. */
 @Composable
-internal fun WatchJoinRow() {
-    val ui = LocalWatchUi.current ?: return
+internal fun WatchJoinRow(onJoin: () -> Unit) {
     SettingRow(
         stringResource(Res.string.watch_join_title),
-        onClick = { ui.enteringLink = true },
+        onClick = onJoin,
         leading = { Icon(Icons.Default.Group, null) },
     )
 }
@@ -309,7 +306,7 @@ private fun WatchLinkConfirmation(link: String, active: ActiveWatch?, working: B
 }
 
 @Composable
-private fun WatchJoinDialog(join: WatchJoin, onDismiss: () -> Unit) {
+private fun WatchJoinDialog(join: WatchJoin, onLeave: () -> Unit, onDismiss: () -> Unit) {
     val state by join.guest.state.collectAsState()
     var hostName by remember { mutableStateOf(join.invite.hostName) }
     val message = watchJoinMessage(state, hostName)
@@ -321,11 +318,9 @@ private fun WatchJoinDialog(join: WatchJoin, onDismiss: () -> Unit) {
         }
         return
     }
-    val ui = LocalWatchUi.current ?: return
     val close = {
         onDismiss()
-        if (state !is JoinState.Ended) ui.scope.launch { join.guest.leave() }
-        Unit
+        if (state !is JoinState.Ended) onLeave()
     }
     val compare = state as? JoinState.Compare
     var sent by remember(compare) { mutableStateOf(false) }
@@ -391,11 +386,10 @@ private fun WatchCode(code: String) {
     Text(code.chunked(3).joinToString(" "), style = MaterialTheme.typography.displayMedium)
 }
 
+/** The running session's chip: who is watching or who it waits for; a tap opens its participants. Nothing shows without a session. */
 @Composable
-internal fun WatchSessionChip(modifier: Modifier = Modifier) {
-    val ui = LocalWatchUi.current ?: return
-    val session by ui.watch.session.collectAsState()
-    val current = session ?: return
+internal fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
+    val current = watch.session ?: return
     val state by current.state.collectAsState()
     val snapshot = state ?: return
     val waiting = snapshot.waitingFor.firstOrNull()?.takeIf { snapshot.stalled }
@@ -406,7 +400,7 @@ internal fun WatchSessionChip(modifier: Modifier = Modifier) {
         stringResource(Res.string.watch_guest_count, snapshot.participants.count { it.id != current.selfId })
     }
     AssistChip(
-        onClick = { ui.participants = current },
+        onClick = { watch.onParticipants(current) },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier.widthIn(max = 260.dp).semantics { liveRegion = LiveRegionMode.Polite },
         leadingIcon = { Icon(Icons.Default.Group, null, Modifier.size(AssistChipDefaults.IconSize)) },
@@ -416,12 +410,36 @@ internal fun WatchSessionChip(modifier: Modifier = Modifier) {
 
 private val watchableTypes = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)
 
+/**
+ * What the player and the readers show of Watch together, from App's [WatchTogetherViewModel]: the running [session] behind
+ * [WatchSessionChip], [onParticipants] to open its participants, and a start for the item shown while no session runs.
+ */
+internal class WatchControls(
+    val session: SessionControl?,
+    val onParticipants: (SessionControl) -> Unit,
+    private val begin: ((PlayItem, Long, ReaderPosition?) -> Unit)?,
+) {
+    /** Starts a session on [item] at [position] (or the reader's [reader] place); null while one runs or for a type that cannot be watched together. */
+    fun start(item: PlayItem, position: () -> Long = { 0L }, reader: () -> ReaderPosition? = { null }): (() -> Unit)? {
+        val run = begin ?: return null
+        if (item.type !in watchableTypes) return null
+        return { run(item, position(), reader()) }
+    }
+
+    companion object {
+        /** No session and no way to start one: previews and tests that draw the player or a reader alone. */
+        val None = WatchControls(null, {}, null)
+    }
+}
+
+/** [WatchControls] over [ui]: its running session, and a start only while none is active. */
 @Composable
-internal fun rememberWatchStart(item: PlayItem, position: () -> Long = { 0L }, reader: () -> ReaderPosition? = { null }): (() -> Unit)? {
-    val ui = LocalWatchUi.current ?: return null
+internal fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
     val active by ui.watch.active.collectAsState()
-    if (active != null || item.type !in watchableTypes) return null
-    return { ui.start(item, position(), reader()) }
+    val session by ui.watch.session.collectAsState()
+    return remember(ui, active, session) {
+        WatchControls(session, { ui.participants = it }, if (active == null) ui::start else null)
+    }
 }
 
 @Composable

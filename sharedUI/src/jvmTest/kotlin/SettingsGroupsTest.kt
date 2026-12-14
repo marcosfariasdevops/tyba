@@ -76,7 +76,7 @@ class SettingsGroupsTest {
     private fun everySectionOpensOnItsPage(desktop: Boolean) = runDesktopComposeUiTest(1300, 2400) {
         val library = testLibrary()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null) } }
+        setContent { TestHost(library, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         SettingsSection.entries.filter { desktop || !it.desktopOnly }.forEach { s ->
             section = s
             waitForIdle()

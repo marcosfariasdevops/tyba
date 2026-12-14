@@ -138,7 +138,7 @@ class NetworkSettingsTest {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test
     fun withoutAnAccountTheAddRowsShowAndTheSourceRowDoesNot() = runComposeUiTest {
@@ -241,7 +241,7 @@ class NetworkSettingsTest {
         setContent {
             TestHost(library, shell = testShell(stack = stack, expanded = desktop), desktop = desktop) {
                 if (desktop) {
-                    SettingsScreen(SettingsSection.WIREGUARD, {}, null)
+                    SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {})
                 } else {
                     // why: SettingsScreen on a compact shell never goes idle under test, so the sheet is driven through the same header it uses.
                     SectionHeader(title, help = str(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
@@ -278,7 +278,7 @@ class NetworkSettingsTest {
     @Test
     fun withoutATunnelTheSwitchIsOffAndTheNoteSaysSo() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().assertIsNotEnabled()
         onNodeWithText(str(Res.string.net_tunnel_unavailable)).assertExists()
     }
@@ -286,7 +286,7 @@ class NetworkSettingsTest {
     @Test
     fun theServersAreListedAndPickingOneStoresItsIndex() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
@@ -295,7 +295,7 @@ class NetworkSettingsTest {
     @Test
     fun removingAServerDeletesIt() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodesWithContentDescription(str(Res.string.net_tunnel_remove))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(TunnelServersPref) }.size == 1 }
         assertEquals("two", runBlocking { library.prefs.prefValue(TunnelServersPref) }.single().name)
@@ -304,7 +304,7 @@ class NetworkSettingsTest {
     @Test
     fun theSwitchTurnsTheTunnelOn() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefs.prefValue(TunnelOnPref) } }
         assertEquals(true, runBlocking { library.prefs.prefValue(TunnelOnPref) })
@@ -312,7 +312,7 @@ class NetworkSettingsTest {
 
     private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(SettingsSection.WIREGUARD, {}, null) }
+            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) }
         }
     }
 
@@ -357,7 +357,7 @@ class NetworkSettingsTest {
     @Test
     fun aSocksProxySavesOnlyWithAHostAndPort() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("proxy-row").performClick()
         onNodeWithText("SOCKS5").performClick()
         onNodeWithText(str(Res.string.common_save)).assertIsNotEnabled()
@@ -371,7 +371,7 @@ class NetworkSettingsTest {
     @Test
     fun theProxyLoginIsStoredApartFromTheAddress() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("proxy-row").performClick()
         onNodeWithText("HTTP").performClick()
         onNodeWithTag("proxy-host").performTextInput("10.0.0.1")
@@ -387,7 +387,7 @@ class NetworkSettingsTest {
     @Test
     fun aCustomResolverIsPickedOnlyOnceItsUrlIsSaved() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         // why: the choice dialog stops at its height cap, so the last option can sit below the fold of its list
         onNodeWithTag("choice-list").performScrollToNode(hasText(str(Res.string.net_doh_custom)))
@@ -402,7 +402,7 @@ class NetworkSettingsTest {
     @Test
     fun pickingAServiceSelectsItsFirstFilterAndTheFilterRowNarrowsIt() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
@@ -424,7 +424,7 @@ class NetworkSettingsTest {
     fun aPendingResolverShowsItsUrlAndUseAcceptsIt() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.cloudflareThenEvilArrives() }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("doh-pending").performScrollTo().assertExists()
         onNodeWithText(str(Res.string.net_doh_pending, evil)).assertExists()
@@ -439,7 +439,7 @@ class NetworkSettingsTest {
     fun keepCurrentPutsTheActiveResolverBack() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.cloudflareThenEvilArrives() }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("doh-pending-keep").performScrollTo().performClick()
         waitForIdle()
@@ -451,7 +451,7 @@ class NetworkSettingsTest {
     @Test
     fun networkKeepsItsOwnRowsAndOpensTheWireGuardPage() = runComposeUiTest {
         val library = tunnelLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("proxy-row").performScrollTo().assertExists()
         onNodeWithTag("tunnel-switch").assertDoesNotExist()
         onNode(hasText(str(Res.string.net_wireguard_title)) and hasText(str(Res.string.net_off))).performScrollTo().performClick()

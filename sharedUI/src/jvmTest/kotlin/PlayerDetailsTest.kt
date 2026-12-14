@@ -47,10 +47,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -70,7 +70,7 @@ class PlayerDetailsTest {
         val threads = fetch?.let { f -> remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
         val actions = remember { testItemActions(library) }
-        val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(library) }, actions::player)
+        val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(library) }, actions::player)
         // why: the channel row's state and its subscribe and unsubscribe, as PlayerViewModel hands them to the player, over the test's library
         val subscriptions by remember { library.subscriptions.all() }.collectAsState(null)
         val groups by remember { library.groups.grouped() }.collectAsState(null)

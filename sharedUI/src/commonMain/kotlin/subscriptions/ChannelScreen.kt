@@ -43,7 +43,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -76,7 +74,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
@@ -139,7 +136,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
@@ -176,7 +172,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -232,22 +227,22 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
     }
 }
 
-/** A channel's page (docs/ui.md): its header, subscription and dialogs are [viewModel]'s; its uploads tabs are [rememberChannelBody]'s, shared with a media link's channel tab. */
-// why: the destination keeps its library parameter, unused, until the shell stops passing it
-@Suppress("UNUSED_PARAMETER")
+/**
+ * A channel's page (docs/ui.md): its header, subscription and dialogs are [viewModel]'s; its uploads tabs are [rememberChannelBody]'s, shared with
+ * a media link's channel tab. An item's tap goes to [onPlay].
+ */
 @Composable
-internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
+internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val info = state.info
     val sub = state.subscription
     val density = state.density
     val extensions = state.sources.installed.orEmpty()
-    val player = LocalPlayerUi.current
     val linkedIn = state.linkedIn
     val shell = LocalShell.current
     val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
-    val items = remember(state.statuses, state.hiddenBy, player) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, player::open) }
+    val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
     val tabs = body.state
     val refreshing = if (remote) tabs?.loading == true && tabs.loadingMore.not() else state.refreshingLocal
@@ -334,7 +329,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             hideButton()
                         }
                     }
-                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, player::open, startExpanded = beside) }
+                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
                     c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                     if (!c.hasUploads) {
                         Text(
@@ -351,7 +346,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 RefreshBox(refreshing, refresh) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                        channelBody(body, layout, mainWidth, items, { player.open(it) }, onOpenPlaylist)
+                        channelBody(body, layout, mainWidth, items, onPlay, onOpenPlaylist)
                     }
                 }
             }
@@ -396,16 +391,6 @@ internal class ChannelBody(
 ) {
     val uploads: ChannelUploads get() = info.uploads
     val remote: Boolean get() = uploads == ChannelUploads.REMOTE
-}
-
-/** The [ChannelBody] of channel [creatorId] on [source] once [info] is known; the picked tab survives recreation. */
-@Composable
-internal fun rememberChannelBody(library: Library, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
-    val scope = rememberCoroutineScope()
-    val holder = remember(source, creatorId) { library.channels.tabs(scope, source, creatorId) }
-    val uploads = info.uploads
-    val local by remember(source, creatorId, info) { if (uploads != ChannelUploads.LOCAL) flowOf(null) else library.channels.channelItems(source, creatorId) }.collectAsState(null)
-    return rememberChannelBody(holder, local, source, creatorId, name, avatar, info)
 }
 
 /**
@@ -460,83 +445,12 @@ internal class PlaylistArt(val peek: (source: String, playlistId: String) -> Lis
 /** The playlist mosaics over this repository. */
 internal fun PlaylistRepository.playlistArt(): PlaylistArt = PlaylistArt(thumbnailCache::peek, ::playlistThumbnails)
 
-/** What [channelBody] draws its items with: over the Library, or over a ViewModel's [ChannelItemsUi]. */
-private interface ChannelSlots {
-    @Composable
-    fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?)
-
-    @Composable
-    fun LocalEmpty(source: String, creatorId: String, empty: @Composable () -> Unit)
-
-    @Composable
-    fun GateEmpty(hiddenBy: HiddenBy?)
-
-    @Composable
-    fun Playlist(source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit)
-
-    @Composable
-    fun Post(post: Post, source: String, modifier: Modifier)
-}
-
-private class LibrarySlots(private val library: Library) : ChannelSlots {
-    @Composable
-    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?) = MediaEntry(play, onClick, layout, meta = meta, creatorLink = false)
-
-    @Composable
-    override fun LocalEmpty(source: String, creatorId: String, empty: @Composable () -> Unit) = GateOrEmpty(library, StoredList.ChannelItems(source, creatorId), empty)
-
-    @Composable
-    override fun GateEmpty(hiddenBy: HiddenBy?) = GateOrEmpty(library, hiddenBy) {}
-
-    @Composable
-    override fun Playlist(source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) = RemotePlaylistCard(remember(library) { library.playlistRepository.playlistArt() }, source, ref, layout, onClick)
-
-    @Composable
-    override fun Post(post: Post, source: String, modifier: Modifier) = PostCard(post, source, modifier)
-}
-
-private class StateSlots(private val ui: ChannelItemsUi) : ChannelSlots {
-    @Composable
-    override fun Entry(play: PlayItem, onClick: () -> Unit, layout: GridLayout, meta: String?) = MediaEntry(ui.statuses.of(play), ui.menu, onClick, layout, meta = meta, creatorLink = false)
-
-    @Composable
-    override fun LocalEmpty(source: String, creatorId: String, empty: @Composable () -> Unit) = GateOrEmpty(ui.hiddenBy, ui.onSfwOff, empty)
-
-    @Composable
-    override fun GateEmpty(hiddenBy: HiddenBy?) = GateOrEmpty(hiddenBy, ui.onSfwOff) {}
-
-    @Composable
-    override fun Playlist(source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) = RemotePlaylistCard(ui.playlistArt, source, ref, layout, onClick)
-
-    @Composable
-    override fun Post(post: Post, source: String, modifier: Modifier) = PostCard(post, source, ui.menu, ui.links, ui.onPlay, modifier)
-}
-
-/** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide, each item reading its own state from [library]. */
-internal fun LazyGridScope.channelBody(
-    b: ChannelBody,
-    layout: GridLayout,
-    mainWidth: Dp,
-    library: Library,
-    open: (PlayItem) -> Unit,
-    onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
-) = channelBody(b, layout, mainWidth, LibrarySlots(library), open, onOpenPlaylist)
-
 /** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide, drawn from a ViewModel's [items]. */
 internal fun LazyGridScope.channelBody(
     b: ChannelBody,
     layout: GridLayout,
     mainWidth: Dp,
     items: ChannelItemsUi,
-    open: (PlayItem) -> Unit,
-    onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
-) = channelBody(b, layout, mainWidth, StateSlots(items), open, onOpenPlaylist)
-
-private fun LazyGridScope.channelBody(
-    b: ChannelBody,
-    layout: GridLayout,
-    mainWidth: Dp,
-    slots: ChannelSlots,
     open: (PlayItem) -> Unit,
     onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
 ) {
@@ -587,13 +501,13 @@ private fun LazyGridScope.channelBody(
             list == null -> if (b.info != null) loadingSkeletons(layout)
 
             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                slots.LocalEmpty(b.source, b.creatorId) {
+                GateOrEmpty(items.hiddenBy, items.onSfwOff) {
                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
                 }
             }
 
             else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
-                slots.Entry(c.play, { open(c.play) }, layout, c.publishedAtMillis?.let { relativeTime(it) })
+                MediaEntry(items.statuses.of(c.play), items.menu, { open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
             }
         }
     } else if (state != null) {
@@ -611,7 +525,7 @@ private fun LazyGridScope.channelBody(
         }
         when (if (hiddenBy != null) null else view) {
             null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                slots.GateEmpty(hiddenBy)
+                GateOrEmpty(hiddenBy, items.onSfwOff) {}
             }
 
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
@@ -633,27 +547,27 @@ private fun LazyGridScope.channelBody(
             }
 
             TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
-                slots.Playlist(b.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
+                RemotePlaylistCard(items.playlistArt, b.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
             }
 
             TabView.POSTS -> if (postColumns > 1) {
                 items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                        row.forEach { slots.Post(it, b.source, Modifier.weight(1f)) }
+                        row.forEach { PostCard(it, b.source, items.menu, items.links, items.onPlay, Modifier.weight(1f)) }
                         repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             } else {
                 items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
                     Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
-                        slots.Post(post, b.source, Modifier.widthIn(max = Sizes.listMax))
+                        PostCard(post, b.source, items.menu, items.links, items.onPlay, Modifier.widthIn(max = Sizes.listMax))
                     }
                 }
             }
 
             TabView.ITEMS -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
                 val play = it.toPlayItem(b.source)
-                slots.Entry(play, { open(play) }, layout, it.publishedAtMillis?.let { t -> relativeTime(t) })
+                MediaEntry(items.statuses.of(play), items.menu, { open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
             }
         }
         if (state.view(tab) == TabView.ITEMS) {

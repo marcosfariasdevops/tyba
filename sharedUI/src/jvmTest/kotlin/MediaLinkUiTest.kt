@@ -98,7 +98,7 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         runBlocking { library.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-tab-recent"))
         assertTagCount("link-tab-member", 3)
         assertTagCount("link-member", 3)
@@ -108,7 +108,7 @@ class MediaLinkUiTest {
         subs(alpha, clips)
         val id = link(alpha, clips)
         var closed = false
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = { closed = true }, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = { closed = true }, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertTagCount("link-edit-member", 2)
@@ -124,7 +124,7 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         link(alpha, clips)
         link(alpha, gamma)
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         assertIdle { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         assertTrue(onAllNodesWithTag("channel-cell").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty())
     }
@@ -149,7 +149,7 @@ class MediaLinkUiTest {
             db.feed().upsertAll(listOf(FeedItem("hub", "m1", "manga-1", "Alpha manga", ContentType.COMIC, "Chapter 1", "https://h/m1")))
         }
         val id = link(alpha, clips)
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
+        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(library, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertExists(hasTestTag("link-add-member"))

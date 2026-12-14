@@ -33,8 +33,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -54,8 +54,8 @@ class PlayerPanesTest {
     private fun SkikoComposeUiTest.player() {
         val library = testLibrary()
         setContent {
-            TestHost(library, desktop = true) {
-                ui = LocalPlayerUi.current
+            PlayerTestHost(library, desktop = true) { player ->
+                ui = player
                 val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
                 val input = remember { DirectNavigationEventInput() }
                 DisposableEffect(dispatcher) {
@@ -70,7 +70,7 @@ class PlayerPanesTest {
                     onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
-                ExpandedPlayer(ui, titleBar = false)
+                ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()
@@ -91,15 +91,15 @@ class PlayerPanesTest {
             }
             CompositionLocalProvider(LocalWindowInfo provides resizedWindow) {
                 Box(Modifier.width(w.dp).height(heightDp.dp)) {
-                    TestHost(library, desktop = true) {
-                        ui = LocalPlayerUi.current
+                    PlayerTestHost(library, desktop = true) { player ->
+                        ui = player
                         DisposableEffect(Unit) {
                             ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
                             ui.platform.engine.pause()
                             ui.expanded = true
                             onDispose {}
                         }
-                        ExpandedPlayer(ui, titleBar = false)
+                        ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
                     }
                 }
             }

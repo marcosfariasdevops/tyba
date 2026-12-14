@@ -68,7 +68,7 @@ class ExtensionAudienceUiTest {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
         // why: the installed list and the open page come from the database through the screen's ViewModel, which waitForIdle does not wait for
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shown, substring = true).assertIsDisplayed()

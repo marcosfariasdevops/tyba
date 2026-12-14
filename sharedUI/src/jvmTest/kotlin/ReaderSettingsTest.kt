@@ -26,7 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,7 +43,7 @@ class ReaderSettingsTest {
     private fun Sheet(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit = {}) {
         val viewModel = remember { testReaderViewModel(library, chapter) }
         val state by viewModel.uiState.collectAsState()
-        ReaderSettings(library.prefs, LocalPlayerUi.current.platform.levels, chapter, mode, state.overridden, viewModel::resetToDefaults, onShowZones) {}
+        ReaderSettings(library.prefs, remember { VideoDim() }, chapter, mode, state.overridden, viewModel::resetToDefaults, onShowZones) {}
     }
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {

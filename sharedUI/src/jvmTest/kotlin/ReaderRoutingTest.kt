@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -106,11 +107,10 @@ class ReaderRoutingTest {
     fun tappingASeriesCardOpensThePage() = runComposeUiTest {
         val shown = mutableListOf<Opening.SeriesPage>()
         setContent {
-            TestHost(testLibrary()) {
-                val ui = LocalPlayerUi.current
+            PlayerTestHost(testLibrary()) { ui ->
                 ui.showSeries = { shown += it }
                 // why: a thumbnail that fails to load shows a retry button over the card centre, where the click lands
-                MediaCard(series.copy(thumbnail = null), onClick = { ui.open(series) })
+                MediaCard(MediaItemUi(series.copy(thumbnail = null)), NoMenu, { ui.open(series) })
             }
         }
         onNodeWithContentDescription("A series, Series").performClick()
@@ -118,17 +118,19 @@ class ReaderRoutingTest {
     }
 
     @Test fun aComicFromTheQueueOpensTheReader() = runBlocking {
-        val ui = testPlayerUi(testLibrary())
-        ui.library.queueRepository.enqueue(chapter)
-        val id = ui.library.queueRepository.queue().first().single().id
-        ui.library.queueRepository.playFromQueue(id)?.let { ui.open(it) }
+        val lib = testLibrary()
+        val ui = testPlayerUi(lib)
+        lib.queueRepository.enqueue(chapter)
+        val id = lib.queueRepository.queue().first().single().id
+        lib.queueRepository.playFromQueue(id)?.let { ui.open(it) }
         assertEquals(chapter.itemId, ui.reading?.itemId)
         assertNull(ui.controller.nowPlaying.value)
     }
 
     @Test fun theQueueReachingAComicOpensTheReader() = runBlocking {
-        val ui = testPlayerUi(testLibrary())
-        ui.library.queueRepository.enqueue(chapter)
+        val lib = testLibrary()
+        val ui = testPlayerUi(lib)
+        lib.queueRepository.enqueue(chapter)
         ui.controller.play(video)
         ui.controller.next()
         assertEquals(chapter, ui.reading)
@@ -143,9 +145,10 @@ class ReaderRoutingTest {
     }
 
     @Test fun playAllStartingWithAComicOpensTheReaderAndQueuesTheRest() = runBlocking {
-        val ui = testPlayerUi(testLibrary())
-        playAll(ui, listOf(chapter, video))
+        val lib = testLibrary()
+        val ui = testPlayerUi(lib)
+        playAll(listOf(chapter, video), testItemActions(lib).menuEvents(), ui::open)
         assertEquals(chapter, ui.reading)
-        assertEquals(listOf("v1"), ui.library.queueRepository.queue().first().map { it.itemId })
+        assertEquals(listOf("v1"), lib.queueRepository.queue().first().map { it.itemId })
     }
 }

@@ -41,7 +41,7 @@ class FailedSubscriptionsTest {
     fun listsAndUnsubscribes() = runComposeUiTest {
         val db = testDatabase()
         val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen(library, {}, testFailedSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithText("Alpha", useUnmergedTree = true).assertExists()
         onNodeWithText("boom", substring = true, useUnmergedTree = true).assertExists()
@@ -56,7 +56,7 @@ class FailedSubscriptionsTest {
     fun rightClickOnARowOpensItsMenu() = runComposeUiTest {
         val db = testDatabase()
         val library = seeded(db)
-        setContent { TestHost(library) { FailedSubscriptionsScreen(library, {}, testFailedSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("failed-row").performMouseInput { rightClick() }
         onNodeWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).performClick()
@@ -67,7 +67,7 @@ class FailedSubscriptionsTest {
     @Test
     fun subscriptionsShowBadge() = runComposeUiTest {
         val library = seeded(testDatabase())
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
+        setContent { TestHost(library) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(library)) } }
         waitUntil { onAllNodesWithTag("failed-badge", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
     }
 
@@ -75,7 +75,7 @@ class FailedSubscriptionsTest {
     fun settingsEntryOpensPage() = runComposeUiTest {
         val library = seeded(testDatabase())
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null) } }
+        setContent { TestHost(library, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
     }

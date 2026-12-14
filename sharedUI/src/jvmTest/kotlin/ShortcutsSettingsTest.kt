@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutsSettingsTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SHORTCUTS, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SHORTCUTS, {}, null, lock = null, onJoinWatch = {}) } }
 
     private fun Library.keymap() = runBlocking { prefs.pref(ShortcutsPref).first() }
 

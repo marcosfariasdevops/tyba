@@ -14,11 +14,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,17 +57,15 @@ class VideoSurfaceIdentityTest {
     @Test fun fullscreenToggleKeepsTheSameSurface() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(library.watchTogether, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
-            TestHost(library) {
+            TestHost(library, player = ui) {
                 val player = remember { ui }
-                androidx.compose.runtime.CompositionLocalProvider(LocalPlayerUi provides player) {
-                    DisposableEffect(Unit) {
-                        player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
-                        onDispose {}
-                    }
-                    ExpandedPlayer(player, titleBar = true)
+                DisposableEffect(Unit) {
+                    player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    onDispose {}
                 }
+                ExpandedPlayer(player, titleBar = true, together = WatchControls.None)
             }
         }
         waitForIdle()
@@ -88,17 +86,15 @@ class VideoSurfaceIdentityTest {
     @Test fun miniPlayerDrawsTheVideoBeforeStatsArrive() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(library.watchTogether, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
-            TestHost(library) {
+            TestHost(library, player = ui) {
                 val player = remember { ui }
-                androidx.compose.runtime.CompositionLocalProvider(LocalPlayerUi provides player) {
-                    DisposableEffect(Unit) {
-                        player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
-                        onDispose {}
-                    }
-                    FloatingPlayer(player, MiniPlayerAnchor.BOTTOM_RIGHT, {}, Modifier)
+                DisposableEffect(Unit) {
+                    player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    onDispose {}
                 }
+                FloatingPlayer(player, MiniPlayerAnchor.BOTTOM_RIGHT, {}, Modifier)
             }
         }
         waitForIdle()

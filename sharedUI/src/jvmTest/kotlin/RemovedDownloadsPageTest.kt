@@ -29,7 +29,7 @@ class RemovedDownloadsPageTest {
     fun oneTileOpensAPageThatFiltersAndPages() = runComposeUiTest {
         val library = testLibrary(testDatabase())
         runBlocking { library.prefs.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodesWithText("Video 1").assertCountEquals(0)
         onNodeWithText("60 removed").performScrollTo().performClick()
         onNodeWithText("Video 50").performScrollTo().assertExists()

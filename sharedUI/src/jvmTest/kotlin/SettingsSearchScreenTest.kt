@@ -41,7 +41,7 @@ class SettingsSearchScreenTest {
 
     private fun ComposeUiTest.search(wide: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(query)

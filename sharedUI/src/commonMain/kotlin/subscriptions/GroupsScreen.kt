@@ -109,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
@@ -243,12 +242,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 /** Groups (docs/ui.md): the groups and categories, with the group editor as a page of its own. Its state is [viewModel]'s. */
-// why: the destination keeps its library parameter, unused, until the shell stops passing it
-@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun GroupsScreen(
-    library: Library,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     focus: GroupsFocus? = null,

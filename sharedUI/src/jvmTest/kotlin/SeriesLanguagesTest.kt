@@ -54,7 +54,7 @@ globalThis.extension = {
 
     @Test fun pickingALanguageSavesItForTheWorkAndReloadsTheChapters() = runDesktopComposeUiTest(420, 900) {
         val lib = library("""["ja","en","pt-br"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-en").assertIsOn()
@@ -67,14 +67,14 @@ globalThis.extension = {
 
     @Test fun aWorkWithOneLanguageHasNoButton() = runDesktopComposeUiTest(420, 900) {
         val lib = library("""["ja"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onAllNodesWithContentDescription("Languages").assertCountEquals(0)
     }
 
     @Test fun movingALanguageUpReordersThePick() = runDesktopComposeUiTest(420, 900) {
         val lib = library("""["ja","en","pt-br"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-pt-br").performClick()
@@ -93,7 +93,7 @@ globalThis.extension = {
         )
         assertEquals(45, tags.size)
         val lib = library(tags.joinToString(",", "[", "]") { "\"$it\"" })
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         val bounds = onNodeWithTag("language-picker").getBoundsInRoot()

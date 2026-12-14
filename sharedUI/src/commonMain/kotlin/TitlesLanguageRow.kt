@@ -5,7 +5,6 @@ import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -19,14 +18,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val ROMANIZED = "-ro"
 private val ROMANIZABLE = listOf("ja", "ko", "zh")
-
-/** [TitlesLanguageRow] over [library]'s settings; a screen on a ViewModel takes the form with the stored values. */
-@Composable
-internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLanguages: List<String>) {
-    val own = rememberPref(library.prefs, sourceTitlesLanguagePref(extensionId))
-    val global = rememberPref(library.prefs, TitlesLanguagePref).value
-    TitlesLanguageRow(sourceLanguages, own.value, global, own::set)
-}
 
 /**
  * The extension page's "Titles language" row (docs/library.md): the source's own pick [own] (`sourceTitlesLanguagePref`), or the global

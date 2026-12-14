@@ -39,7 +39,7 @@ class TrackerSettingsTest {
     private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
             CompositionLocalProvider(LocalUriHandler provides opened) {
-                SettingsScreen(SettingsSection.TRACKERS, {}, null, settingsViewModel = remember { testSettingsViewModel(library, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(library, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
             }
         }
     }

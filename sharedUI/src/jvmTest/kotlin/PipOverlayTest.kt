@@ -44,7 +44,7 @@ class PipOverlayTest {
         override val screenshots = Screenshots { null }
     }
 
-    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library.watchTogether, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
 
     @Test fun overlayShowsOneSurfaceAndLeavesPip() = runComposeUiTest {
         val library = testLibrary()
@@ -55,7 +55,7 @@ class PipOverlayTest {
         setContent {
             TestHost(library) {
                 val p = remember { ui }
-                CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi provides p) { PipOverlay(p, null) }
+                PipOverlay(p, null)
             }
         }
         waitForIdle()

@@ -52,7 +52,7 @@ class ExtensionWebViewUiTest {
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(library) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
         openInstalledExtension(name)
         block(library)
     }

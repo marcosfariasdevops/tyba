@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -119,10 +118,6 @@ internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVe
 /** What [memberTypeIcon] shows, in words: "Channel", or the series' content type. */
 @Composable
 internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String = if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
-
-/** [MemberIcons] that reads the installed extensions from [library]; a screen on a ViewModel takes the form with [InstalledSources]. */
-@Composable
-internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) = MemberIcons(members, InstalledSources(rememberInstalled(library), extensionIcons = rememberExtensionIcons(library)), size)
 
 /** Each member's source icon with its type icon beside it, the icons and names from [sources]; a reference member (ADR 0006) shows a globe. Each icon is labelled. */
 @Composable

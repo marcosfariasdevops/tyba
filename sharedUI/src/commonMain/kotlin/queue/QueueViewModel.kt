@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
@@ -34,18 +36,25 @@ internal data class QueueUiState(val rows: List<QueueRow>? = null, val confirmCl
     val entries: List<QueueEntry>? = rows?.map { it.entry }
 }
 
-/** The Queue section's state over [queue] (docs/ui.md); the open Clear dialog lives in [handle], so it survives process death. */
+/**
+ * The Queue section's state over [queue] (docs/ui.md), with what [player] plays now; the open Clear dialog lives in [handle], so it survives
+ * process death.
+ */
 internal class QueueViewModel(
     private val queue: QueueRepository,
     private val handle: SavedStateHandle,
     actions: ItemActions,
     gate: ContentGateUseCase,
     private val prefs: PrefStore,
+    player: PlayerController,
 ) : ViewModel() {
     private val confirmClear = handle.getMutableStateFlow(CONFIRM_CLEAR, false)
 
     /** What an item's menu does in the rows. */
     val menu: ItemMenuEvents = actions.menuEvents()
+
+    /** What plays now, shown beside the queue or as its row. */
+    val nowPlaying: StateFlow<NowPlaying?> = player.nowPlaying
 
     val uiState: StateFlow<QueueUiState> = combine(queue.queue(), confirmClear, gate.hiddenBy(StoredList.Queue)) { list, confirm, hidden ->
         // why: the queue's rows never showed a watched mark, a progress bar or a pinned thumbnail, so none is looked up for them
