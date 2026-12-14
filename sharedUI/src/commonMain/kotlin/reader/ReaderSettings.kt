@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
@@ -232,12 +233,15 @@ internal enum class ReaderTab(val title: StringResource) {
     DISPLAY(Res.string.reader_tab_display),
 }
 
+@Composable
+internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> = rememberReaderPref(library.prefs, default, chapter)
+
 // why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (docs/reader.md).
 @Composable
-internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
-    val global = rememberPref(library.prefs, default)
+internal fun <T : Any> rememberReaderPref(prefs: PrefStore, default: Pref<T>, chapter: PlayItem): PrefState<T> {
+    val global = rememberPref(prefs, default)
     val seriesId = chapter.entry?.seriesId ?: return global
-    val work = rememberPref(library.prefs, workReaderPref(default, chapter.source, seriesId))
+    val work = rememberPref(prefs, workReaderPref(default, chapter.source, seriesId))
     val value = remember(work, global) { derivedStateOf { work.value ?: global.value } }
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
@@ -323,14 +327,22 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
 }
 
 @Composable
-internal fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
-    val state = rememberReaderPref(library, pref, chapter)
+internal fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) = WorkChoice(library.prefs, chapter, pref, title, hint, options, label)
+
+/** A choice of [options] for [pref], saved in [prefs] for [chapter]'s work. */
+@Composable
+internal fun <T : Any> WorkChoice(prefs: PrefStore, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
+    val state = rememberReaderPref(prefs, pref, chapter)
     Choice(stringResource(title), hint?.let { stringResource(it) }, options, state.value, label, state::set)
 }
 
 @Composable
-internal fun WorkToggle(library: Library, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
-    val state = rememberReaderPref(library, pref, chapter)
+internal fun WorkToggle(library: Library, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) = WorkToggle(library.prefs, chapter, pref, title, hint)
+
+/** A switch for [pref], saved in [prefs] for [chapter]'s work. */
+@Composable
+internal fun WorkToggle(prefs: PrefStore, chapter: PlayItem, pref: Pref<Boolean>, title: StringResource, hint: StringResource) {
+    val state = rememberReaderPref(prefs, pref, chapter)
     Toggle(stringResource(title), stringResource(hint), state.value, state::set)
 }
 
