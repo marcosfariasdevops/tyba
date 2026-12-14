@@ -43,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.show
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -218,7 +217,7 @@ internal class ChannelViewModel(
         viewModelScope.launch { prefs.set(LayoutScreen.CHANNEL.pref, density) }
     }
 
-    /** Turns SFW mode off, from the gate's empty state. */
+    /** Turns SFW mode on or off; the gate's empty state turns it off. */
     fun setSfw(on: Boolean) {
         viewModelScope.launch { prefs.set(SfwModePref, on) }
     }

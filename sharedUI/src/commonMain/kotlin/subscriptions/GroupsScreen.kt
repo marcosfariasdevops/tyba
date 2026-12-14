@@ -150,7 +150,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.pickerRows
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberLazyReorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.reorderHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.reorderShift
