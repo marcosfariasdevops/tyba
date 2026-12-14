@@ -59,7 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesTypeOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
@@ -258,7 +257,7 @@ private fun ColumnScope.NewLinkStep(library: Library, title: String, prefill: St
     var query by remember { mutableStateOf(prefill) }
     val ss = rememberSearchSources(library)
     val keys = ss.sources.map { it.key }
-    val search = remember(library) { library.searchSession(scope) }
+    val search = remember(library) { library.browse.searchSession(scope) }
     val st by search.state.collectAsState()
     DisposableEffect(keys) {
         search.setScope(keys)

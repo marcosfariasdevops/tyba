@@ -8,7 +8,7 @@
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
-    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-5B3FD9" alt="Plataformas" />
+    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Plataformas" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="Licença" /></a>
   </p>
   <p>
@@ -85,7 +85,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Livros | Arquivos EPUB e capítulos em HTML em um leitor paginado ou com rolagem, com fontes, espaçamento e sete temas; abra seu próprio EPUB sem DRM, FB2, Markdown ou texto do aparelho |
 | Audiolivros | Os capítulos tocam como uma única obra, com narradores, tempo restante do livro e o ponto retomado por livro |
 
-### Funcionalidades
+### Por área
 
 | Área | Funcionalidade | O que faz |
 |---|---|---|
@@ -139,7 +139,7 @@ sh scripts/package/flatpak.sh         # gera, instala e roda o Flatpak (--bundle
 ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # no Windows ou no macOS: o MSI ou o DMG desse sistema
 ```
 
-O build do Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows e o DMG de macOS são gerados no próprio sistema; o Gradle baixa o WiX de que o MSI precisa.
+O build do Flatpak precisa do `org.flatpak.Builder`; ele instala do Flathub o runtime `org.gnome.Platform//51` e o `org.gnome.Sdk//51`. O MSI de Windows e o DMG de macOS são gerados no próprio sistema; o Gradle baixa o WiX de que o MSI precisa.
 
 `./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP de uma extensão e assina o `index.json` de um repositório.
 

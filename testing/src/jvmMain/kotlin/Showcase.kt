@@ -33,14 +33,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -174,7 +171,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public val subscriptions: Scenario = Scenario { f ->
         // why: Library's subscribe and import fetch uploads or stamp the time added, and these rows keep theirs
         f.db.subscriptions().insertIgnore(subs + channel)
-        groups.forEach { (n, ids) -> f.library.createGroup(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
+        groups.forEach { (n, ids) -> f.library.groups.create(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
     }
 
     /** Forty uploads with source categories, a category group per category with Travel & Events hidden, and per-video categories on. */
@@ -188,7 +185,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val id = db.groups().insert(Group(name = c, position = groups.size + i, autoCategory = c))
             db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
         }
-        f.library.setCategoryHidden("Travel & Events", true)
+        f.library.groups.setCategoryHidden("Travel & Events", true)
         f.library.set(VideoCategoriesPref, true)
         f.library.declineArchiveOffer()
     }
@@ -214,16 +211,16 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public val history: Scenario = Scenario { f ->
         items.take(6).forEachIndexed { i, it ->
             val dur = (it.durationSeconds ?: 600) * 1000
-            f.at(now - i * 5 * HOUR) { recordProgress(it.toPlayItem(), if (i % 2 == 0) dur else dur / 3, dur, live = false) }
+            f.at(now - i * 5 * HOUR) { history.recordProgress(it.toPlayItem(), if (i % 2 == 0) dur else dur / 3, dur, live = false) }
         }
         // why: comic chapters between the videos, so History shows its 2:3 covers beside 16:9 frames
         fun chapter(series: String, name: String, n: Int, thumb: Int) = PlayItem(
             "fake-channel", "$series-c$n", ContentType.COMIC, "Chapter $n", "https://fake-channel.example.com/comic/$series/$n", "fc-full", "Fake Channel",
             thumbs.thumb(thumb), entry = EntryRef(series, name, "v1", 1, n.toDouble()),
         )
-        listOf(1, 2, 3).forEach { n -> f.at(now - (11 * HOUR + n * 600_000)) { recordProgress(chapter("cm1", "Fixture Comic", n, 5), 12, 24, live = false) } }
-        f.at(now - 21 * HOUR) { recordProgress(chapter("cm2", "Fixture Webtoon", 4, 3), 12, 24, live = false) }
-        items.drop(6).take(4).forEachIndexed { i, it -> f.at(now - (30 + i * 20) * HOUR) { recordProgress(it.toPlayItem(), 120_000, 900_000, live = false) } }
+        listOf(1, 2, 3).forEach { n -> f.at(now - (11 * HOUR + n * 600_000)) { history.recordProgress(chapter("cm1", "Fixture Comic", n, 5), 12, 24, live = false) } }
+        f.at(now - 21 * HOUR) { history.recordProgress(chapter("cm2", "Fixture Webtoon", 4, 3), 12, 24, live = false) }
+        items.drop(6).take(4).forEachIndexed { i, it -> f.at(now - (30 + i * 20) * HOUR) { history.recordProgress(it.toPlayItem(), 120_000, 900_000, live = false) } }
         items.take(12).forEachIndexed { i, it ->
             repeat(1 + i % 3) { k ->
                 val start = now - ((i * 13 + k * 29) % 7) * 24 * HOUR - k * HOUR

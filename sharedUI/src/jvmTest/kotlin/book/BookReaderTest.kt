@@ -48,8 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -146,8 +144,8 @@ class BookReaderTest {
     private fun SkikoComposeUiTest.saved(library: Library, item: PlayItem): Int {
         pastTheDebounce()
         // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.resumeOffset(item) } > 0 }
-        return runBlocking { library.resumeOffset(item) }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { library.history.resumeOffset(item) } > 0 }
+        return runBlocking { library.history.resumeOffset(item) }
     }
 
     @Test fun anHtmlChapterShowsItsHeadingAndText() = runDesktopComposeUiTest(400, 800) {
@@ -229,7 +227,7 @@ class BookReaderTest {
         val library = testLibrary()
         writeBook(library, "h2", "c1.xhtml" to paragraphs(60))
         val book = item("h2")
-        runBlocking { library.recordBookProgress(book, 3_000, 10_000, false) }
+        runBlocking { library.history.recordBookProgress(book, 3_000, 10_000, false) }
         mount(library)
         open(book)
         waitForText("lorem")

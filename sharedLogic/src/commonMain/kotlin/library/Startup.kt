@@ -61,7 +61,7 @@ public fun Library.start(
     prefsLoaded
     scope.launch {
         while (true) {
-            attempt { pruneHistory() }
+            attempt { history.prune(clock()) }
             attempt { pruneCaches() }
             delay(1.days)
         }
@@ -69,9 +69,9 @@ public fun Library.start(
     scope.launch {
         // ADR 0004: pre-added on first run and on upgrade unless the user removed it
         attempt { seedOfficialRepo() }
-        if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        if (attempt { groups.splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
-        attempt { seedTrackingOnce() }
+        attempt { tracking.seedOnce() }
         // why: disk work off the start path, so sync and the first refresh do not wait on it
         launch { attempt { pruneLocalBooks() } }
         // why: started before the first refresh, which then waits for what the other devices have
@@ -79,8 +79,8 @@ public fun Library.start(
         launch { runDeviceSync() }
         // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (docs/library.md)
         launch { attempt { watchTitlesLanguage() } }
-        attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
-        fetchMissingAvatarsLater()
+        attempt { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
+        feed.fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
         launch { runTrackerPush() }
         launch {
@@ -113,7 +113,7 @@ internal suspend fun Library.runDeviceSync() = coroutineScope {
  * the round without its finish, and its stats and retries would not be stored. Its notices go where the start-up ones go ([startupNotices]).
  */
 public fun Library.refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = scope.launch {
-    refresh(mode).notices().forEach { startupChannel.send(it) }
+    feed.refresh(mode).notices().forEach { startupChannel.send(it) }
 }
 
 /** The notices [start] reports; they wait in a buffer until collected, each reaching one collector. */

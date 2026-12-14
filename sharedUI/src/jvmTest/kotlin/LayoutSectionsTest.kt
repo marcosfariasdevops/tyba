@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -32,7 +31,7 @@ class LayoutSectionsTest {
             runBlocking {
                 lib.createPlaylist("Road trip")
                 db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
-                lib.createGroup("Fun")
+                lib.groups.create("Fun")
                 lib.setDensity(screen, density)
             }
         }

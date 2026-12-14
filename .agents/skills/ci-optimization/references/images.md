@@ -8,7 +8,7 @@ Prefix `IMG-`. What a job installs before it can do its work.
 - Level: must
 - Source: https://docs.docker.com/build/cache/optimize/
 
-A job that runs `apt-get update && apt-get install` or `dnf install` pays for mirror latency on every run, and the time is unbounded: one release job spent 15 to 17 minutes in `apt-get update` on x86_64 runners while the same step took 30 seconds on arm64. Build an image with the tools (a stage per job kind), and run the job in it (`container:`), or run the tool in a container.
+A job that runs `apt-get update && apt-get install` or `dnf install` pays for mirror latency on every run, and the time is unbounded: one release job spent a quarter of an hour in `apt-get update` on one runner architecture while the same step took 30 seconds on another. Build an image with the tools (a stage per job kind), and run the job in it (`container:`), or run the tool in a container.
 
 ### IMG-02: Tag the CI image by the hash of its definition, and build it only when that tag is missing.
 

@@ -71,7 +71,7 @@ class FeedChipsTest {
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(UiLayoutPref, UiLayout.TABLET) }
-        setContent { App(library, testPlayerUi(library)) }
+        setContent { TestApp(library, testPlayerUi(library)) }
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")
     }

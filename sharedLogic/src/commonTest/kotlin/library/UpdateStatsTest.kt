@@ -25,7 +25,7 @@ class UpdateStatsTest {
     @Test fun overviewCountsTiersPerSource() = runBlocking<Unit> {
         val l = library()
         l.set(sourceStatsPref("a"), SourceStats().withCalls(CallCount(12, 2), now))
-        val all = l.updateOverview().first().associateBy { it.source }
+        val all = l.feed.updateOverview().first().associateBy { it.source }
         val a = all.getValue("a")
         assertEquals(2, a.subscriptions)
         assertEquals(mapOf(WatchTier.FREQUENT to 1, WatchTier.RARE to 1), a.tiers)
@@ -33,15 +33,15 @@ class UpdateStatsTest {
         assertEquals(RateLimit.Auto, a.limit)
         assertFalse(a.heavy)
         assertEquals(1, all.getValue("b").subscriptions)
-        assertEquals("a", l.updateOverview().first().first().source)
+        assertEquals("a", l.feed.updateOverview().first().first().source)
         l.set(sourceStatsPref("b"), SourceStats(heavy = true))
-        assertEquals(l.isHeavyLoad("b"), l.updateOverview().first().first { it.source == "b" }.heavy)
+        assertEquals(l.isHeavyLoad("b"), l.feed.updateOverview().first().first { it.source == "b" }.heavy)
     }
 
     @Test fun channelLinesCarryCadenceAndNextCheck() = runBlocking<Unit> {
         val l = library()
         l.db.subscriptions().setRefreshed("a", "watched", now, null)
-        val lines = l.channelUpdates("a")
+        val lines = l.feed.channelUpdates("a")
         assertEquals(listOf("watched", "idle"), lines.map { it.sub.creatorId })
         val watched = lines.first()
         assertEquals(7 * DAY_MILLIS, watched.cadence?.typicalGapMillis)

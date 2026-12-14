@@ -62,11 +62,11 @@ class FeedRefreshTest {
         var shown by mutableStateOf(true)
         setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen(lib, onOpenSubscriptions = {}) } }
         onNodeWithContentDescription("Refresh").performClick()
-        waitUntil(timeoutMillis = 15_000) { lib.updates.value.running }
+        waitUntil(timeoutMillis = 15_000) { lib.feed.updates.value.running }
         shown = false
         waitForIdle()
         gate.complete(Unit)
-        waitUntil(timeoutMillis = 15_000) { !lib.updates.value.running }
+        waitUntil(timeoutMillis = 15_000) { !lib.feed.updates.value.running }
         assertNotNull(runBlocking { db.subscriptions().list().single().lastRefreshMillis }, "the round stored its result")
     }
 

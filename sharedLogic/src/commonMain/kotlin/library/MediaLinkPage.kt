@@ -75,7 +75,7 @@ public fun Library.mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
                 combine(series.map { (key, type) -> seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
             }
         }
-    combine(link, mediaLinkUploads(id), fetched, distractions(), sourceOrder(), continues) { args ->
+    combine(link, mediaLinkUploads(id), fetched, channels.distractions(), sourceOrder(), continues) { args ->
         @Suppress("UNCHECKED_CAST")
         val view = args[0] as MediaLinkView?
 
@@ -155,10 +155,10 @@ private suspend fun Library.fetchUnfollowed(member: MediaLinkMember): Fetched = 
 }
 
 private suspend fun Library.fetchChannel(member: MediaLinkMember): Fetched {
-    val info = channelInfo(member.source, member.refId, member.name)
+    val info = channels.info(member.source, member.refId, member.name)
     if (info.error == null) refreshMember(member, info.name, info.avatar)
     val page = read(CacheEntry.channelTab(member.source, member.refId, CreatorTab.VIDEOS))?.takeIf { it.fresh }?.value
-        ?: channelTab(member.source, member.refId, CreatorTab.VIDEOS)
+        ?: channels.tab(member.source, member.refId, CreatorTab.VIDEOS)
     val sub = Subscription(member.source, member.refId, info.name.ifBlank { member.name }, kind = SubscriptionKind.CHANNEL)
     val now = clock()
     return Fetched(page.items.map { it.toFeedItem(sub, now) }, null)
@@ -187,7 +187,7 @@ private suspend fun Library.refreshMember(member: MediaLinkMember, name: String,
 }
 
 /**
- * Follows member [key] of media link [id] with no groups ticked: a channel through [Subscriptions.subscribe], a series through
+ * Follows member [key] of media link [id] with no groups ticked: a channel through [SubscriptionRepository.subscribe], a series through
  * [seriesInfo] and [followSeries]. Throws [IllegalArgumentException] for a reference member or one not in the link.
  */
 public suspend fun Library.followMember(id: Long, key: MemberKey) {
@@ -195,7 +195,7 @@ public suspend fun Library.followMember(id: Long, key: MemberKey) {
     val member = requireNotNull(db.mediaLinks().members(id).firstOrNull { it.key == key }) { "No member $key in media link $id" }
     when (key.kind) {
         SubscriptionKind.CHANNEL -> {
-            val name = member.name.ifBlank { channelInfo(key.source, key.refId).name }
+            val name = member.name.ifBlank { channels.info(key.source, key.refId).name }
             subscriptions.subscribe(key.source, CreatorRef(key.refId, name, member.avatar), emptySet())
         }
 

@@ -3,9 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Settings › Updates › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
 public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefScope.SYNCED, false)
@@ -77,14 +74,6 @@ internal suspend fun Library.notifyingChannels(subs: List<Subscription>): Set<Su
     return newsChannels(subs)
 }
 
-/** Whether any subscription is in the Frequent watch tier now. */
-public fun Library.hasFrequentChannels(): Flow<Boolean> = combine(db.subscriptions().observe(), db.history().observeChannelWatches()) { subs, watches ->
-    val now = clock()
-    // why: the same rule as [watchTiers], read off each channel's newest watch instead of every history row
-    val frequent = watches.filter { now - it.lastWatchedAtMillis <= FREQUENT_WINDOW_MILLIS }.map { SubKey(it.source, it.creatorId) }.toSet()
-    subs.any { it.key in frequent }
-}.distinctUntilChanged()
-
 /** Hands [items] to the platform; a failure to post never fails the refresh. */
 internal suspend fun Library.announce(all: List<FeedItem>) {
     if (all.isEmpty()) return
@@ -101,8 +90,3 @@ internal suspend fun Library.announce(all: List<FeedItem>) {
         // why: a notification that cannot be posted is lost, the items are still in the feed
     }
 }
-
-/** A feed item by its key, for a notification that opens it. */
-public suspend fun Library.feedItem(source: String, itemId: String): FeedItem? = db.feed().get(source, itemId)
-
-public suspend fun Library.setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)

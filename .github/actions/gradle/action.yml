@@ -41,6 +41,42 @@ runs:
         printf '%s\n' systemProp.org.gradle.internal.repository.max.tentatives=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+    # why: #803, Maven Central answered the runners' downloads with HTTP 429 (7 of the last 25 failed runs). Google's mirror of it serves
+    # the same artifacts without that throttle, so an init script in the Gradle user home (it reaches every build, build-logic's included,
+    # and no file in the tree changes) puts it first in both the plugin and the dependency repositories of every settings file. The
+    # content filter keeps the groups only Google's Maven serves (androidx, com.android, com.google.android, firebase, gms, testing.platform)
+    # off it, so those cost no request there; the other com.google groups (Guava, KSP, ZXing, protobuf, gson) live on Central, so they go
+    # through the mirror too, and
+    # Central stays behind it as the fallback for what the mirror lacks. The tree has no gradle/verification-metadata.xml, so no checksum
+    # is verified against the mirror; its files are the ones Central serves, over HTTPS. Part of the cache key (this file is in it)
+    - name: maven-central-mirror
+      shell: sh
+      run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-central-mirror.init.gradle" <<'EOF'
+        def addMirror = { repositories ->
+          def mirror = repositories.maven {
+            name = 'mavenCentralMirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            content {
+              excludeGroupByRegex('androidx.*')
+              excludeGroupByRegex('com\\.android.*')
+              excludeGroupByRegex('com\\.google\\.(android|firebase|gms|testing\\.platform).*')
+            }
+          }
+          repositories.remove(mirror)
+          repositories.add(0, mirror)
+        }
+        // settingsEvaluated, not beforeSettings: a settings file with no pluginManagement repositories (build-logic's) gets Gradle's
+        // default, the plugin portal, which a repository added earlier would replace; here it is declared before the mirror goes in front
+        settingsEvaluated { settings ->
+          if (settings.pluginManagement.repositories.isEmpty()) {
+            settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          addMirror(settings.pluginManagement.repositories)
+          addMirror(settings.dependencyResolutionManagement.repositories)
+        }
+        EOF
     # why: setup-gradle's default cache provider is proprietary (#559, ADR 0016), so it only installs Gradle here and the caches below
     # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1

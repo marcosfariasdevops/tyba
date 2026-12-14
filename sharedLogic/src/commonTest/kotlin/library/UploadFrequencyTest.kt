@@ -29,7 +29,7 @@ class UploadFrequencyTest {
         assertEquals(30 * DAY_MILLIS, l.db.subscriptions().get("a", "monthly")?.uploadGapMillis)
         assertNull(l.db.subscriptions().get("a", "new")?.uploadGapMillis)
 
-        suspend fun creators(vararg f: UploadFrequency) = l.feed(FeedFilter(frequencies = f.toSet())).first().map { it.creatorId }.toSet()
+        suspend fun creators(vararg f: UploadFrequency) = l.feed.items(FeedFilter(frequencies = f.toSet())).first().map { it.creatorId }.toSet()
         assertEquals(setOf("daily"), creators(UploadFrequency.DAILY))
         assertEquals(setOf("few", "weekly"), creators(UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY))
         assertEquals(setOf("monthly", "new"), creators(UploadFrequency.RARELY))

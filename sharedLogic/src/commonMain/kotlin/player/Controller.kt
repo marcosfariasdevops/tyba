@@ -26,12 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pushProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePartPosition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
@@ -325,9 +320,9 @@ public class PlayerController internal constructor(
 
     /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
     private suspend fun record(np: NowPlaying, pos: Long, dur: Long?, force: Boolean = true) {
-        val p = np.part ?: return library.recordProgress(np.item, pos, dur, false)
+        val p = np.part ?: return library.history.recordProgress(np.item, pos, dur, false)
         val kind = if (np.detail?.partsKind == PartsKind.EPISODES) "episodes" else "parts"
-        library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
+        library.history.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
         if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
             val finished = Progress.reached(np.item.type, pos, dur)
             // why: docs/library.md, the source's answer never holds up playback
@@ -438,7 +433,7 @@ public class PlayerController internal constructor(
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val prefs = library.playbackPrefs()
             val part = r.detail?.parts?.getOrNull(index ?: -1)
-            val start = startMillis ?: if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
+            val start = startMillis ?: if (part != null) library.history.resumePartPosition(item, part.id) else library.history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
             s.subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
@@ -459,7 +454,7 @@ public class PlayerController internal constructor(
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             entry?.let { loadEntries(shown, it) }
-            if (p.live) library.recordProgress(item, 0, null, true)
+            if (p.live) library.history.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

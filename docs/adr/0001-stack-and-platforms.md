@@ -11,7 +11,7 @@ The app has to run on Android and Linux, and must not be Electron or a web app. 
 - Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions that work; tools that would escape the sandbox stay out.
 - Windows and macOS ship as Compose Multiplatform `nativeDistributions` packages (`jpackage`): an MSI, and a DMG each for Apple silicon and Intel, each built on a runner of its own OS. They are unsigned until signing certificates exist, and the release notes say so.
 - Android 10 is the minimum, so device-sync sockets can require TLS 1.3.
-- One pinned Temurin JDK everywhere.
+- One JDK line, 25, everywhere: a pinned Temurin build for Gradle in CI and for the Windows and macOS runtimes.
 
 Libraries, flags, permissions and package formats are in [docs/platforms.md](../platforms.md).
 

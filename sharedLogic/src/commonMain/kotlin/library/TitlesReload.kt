@@ -171,8 +171,8 @@ internal suspend fun Library.titlesStale(sourceKey: String, writtenAtMillis: Lon
 internal suspend fun Library.reloadTitles(key: SubKey) {
     val sub = db.subscriptions().get(key.source, key.creatorId) ?: return
     if (!sub.titlesStale(prefValue(titlesStaleBeforePref(sub.source)))) return
-    refreshSubscription(sub.source, sub.creatorId)
-    if (sub.kind == SubscriptionKind.CHANNEL && supportsCreator(sub.source)) {
+    feed.refreshSubscription(sub.source, sub.creatorId)
+    if (sub.kind == SubscriptionKind.CHANNEL && channels.supportsCreator(sub.source)) {
         val c = callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
         write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
         storeDetails(sub.source, sub.creatorId, c)

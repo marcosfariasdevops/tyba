@@ -33,7 +33,7 @@ private class UploadsFx {
 
     suspend fun round(): List<List<String>> {
         announced.clear()
-        lib.refresh(RefreshMode.ALL)
+        lib.feed.refresh(RefreshMode.ALL)
         return announced.toList()
     }
 }
@@ -63,10 +63,10 @@ class NewUploadsTest {
         f.entries += "a" to NOW - HOUR
         assertEquals(emptyList(), f.round())
         f.lib.set(NewUploadsPref, true)
-        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.NEVER)
+        f.lib.subscriptions.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.NEVER)
         f.entries += "b" to NOW - HOUR
         assertEquals(emptyList(), f.round())
-        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.DEFAULT)
+        f.lib.subscriptions.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.DEFAULT)
         f.entries += "c" to NOW - HOUR
         assertEquals(listOf(listOf("c")), f.round())
     }
@@ -78,10 +78,10 @@ class NewUploadsTest {
         f.lib.set(NotifyForPref, NotifyFor.CHOSEN)
         f.entries += "a" to NOW - HOUR
         assertEquals(emptyList(), f.round())
-        f.lib.setNotify(sub(), NotifyMode.ALWAYS)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.ALWAYS)
         f.entries += "b" to NOW - HOUR
         assertEquals(listOf(listOf("b")), f.round())
-        f.lib.setNotify(sub(), NotifyMode.DEFAULT)
+        f.lib.subscriptions.setNotify(sub(), NotifyMode.DEFAULT)
         f.lib.set(NotifyForPref, NotifyFor.OFTEN)
         f.entries += "c" to NOW - HOUR
         assertEquals(emptyList(), f.round())
@@ -93,7 +93,7 @@ class NewUploadsTest {
     @Test fun anOldBackupsMuteBecomesNever() = runBlocking {
         val f = UploadsFx()
         f.setUp()
-        f.lib.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.ALWAYS)
+        f.lib.subscriptions.setNotify(f.lib.db.subscriptions().list().single(), NotifyMode.ALWAYS)
         val wire = f.lib.db.subscriptions().list().single().toWire()
         assertEquals(true, wire.notify)
         assertEquals(NotifyMode.ALWAYS, wire.toEntity().notify)
@@ -106,7 +106,7 @@ class NewUploadsTest {
         f.setUp()
         f.lib.onNewUploads = { error("no notification service") }
         f.entries += "new" to NOW - HOUR
-        f.lib.refresh(RefreshMode.ALL)
+        f.lib.feed.refresh(RefreshMode.ALL)
         assertEquals(1, f.lib.db.feed().list().size)
     }
 }

@@ -82,10 +82,10 @@ class ReadModelsTest {
             Group(2, "Y", 1, allChannels = true) to emptyList(),
             Group(3, "Z", 2, sources = setOf(RSS_SOURCE)) to listOf(a, r2),
             Group(4, "W", 3, sources = setOf(RSS_SOURCE), allChannels = true) to emptyList(),
-        ).map { (g, ms) -> g.copy(id = lib.createGroup(g.name, g.types, g.sources, g.allChannels, ms.map { it.key })) }
+        ).map { (g, ms) -> g.copy(id = lib.groups.create(g.name, g.types, g.sources, g.allChannels, ms.map { it.key })) }
         val m = lib.groupedSubscriptions().first()
         for (g in groups) {
-            val kept = lib.feed(FeedFilter(groupId = g.id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
+            val kept = lib.feed.items(FeedFilter(groupId = g.id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
             assertEquals(kept, m.membersOf(g.id).map { it.key }.toSet(), g.name)
         }
     }
@@ -101,7 +101,7 @@ class ReadModelsTest {
     @Test fun flowCarriesMembers() = runTest {
         val lib = testLibrary()
         lib.db.subscriptions().insertIgnore(listOf(a, b))
-        val id = lib.createGroup("X", members = listOf(a.key))
+        val id = lib.groups.create("X", members = listOf(a.key))
         assertEquals(1, lib.groupedSubscriptions().first { g -> g.members.isNotEmpty() }.countOf(id))
     }
 }

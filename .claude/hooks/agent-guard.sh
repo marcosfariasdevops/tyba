@@ -57,12 +57,12 @@ case $role in
     esac ;;
   test-writer)
     for p in "$path" "$pattern"; do [ -n "$p" ] && is_code "$p" && ! is_test "$p" && deny "implementation files are hidden: $p"; done
-    if [ "$tool" = Bash ] && ! printf '%s' "$command" | grep -Eq '^\s*(\./gradlew|flock [^ ]+ \./gradlew)'; then
+    if [ "$tool" = Bash ]; then
       printf '%s' "$command" | grep -Eq 'src/[A-Za-z]*Main|src/main' && deny "implementation files are hidden"
     fi ;;
   implementer)
     for p in "$path" "$pattern"; do [ -n "$p" ] && is_test "$p" && deny "test files are hidden: $p"; done
-    if [ "$tool" = Bash ] && ! printf '%s' "$command" | grep -Eq '^\s*(\./gradlew|flock [^ ]+ \./gradlew)'; then
+    if [ "$tool" = Bash ]; then
       printf '%s' "$command" | grep -Eq 'src/[A-Za-z]*Test|src/test|Test\.kt|testing/' && deny "test files are hidden"
     fi ;;
   *) deny "unknown role" ;;

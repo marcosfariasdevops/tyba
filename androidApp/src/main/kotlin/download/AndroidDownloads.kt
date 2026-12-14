@@ -20,13 +20,12 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
-/** Process singletons shared by the activity and (004.5) the download worker. */
+/** The Android hooks of the process's library and download queue, which Koin builds once per process (ADR 0002). */
 object AndroidDownloads {
-    private var library: Library? = null
-    private var manager: DownloadManager? = null
+    private var started = false
 
-    @Synchronized fun library(context: Context): Library = library ?: openLibrary(context.applicationContext).also {
-        library = it
+    /** Opens the library with its Android hooks attached; Koin's definition of `Library` (`androidModule`). */
+    fun newLibrary(context: Context): Library = openLibrary(context.applicationContext).also {
         it.webView = AndroidWebViewBackend(context.applicationContext)
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
@@ -50,8 +49,10 @@ object AndroidDownloads {
         })
     }
 
-    @Synchronized fun get(context: Context): DownloadManager = manager ?: DownloadManager(library(context), AndroidDownloadHost(context.applicationContext)).also {
-        manager = it
+    /** Starts [manager] once per process, shared by the activity and (004.5) the download worker. */
+    @Synchronized fun start(context: Context, manager: DownloadManager): DownloadManager = manager.also {
+        if (started) return@also
+        started = true
         it.start()
         // why: a foreground worker keeps downloads alive in the background and resumes them after process death
         MainScope().launch {

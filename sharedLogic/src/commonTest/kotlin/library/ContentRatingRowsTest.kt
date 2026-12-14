@@ -27,9 +27,9 @@ class ContentRatingRowsTest {
         l.db.history().insertAll(ratings.map { historyEntry(it.first, it.second) })
     }
 
-    private suspend fun Library.feedIds() = feed(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
+    private suspend fun Library.feedIds() = feed.items(FeedFilter(), limit = 50).first().map { it.itemId }.sorted()
 
-    private suspend fun Library.historyIds() = history().first().map { it.itemId }.sorted()
+    private suspend fun Library.historyIds() = history.entries().first().map { it.itemId }.sorted()
 
     private val mixed = arrayOf("safe" to ContentRating.SAFE, "ero" to ContentRating.EROTICA)
 

@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.desktop.TestApp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
@@ -69,7 +70,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
@@ -205,7 +205,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                     val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                     override val lifecycle: Lifecycle get() = reg
                 }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { App(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
+                setContent { CompositionLocalProvider(LocalDensity provides Density(this@UiShots.density), LocalLifecycleOwner provides owner) { TestApp(e.library, e.ui, desktop = if (sizeName == "desktop") DesktopUi() else null) } }
                 settle()
                 fun capture(file: String) = ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$sizeName/$file.png").apply { parentFile.mkdirs() })
                 try {

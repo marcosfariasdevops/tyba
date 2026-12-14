@@ -16,10 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 
 /** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
@@ -236,10 +234,10 @@ internal class GroupDraft(val groupId: Long?) {
         val saved = if (allChannels) null else rule
         try {
             if (groupId == null) {
-                library.createGroup(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
+                library.groups.create(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
             } else {
                 val base = model?.groups?.firstOrNull { it.id == groupId } ?: o.group
-                library.updateGroup(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
+                library.groups.update(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
             }
             return true
         } catch (e: IllegalArgumentException) {

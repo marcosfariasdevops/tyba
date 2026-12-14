@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedui.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -39,7 +38,7 @@ fun watchUploads(
         combine(library.pref(NewUploadsPref), library.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
                 delay(TimeUnit.MINUTES.toMillis(every.minutes))
-                library.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
+                library.feed.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
             }
         }
     }

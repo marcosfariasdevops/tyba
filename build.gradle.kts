@@ -31,7 +31,8 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure.
+// why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp is not measured, so its
+// unit tests (Robolectric included) add no coverage and the Android app stays outside the ratchet (docs/testing.md).
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
 dependencies { measured.forEach { kover(project(it)) } }

@@ -65,7 +65,7 @@ class LibraryScopeTest {
         val l = testLibrary()
         val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
         l.db.subscriptions().insertIgnore(subs)
-        val id = l.createGroup("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
+        val id = l.groups.create("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
         val choices = l.scopeChoices().first()
         val grouped = l.groupedSubscriptions().first()
         val categoriesOf = mapOf(SubKey("a", "c1") to setOf("Gaming"), SubKey("a", "c2") to setOf("Gaming"))
@@ -75,7 +75,7 @@ class LibraryScopeTest {
         assertEquals(listOf("c1", "c3"), FeedFilter(groupId = id).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId }.sorted())
         val byVideo = choices.copy(categoryMode = CategoryMode.VIDEO)
         assertEquals(listOf("c1"), FeedFilter(groupId = id, categories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf).map { it.creatorId })
-        l.deleteGroup(id)
+        l.groups.delete(id)
         assertEquals(3, FeedFilter(groupId = id).within(l.scopeChoices().first()).shown(all, l.groupedSubscriptions().first(), categoriesOf).size)
     }
 }

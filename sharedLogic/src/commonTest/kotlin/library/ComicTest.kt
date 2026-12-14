@@ -105,29 +105,29 @@ class ComicTest {
     @Test fun pageProgressRoundTripsThroughHistory() = runBlocking<Unit> {
         val l = library()
         val c1 = chapter("c1", 1, 1.0)
-        assertEquals(0, l.resumePage(c1))
-        l.recordPageProgress(c1, 3, 20)
+        assertEquals(0, l.history.resumePage(c1))
+        l.history.recordPageProgress(c1, 3, 20)
         val row = l.db.history().get(SOURCE, "c1")!!
         assertEquals(3 to 20, row.pageIndex to row.pageCount)
         assertEquals(3L to 20L, row.positionMillis to row.durationMillis)
         assertFalse(row.finished)
         assertEquals(ref(1, 1.0), row.entry)
         assertEquals(ContentType.COMIC, row.type)
-        assertEquals(3, l.resumePage(c1))
-        l.recordPageProgress(c1, 7, 20)
-        assertEquals(7, l.resumePage(c1), "the latest page wins")
+        assertEquals(3, l.history.resumePage(c1))
+        l.history.recordPageProgress(c1, 7, 20)
+        assertEquals(7, l.history.resumePage(c1), "the latest page wins")
         l.scope.cancel()
     }
 
     @Test fun theLastPageSeenFinishesTheChapter() = runBlocking<Unit> {
         val l = library()
         val c1 = chapter("c1", 1, 1.0)
-        l.recordPageProgress(c1, 18, 20)
+        l.history.recordPageProgress(c1, 18, 20)
         assertFalse(l.db.history().get(SOURCE, "c1")!!.finished, "a page near the end is not the end")
-        l.recordPageProgress(c1, 19, 20)
+        l.history.recordPageProgress(c1, 19, 20)
         assertTrue(l.db.history().get(SOURCE, "c1")!!.finished)
-        assertEquals(0, l.resumePage(c1), "a finished chapter reopens at the start")
-        l.recordPageProgress(chapter("c2", 1, 2.0), 0, 1)
+        assertEquals(0, l.history.resumePage(c1), "a finished chapter reopens at the start")
+        l.history.recordPageProgress(chapter("c2", 1, 2.0), 0, 1)
         assertTrue(l.db.history().get(SOURCE, "c2")!!.finished, "a one-page chapter is finished at once")
         l.scope.cancel()
     }
@@ -135,15 +135,15 @@ class ComicTest {
     @Test fun finishingAChapterFeedsTrackingLikeAnEpisode() = runBlocking<Unit> {
         val l = library()
         val c1 = chapter("c1", 1, 1.0)
-        l.recordPageProgress(c1, 5, 20)
+        l.history.recordPageProgress(c1, 5, 20)
         assertNull(l.db.tracked().get(SOURCE, "cm"), "a chapter left half read adds nothing")
-        l.recordPageProgress(c1, 19, 20)
+        l.history.recordPageProgress(c1, 19, 20)
         val row = l.db.tracked().get(SOURCE, "cm")!!
         assertEquals(TrackStatus.CURRENT to 1, row.status to row.progress)
         assertEquals(ContentType.COMIC, row.type)
-        l.recordPageProgress(c1, 19, 20)
+        l.history.recordPageProgress(c1, 19, 20)
         assertEquals(1, l.db.tracked().get(SOURCE, "cm")!!.progress, "seeing the last page again counts the chapter once")
-        l.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
+        l.history.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
         assertEquals(2, l.db.tracked().get(SOURCE, "cm")!!.progress)
         l.scope.cancel()
     }
@@ -151,32 +151,32 @@ class ComicTest {
     @Test fun pageProgressIsNotRecordedWhileHistoryIsPaused() = runBlocking<Unit> {
         val l = library()
         l.set(HistoryPausedPref, true)
-        l.recordPageProgress(chapter("c1", 1, 1.0), 2, 10)
+        l.history.recordPageProgress(chapter("c1", 1, 1.0), 2, 10)
         assertNull(l.db.history().get(SOURCE, "c1"))
         l.scope.cancel()
     }
 
     @Test fun continueResumesAnUnfinishedChapterAtItsPage() = runBlocking<Unit> {
         val l = library()
-        l.recordPageProgress(chapter("c1", 1, 1.0), 4, 20)
+        l.history.recordPageProgress(chapter("c1", 1, 1.0), 4, 20)
         val next = l.seriesContinue(SOURCE, "cm").first()!!
         assertEquals("c1" to true, next.item.itemId to next.resume)
         assertEquals(ContentType.COMIC, next.item.type)
-        assertEquals(4, l.resumePage(next.item))
+        assertEquals(4, l.history.resumePage(next.item))
         l.scope.cancel()
     }
 
     @Test fun continueMovesToTheNextChapterOnceTheLastPageWasSeen() = runBlocking<Unit> {
         val l = library()
-        l.recordPageProgress(chapter("c1", 1, 1.0), 19, 20)
+        l.history.recordPageProgress(chapter("c1", 1, 1.0), 19, 20)
         assertEquals("c2", l.seriesContinue(SOURCE, "cm").first()!!.item.itemId)
-        l.recordPageProgress(chapter("c2", 1, 2.0), 5, 5)
+        l.history.recordPageProgress(chapter("c2", 1, 2.0), 5, 5)
         val across = l.seriesContinue(SOURCE, "cm").first()!!
         assertEquals("c10", across.item.itemId, "into the next volume")
         assertEquals(2, across.item.entry?.section)
-        l.recordPageProgress(chapter("c10", 2, 10.0), 8, 8)
+        l.history.recordPageProgress(chapter("c10", 2, 10.0), 8, 8)
         assertEquals("c10.5", l.seriesContinue(SOURCE, "cm").first()!!.item.itemId, "chapter 10.5 follows 10")
-        l.recordPageProgress(chapter("c10.5", 2, 10.5), 3, 3)
+        l.history.recordPageProgress(chapter("c10.5", 2, 10.5), 3, 3)
         assertNull(l.seriesContinue(SOURCE, "cm").first(), "the last chapter was read to its end")
         l.scope.cancel()
     }
@@ -251,12 +251,12 @@ class ComicTest {
 
     @Test fun nextUnreadEntrySkipsFinishedChaptersAcrossVolumes() = runBlocking<Unit> {
         val l = library()
-        l.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
+        l.history.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
         assertEquals("c10", l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "c2 was read to its last page")
-        l.recordPageProgress(chapter("c10", 2, 10.0), 0, 8)
+        l.history.recordPageProgress(chapter("c10", 2, 10.0), 0, 8)
         assertEquals("c10", l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "a chapter only started is not skipped")
-        l.recordPageProgress(chapter("c10", 2, 10.0), 7, 8)
-        l.recordPageProgress(chapter("c10.5", 2, 10.5), 2, 3)
+        l.history.recordPageProgress(chapter("c10", 2, 10.0), 7, 8)
+        l.history.recordPageProgress(chapter("c10.5", 2, 10.5), 2, 3)
         assertNull(l.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1"), "every later chapter is finished")
         l.scope.cancel()
     }

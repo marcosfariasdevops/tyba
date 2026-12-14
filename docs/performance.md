@@ -51,12 +51,12 @@ Desktop, 2026-11-30, UI thread CPU time (two runs where a range is given):
 
 First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling both grids: resident 420–470 MB, heap 38 MB, image cache 1 MB. After the reader: resident 520–540 MB, image cache 73–76 MB.
 
-## What costs frame time
+## Rules for frame time
 
-- Drawing dominates a scroll: in a profile of the warm Feed scroll, Skia's native drawing (`RenderNode_nDrawInto`) takes about half of the UI thread's samples, the composition of the cards about a tenth, and no single app function more than that.
-- A blur modifier on a list item re-runs the blur on every frame for every item on screen. On the Feed's music and podcast cards it cost about a third of the scroll's CPU time and 150 MB of resident memory. Blur an image once, in the image request (`BackdropBlur` in `sharedUI/src/commonMain/kotlin/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
-- The reader's crop-border scan reads sampled pixels one at a time: about 1.2 ms per 1000x1500 page and 0.6 ms per 800x12000 strip, on Coil's thread. Not worth batching.
-- The reader preloads with the request and the size it draws with (`PagePreload.kt`): a bare request decoded the page at its original size (38–41 MB of image cache for nine Fixture Comic pages) and, for slices and cropped or split pages, under a key the drawn request never hit.
+- Drawing dominates a scroll: Skia's native drawing takes about half of the UI thread's samples on the warm Feed, so cutting composition work alone buys little.
+- Never put a blur modifier on a list item: it re-runs on every frame for every item on screen (about a third of the scroll's CPU time and 150 MB of resident memory on the Feed's music and podcast cards). Blur an image once, in the image request (`BackdropBlur` in `sharedUI/src/commonMain/kotlin/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
+- Preload with the request and the size the screen draws with (`PagePreload.kt`): a bare request decodes at the original size (38–41 MB of image cache for nine Fixture Comic pages) and, for slices and cropped or split pages, under a key the drawn request never hits.
+- The reader's crop-border scan reads sampled pixels one at a time (about 1.2 ms per 1000x1500 page, 0.6 ms per 800x12000 strip, on Coil's thread); batching is not worth it.
 - Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.
 
 ## Memory diagnostics
@@ -69,7 +69,7 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 
 ## Native heap trim
 
-- On the desktop the resident size can climb past 1.2 GB while the Java heap stays at 40–120 MB: glibc keeps freed memory in the arenas of threads that come and go (mpv decoder threads, QuickJS runs, image decodes). `MALLOC_ARENA_MAX=2` moves it into fewer arenas without returning it.
+- On the desktop the resident size can climb past 1.2 GB while the Java heap stays at 40–120 MB: glibc keeps freed memory in the arenas of threads that come and go (mpv decoder threads, QuickJS runs, image decodes). Capping the arenas with `MALLOC_ARENA_MAX=2` was tried and is not used: it moves the memory into fewer arenas without returning it.
 - The desktop app starts with `-XX:TrimNativeHeapInterval=30000` in the Compose `jvmArgs`, so the Flatpak and jpackage installers carry it. HotSpot calls `malloc_trim` every 30 s on its own thread: each trim returned 3–230 MB (about 70 MB on average) in 4–23 ms, and the resident size settled at about 780 MB in the measured runs.
 - Only glibc can trim: on Windows and macOS HotSpot turns the flag off and logs a warning at start, so `desktopApp/build.gradle.kts` passes it only to the Linux launcher.
 - The remaining baseline (about 400 MB native, 380 MB JVM) is not growth.

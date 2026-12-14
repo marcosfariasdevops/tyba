@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -79,7 +78,7 @@ class GroupRulesUiTest {
         val library = testLibrary(db)
         val (rule, plain) = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.createGroup("Lofi", rule = GroupRule(name, "lofi")) to library.createGroup("Plain")
+            library.groups.create("Lofi", rule = GroupRule(name, "lofi")) to library.groups.create("Plain")
         }
         setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
         waitUntil { onAllNodesWithText("Lofi beats", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -99,7 +98,7 @@ class GroupRulesUiTest {
     fun subscribeDialogTicksMatchingGroupsAndUntickingBans() = runComposeUiTest {
         val db = testDatabase()
         val library = testLibrary(db)
-        val rule = runBlocking { library.createGroup("Beats", rule = GroupRule(name, "beats")) }
+        val rule = runBlocking { library.groups.create("Beats", rule = GroupRule(name, "beats")) }
         setContent { TestHost(library) { SubscribeDialog(library, "none.ext", CreatorRef("c", "Lofi Beats"), onDismiss = {}) } }
         waitUntil { onAllNodesWithTag("group-tick").fetchSemanticsNodes().size == 1 }
         onNodeWithTag("group-tick").assertIsOn()
@@ -115,7 +114,7 @@ class GroupRulesUiTest {
         val cafe = Subscription("rss", "https://h/cafe", "Café Music")
         val id = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, cafe))
-            library.createGroup("Pick", members = listOf(lofi.key))
+            library.groups.create("Pick", members = listOf(lofi.key))
         }
         setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("group-editor-list").fetchSemanticsNodes().isNotEmpty() }
@@ -140,8 +139,8 @@ class GroupRulesUiTest {
         val other = Subscription("rss", "https://h/other", "Other")
         val (studyGroup, chill) = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha, study, other))
-            val sg = library.createGroup("Study", members = listOf(study.key))
-            sg to library.createGroup("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
+            val sg = library.groups.create("Study", members = listOf(study.key))
+            sg to library.groups.create("Chill", rule = GroupRule(name, "lofi"), banned = listOf(alpha.key))
         }
         setContent { TestHost(library) { GroupEditorScreen(library, chill, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-exclude").fetchSemanticsNodes().isNotEmpty() }
@@ -177,9 +176,9 @@ class GroupRulesUiTest {
         val library = testLibrary(db)
         runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.createGroup("Chill", rule = GroupRule(name, "lofi"))
+            library.groups.create("Chill", rule = GroupRule(name, "lofi"))
         }
-        setContent { App(library, testPlayerUi(library)) }
+        setContent { TestApp(library, testPlayerUi(library)) }
         val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
         val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()
@@ -202,7 +201,7 @@ class GroupRulesUiTest {
         val library = testLibrary(db)
         val id = runBlocking {
             db.subscriptions().insertIgnore(listOf(lofi, alpha))
-            library.createGroup("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
+            library.groups.create("Lofi", rule = GroupRule(name, "nothing yet"), banned = listOf(alpha.key))
         }
         setContent { TestHost(library) { GroupEditorScreen(library, id, onDone = {}) } }
         waitUntil { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }

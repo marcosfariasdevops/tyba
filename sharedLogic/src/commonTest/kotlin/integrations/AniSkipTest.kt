@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fetchSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.linkTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -74,7 +73,7 @@ class AniSkipTest {
     @Test fun offSendsNothing() = runBlocking {
         val calls = Calls()
         val lib = library(calls)
-        lib.linkTracker(work, TrackerService.MAL, "21")
+        lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(emptyList(), lib.fetchSegments(item()))
         assertEquals(0, calls.requests.size)
     }
@@ -83,7 +82,7 @@ class AniSkipTest {
         val calls = Calls()
         val lib = library(calls)
         lib.set(IntegrationSwitch.ANISKIP.pref, true)
-        lib.linkTracker(work, TrackerService.MAL, "21")
+        lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(expected, lib.fetchSegments(item()))
         val req = calls.aniskip.single()
         assertEquals("/v2/skip-times/21/3", req.url.encodedPath)
@@ -96,7 +95,7 @@ class AniSkipTest {
         val calls = Calls()
         val lib = library(calls)
         lib.set(IntegrationSwitch.ANISKIP.pref, true)
-        lib.linkTracker(work, TrackerService.ANILIST, "5114")
+        lib.tracking.link(work, TrackerService.ANILIST, "5114")
         assertEquals(expected, lib.fetchSegments(item()))
         assertEquals(1, calls.anilist.size)
         assertEquals(true, calls.anilist.single().body.toByteArray().decodeToString().contains("idMal"))
@@ -146,7 +145,7 @@ class AniSkipTest {
         val calls = Calls()
         val lib = library(calls)
         lib.set(IntegrationSwitch.ANISKIP.pref, true)
-        lib.linkTracker(work, TrackerService.MAL, "21")
+        lib.tracking.link(work, TrackerService.MAL, "21")
         for (i in listOf(item(number = 3.5), item(number = 0.0), item(number = null), item(entry = false), item(type = ContentType.MUSIC))) {
             assertEquals(emptyList(), lib.fetchSegments(i))
         }
@@ -157,7 +156,7 @@ class AniSkipTest {
         val calls = Calls()
         val lib = library(calls, HttpStatusCode.NotFound)
         lib.set(IntegrationSwitch.ANISKIP.pref, true)
-        lib.linkTracker(work, TrackerService.MAL, "21")
+        lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(emptyList(), lib.fetchSegments(item()))
         assertEquals(1, calls.aniskip.size)
     }

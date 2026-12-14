@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pullProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -46,7 +45,7 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
         } else {
             // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
             if (part == null) pullProgress(it, item, parts)
-            val i = part ?: parts.map { p -> p.id }.let { ids -> resumePart(item, ids)?.let(ids::indexOf) } ?: 0
+            val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
             ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
         }
     }

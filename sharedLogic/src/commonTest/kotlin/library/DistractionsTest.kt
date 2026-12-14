@@ -39,7 +39,7 @@ class DistractionsTest {
         assertFalse(Distractions().hidesPost(Post("p", "u", membersOnly = true)))
     }
 
-    private suspend fun Library.ids() = feed(FeedFilter()).first().map { it.itemId }
+    private suspend fun Library.ids() = feed.items(FeedFilter()).first().map { it.itemId }
 
     @Test fun theFeedLeavesOutShortsAndLivesWhenHidden() = runBlocking {
         val l = testLibrary()
@@ -60,7 +60,7 @@ class DistractionsTest {
     }
 
     @Test fun everythingShowsByDefault() = runBlocking {
-        assertEquals(Distractions(), testLibrary().distractions().first())
+        assertEquals(Distractions(), testLibrary().channels.distractions().first())
         assertTrue(testLibrary().prefValue(CommentsBelowPref))
     }
 
@@ -86,9 +86,9 @@ class DistractionsTest {
 
     @Test fun upNextFollowsThePref() = runBlocking {
         val l = testLibrary()
-        assertEquals(3, l.upNext(related).first().items.size)
+        assertEquals(3, l.channels.upNext(related).first().items.size)
         l.set(HideUpNextPref, true)
-        assertTrue(l.upNext(related).first().hidden)
+        assertTrue(l.channels.upNext(related).first().hidden)
     }
 
     @Test fun hidesTabsForShortsAndLives() {
@@ -102,8 +102,8 @@ class DistractionsTest {
         val l = testLibrary()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
         l.db.feed().upsertAll(items)
-        assertEquals(3, l.visibleLocalChannelItems("a", "c").first().size)
+        assertEquals(3, l.channels.visibleLocalItems("a", "c").first().size)
         l.set(HideShortsPref, true)
-        assertEquals(listOf("video", "live"), l.visibleLocalChannelItems("a", "c").first().map { it.itemId })
+        assertEquals(listOf("video", "live"), l.channels.visibleLocalItems("a", "c").first().map { it.itemId })
     }
 }

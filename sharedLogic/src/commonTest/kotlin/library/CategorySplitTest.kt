@@ -24,7 +24,7 @@ class CategorySplitTest {
         l.sub("a", "Gaming")
         l.sub("b", "Gaming")
         val id = l.oldCategory("Gaming", "Gaming", "a", "b")
-        assertFalse(l.splitCategoriesOnce())
+        assertFalse(l.groups.splitCategoriesOnce())
         assertEquals(listOf(id), l.db.groups().list().map { it.id })
         assertEquals("Gaming", l.db.groups().get(id)!!.autoCategory)
     }
@@ -39,7 +39,7 @@ class CategorySplitTest {
         val pickedMore = l.oldCategory("Gaming", "Gaming", "a", "b", "c")
         val renamed = l.oldCategory("Tunes", "Music", "c")
         val narrowed = l.oldCategory("News", "News", "d", types = setOf(ContentType.VIDEO))
-        assertTrue(l.splitCategoriesOnce())
+        assertTrue(l.groups.splitCategoriesOnce())
         for (id in listOf(pickedMore, renamed, narrowed)) assertNull(l.db.groups().get(id)!!.autoCategory)
         assertEquals(setOf("a", "b", "c"), l.db.groups().membersOf(pickedMore).map { it.creatorId }.toSet())
         assertEquals(setOf("a", "b"), l.categoryMembers("Gaming"))
@@ -52,9 +52,9 @@ class CategorySplitTest {
         val l = testLibrary()
         l.sub("a", "Gaming")
         l.oldCategory("Mine", "Gaming", "a")
-        assertTrue(l.splitCategoriesOnce())
+        assertTrue(l.groups.splitCategoriesOnce())
         l.oldCategory("Other", "Music", "a")
-        assertFalse(l.splitCategoriesOnce())
+        assertFalse(l.groups.splitCategoriesOnce())
         assertEquals("Music", l.db.groups().list().first { it.name == "Other" }.autoCategory)
     }
 }

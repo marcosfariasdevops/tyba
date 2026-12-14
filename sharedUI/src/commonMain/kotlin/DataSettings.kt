@@ -65,10 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addRssFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openFile
@@ -321,7 +319,7 @@ private fun DataSettings(library: Library, section: SettingsSection, shown: Sett
                     destructive = true,
                     onConfirm = {
                         launchOp {
-                            library.clearCategories()
+                            library.groups.clearCategories()
                             getString(Res.string.data_categories_cleared)
                         }
                     },
@@ -432,7 +430,7 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
                 Icons.Default.Add,
                 {
                     add.run {
-                        library.addRssFeed(url.trim())
+                        library.subscriptions.addRssFeed(url.trim())
                         onDismiss()
                     }
                 },

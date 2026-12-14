@@ -81,8 +81,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
@@ -90,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
@@ -178,7 +175,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val selected = page?.members?.firstOrNull { it.view.tabKey == tabKey }
     val refresh: () -> Unit = {
         val members = link?.followed.orEmpty()
-        refresher.runIfIdle { members.forEach { library.refreshSubscription(it.source, it.creatorId) } }
+        refresher.runIfIdle { members.forEach { library.feed.refreshSubscription(it.source, it.creatorId) } }
         reload++
     }
 
@@ -187,8 +184,8 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val channel = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.CHANNEL && !memberKey.isReference) {
         key(memberKey) {
             val info by produceState<ChannelInfo?>(null, memberKey, reload) {
-                value = library.cachedChannelInfo(memberKey.source, memberKey.refId)
-                value = library.channelInfo(memberKey.source, memberKey.refId, selected.view.name)
+                value = library.channels.cachedInfo(memberKey.source, memberKey.refId)
+                value = library.channels.info(memberKey.source, memberKey.refId, selected.view.name)
             }
             rememberChannelBody(library, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, info)
         }

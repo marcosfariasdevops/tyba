@@ -37,13 +37,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -514,8 +511,8 @@ class SyncStoreTest {
         a.library.db.subscriptions().upsert(sub("c1"))
         b.library.db.subscriptions().upsert(sub("c2"))
         b.library.db.subscriptions().upsert(sub("c3"))
-        val ga = a.library.createGroup("Music", members = listOf(SubKey("yt", "c1")))
-        val gb = b.library.createGroup("music", members = listOf(SubKey("yt", "c2")), banned = listOf(SubKey("yt", "c3")))
+        val ga = a.library.groups.create("Music", members = listOf(SubKey("yt", "c1")))
+        val gb = b.library.groups.create("music", members = listOf(SubKey("yt", "c2")), banned = listOf(SubKey("yt", "c3")))
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) {
@@ -673,7 +670,7 @@ class SyncStoreTest {
         a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
         pull(b, a)
         a.library.set(HistoryKeepPref, Retention.DAYS_30)
-        assertEquals(1, a.library.pruneHistory(nowMillis = 400 * DAY))
+        assertEquals(1, a.library.history.prune(nowMillis = 400 * DAY))
         assertNull(a.store.logged("history", """["yt","old"]"""))
         assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))
         pull(b, a)
@@ -691,7 +688,7 @@ class SyncStoreTest {
         a.library.db.history().upsert(watched("x", 1_000))
         pull(b, a)
         assertNotNull(b.library.db.history().get("yt", "x"))
-        a.library.removeFromHistory("yt", "x")
+        a.library.history.remove("yt", "x")
         pull(b, a)
         assertNull(b.library.db.history().get("yt", "x"))
     }

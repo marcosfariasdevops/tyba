@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
@@ -63,7 +62,7 @@ class CommentsBelowTest {
     @Composable
     private fun threads(library: Library, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
         val scope = rememberCoroutineScope()
-        return remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = fetch) }
+        return remember { CommentThreads(scope, library.channels.autoload(AutoloadList.COMMENTS), fetch = fetch) }
     }
 
     private val pages = mapOf<String?, Page<Comment>>(

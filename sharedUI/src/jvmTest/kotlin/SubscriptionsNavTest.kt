@@ -35,7 +35,7 @@ class SubscriptionsNavTest {
 
     @Test fun threeDestinationsAndSubscriptionsOpensFromTheFeedAndBackReturns() = runComposeUiTest {
         val library = testLibrary()
-        setContent { App(library, testPlayerUi(library)) }
+        setContent { TestApp(library, testPlayerUi(library)) }
         onFeed()
         listOf(Res.string.nav_feed, Res.string.nav_library, Res.string.nav_browse).forEach { onAllNodesWithText(s(it)).onFirst().assertExists() }
         onAllNodes(hasText(s(Res.string.nav_subscriptions)) and hasClickAction()).assertCountEquals(0)
@@ -46,7 +46,7 @@ class SubscriptionsNavTest {
 
     @Test fun reselectingFeedFromSubscriptionsReturnsToTheFeed() = runComposeUiTest {
         val library = testLibrary()
-        setContent { App(library, testPlayerUi(library)) }
+        setContent { TestApp(library, testPlayerUi(library)) }
         onFeed()
         openSubscriptions()
         onAllNodes(hasText(s(Res.string.nav_feed)) and hasClickAction()).onFirst().performClick()

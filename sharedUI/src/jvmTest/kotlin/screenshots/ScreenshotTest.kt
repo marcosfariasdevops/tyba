@@ -29,8 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -120,7 +120,7 @@ class ScreenshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
                     focus = LocalFocusManager.current
-                    App(library, testPlayerUi(library), desktop = if (width.desktop) DesktopUi() else null)
+                    TestApp(library, testPlayerUi(library), desktop = if (width.desktop) DesktopUi() else null)
                 }
             }
             waitForIdle()

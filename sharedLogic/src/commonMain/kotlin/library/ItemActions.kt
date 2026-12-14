@@ -175,7 +175,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
         ItemAction.HideChannel -> item.creatorId?.let { id ->
             val name = item.creatorName.orEmpty()
-            library.hideChannel(HiddenChannel(item.source, id, name))
+            library.channels.hide(HiddenChannel(item.source, id, name))
             ItemFeedback.ChannelHidden(name)
         }
 
@@ -184,7 +184,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
 
         is ItemAction.Watched -> {
-            if (action.on) library.markUnwatched(item.source, item.itemId) else library.markWatched(item)
+            if (action.on) library.history.markUnwatched(item.source, item.itemId) else library.history.markWatched(item)
             null
         }
 
@@ -222,7 +222,7 @@ public class ItemActions(private val library: Library, private val downloads: Do
 /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
 internal fun Library.itemState(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
     val creatorId = item.creatorId
-    val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) canHideChannel(item.source, creatorId) else flowOf(false)
+    val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
     return combine(
         builtinsContaining(item),
         db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),

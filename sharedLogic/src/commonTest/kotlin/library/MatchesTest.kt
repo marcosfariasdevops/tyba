@@ -31,7 +31,7 @@ class MatchesTest {
         return lib to id
     }
 
-    private suspend fun Library.feedKeys(filter: FeedFilter = FeedFilter()) = feed(filter).first().map { it.itemId }.toSet()
+    private suspend fun Library.feedKeys(filter: FeedFilter = FeedFilter()) = feed.items(filter).first().map { it.itemId }.toSet()
 
     @Test fun feedShowsOneCopyFromThePreferredSource() = runTest {
         val (lib, id) = linked()
@@ -89,16 +89,16 @@ class MatchesTest {
     @Test fun progressAndWatchedMarksApplyToEveryCopy() = runTest {
         val (lib, _) = linked()
         lib.storeFeed(listOf(ytA, ptA, ytB))
-        lib.recordProgress(ytA.toPlayItem(), 120_000, 600_000, live = false)
+        lib.history.recordProgress(ytA.toPlayItem(), 120_000, 600_000, live = false)
         assertEquals(120_000, lib.db.history().get(pt.source, "pa")?.positionMillis)
-        assertEquals(120_000, lib.resumePosition(ptA.toPlayItem()))
+        assertEquals(120_000, lib.history.resumePosition(ptA.toPlayItem()))
         assertNull(lib.db.history().get(yt.source, "yb"))
-        lib.markWatched(ptA.toPlayItem())
+        lib.history.markWatched(ptA.toPlayItem())
         assertEquals(true, lib.db.history().get(yt.source, "ya")?.finished)
         lib.set(HideWatchedPref, true)
         assertEquals(setOf("yb"), lib.feedKeys())
         lib.set(HideWatchedPref, false)
-        lib.markUnwatched(yt.source, "ya")
+        lib.history.markUnwatched(yt.source, "ya")
         assertNull(lib.db.history().get(pt.source, "pa"))
         assertNull(lib.db.history().get(yt.source, "ya"))
     }

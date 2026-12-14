@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -16,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +62,59 @@ public class Library(
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
-    public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
+
+    /** Browse and search; Koin hands the same instance to whoever asks for a [BrowseRepository]. */
+    public val browse: BrowseRepository by lazy { RoomBrowseRepository(this) }
+
+    /** Extensions, their repos and trust; Koin hands the same instance to whoever asks for an [ExtensionRepository]. */
+    public val extensions: ExtensionRepository by lazy { RoomExtensionRepository(this) }
+
+    /** Channels and their pages; Koin hands the same instance to whoever asks for a [ChannelRepository]. */
+    public val channels: ChannelRepository by lazy { RoomChannelRepository(this) }
+
+    /** Series and their entries; Koin hands the same instance to whoever asks for a [SeriesRepository]. */
+    // why: seriesRepository, bookmarkRepository, playlistRepository, queueRepository and mediaLinkRepository carry the suffix because the
+    // plain names are taken by Library extension functions (bookmarks(), playlists(), queue(), mediaLinks()) or, for series, shadow a test fixture
+    public val seriesRepository: SeriesRepository by lazy { RoomSeriesRepository(this) }
+
+    /** Bookmarks; Koin hands the same instance to whoever asks for a [BookmarkRepository]. */
+    public val bookmarkRepository: BookmarkRepository by lazy { RoomBookmarkRepository(this) }
+
+    /** Books opened from this device; Koin hands the same instance to whoever asks for a [LocalBookRepository]. */
+    public val localBooks: LocalBookRepository by lazy { RoomLocalBookRepository(this) }
+
+    /** Playlists; Koin hands the same instance to whoever asks for a [PlaylistRepository]. */
+    public val playlistRepository: PlaylistRepository by lazy { RoomPlaylistRepository(this) }
+
+    /** The play queue; Koin hands the same instance to whoever asks for a [QueueRepository]. */
+    public val queueRepository: QueueRepository by lazy { RoomQueueRepository(this) }
+
+    /** Media links; Koin hands the same instance to whoever asks for a [MediaLinkRepository]. */
+    public val mediaLinkRepository: MediaLinkRepository by lazy { RoomMediaLinkRepository(this) }
+
+    /** Tracking statuses, scores and tags; Koin hands the same instance to whoever asks for a [TrackingRepository]. */
+    public val tracking: TrackingRepository by lazy { RoomTrackingRepository(this) }
+
+    /** The Updates tab; Koin hands the same instance to whoever asks for an [UpdatesRepository]. */
+    public val updates: UpdatesRepository by lazy { RoomUpdatesRepository(this) }
+
+    /** Backup and restore; Koin hands the same instance to whoever asks for a [BackupRepository]. */
+    public val backup: BackupRepository by lazy { RoomBackupRepository(this) }
+
+    /** Resolving what an item plays; Koin hands the same instance to whoever asks for a [StreamRepository]. */
+    public val streams: StreamRepository by lazy { RoomStreamRepository(this) }
+
+    /** The feed, its refresh and the avatar sweep; Koin hands the same instance to whoever asks for a [FeedRepository]. */
+    public val feed: FeedRepository by lazy { RoomFeedRepository(this) }
+
+    /** Subscriptions; Koin hands the same instance to whoever asks for a [SubscriptionRepository]. */
+    public val subscriptions: SubscriptionRepository by lazy { RoomSubscriptionRepository(this) }
+
+    /** History and resume points; Koin hands the same instance to whoever asks for a [HistoryRepository]. */
+    public val history: HistoryRepository by lazy { RoomHistoryRepository(this) }
+
+    /** Groups and categories; Koin hands the same instance to whoever asks for a [GroupRepository]. */
+    public val groups: GroupRepository by lazy { RoomGroupRepository(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
 
     /** Signing in to AniList and MyAnimeList (ADR 0005). */
@@ -107,18 +157,10 @@ public class Library(
             }.invokeOnCompletion { ch.close() }
         }
     }
-    internal val refreshing: Refresh by lazy { Refresh(this) }
-
-    /** Whether a refresh round runs and its progress, for every screen. */
-    public val updates: StateFlow<UpdatesState> get() = refreshing.state
 
     // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
     internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
     internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
-
-    @Volatile internal var avatarJob: Job? = null
-    internal val onScreenAvatars: Mutex = Mutex()
-    internal val avatarsAsked: MutableSet<SubKey> = concurrentSet()
 
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)

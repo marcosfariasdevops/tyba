@@ -23,7 +23,7 @@ class TrackingTest {
 
     private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
 
-    private suspend fun Library.finish(n: Int) = recordProgress(ep(n), 100_000, 100_000, live = false)
+    private suspend fun Library.finish(n: Int) = history.recordProgress(ep(n), 100_000, 100_000, live = false)
     private suspend fun Library.row() = db.tracked().get("x", "s1")
 
     @Test fun finishingAnEpisodeTracksTheSeriesAsInProgress() = runBlocking {
@@ -39,7 +39,7 @@ class TrackingTest {
 
     @Test fun watchingWithoutFinishingTracksNothing() = runBlocking {
         val l = lib()
-        l.recordProgress(ep(1), 30_000, 100_000, live = false)
+        l.history.recordProgress(ep(1), 30_000, 100_000, live = false)
         assertNull(l.row())
     }
 
@@ -68,7 +68,7 @@ class TrackingTest {
     @Test fun plannedAndDroppedMoveToInProgressOnAFinishedEpisode() = runBlocking {
         for (from in listOf(TrackStatus.PLANNED, TrackStatus.DROPPED, TrackStatus.PAUSED)) {
             val l = lib()
-            l.saveTracked(l.newTracked("x", series).copy(status = from))
+            l.tracking.save(l.tracking.newWork("x", series).copy(status = from))
             l.finish(1)
             assertEquals(TrackStatus.CURRENT, l.row()!!.status, "from $from")
         }
@@ -77,10 +77,10 @@ class TrackingTest {
     @Test fun rewatchingCompletesOnTheLastEpisodeAndCountsTheRewatch() = runBlocking {
         val l = lib()
         (1..3).forEach { l.finish(it) }
-        l.setTrackStatus("x", "s1", TrackStatus.REPEATING, utc)
-        l.markWatched(ep(1).copy(itemId = "e1b"))
+        l.tracking.setStatus("x", "s1", TrackStatus.REPEATING, utc)
+        l.history.markWatched(ep(1).copy(itemId = "e1b"))
         assertEquals(TrackStatus.REPEATING, l.row()!!.status)
-        l.markUnwatched("x", "e3")
+        l.history.markUnwatched("x", "e3")
         l.finish(3)
         val r = l.row()!!
         assertEquals(TrackStatus.COMPLETED, r.status)
@@ -125,7 +125,7 @@ class TrackingTest {
         val l = lib()
         l.finish(1)
         l.finish(2)
-        l.markUnwatched("x", "e2")
+        l.history.markUnwatched("x", "e2")
         val r = l.row()!!
         assertEquals(1, r.progress)
         assertEquals(TrackStatus.CURRENT, r.status)
@@ -145,11 +145,11 @@ class TrackingTest {
         (1..3).forEach { l.finish(it) }
         l.db.subscriptions().insertIgnore(listOf(Subscription("x", "s2", "Other", kind = SubscriptionKind.SERIES)))
         l.set(TrackSeriesPref, true)
-        l.seedTrackingOnce(utc)
+        l.tracking.seedOnce(utc)
         assertEquals(TrackStatus.COMPLETED, l.row()!!.status)
         assertEquals(TrackStatus.PLANNED, l.db.tracked().get("x", "s2")!!.status)
-        l.untrack("x", "s2")
-        l.seedTrackingOnce(utc)
+        l.tracking.untrack("x", "s2")
+        l.tracking.seedOnce(utc)
         assertNull(l.db.tracked().get("x", "s2"))
     }
 
@@ -181,12 +181,12 @@ class TrackingTest {
 
     @Test fun backupCarriesTrackedWorks() = runBlocking {
         val l = lib()
-        l.saveTracked(l.newTracked("x", series).copy(status = TrackStatus.PAUSED, score = 70, notes = "n", startedOn = "2026-01-01"))
+        l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.PAUSED, score = 70, notes = "n", startedOn = "2026-01-01"))
         val wire = l.db.tracked().list().map { it.toWire() }
         assertEquals(l.db.tracked().list(), wire.map { it.toEntity() })
     }
 
-    private suspend fun Library.track(id: String, vararg tags: String) = saveTracked(newTracked("x", series).copy(seriesId = id).withTags(tags.toList()))
+    private suspend fun Library.track(id: String, vararg tags: String) = tracking.save(tracking.newWork("x", series).copy(seriesId = id).withTags(tags.toList()))
 
     @Test fun aWorkKeepsManyTagsAndTheirNamesAreListedOnce() = runBlocking {
         val l = lib()
@@ -201,7 +201,7 @@ class TrackingTest {
         l.track("s1", "Cozy", "Best")
         l.track("s2", "Cozy")
         l.track("s3", "Other")
-        l.renameTrackTag("Cozy", "Best")
+        l.tracking.renameTag("Cozy", "Best")
         assertEquals(listOf("Best"), l.db.tracked().get("x", "s1")!!.tagList)
         assertEquals(listOf("Best"), l.db.tracked().get("x", "s2")!!.tagList)
         assertEquals(listOf("Other"), l.db.tracked().get("x", "s3")!!.tagList)
@@ -213,7 +213,7 @@ class TrackingTest {
         l.track("s1", "Cozy", "Best")
         l.track("s2", "Other")
         now = 2_000
-        l.deleteTrackTag("Cozy")
+        l.tracking.deleteTag("Cozy")
         assertEquals(listOf("Best"), l.db.tracked().get("x", "s1")!!.tagList)
         assertEquals(2_000, l.db.tracked().get("x", "s1")!!.updatedAtMillis)
         assertEquals(1_000, l.db.tracked().get("x", "s2")!!.updatedAtMillis)
@@ -222,7 +222,7 @@ class TrackingTest {
     @Test fun untrackingAWorkDropsItsTags() = runBlocking {
         val l = lib()
         l.track("s1", "Cozy")
-        l.untrack("x", "s1")
+        l.tracking.untrack("x", "s1")
         assertEquals(emptyList(), trackTags(l.db.tracked().list()))
     }
 

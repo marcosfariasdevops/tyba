@@ -75,7 +75,7 @@ class RssTest {
         val xml = PODCAST.replace("Mon, 02 Jan 2023 10:00:00 GMT", "Fri, 02 Jan 2099 10:00:00 GMT")
         var t = 5_000L
         val lib = testLibrary(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
-        lib.addRssFeed("https://pod.example/feed")
+        lib.subscriptions.addRssFeed("https://pod.example/feed")
         t = 9_000L
         val again = lib.fetchFeed("https://pod.example/feed").items.first()
         assertEquals(5_000L, again.publishedAtMillis)
@@ -110,7 +110,7 @@ class RssTest {
 
     @Test fun addsFeed() = runTest {
         val lib = testLibrary(HttpClient(MockEngine { respond(PODCAST) }) { expectSuccess = true })
-        val sub = lib.addRssFeed("pod.example/feed")
+        val sub = lib.subscriptions.addRssFeed("pod.example/feed")
         assertEquals("https://pod.example/feed", sub.creatorId)
         assertNotNull(lib.db.subscriptions().get(RSS_SOURCE, sub.creatorId))
         assertEquals(2, lib.db.feed().observe().first().size)

@@ -39,7 +39,7 @@ private fun readArchive(bytes: ByteArray): UnsignedExtension {
     // why: the bundle must come from the manifest's own folder, or two extensions in one archive could pair up wrongly
     val folder = manifest.removeSuffix("manifest.json")
     val scripts = files.keys.filter { it.startsWith(folder) && it.endsWith(".js") }
-    // why: a tyba-extensions folder ships dist/index.js beside its sources, so prefer the built bundle
+    // why: an extension repository folder ships dist/index.js beside its sources, so prefer the built bundle
     val bundle = scripts.singleOrNull()
         ?: scripts.filter { it.substringAfterLast('/') == "index.js" }.minByOrNull { (if ("dist/" in it) 0 else 100) + depth(it) }
         ?: throw ExtensionRejected(if (scripts.isEmpty()) "no .js bundle in the archive" else "several .js files and no index.js")

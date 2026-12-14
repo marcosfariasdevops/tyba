@@ -91,6 +91,37 @@ class ArchitectureTest {
         assertNone("a file's directory is its package below the module's base package", found)
     }
 
+    /**
+     * ADR 0002: Koin hands the graph to the UI only at a destination, `App` or a `...Screen`, through `koinInject` or
+     * `koinViewModel`, and the destination passes it down as parameters. No composable reaches the container itself.
+     * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
+     */
+    @Test fun composablesTakeTheGraphOnlyAtDestinations() {
+        val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        val modules = listOf("/sharedUI/", "/androidApp/", "/desktopApp/")
+        val destinationOnly = setOf("koinInject", "koinViewModel")
+        val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
+        val wildcards = files.flatMap { f -> f.imports.filter { it.name.startsWith("org.koin.") && it.isWildcard }.map { "${f.name}: ${it.name}" } }
+        val found = files.flatMap { f ->
+            val koin = f.imports.filter { it.name.startsWith("org.koin.") && !it.isWildcard }
+                .map { it.alias?.name ?: it.name.substringAfterLast('.') }
+
+            // why: not after a dot, so the name is called or read as itself (get(), KoinPlatform.getKoin()), not as a member of another object
+            fun uses(names: List<String>) = names.takeIf { it.isNotEmpty() }?.let { Regex("""(?<![.\w])(?:${it.joinToString("|") { n -> Regex.escape(n) }})\b""") }
+            val locator = uses(koin.filter { it !in destinationOnly })
+            val injection = uses(koin.filter { it in destinationOnly })
+            f.functions(includeNested = true, includeLocal = true)
+                .filter { fn -> fn.annotations.any { it.name == "Composable" } }
+                .flatMap { fn ->
+                    listOfNotNull(
+                        "${fn.where()} reaches the container".takeIf { locator?.containsMatchIn(fn.text) == true },
+                        "${fn.where()} is not a destination".takeIf { injection?.containsMatchIn(fn.text) == true && fn.name != "App" && !fn.name.endsWith("Screen") },
+                    )
+                }
+        }
+        assertNone("composables take the graph as parameters; only a destination calls koinInject or koinViewModel", wildcards + found)
+    }
+
     @Test fun fakesLiveInTheTestingModule() {
         val found = project.classes(includeNested = true)
             .filter { it.name.startsWith("Fake") && !it.containingFile.path.contains("/testing/src/") }

@@ -2,6 +2,52 @@
 
 How playback, its controls, the video page, previews, gestures, comments, subtitles, live rewind and the readers' audio behave.
 
+## Pipeline
+
+From a picked item to playback, history and sync. `PlayerController.open` starts a load, `resolveMedia` picks the source of the media, the engine plays it and the controller writes the place back through `HistoryRepository`.
+
+```mermaid
+sequenceDiagram
+    participant UI as sharedUI
+    participant PC as PlayerController
+    participant Lib as Library.resolveMedia
+    participant Ext as Extension
+    participant HR as HistoryRepository
+    participant Eng as PlayerEngine
+    participant Sync as SyncService
+    UI->>PC: open(PlayItem, startMillis)
+    PC->>Lib: resolveMedia(item, partIndex)
+    Note over Lib: finished download or archive first, then RSS enclosure, else the extension
+    Lib->>Ext: detail(itemId) and streams(itemId)
+    Lib-->>PC: ResolvedMedia
+    PC->>HR: resumePosition(item)
+    PC->>Eng: load(MediaSource) then play()
+    Note over Eng: Media3 uses AppNetwork.okHttp with the relay, mpv sets http-proxy to the relay URL, else ProxyBridge while AppNetwork.settings.routed
+    Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
+    PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
+    HR->>HR: upsert row in history (part_progress for parts)
+    Note over HR,Sync: SQLite triggers write sync_log, peers pull by seq
+```
+
+`resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
+
+The controller owns the queue and talks to the engine only through `PlayerEngine`; each platform and the tests supply one.
+
+```mermaid
+flowchart TB
+    PC["PlayerController<br/>(sharedLogic, player)"] --> PE["PlayerEngine<br/>(sharedLogic, Engine.kt)"]
+    PE --> M3["Media3Engine<br/>(androidApp)"]
+    PE --> Mpv["MpvEngine<br/>(desktopApp, libmpv)"]
+    PE --> Fake["FakeEngine<br/>(testing)"]
+    Contract["EngineContract<br/>(testing)"] -.-> Mpv
+    Contract -.-> Fake
+    PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
+```
+
+- Code: `PlaylistRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `QueueRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `StreamRepository.kt` (an empty slot until #724 moves this domain into it).
+
 ## Controls
 
 - Edge-to-edge top and bottom gradient scrims (solid black under high contrast) host Material 3 Expressive controls: a `FilledIconButton` Play/Pause whose corners morph between circle and rounded square, tonal Previous/Next, a `secondaryContainer` chapter pill (it opens Chapters) and tonal status pills. The bottom bar leaves its overflow unclipped, so seek-bar frames, moment cards and comment heat draw above the track. Code: `PlayerHud.kt` in `sharedUI`.
@@ -30,7 +76,7 @@ While playing, the player checks drift from the session position every 500 ms. U
 
 ## Gestures
 
-- In fullscreen the video is split in thirds: left brightness, middle swipe down leaves fullscreen, right volume. Each has its own switch in Settings > Playback > Gestures, and a third whose gesture is off does nothing. Double-tap seek keeps its halves.
+- In fullscreen the video is split in thirds: left brightness, middle swipe down leaves fullscreen, right volume. Each has its own switch in Settings > Watching & listening > Gestures, and a third whose gesture is off does nothing. Double-tap seek keeps its halves.
 - Swipe down outside fullscreen collapses to the mini-player (`SWIPE_DOWN_MINIMIZE`, on by default); swipe up enters fullscreen. A level bar shows while dragging, on the side away from the finger.
 - Android, app only or system (`device.player.systemVolume`, `device.player.systemBrightness`, both off by default). Volume: the player's volume, or the `STREAM_MUSIC` volume with the player at 100%. Brightness: the activity window's brightness while the expanded player shows (kept in memory, reset when the player goes), or `Settings.System.SCREEN_BRIGHTNESS`, which needs `WRITE_SETTINGS` (requested with `ACTION_MANAGE_WRITE_SETTINGS` when the user picks System; app only until granted).
 - The desktop dims the video with a black overlay (never brighter) for the session; the system toggles are hidden there.
@@ -38,11 +84,12 @@ While playing, the player checks drift from the session position every 500 ms. U
 
 ## Video page
 
+- The back arrow sits on the video's top bar before the title, hides with the controls, and is the collapse arrow in fullscreen. Escape and the system Back collapse the player.
 - The page sits on the chrome with no rail column; panes take the whole width, inset as the content card is. Under 600dp wide or 480dp tall the frame goes: no pane margins or rounded corners, the video fills the width and the details sit below it inside the system bar and cutout insets.
 - Under the video: title, a channel row, the actions, then comments. The channel row is a link to the channel (or to a channel list when the item credits several) with a trailing Subscribe button (`FilledTonalButton`, opening the same `SubscribeDialog` as the channel page) or an Unsubscribe `OutlinedButton` once followed, then the Show/Hide description arrow. With several channels the control opens the list, whose rows act per channel and source. An item without a channel keeps the row: the facts, or nothing, then the arrow.
 - Description is collapsed under the channel row and opens by itself only when the item has no comments below (the source offers none, the item is live, or Settings > Distractions or the source's switch turned them off). The user's pick holds for the item. Views, date and category head the description card.
-- Actions: connected Like | Dislike toggles with counts, Save (a menu: Watch later and Save to playlist...), Download (icon only under 480dp) and a trailing overflow with the same item menu as elsewhere. The music player keeps its own layout.
-- Comments are the only content below the actions, under a Comments heading, with no tabs. A loading indicator shows until the source is known; an empty list says No comments. With Settings > Autoload > Comments off a Load comments button holds their place and nothing loads, the first page included; later pages keep Load more.
+- Actions: connected Like | Dislike toggles (Like keeps its word on a wide bar, else the count or an icon), Watch later as a toggle only from an expanded pane (below it the item menu holds it), Save to playlist, Download as a split button whose arrow offers audio only, and a trailing overflow with the same item menu as elsewhere. Save and Download show an icon alone under 480 dp, and the row scrolls sideways when even that does not fit. The music player keeps its own layout.
+- Comments are the only content below the actions, under a Comments heading, with no tabs. A loading indicator shows until the source is known; an empty list says No comments. With Settings > Library & feed > Load more as you scroll > Comments off a Load comments button holds their place and nothing loads, the first page included; later pages keep Load more.
 
 ## Comments
 
@@ -55,10 +102,31 @@ While playing, the player checks drift from the session position every 500 ms. U
 
 ## Live chat
 
-- Read-only chat (Twitch, Kick, Bilibili Live) for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`).
+- Read-only chat for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`).
 - The URL must be `wss` and its host must pass the `http` allowlist. Frames are batched (up to 100 or 250 ms); `reply` frames are sent back. `ChatEndpoint.binary` passes frames base64-encoded both ways.
 - An extension that needs a socket host other than its own lists it in `domains`, which the user approves on update.
 - Reconnect backoff 1, 2, 5, 10, 30 s, calling `chat` again each time; gives up after 8 failures in a row and stops when the player leaves the item. `{ unavailable }` shows its reason and opens no socket.
+
+## Where the pieces come from
+
+Subtitles, comments, live chat and seek bar frames each have their own source; all but the seek bar frames come from the extension.
+
+```mermaid
+flowchart LR
+    Ext["Extension"] -->|"streams(id).subtitles"| Prep["prepareSubtitles<br/>(WebVTT when the engine lacks the format)"]
+    Prep --> MS["MediaSource.subtitles"]
+    MS --> Eng["PlayerEngine"]
+    Ext -->|"comments(id, cursor, order)"| Sort["host sorts<br/>(player.commentOrder)"]
+    Sort --> Page["video page, Comments"]
+    Ext -->|"timedComments(id, fromSeconds)"| Track["TimedCommentsTrack"]
+    Ext -->|"chat(id)"| Conn["KtorChatConnector (wss)"]
+    Conn -->|"frames, batched"| Parse["chatParse(frames)"]
+    Parse --> Msg["ChatEvent.Messages"]
+    Track --> Mode["player.comments<br/>Off, Side panel, Over the video"]
+    Msg --> Mode
+    Eng -->|"buffered bytes"| Grab["FrameGrabber<br/>(PlayerPlatform.frames)"]
+    Grab --> Seek["SeekPreview, seek bar"]
+```
 
 ## Subtitles
 

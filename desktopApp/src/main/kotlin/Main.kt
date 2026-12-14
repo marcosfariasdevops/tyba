@@ -21,16 +21,15 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
-import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
@@ -41,20 +40,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
@@ -65,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayDevices
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -79,6 +73,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
+import org.koin.core.context.startKoin
 import java.awt.SystemTray
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -103,22 +98,22 @@ fun main() {
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.toString()) }
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
-    val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
-        it.webView = DesktopWebViewBackend(it.cacheDir.toFile())
-    }
+    var windowState: WindowState? = null
+    // why: ADR 0002, the graph is built by Koin from the platform module and the shared ones; main only starts what needs starting
+    val koin = startKoin { modules(listOf(desktopModule(scope, runBlocking { appVersion() }) { windowState }) + sharedLogicModules + uiModule) }.koin
+    val library = koin.get<Library>()
     // why: a process exit can bypass Compose's window and tray quit actions
     Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { library.endWatchForQuit() } }, "tyba-watch-shutdown"))
     trackMetered(library, scope)
-    var windowState: WindowState? = null
-    val platform = DesktopPlayerPlatform(scope) { windowState }
-    val controller = PlayerController(library, platform.engine, scope)
+    val platform = koin.get<DesktopPlayerPlatform>()
+    val controller = koin.get<PlayerController>()
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
-    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply {
+    koin.get<DownloadManager>().apply {
         start()
         watchPlayback(controller, scope, library.clock)
     }
-    val player = PlayerUi(library, controller, platform, downloads)
+    val player = koin.get<PlayerUi>()
     inhibitWhilePlaying(controller, library, scope)
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
     val lock = library.appLock(scope, needsSecret = true)
@@ -209,7 +204,7 @@ fun main() {
             devices,
             TrayActions(
                 open = show,
-                refresh = { library.refreshLater(RefreshMode.ALL) },
+                refresh = { library.feed.refreshLater(RefreshMode.ALL) },
                 openDevices = { id -> toDevices(DevicesRequest(deviceId = id)) },
                 pairDevice = { toDevices(DevicesRequest(pair = true)) },
                 syncNow = { library.deviceSync.syncNow() },
@@ -259,7 +254,7 @@ fun main() {
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
-        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
+        Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.feed.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
             DisposableEffect(Unit) {
                 Diagnostics.fact("render", window.renderApi.name)
@@ -277,7 +272,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock, trackers = TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true))
+                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock)
                 if (controls != null) ResizeEdges(state)
             }
         }
