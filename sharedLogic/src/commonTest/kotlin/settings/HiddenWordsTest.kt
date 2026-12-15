@@ -17,7 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -58,8 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref

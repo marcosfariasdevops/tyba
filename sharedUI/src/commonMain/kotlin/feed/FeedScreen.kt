@@ -74,9 +74,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind

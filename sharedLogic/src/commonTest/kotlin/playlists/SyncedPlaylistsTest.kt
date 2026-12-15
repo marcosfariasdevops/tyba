@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_EVERY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient

@@ -4,6 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.toEntity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
@@ -13,16 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BTracked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isLast
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toWire
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking

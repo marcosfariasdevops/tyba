@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -141,7 +141,7 @@ public data class FeedItem(
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
     /** Podcasting 2.0 `podcast:chapters` URL (docs/library.md); RSS items only. */
     val chaptersUrl: String? = null,
-    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeTranscripts]; RSS items only. */
+    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
@@ -179,7 +179,7 @@ public data class UpdateEntry(
     override val contentRating: ContentRating? = null,
 ) : ItemRow
 
-/** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
+/** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see channels/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
 public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
 

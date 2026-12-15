@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient

@@ -14,9 +14,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FakeHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.FakeHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel

@@ -6,10 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

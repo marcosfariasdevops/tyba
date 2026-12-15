@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.tap
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.type
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -64,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture

@@ -17,9 +17,9 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon

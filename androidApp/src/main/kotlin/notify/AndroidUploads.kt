@@ -26,7 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost

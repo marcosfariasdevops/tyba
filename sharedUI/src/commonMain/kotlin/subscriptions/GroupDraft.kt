@@ -18,7 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.withRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle

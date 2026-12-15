@@ -26,12 +26,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi

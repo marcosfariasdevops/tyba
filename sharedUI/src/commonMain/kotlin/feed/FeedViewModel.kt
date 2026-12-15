@@ -31,7 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MatchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository

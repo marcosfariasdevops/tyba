@@ -9,11 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_PLAYED
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first

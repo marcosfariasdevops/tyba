@@ -20,9 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.CancellationException

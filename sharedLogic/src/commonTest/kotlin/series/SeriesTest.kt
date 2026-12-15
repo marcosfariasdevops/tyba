@@ -25,11 +25,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nameCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.nameCandidates
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel

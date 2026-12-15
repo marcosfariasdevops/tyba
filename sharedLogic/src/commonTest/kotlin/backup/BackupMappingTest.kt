@@ -27,11 +27,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleOp
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

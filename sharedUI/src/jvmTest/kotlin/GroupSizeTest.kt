@@ -16,8 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection

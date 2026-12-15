@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers

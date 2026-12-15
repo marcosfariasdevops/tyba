@@ -14,13 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.watchStats
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

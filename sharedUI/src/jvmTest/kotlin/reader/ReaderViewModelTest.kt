@@ -6,8 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

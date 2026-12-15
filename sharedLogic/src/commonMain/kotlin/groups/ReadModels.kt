@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.isCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import kotlinx.coroutines.flow.Flow
 
 /** What the groups screens, the group editor and the feed filter all combine. [channelCategories]: each channel's item categories, for rules on Categories. */

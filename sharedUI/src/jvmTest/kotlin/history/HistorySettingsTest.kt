@@ -23,10 +23,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen

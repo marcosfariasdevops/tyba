@@ -7,11 +7,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.subscriptionRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.subscriptionsOnScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourcePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

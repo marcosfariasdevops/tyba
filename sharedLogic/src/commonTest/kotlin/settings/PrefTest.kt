@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gesturePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.reduced
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SEARCH_TRIGGER_SETTING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
@@ -38,8 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref

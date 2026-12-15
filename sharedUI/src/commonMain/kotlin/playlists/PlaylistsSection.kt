@@ -97,10 +97,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_ON_OPEN_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SYNC_ON_OPEN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge

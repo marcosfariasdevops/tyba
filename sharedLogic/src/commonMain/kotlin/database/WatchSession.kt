@@ -8,7 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.ItemDevice
 import kotlinx.coroutines.flow.Flow
 
 /** One stretch of real playback of an item: from loading it until another item, close or end. [watchedMillis] counts only time the picture moved. */

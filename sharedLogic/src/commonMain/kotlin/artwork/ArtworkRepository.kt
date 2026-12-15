@@ -8,9 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnailDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CUSTOM_COVER_MAX_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

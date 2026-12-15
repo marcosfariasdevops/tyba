@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
 import kotlinx.coroutines.flow.Flow
 
 /** What a card's [io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus] reads of a history row. */

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Composable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

@@ -5,13 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOK_BOOKMARK_SPAN
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPercent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
