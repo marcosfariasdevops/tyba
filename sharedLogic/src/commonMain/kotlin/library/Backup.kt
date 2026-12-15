@@ -402,8 +402,8 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
 
 /** A table of the file with its decoded value. */
 internal class Present<W>(val table: BackupTable<W>, val value: W) {
-    suspend fun restore(lib: Library, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
-    suspend fun afterCommit(lib: Library, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
+    suspend fun restore(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
+    suspend fun afterCommit(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
 }
 
 /** A read [backup] with every table the reader knows decoded, in [BackupTables.all] order. */
@@ -544,7 +544,7 @@ private val json = Json {
     encodeDefaults = true
 }
 
-internal suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
+internal suspend fun <W> BackupTable<W>.exported(lib: BackupStores, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
 @OptIn(ExperimentalSerializationApi::class)
 internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {

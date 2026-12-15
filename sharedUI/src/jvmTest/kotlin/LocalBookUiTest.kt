@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,7 +15,11 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,17 +30,17 @@ import kotlin.test.assertTrue
 /** docs/reader.md: opening a book file from Library, and the series page of a book on this device. */
 @OptIn(ExperimentalTestApi::class)
 class LocalBookUiTest {
-    private fun import(lib: Library, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib, bytes) }
+    private fun import(lib: TestGraph, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib.localBooks, bytes) }
 
-    private fun ComposeUiTest.open(lib: Library, hash: String) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(LOCAL_SOURCE, hash), onBack = {}) } }
+    private fun ComposeUiTest.open(lib: TestGraph, hash: String) {
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute(LOCAL_SOURCE, hash), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(LOCAL_SOURCE, hash)) }) } }
     }
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
     private fun ComposeUiTest.hasNo(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isEmpty()
 
     @Test fun anImportedBookOpensItsPageWithoutFollowAndWithItsOneEntry() = runDesktopComposeUiTest(420, 2000) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = assertNotNull(import(lib).hash)
         open(lib, hash)
         waitFor(hasText("A Test Book", substring = true))
@@ -44,7 +49,7 @@ class LocalBookUiTest {
     }
 
     @Test fun aMissingCopyShowsNotOnThisDevice() = runDesktopComposeUiTest(420, 2000) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = assertNotNull(import(lib).hash)
         runBlocking { lib.localBooks.removeCopy(hash) }
         open(lib, hash)
@@ -53,7 +58,7 @@ class LocalBookUiTest {
     }
 
     @Test fun removingFromThisDeviceAsksThenShowsNotOnThisDevice() = runDesktopComposeUiTest(420, 2000) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = assertNotNull(import(lib).hash)
         open(lib, hash)
         waitFor(hasContentDescription("More options"))
@@ -67,21 +72,21 @@ class LocalBookUiTest {
     }
 
     @Test fun aDrmBookIsRefusedWithItsReasonAndLeavesNothing() {
-        val lib = testLibrary()
+        val lib = testGraph()
         val result = import(lib, testEpub(drm = EpubDrm.ENCRYPTED))
         assertNull(result.hash)
         assertEquals("This book has DRM, so it cannot be opened", result.message)
     }
 
     @Test fun importingTheSameBookAgainSaysItIsAlreadyThere() {
-        val lib = testLibrary()
+        val lib = testGraph()
         import(lib)
         assertEquals("“A Test Book” is already on this device", import(lib).message)
     }
 
     @Test fun libraryOverflowHasOpenABookFile() = runDesktopComposeUiTest(1400, 900) {
-        val lib = testLibrary()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { LibraryScreen(lib, onPlay = {}) } }
+        val lib = testGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("library-list-pane"))
         waitFor(more)
         onNode(more).performClick()

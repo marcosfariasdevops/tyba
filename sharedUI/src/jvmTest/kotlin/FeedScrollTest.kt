@@ -1,15 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -23,8 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -40,13 +36,13 @@ class FeedScrollTest {
     private val threads = TestThreads()
     private val now = System.currentTimeMillis()
     private val db = testDatabase()
-    private val lib = testLibrary(db)
+    private val lib = testGraph(db)
 
     @AfterTest fun closeThreads() = threads.close()
 
     init {
         runBlocking {
-            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             db.feed().upsertAll(
                 (0 until 40).map {
@@ -60,7 +56,7 @@ class FeedScrollTest {
     private fun card(title: String) = hasContentDescription(title, substring = true)
 
     private fun ComposeUiTest.showFeed() {
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
     }
 
     private fun addFresh() = runBlocking {
@@ -95,7 +91,7 @@ class FeedScrollTest {
 
     @Test fun searchFiltersTheFeedAndHandsAMissToTheSources() = runComposeUiTest {
         val sent = mutableListOf<String>()
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
         onAllNodes(field).onLast().performTextInput("video 7")
         onNode(card("Video 7")).assertExists()

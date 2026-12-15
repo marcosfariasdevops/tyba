@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,8 +62,14 @@ public data class PeerOverview(
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */
-internal class PeerRecords(private val library: Library, private val store: SyncStore, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
-    private val dao get() = library.db.sync()
+internal class PeerRecords(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val clock: () -> Long,
+    private val store: SyncStore,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val dao get() = db.sync()
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
@@ -102,7 +106,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         val shown = if (dialed) reached else inboundHost ?: reached
         _status.update { it + (peer to PeerStatus(true, shown)) }
         counts.update { it + (peer to (0L to 0L)) }
-        change(peer) { d -> d.fromHello(hello).copy(connectedAtMillis = library.clock(), sent = 0, received = 0) }
+        change(peer) { d -> d.fromHello(hello).copy(connectedAtMillis = clock(), sent = 0, received = 0) }
     }
 
     /** [peer]'s hello says its versions differ from this device's. */
@@ -185,7 +189,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         _offers.update { it - peer }
         runCatching { touch(peer) }
         val last = counts.value[peer]
-        runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        runCatching { change(peer) { d -> d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
         counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
@@ -211,8 +215,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     suspend fun forget(peer: String) {
         dao.deletePeer(peer)
         lock.withLock {
-            library.set(LastSeenPref, library.prefValue(LastSeenPref) - peer)
-            library.set(PeerDetailsPref, library.prefValue(PeerDetailsPref) - peer)
+            prefs.set(LastSeenPref, prefs.prefValue(LastSeenPref) - peer)
+            prefs.set(PeerDetailsPref, prefs.prefValue(PeerDetailsPref) - peer)
         }
         _status.update { it - peer }
         _remote.update { it - peer }
@@ -227,8 +231,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     fun overview(me: String): Flow<List<PeerOverview>> {
         val toSend = combine(sent, store.observeLastSeq().conflate()) { s, _ -> s }
             .map { s -> s.mapValues { (peer, v) -> store.count(v.first, peer, v.second) } }
-        val live = combine(_status, _tunnels, _offers, counts, library.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
-        return combine(dao.observeDevices(), dao.observePeers(), live, library.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
+        val live = combine(_status, _tunnels, _offers, counts, prefs.pref(PeerDetailsPref)) { status, tunnels, offers, counts, details -> Live(status, tunnels, offers, counts, details) }
+        return combine(dao.observeDevices(), dao.observePeers(), live, prefs.pref(LastSeenPref), toSend) { devices, peers, l, seen, pending ->
             devices.filter { it.id != me }.map { d ->
                 val details = l.details[d.id] ?: PeerDetails()
                 val shown = l.counts[d.id]?.let { (sent, received) -> details.copy(sent = sent, received = received) } ?: details
@@ -254,13 +258,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** Changes what is stored about [peer], a member of the group. */
     private suspend fun change(peer: String, change: (PeerDetails) -> PeerDetails) = lock.withLock {
         if (dao.device(peer) == null) return@withLock
-        val all = library.prefValue(PeerDetailsPref)
+        val all = prefs.prefValue(PeerDetailsPref)
         val before = all[peer] ?: PeerDetails()
         val after = change(before)
-        if (after != before) library.set(PeerDetailsPref, all + (peer to after))
+        if (after != before) prefs.set(PeerDetailsPref, all + (peer to after))
     }
 
     private suspend fun touch(peer: String) = lock.withLock {
-        if (dao.device(peer) != null) library.set(LastSeenPref, library.prefValue(LastSeenPref) + (peer to library.clock()))
+        if (dao.device(peer) != null) prefs.set(LastSeenPref, prefs.prefValue(LastSeenPref) + (peer to clock()))
     }
 }

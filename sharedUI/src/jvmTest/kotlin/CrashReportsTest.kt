@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashReportsPage
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
@@ -37,7 +39,7 @@ class CrashReportsTest {
 
     @Test fun reportsListWithTheirFirstLineAndDeleteAllEmptiesThem() = runComposeUiTest {
         store.record("main", IllegalStateException("kaboom"))
-        setContent { TestHost(testLibrary()) { CrashReportsPage {} } }
+        setContent { TestHost(testGraph()) { CrashReportsPage {} } }
         onNodeWithText("java.lang.IllegalStateException: kaboom").assertIsDisplayed()
         onNodeWithText(str(Res.string.crash_delete_all)).performClick()
         onAllNodesWithText(str(Res.string.crash_delete_all)).onLast().performClick()
@@ -48,7 +50,7 @@ class CrashReportsTest {
     @Test fun theNextStartAsksOnceAndDismissingStopsAsking() = runComposeUiTest {
         store.record("main", RuntimeException("x"))
         assertTrue(store.hasUnseen())
-        setContent { TestHost(testLibrary()) { CrashPrompt() } }
+        setContent { TestHost(testGraph()) { CrashPrompt() } }
         onNodeWithText(str(Res.string.crash_prompt_title)).assertIsDisplayed()
         onNodeWithText(str(Res.string.crash_prompt_dismiss)).performClick()
         assertFalse(store.hasUnseen())
@@ -56,7 +58,7 @@ class CrashReportsTest {
     }
 
     @Test fun noPromptWithoutACrash() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { CrashPrompt() } }
+        setContent { TestHost(testGraph()) { CrashPrompt() } }
         onNodeWithText(str(Res.string.crash_prompt_title)).assertDoesNotExist()
     }
 }

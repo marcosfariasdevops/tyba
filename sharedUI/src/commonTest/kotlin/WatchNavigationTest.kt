@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.shouldNavigateToWatchItem
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

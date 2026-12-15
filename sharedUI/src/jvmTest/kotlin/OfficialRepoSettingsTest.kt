@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -8,9 +11,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -22,31 +28,34 @@ import kotlin.test.assertNull
 class OfficialRepoSettingsTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
+    // why: the repos come from the database through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
+    private fun ComposeUiTest.waitForRepoRow() = waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithContentDescription(s(Res.string.ext_remove)).fetchSemanticsNodes().isNotEmpty() }
+
     @Test fun theSeededRepoShowsByNameAndTheOfferIsHidden() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(lib, SettingsSection.REPOS, { }, null) } }
-        waitForIdle()
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
+        waitForRepoRow()
         onNodeWithText(s(Res.string.ext_official_repo_name)).assertExists()
         onNodeWithTag("official-repo-add").assertDoesNotExist()
     }
 
     @Test fun removingThenAddingBringsItBack() = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(lib, SettingsSection.REPOS, { }, null) } }
-        waitForIdle()
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
+        waitForRepoRow()
         onNodeWithContentDescription(s(Res.string.ext_remove)).performClick()
         onNodeWithText(s(Res.string.ext_remove)).performClick()
-        waitForIdle()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) } == null }
         assertNull(runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) })
-        onNodeWithTag("official-repo-add").assertExists()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("official-repo-add").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("official-repo-add").performClick()
-        waitForIdle()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) } != null }
         assertNotNull(runBlocking { db.extensions().repo(OFFICIAL_REPO_URL) })
-        onNodeWithTag("official-repo-add").assertDoesNotExist()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("official-repo-add").fetchSemanticsNodes().isEmpty() }
     }
 }

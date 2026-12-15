@@ -10,9 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -50,7 +49,7 @@ class AniSkipTest {
         val anilist get() = requests.filter { it.url.host == "graphql.anilist.co" }
     }
 
-    private fun library(calls: Calls, status: HttpStatusCode = HttpStatusCode.OK) = testLibrary(
+    private fun graph(calls: Calls, status: HttpStatusCode = HttpStatusCode.OK) = testGraph(
         HttpClient(
             MockEngine { req ->
                 calls.requests += req
@@ -71,7 +70,7 @@ class AniSkipTest {
 
     @Test fun offSendsNothing() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
+        val lib = graph(calls)
         lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(emptyList(), lib.streams.fetchSegments(item()))
         assertEquals(0, calls.requests.size)
@@ -79,8 +78,8 @@ class AniSkipTest {
 
     @Test fun malLinkSendsTheEpisode() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(expected, lib.streams.fetchSegments(item()))
         val req = calls.aniskip.single()
@@ -92,8 +91,8 @@ class AniSkipTest {
 
     @Test fun anilistLinkAsksForTheMalId() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         lib.tracking.link(work, TrackerService.ANILIST, "5114")
         assertEquals(expected, lib.streams.fetchSegments(item()))
         assertEquals(1, calls.anilist.size)
@@ -103,8 +102,8 @@ class AniSkipTest {
 
     @Test fun aMediaLinkReferenceNeedsNoAnilist() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         val id = lib.db.mediaLinks().insert(MediaLink(name = "Show"))
         lib.db.mediaLinks().addMembers(
             listOf(
@@ -119,8 +118,8 @@ class AniSkipTest {
 
     @Test fun aMediaLinkMyAnimeListUrlWorks() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         val id = lib.db.mediaLinks().insert(MediaLink(name = "Show"))
         lib.db.mediaLinks().addMembers(
             listOf(
@@ -134,16 +133,16 @@ class AniSkipTest {
 
     @Test fun noIdNoRequest() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         assertEquals(emptyList(), lib.streams.fetchSegments(item()))
         assertEquals(0, calls.requests.size)
     }
 
     @Test fun itemsThatAreNotWholeEpisodesNoRequest() = runBlocking {
         val calls = Calls()
-        val lib = library(calls)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         lib.tracking.link(work, TrackerService.MAL, "21")
         for (i in listOf(item(number = 3.5), item(number = 0.0), item(number = null), item(entry = false), item(type = ContentType.MUSIC))) {
             assertEquals(emptyList(), lib.streams.fetchSegments(i))
@@ -153,8 +152,8 @@ class AniSkipTest {
 
     @Test fun notFoundIsEmpty() = runBlocking {
         val calls = Calls()
-        val lib = library(calls, HttpStatusCode.NotFound)
-        lib.set(IntegrationSwitch.ANISKIP.pref, true)
+        val lib = graph(calls, HttpStatusCode.NotFound)
+        lib.prefs.set(IntegrationSwitch.ANISKIP.pref, true)
         lib.tracking.link(work, TrackerService.MAL, "21")
         assertEquals(emptyList(), lib.streams.fetchSegments(item()))
         assertEquals(1, calls.aniskip.size)

@@ -14,6 +14,12 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.showsSlots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.slotKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.trailingSlotCount
 import io.gitlab.marcosfariasdev.tyba.testing.FakePaged
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -28,7 +34,7 @@ class PagedTailTest {
         val list = FakePaged(20)
         val state = LazyGridState()
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 val loaded by list.loaded.collectAsState()
                 val end by list.end.collectAsState()
                 val more by list.more.collectAsState()
@@ -55,7 +61,7 @@ class PagedTailTest {
     @Test fun noSlotsWhenNoMorePages() = runDesktopComposeUiTest(400, 800) {
         val list = FakePaged(20, more = false).also { it.end.value = ListEnd.NONE }
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 MediaGrid(layout, rememberLazyGridState()) {
                     items(20, key = { "i/$it" }) { Text("Item $it", Modifier.height(80.dp)) }
                     pagedTail(list, false, ListEnd.NONE, 20, layout)

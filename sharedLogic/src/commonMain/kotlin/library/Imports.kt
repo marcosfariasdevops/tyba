@@ -2,8 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -217,10 +219,10 @@ public sealed interface ImportOutcome {
     public data class Restore(val preview: RestorePreview) : ImportOutcome
 
     /** An encrypted Tyba backup (ADR 0008): [unlock] it with its password. */
-    public class Locked internal constructor(private val library: Library, private val bytes: ByteArray) : ImportOutcome {
+    public class Locked internal constructor(private val backup: BackupRepository, private val bytes: ByteArray) : ImportOutcome {
         /** Reads the backup with [password]; a wrong password is [UnlockOutcome.WrongPassword], never an exception. */
         public suspend fun unlock(password: String): UnlockOutcome = try {
-            UnlockOutcome.Opened(library.backup.previewRestore(bytes, password))
+            UnlockOutcome.Opened(backup.previewRestore(bytes, password))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: WrongBackupPassword) {

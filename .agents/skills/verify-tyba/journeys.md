@@ -40,4 +40,4 @@ Seed data (`seed showcase`, from `testing/src/jvmMain/kotlin/Showcase.kt`): subs
 
 Steps run on the Swing event thread, as the App does, because zoomimage (the comic reader's zoom) refuses any other thread on desktop.
 
-To check something no journey command covers (a key chord, a hover), add a command to `desktopApp/src/test/kotlin/verify/Journey.kt` (`step`). Build it on the helpers in `desktopApp/src/test/kotlin/shots/ShotsNav.kt` so it stays a user action. Never call into `Library` from a journey.
+To check something no journey command covers (a key chord, a hover), add a command to `desktopApp/src/test/kotlin/verify/Journey.kt` (`step`). Build it on the helpers in `desktopApp/src/test/kotlin/shots/ShotsNav.kt` so it stays a user action. Never call a repository from a journey.

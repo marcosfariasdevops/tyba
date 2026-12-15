@@ -29,14 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -54,10 +53,10 @@ class PlayerPanesTest {
 
     /** The expanded player as the App hosts it: its own Back collapses the player, and a system back event drives both. */
     private fun SkikoComposeUiTest.player() {
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, desktop = true) {
-                ui = LocalPlayerUi.current
+            PlayerTestHost(graph, desktop = true) { player ->
+                ui = player
                 val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
                 val input = remember { DirectNavigationEventInput() }
                 DisposableEffect(dispatcher) {
@@ -72,15 +71,15 @@ class PlayerPanesTest {
                     onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
-                ExpandedPlayer(ui, titleBar = false)
+                ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()
     }
 
-    private fun SkikoComposeUiTest.resizablePlayer(widthState: () -> Int, heightDp: Int = 900, panelWidthIndex: Int = 1): Library {
-        val library = testLibrary()
-        runBlocking { library.set(PlayerPanelWidthPref, panelWidthIndex) }
+    private fun SkikoComposeUiTest.resizablePlayer(widthState: () -> Int, heightDp: Int = 900, panelWidthIndex: Int = 1): TestGraph {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(PlayerPanelWidthPref, panelWidthIndex) }
         setContent {
             val baseWindow = LocalWindowInfo.current
             val density = LocalDensity.current.density
@@ -93,21 +92,21 @@ class PlayerPanesTest {
             }
             CompositionLocalProvider(LocalWindowInfo provides resizedWindow) {
                 Box(Modifier.width(w.dp).height(heightDp.dp)) {
-                    TestHost(library, desktop = true) {
-                        ui = LocalPlayerUi.current
+                    PlayerTestHost(graph, desktop = true) { player ->
+                        ui = player
                         DisposableEffect(Unit) {
                             ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
                             ui.platform.engine.pause()
                             ui.expanded = true
                             onDispose {}
                         }
-                        ExpandedPlayer(ui, titleBar = false)
+                        ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
                     }
                 }
             }
         }
         waitForIdle()
-        return library
+        return graph
     }
 
     private fun SkikoComposeUiTest.panelButton(open: Boolean) = onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
@@ -164,7 +163,7 @@ class PlayerPanesTest {
 
     @Test fun restoresAnchoredPanelWidthAndPrefAfterTwoPaneClamp() = runDesktopComposeUiTest(1400, 900) {
         var widthDp by mutableIntStateOf(1400)
-        val library = resizablePlayer({ widthDp })
+        val graph = resizablePlayer({ widthDp })
         val initialMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
         val initialPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
         widthDp = 900
@@ -175,12 +174,12 @@ class PlayerPanesTest {
         val restoredPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
         assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
         assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
-        assertEquals(1, runBlocking { library.pref(PlayerPanelWidthPref).first() })
+        assertEquals(1, runBlocking { graph.prefs.pref(PlayerPanelWidthPref).first() })
     }
 
     @Test fun restoresSidePanelAfterCrossingBelowTwoPaneBreakpoint() = runDesktopComposeUiTest(1300, 900) {
         var widthDp by mutableIntStateOf(1300)
-        val library = resizablePlayer({ widthDp })
+        val graph = resizablePlayer({ widthDp })
         val initialMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
         val initialPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
         widthDp = 600
@@ -194,6 +193,6 @@ class PlayerPanesTest {
         assertTrue(restoredPanel.left >= restoredMain.right, "panel at ${restoredPanel.left}, expected right of ${restoredMain.right}")
         assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
         assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
-        assertEquals(1, runBlocking { library.pref(PlayerPanelWidthPref).first() })
+        assertEquals(1, runBlocking { graph.prefs.pref(PlayerPanelWidthPref).first() })
     }
 }

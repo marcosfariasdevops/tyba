@@ -12,15 +12,25 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.simulationMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ColorCorrectionRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ColorPlate
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.glyphHit
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateDigit
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateDots
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateFigure
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.plateGround
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -37,17 +47,17 @@ class ColorCorrectionSettingsTest {
     private fun str(r: org.jetbrains.compose.resources.StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     private fun ComposeUiTest.show(
-        library: Library,
+        graph: TestGraph,
         os: OsCorrection = OsCorrection.None,
         mac: Boolean = false,
         highContrast: Boolean = false,
-    ) = setContent { TestHost(library) { SettingsGroup { ColorCorrectionRows(library, os, mac, highContrast) { true } } } }
+    ) = setContent { TestHost(graph) { SettingsGroup { ColorCorrectionRows(testSettingsModel(graph), os, mac, highContrast) { true } } } }
 
     private fun ComposeUiTest.assertShown(tag: String, shown: Boolean) {
         if (shown) onNodeWithTag(tag).assertExists() else onNodeWithTag(tag).assertDoesNotExist()
     }
 
-    private fun library(type: CorrectionType) = testLibrary().also { runBlocking { it.set(ColorCorrectionPref, type) } }
+    private fun seededGraph(type: CorrectionType) = testGraph().also { runBlocking { it.prefs.set(ColorCorrectionPref, type) } }
 
     @Test
     fun dotLayoutIsDeterministic() {
@@ -109,7 +119,7 @@ class ColorCorrectionSettingsTest {
 
     @Test
     fun offShowsOnlyTheTypeRow() = runComposeUiTest {
-        show(testLibrary())
+        show(testGraph())
         assertShown("cc-type", true)
         assertShown("cc-intensity", false)
         assertShown("cc-hc-note", false)
@@ -117,7 +127,7 @@ class ColorCorrectionSettingsTest {
 
     @Test
     fun intensityAppearsWhenATypeIsOn() = runComposeUiTest {
-        show(library(CorrectionType.TRITANOPIA))
+        show(seededGraph(CorrectionType.TRITANOPIA))
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -133,7 +143,7 @@ class ColorCorrectionSettingsTest {
         )
         for ((os, shown) in cases) {
             runComposeUiTest {
-                show(testLibrary(), os = os)
+                show(testGraph(), os = os)
                 assertShown("cc-scope", shown)
                 assertShown("cc-os", os is OsCorrection.Known)
             }
@@ -142,7 +152,7 @@ class ColorCorrectionSettingsTest {
 
     @Test
     fun loadingHidesTheOsNotes() = runComposeUiTest {
-        show(library(CorrectionType.PROTANOPIA), os = OsCorrection.Loading, mac = true)
+        show(seededGraph(CorrectionType.PROTANOPIA), os = OsCorrection.Loading, mac = true)
         assertShown("cc-mac-note", false)
         assertShown("cc-os", false)
         assertShown("cc-double", false)
@@ -150,19 +160,19 @@ class ColorCorrectionSettingsTest {
 
     @Test
     fun macNoteShowsOnMacOnly() = runComposeUiTest {
-        show(testLibrary(), os = OsCorrection.Unknown, mac = true)
+        show(testGraph(), os = OsCorrection.Unknown, mac = true)
         assertShown("cc-mac-note", true)
     }
 
     @Test
     fun noMacNoteElsewhere() = runComposeUiTest {
-        show(testLibrary(), os = OsCorrection.Unknown, mac = false)
+        show(testGraph(), os = OsCorrection.Unknown, mac = false)
         assertShown("cc-mac-note", false)
     }
 
     @Test
     fun osNoteNamesTheType() = runComposeUiTest {
-        show(testLibrary(), os = OsCorrection.Known(true, OsCorrectionType.DEUTERANOPIA))
+        show(testGraph(), os = OsCorrection.Known(true, OsCorrectionType.DEUTERANOPIA))
         val text = str(Res.string.a11y_cc_os_on, str(Res.string.a11y_cc_deutan))
         waitUntil { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(Res.string.a11y_cc_os_open)).assertExists()
@@ -170,54 +180,54 @@ class ColorCorrectionSettingsTest {
 
     @Test
     fun osOffNote() = runComposeUiTest {
-        show(testLibrary(), os = OsCorrection.Known(false, null))
+        show(testGraph(), os = OsCorrection.Known(false, null))
         onNodeWithText(str(Res.string.a11y_cc_os_off)).assertExists()
     }
 
     @Test
     fun doubleCorrectionNoteNeedsBothOn() = runComposeUiTest {
-        show(library(CorrectionType.PROTANOPIA), os = OsCorrection.Known(true, OsCorrectionType.PROTANOPIA))
+        show(seededGraph(CorrectionType.PROTANOPIA), os = OsCorrection.Known(true, OsCorrectionType.PROTANOPIA))
         waitUntil { onAllNodesWithTag("cc-double").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun noDoubleNoteWhenOurOwnIsOff() = runComposeUiTest {
-        show(testLibrary(), os = OsCorrection.Known(true, OsCorrectionType.PROTANOPIA))
+        show(testGraph(), os = OsCorrection.Known(true, OsCorrectionType.PROTANOPIA))
         assertShown("cc-double", false)
     }
 
     @Test
     fun highContrastNoteNeedsATypeAndContrast() = runComposeUiTest {
-        show(library(CorrectionType.DEUTERANOPIA), highContrast = true)
+        show(seededGraph(CorrectionType.DEUTERANOPIA), highContrast = true)
         waitUntil { onAllNodesWithTag("cc-hc-note").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun noContrastNoteWhenOff() = runComposeUiTest {
-        show(testLibrary(), highContrast = true)
+        show(testGraph(), highContrast = true)
         assertShown("cc-hc-note", false)
     }
 
     @Test
     fun pickingATypeWritesThePref() = runComposeUiTest {
-        val library = testLibrary()
-        show(library)
+        val graph = testGraph()
+        show(graph)
         onNodeWithTag("cc-type").performClick()
         onNodeWithText(str(Res.string.a11y_cc_cc_hint)).assertExists()
         types.forEach { onNodeWithTag("cc-option-${it.name}").assertExists() }
         onNodeWithTag("cc-option-DEUTERANOPIA").performClick()
-        waitUntil { runBlocking { library.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }
+        waitUntil { runBlocking { graph.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun pickingOffHidesIntensity() = runComposeUiTest {
-        val library = library(CorrectionType.PROTANOPIA)
-        show(library)
+        val graph = seededGraph(CorrectionType.PROTANOPIA)
+        show(graph)
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("cc-type").performClick()
         onNodeWithTag("cc-option-OFF").performClick()
-        waitUntil { runBlocking { library.pref(ColorCorrectionPref).first() } == CorrectionType.OFF }
+        waitUntil { runBlocking { graph.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.OFF }
         waitUntil { onAllNodesWithTag("cc-intensity").fetchSemanticsNodes().isEmpty() }
     }
 }

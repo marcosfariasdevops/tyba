@@ -15,6 +15,9 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -25,9 +28,9 @@ class SettingsListDetailTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     @Test fun onAOnePaneWindowAPickOpensThePageAndBackReturnsToTheList() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, section, { section = it }, null) } }
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
@@ -44,17 +47,17 @@ class SettingsListDetailTest {
     }
 
     @Test fun onAOnePaneWindowAnOpenedSectionLandsOnItsPage() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
     }
 
     @Test fun onATwoPaneWindowTheListAndTheFirstPageShowTogether() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
+        val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SettingsScreen(library, section, { section = it }, null) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
@@ -67,8 +70,8 @@ class SettingsListDetailTest {
     }
 
     @Test fun theOverviewListsTheTenCategoriesWithoutHeaders() = runDesktopComposeUiTest(400, 1600) {
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, null, {}, null) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(null, {}, null, lock = null, onJoinWatch = {}) } }
         waitForIdle()
         SettingsCategory.entries.forEach { onNodeWithText(s(it.title)).assertExists() }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(0)

@@ -2,11 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -14,22 +13,29 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
-/** The proxy and DNS-over-HTTPS settings (docs/network.md), stored in [library]'s device settings, and [AppNetwork] kept on them. */
-public class NetworkPreferences(private val library: Library) {
+/** The proxy and DNS-over-HTTPS settings (docs/network.md), stored in the device settings, and [AppNetwork] kept on them. */
+public class NetworkPreferences(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    private val tunnelControl: TunnelControl,
+) {
     /** Picks [service]'s default preset. A custom service is picked only with a valid stored URL; see [setCustomDohUrl]. */
     public suspend fun pickDohService(service: DohService) {
         if (service == DohService.CUSTOM) {
-            if (parseDohUrl(library.prefValue(DohUrlPref)) != null) library.set(DohPref, DohProvider.CUSTOM)
+            if (parseDohUrl(prefs.prefValue(DohUrlPref)) != null) prefs.set(DohPref, DohProvider.CUSTOM)
             return
         }
-        library.set(DohPref, service.default)
+        prefs.set(DohPref, service.default)
     }
 
     /** Picks one preset of a service. */
     public suspend fun pickDohVariant(provider: DohProvider) {
         if (provider == DohProvider.CUSTOM) return pickDohService(DohService.CUSTOM)
-        library.set(DohPref, provider)
+        prefs.set(DohPref, provider)
     }
 
     /**
@@ -38,18 +44,18 @@ public class NetworkPreferences(private val library: Library) {
      */
     public suspend fun setCustomDohUrl(text: String): Boolean {
         val url = parseDohUrl(text) ?: return false
-        library.db.useWriterConnection { tx ->
+        db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                library.db.settings().put(Setting(DohUrlPref.key, DohUrlPref.encode(url)))
-                library.db.settings().put(Setting(DohPref.key, DohPref.encode(DohProvider.CUSTOM)))
-                library.set(DohTrustedUrlPref, url)
-                library.set(DohActivePref, DohChoice(DohProvider.CUSTOM, url))
+                db.settings().put(Setting(DohUrlPref.key, DohUrlPref.encode(url)))
+                db.settings().put(Setting(DohPref.key, DohPref.encode(DohProvider.CUSTOM)))
+                prefs.set(DohTrustedUrlPref, url)
+                prefs.set(DohActivePref, DohChoice(DohProvider.CUSTOM, url))
             }
         }
         return true
     }
 
-    internal fun dohResolution(): Flow<DohResolution> = combine(library.pref(DohPref), library.pref(DohUrlPref), library.pref(DohTrustedUrlPref), library.pref(DohActivePref), ::resolveDoh).distinctUntilChanged()
+    internal fun dohResolution(): Flow<DohResolution> = combine(prefs.pref(DohPref), prefs.pref(DohUrlPref), prefs.pref(DohTrustedUrlPref), prefs.pref(DohActivePref), ::resolveDoh).distinctUntilChanged()
 
     /** The custom resolver URL a backup or another device set and the user has not allowed yet; null when none waits. */
     public fun pendingDohUrl(): Flow<String?> = dohResolution().map { it.pending }.distinctUntilChanged()
@@ -57,16 +63,16 @@ public class NetworkPreferences(private val library: Library) {
     /** Allows the pending custom resolver; the watcher then applies it. */
     public suspend fun confirmDohUrl() {
         val url = dohResolution().first().pending?.let(::parseDohUrl) ?: return
-        library.set(DohTrustedUrlPref, url)
+        prefs.set(DohTrustedUrlPref, url)
     }
 
     /** Drops the pending custom resolver: writes the choice back from the resolver this device uses, so the group learns it. */
     public suspend fun keepCurrentDoh() {
-        val active = library.prefValue(DohActivePref) ?: DohChoice(DohProvider.OFF)
-        library.db.useWriterConnection { tx ->
+        val active = prefs.prefValue(DohActivePref) ?: DohChoice(DohProvider.OFF)
+        db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                library.set(DohPref, active.provider)
-                library.set(DohUrlPref, active.url)
+                prefs.set(DohPref, active.provider)
+                prefs.set(DohUrlPref, active.url)
             }
         }
     }
@@ -74,44 +80,54 @@ public class NetworkPreferences(private val library: Library) {
     /** Reads the stored settings into [AppNetwork] once; call before the first request. */
     public suspend fun applyStored() {
         // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
-        val tunnel = if (tunnelWanted(library.prefValue(TunnelOnPref), library.prefValue(TunnelSourcePref), library.prefValue(TunnelServersPref), library.prefValue(TunnelProviderPref))) TunnelRoute(null) else null
+        val tunnel = if (tunnelWanted(prefs.prefValue(TunnelOnPref), prefs.prefValue(TunnelSourcePref), prefs.prefValue(TunnelServersPref), prefs.prefValue(TunnelProviderPref))) TunnelRoute(null) else null
         seedDoh()
-        val doh = resolveDoh(library.prefValue(DohPref), library.prefValue(DohUrlPref), library.prefValue(DohTrustedUrlPref), library.prefValue(DohActivePref)).use
-        AppNetwork.apply(NetworkSettings(library.prefValue(ProxyPref)?.withLogin(library.prefValue(ProxyUserPref), library.prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
+        val doh = resolveDoh(prefs.prefValue(DohPref), prefs.prefValue(DohUrlPref), prefs.prefValue(DohTrustedUrlPref), prefs.prefValue(DohActivePref)).use
+        AppNetwork.apply(NetworkSettings(prefs.prefValue(ProxyPref)?.withLogin(prefs.prefValue(ProxyUserPref), prefs.prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
     }
 
     // why: an install that already had a custom resolver keeps it; only what arrives later is held
     private suspend fun seedDoh() {
-        val wanted = library.prefValue(DohPref)
-        val url = library.prefValue(DohUrlPref)
-        if (library.prefValue(DohTrustedUrlPref) == null) library.set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
-        if (library.prefValue(DohActivePref) == null) library.set(DohActivePref, resolveDoh(wanted, url, library.prefValue(DohTrustedUrlPref), null).use)
+        val wanted = prefs.prefValue(DohPref)
+        val url = prefs.prefValue(DohUrlPref)
+        if (prefs.prefValue(DohTrustedUrlPref) == null) prefs.set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
+        if (prefs.prefValue(DohActivePref) == null) prefs.set(DohActivePref, resolveDoh(wanted, url, prefs.prefValue(DohTrustedUrlPref), null).use)
     }
 
     private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
 
     /** Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one. */
     public suspend fun setProxy(proxy: ProxySetting?) {
-        library.set(ProxyPref, proxy)
-        library.set(ProxyUserPref, proxy?.user.orEmpty())
-        library.set(ProxyPasswordPref, proxy?.password.orEmpty())
+        prefs.set(ProxyPref, proxy)
+        prefs.set(ProxyUserPref, proxy?.user.orEmpty())
+        prefs.set(ProxyPasswordPref, proxy?.password.orEmpty())
     }
 
     /** The stored proxy with its login. */
-    public suspend fun storedProxy(): ProxySetting? = library.prefValue(ProxyPref)?.withLogin(library.prefValue(ProxyUserPref), library.prefValue(ProxyPasswordPref))
+    public suspend fun storedProxy(): ProxySetting? = prefs.prefValue(ProxyPref)?.withLogin(prefs.prefValue(ProxyUserPref), prefs.prefValue(ProxyPasswordPref))
 
     /** Keeps [AppNetwork] on the stored settings as they change. */
-    public fun watch(): Job = library.scope.launch {
+    public fun watch(): Job = scope.launch {
         // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
-        launch { dohResolution().collect { if (it.pending == null && library.prefValue(DohActivePref) != it.use) library.set(DohActivePref, it.use) } }
+        launch { dohResolution().collect { if (it.pending == null && prefs.prefValue(DohActivePref) != it.use) prefs.set(DohActivePref, it.use) } }
         // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
-        val wanted = combine(library.pref(TunnelOnPref), library.pref(TunnelSourcePref), library.pref(TunnelServersPref), library.pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
-        val tunnel = combine(wanted, library.tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
+        val wanted = combine(prefs.pref(TunnelOnPref), prefs.pref(TunnelSourcePref), prefs.pref(TunnelServersPref), prefs.pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
+        val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
         combine(
-            combine(library.pref(ProxyPref), library.pref(ProxyUserPref), library.pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
+            combine(prefs.pref(ProxyPref), prefs.pref(ProxyUserPref), prefs.pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
                 NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
             },
             tunnel,
         ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
     }
+}
+
+// why: the stored proxy and resolver are read before anything can make a request, so the first one cannot go around them
+
+/** Puts [AppNetwork] on the stored proxy, resolver and tunnel and keeps it there; the platform runs it once per process, before the app's first request. */
+public fun startAppNetwork(tunnelControl: TunnelControl, network: NetworkPreferences) {
+    AppNetwork.tunnelHooks = tunnelControl
+    tunnelControl.start()
+    runBlocking { network.applyStored() }
+    network.watch()
 }

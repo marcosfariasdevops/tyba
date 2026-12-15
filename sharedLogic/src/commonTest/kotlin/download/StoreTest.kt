@@ -7,9 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -26,8 +26,8 @@ class StoreTest {
     private val b = File(dir, "b").apply { mkdirs() }
     private val outside = File(dir, "elsewhere").apply { mkdirs() }
 
-    private val lib = Library(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
-    private fun store() = DownloadStore(lib, host)
+    private val lib = TestGraph(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
+    private fun store() = DownloadStore(lib.prefs, host)
     private fun row(path: String?, subs: List<Subtitle> = emptyList()) = DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
 
     @Test fun managedContainment() {

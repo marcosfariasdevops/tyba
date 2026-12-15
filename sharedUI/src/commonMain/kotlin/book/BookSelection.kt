@@ -15,7 +15,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +27,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextRange
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.selectedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_blue
@@ -44,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_pink
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_yellow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_edit
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private const val HIGHLIGHT_ALPHA = 0.32f
@@ -90,8 +87,7 @@ internal class BookSelection {
 
 /** Watches persistent highlights and supplies the renderer with both saved and temporary ranges. */
 @Composable
-internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selection: BookSelection): BookTextInteraction {
-    val rows by remember(library, item) { library.bookmarkRepository.highlightsOf(item) }.collectAsState(emptyList())
+internal fun rememberBookTextInteraction(rows: List<BookHighlight>, selection: BookSelection): BookTextInteraction {
     val current = selection.range
     val selected = MaterialTheme.colorScheme.primary.copy(alpha = HIGHLIGHT_ALPHA)
     val backgrounds = remember(rows, current, selected) {
@@ -110,8 +106,7 @@ internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selec
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun BookSelectionActions(
-    library: Library,
-    item: PlayItem,
+    actions: BookReaderActions,
     document: BookDocument,
     selection: BookSelection,
     modifier: Modifier = Modifier,
@@ -120,8 +115,6 @@ internal fun BookSelectionActions(
     val range = selection.range
     val chosen = selection.chosen
     val quote = remember(document, range, chosen) { range?.let(document::selectedText) ?: chosen?.quote.orEmpty() }
-    // why: clearing the selection removes these actions from composition, which would cancel a scope they own; the library's scope outlives them
-    val scope = library.scope
     val copy = rememberTextCopier()
     Surface(modifier.testTag("book-selection-actions"), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         FlowRow(
@@ -139,12 +132,11 @@ internal fun BookSelectionActions(
             }
             BookHighlightColorMenu(editing = chosen != null, enabled = quote.isNotBlank()) { color ->
                 selection.clear()
-                scope.launch {
-                    if (chosen != null) {
-                        library.bookmarkRepository.setHighlightColor(chosen.id, color)
-                    } else if (range != null) {
-                        library.bookmarkRepository.addHighlight(item, range.start, range.end, quote, color)
-                    }
+                // why: the reader's ViewModel writes it, so clearing the selection, which removes these actions from composition, does not cancel the write
+                if (chosen != null) {
+                    actions.setHighlightColor(chosen.id, color)
+                } else if (range != null) {
+                    actions.addHighlight(range.start, range.end, quote, color)
                 }
             }
             if (chosen != null) {
@@ -153,7 +145,7 @@ internal fun BookSelectionActions(
                 }
                 TextButton(onClick = {
                     selection.clear()
-                    scope.launch { library.bookmarkRepository.deleteHighlight(chosen.id) }
+                    actions.deleteHighlight(chosen.id)
                 }) {
                     Text(stringResource(Res.string.book_highlight_delete))
                 }

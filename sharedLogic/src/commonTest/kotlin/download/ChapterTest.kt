@@ -15,15 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -81,7 +79,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     var now = 1_000_000L
     val keys = Keys()
     val sourceCalls = AtomicInteger()
-    val lib = Library(
+    val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher {
             sourceCalls.incrementAndGet()
@@ -118,7 +116,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -268,7 +266,7 @@ class ChapterTest {
         t.m.delete(SOURCE, "c1")
         assertNull(t.dao.get(SOURCE, "c1"))
         assertFalse(folder.exists())
-        assertEquals("$SOURCE/c1", t.lib.prefValue(RemovedDownloadsPref).single().key)
+        assertEquals("$SOURCE/c1", t.lib.prefs.prefValue(RemovedDownloadsPref).single().key)
     }
 
     @Test fun moveCopiesTheFolderAndRemovesTheOldOne() = runBlocking<Unit> {
@@ -328,7 +326,7 @@ class ChapterTest {
         assertEquals(local, t.lib.seriesRepository.chapterPages(SOURCE, "c1"))
         assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
         assertNull(t.lib.streams.localMedia(SOURCE, "c1"))
-        t.lib.set(ReusePagesPref, ReusePages.OFF)
+        t.lib.prefs.set(ReusePagesPref, ReusePages.OFF)
         val remote = t.lib.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
         assertEquals(2, t.sourceCalls.get())
@@ -350,7 +348,7 @@ class ChapterTest {
 
     private val outside = Files.createTempDirectory("chouter").toFile().also { it.deleteOnExit() }
 
-    private fun store(t: ChapterEnv) = DownloadStore(t.lib, t.host)
+    private fun store(t: ChapterEnv) = DownloadStore(t.lib.prefs, t.host)
     private fun folderRow(path: String) = DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, pagesDone = 1, pageCount = 1, createdAtMillis = 1)
     private fun folder(parent: File, name: String, withIndex: Boolean) = File(parent, name).apply {
         mkdirs()

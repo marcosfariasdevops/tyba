@@ -44,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -55,26 +54,26 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.ItemMenu
-import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.SaveToPlaylistDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
-import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SplitArrow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download
@@ -95,15 +94,32 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_a
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_dislikes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
 
 internal class PlayerActionsHost(
-    val player: PlayerUi,
+    /** Plays an item the player's texts and comments link to. */
+    val open: (PlayItem) -> Unit,
+    /** Where the playing item is now, for a Watch together session started from the actions bar. */
+    val positionMillis: () -> Long,
+    /** Watch together's session and start, from App. */
+    val together: () -> WatchControls,
     val scope: CoroutineScope,
     val notices: Notices,
+    /** What an item's menu in the player does, from the player's ViewModel. */
+    val menu: ItemMenuEvents,
+    /** What a link in the player's texts does, from the player's ViewModel. */
+    val links: LinkEvents,
+    /** The context the actions bar offers the playing item's actions in, from the player's ViewModel. */
+    val context: (NowPlaying) -> ItemContext.Player,
+    /** The playing item's Return YouTube Dislike counts, from the player's ViewModel; null while loading or when the integration is off. */
+    val votes: () -> Votes? = { null },
+    /** What plays after the playing item, from the player's ViewModel. */
+    val upNext: () -> UpNext = { UpNext(emptyList(), false) },
 )
 
 internal val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -119,14 +135,9 @@ private class Action(
     val onClick: () -> Unit,
 )
 
-/** The Return YouTube Dislike counts for [n], or null while loading or when the integration is off. */
+/** The Return YouTube Dislike counts for the playing item, or null while loading or when the integration is off. */
 @Composable
-internal fun rememberVotes(n: NowPlaying): Votes? {
-    val library = LocalPlayerActions.current.player.library
-    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref).value
-    val votes by produceState<Votes?>(null, n.item, ryd) { value = if (ryd) library.streams.dislikeVotes(n.item) else null }
-    return votes
-}
+internal fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 
 /** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
 internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
@@ -134,15 +145,14 @@ internal fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes 
 @Composable
 internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
     val host = LocalPlayerActions.current
-    val library = host.player.library
-    val itemActions = rememberItemActions()
-    val context = remember(itemActions, n.item, n.live, n.offline, n.streams, n.audioOnly) { itemActions.player(n) }
-    val offered by remember(itemActions, n.item, context) { itemActions.offered(n.item, context) }
-        .collectAsState(remember(itemActions, n.item, context) { itemActions.offeredNow(n.item, context) })
+    val menu = host.menu
+    val context = remember(host, n.item, n.live, n.offline, n.streams, n.audioOnly) { host.context(n) }
+    val offered by remember(menu, n.item, context) { menu.offered(n.item, context) }
+        .collectAsState(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
-    val perform = rememberPerform(itemActions, n.item, notices, host.scope, { saving = true })
-    val votes = rememberVotes(n)
+    val perform = rememberPerform(menu.perform, n.item, notices, host.scope, { saving = true })
+    val votes = playerVotes()
     val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)
     val likeLabel = likes?.let { stringResource(Res.string.player_likes, compactCount(it)) }
@@ -212,7 +222,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     } else {
         ActionBar(n, offered, perform, likeCount, dislikeCount, modifier)
     }
-    if (saving) SaveToPlaylistDialog(n.item) { saving = false }
+    if (saving) SaveToPlaylistScreen(n.item) { saving = false }
 }
 
 /** Under the title: connected Like | Dislike, Watch later, Save (a playlist), Download with audio only behind its arrow, then the item menu; on a narrow page only counts keep their labels, and the row scrolls if it still does not fit. */
@@ -225,8 +235,8 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val save = offered.firstOrNull { it is ItemOffer.SaveToPlaylist }
     val download = offered.firstOrNull { it is ItemOffer.Download } as ItemOffer.Download?
     var more by remember { mutableStateOf(false) }
-    val engine = LocalPlayerActions.current.player.controller.engine
-    val watchStart = rememberWatchStart(n.item, position = { engine.state.value.positionMillis })
+    val host = LocalPlayerActions.current
+    val watchStart = host.together().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(Res.string.watch_together), Icons.Default.Group, onClick = it) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED
@@ -318,7 +328,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
             }
             Box {
                 Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
-                ItemMenu(more, { more = false }, n.item, extra = listOfNotNull(watchAction), creatorLink = false)
+                ItemMenu(more, { more = false }, n.item, LocalPlayerActions.current.menu, extra = listOfNotNull(watchAction), creatorLink = false)
             }
         }
     }

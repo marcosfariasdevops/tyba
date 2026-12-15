@@ -9,10 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -21,14 +20,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOK_BOOKMARK_SPAN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_bookmarks_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** One bookmark of the open book as the sheet lists it: the chapter it is in, how far into the book, its note and the text offset it jumps to. */
@@ -48,11 +44,12 @@ internal class BookBookmarks(val marks: State<List<Bookmark>>, private val toggl
     fun toggle(offset: Int) = toggleAt(offset)
 }
 
+/** The bookmarks of the open book over [marks] as they stand; [toggle] adds or removes the one of the page at an offset. */
 @Composable
-internal fun rememberBookBookmarks(library: Library, item: PlayItem, length: Int): BookBookmarks {
-    val marks = remember(library, item) { library.bookmarkRepository.of(item) }.collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
-    return remember(library, item, length) { BookBookmarks(marks) { at -> scope.launch { library.bookmarkRepository.toggleBook(item, at, length) } } }
+internal fun rememberBookBookmarks(marks: List<Bookmark>, toggle: (Int) -> Unit): BookBookmarks {
+    val current = rememberUpdatedState(marks)
+    val toggleNow by rememberUpdatedState(toggle)
+    return remember { BookBookmarks(current) { at -> toggleNow(at) } }
 }
 
 /** The Bookmarks tab of the contents sheet: a row per bookmark with the chapter, the percent and the note; a tap goes there through [onPick]. */

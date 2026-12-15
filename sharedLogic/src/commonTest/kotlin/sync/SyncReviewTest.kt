@@ -2,11 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -22,9 +22,9 @@ private const val REVIEW_LONG_OFF = TOMBSTONE_MAX_AGE_MILLIS + 24L * 60 * 60 * 1
 /** A device that syncs as `me` with the members [members], over [db]. */
 private class Reviewing(db: TybaDatabase? = null, members: List<String> = listOf("peer")) {
     val now = AtomicLong(1_000_000)
-    val library: Library = if (db == null) testLibrary(clock = { now.get() }) else testLibrary(db = db, clock = { now.get() })
+    val library: TestGraph = if (db == null) testGraph(clock = { now.get() }) else testGraph(db = db, clock = { now.get() })
     val store = SyncStore(library.db)
-    val selection = SyncSelection(library, store) { members }
+    val selection = SyncSelection(library.prefs, library.clock, store) { members }
 
     /** Turns playlists off past the tombstone lifetime and back on. */
     suspend fun longOff() {
@@ -45,7 +45,7 @@ private fun reviewKey(id: Long) = RowKey("playlists", "[$id]")
 class SyncReviewTest {
     @Test fun rowsWithNoProofOfDeletionAwaitReviewUnsent() = runTest {
         val d = reviewing()
-        val third = testLibrary()
+        val third = testGraph()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
         val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
@@ -105,7 +105,7 @@ class SyncReviewTest {
 
     @Test fun aPeersTombstoneArrivingLaterRemovesTheRow() = runTest {
         val d = reviewing()
-        val third = testLibrary()
+        val third = testGraph()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
         val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
@@ -121,11 +121,11 @@ class SyncReviewTest {
 
     @Test fun theAuthorsFullPullStillRemovesItsRow() = runTest {
         val d = reviewing(members = listOf("peer", "third"))
-        val third = testLibrary()
+        val third = testGraph()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
         val theirs = third.playlistRepository.createPlaylist("Theirs")
         d.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
-        val peer = testLibrary()
+        val peer = testGraph()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
         val gone = peer.playlistRepository.createPlaylist("Gone")
         d.store.apply(peerStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })

@@ -15,9 +15,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -27,9 +27,9 @@ import kotlin.test.Test
 class RemovedDownloadsPageTest {
     @Test
     fun oneTileOpensAPageThatFiltersAndPages() = runComposeUiTest {
-        val library = testLibrary(testDatabase())
-        runBlocking { library.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.ARCHIVE, {}, null) } }
+        val graph = testGraph(testDatabase())
+        runBlocking { graph.prefs.set(RemovedDownloadsPref, (1..60).map { RemovedDownload("s", "i$it", "Video $it", if (it == 7) "Cooking" else "Chan", it.toLong()) }) }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.ARCHIVE, {}, null, lock = null, onJoinWatch = {}) } }
         onAllNodesWithText("Video 1").assertCountEquals(0)
         onNodeWithText("60 removed").performScrollTo().performClick()
         onNodeWithText("Video 50").performScrollTo().assertExists()
@@ -40,6 +40,6 @@ class RemovedDownloadsPageTest {
         onNodeWithText("Video 7").assertExists()
         onAllNodesWithText("Video 8").assertCountEquals(0)
         onNode(hasText("Restore") and hasClickAction() and hasAnyAncestor(hasText("Video 7"))).performClick()
-        waitUntil { runBlocking { library.pref(RemovedDownloadsPref).first() }.none { it.itemId == "i7" } }
+        waitUntil { runBlocking { graph.prefs.pref(RemovedDownloadsPref).first() }.none { it.itemId == "i7" } }
     }
 }

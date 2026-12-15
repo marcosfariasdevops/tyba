@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 
 // why: a section is a few dozen entries; a source that never ends its pages must not hold the player or the reader
 private const val WALK_MAX_PAGES = 5
@@ -16,7 +17,7 @@ internal const val WALK_TO_END_MAX_PAGES: Int = 1000
  * the source left it out, so callers never fill it themselves. Immutable: [load] and [more] return a new walk. Source errors propagate.
  */
 public class SectionWalk internal constructor(
-    private val library: Library,
+    private val entries: SeriesRepository,
     public val source: String,
     public val ref: EntryRef,
     items: List<Item>,
@@ -24,8 +25,8 @@ public class SectionWalk internal constructor(
     private val followed: Set<String>,
     private val series: Series?,
 ) {
-    public constructor(library: Library, source: String, ref: EntryRef, items: List<Item> = emptyList(), cursor: String? = null, series: Series? = null) :
-        this(library, source, ref, items, cursor, emptySet(), series)
+    public constructor(entries: SeriesRepository, source: String, ref: EntryRef, items: List<Item> = emptyList(), cursor: String? = null, series: Series? = null) :
+        this(entries, source, ref, items, cursor, emptySet(), series)
 
     /** The loaded entries in order, without repeats. */
     public val items: List<Item> = items.distinctBy { it.id }.map { it.withEntry(ref) }
@@ -39,8 +40,8 @@ public class SectionWalk internal constructor(
     public suspend fun load(containing: String? = null, cached: Boolean = false): SectionWalk {
         val id = sectionId ?: return this
         if (cached) {
-            library.seriesRepository.cachedSectionEntries(source, ref.seriesId, id, series)?.let { hit ->
-                if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(library, source, ref, hit.items, hit.nextCursor, series)
+            entries.cachedSectionEntries(source, ref.seriesId, id, series)?.let { hit ->
+                if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(entries, source, ref, hit.items, hit.nextCursor, series)
             }
         }
         return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
@@ -59,22 +60,22 @@ public class SectionWalk internal constructor(
         var seen = emptySet<String>()
         var pages = 0
         do {
-            val page = library.seriesRepository.sectionEntries(source, ref.seriesId, id, next, series)
+            val page = entries.sectionEntries(source, ref.seriesId, id, next, series)
             all = all + page.items
             val step = follow(seen, next, page.nextCursor)
             seen = step.first
             next = step.second
         } while (next != null && !done(all) && ++pages < maxPages)
-        return SectionWalk(library, source, ref, all, next, seen, series)
+        return SectionWalk(entries, source, ref, all, next, seen, series)
     }
 
     /** This walk with the next page appended; itself when everything is loaded. */
     public suspend fun more(): SectionWalk {
         val id = sectionId ?: return this
         val from = cursor ?: return this
-        val page = library.seriesRepository.sectionEntries(source, ref.seriesId, id, from, series)
+        val page = entries.sectionEntries(source, ref.seriesId, id, from, series)
         val step = follow(followed, from, page.nextCursor)
-        return SectionWalk(library, source, ref, items + page.items, step.second, step.first, series)
+        return SectionWalk(entries, source, ref, items + page.items, step.second, step.first, series)
     }
 
     // why: a source whose cursors cycle would otherwise be walked, and its pages repeated, forever; the page's items are kept, its cursor is dropped
@@ -147,9 +148,9 @@ public class SectionWalk internal constructor(
         return at >= 0 && items.drop(at + 1).none { it.openable } && cursor == null && seriesDetails().sections.lastOrNull()?.id.let { it == null || it == sectionId }
     }
 
-    private suspend fun seriesDetails() = series ?: library.seriesRepository.info(source, ref.seriesId).series
+    private suspend fun seriesDetails() = series ?: entries.info(source, ref.seriesId).series
 
-    private fun neighbour(sectionId: String, number: Int?, work: Series) = SectionWalk(library, source, ref.copy(sectionId = sectionId, section = number, number = null), series = work)
+    private fun neighbour(sectionId: String, number: Int?, work: Series) = SectionWalk(entries, source, ref.copy(sectionId = sectionId, section = number, number = null), series = work)
 }
 
 // why: a source may leave the entry out of its items, or its section id; the section being read stands in, and a source's own values are never overwritten

@@ -9,8 +9,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
-import io.gitlab.marcosfariasdev.tyba.sharedui.AnimatedSkiaImage
-import io.gitlab.marcosfariasdev.tyba.sharedui.addPlatformDecoders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AnimatedSkiaImage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest

@@ -2,11 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,7 +92,7 @@ public sealed interface ItemFeedback {
 /** What an add-to-queue or play-next did, as told to the user. */
 public enum class QueueChange { ADDED, PLAYING_NEXT, MOVED_NEXT, ALREADY_QUEUED, ALREADY_NEXT }
 
-/** What the Library knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
+/** What the app knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
 internal data class ItemState(
     val builtins: Set<BuiltinPlaylist> = emptySet(),
     val download: DownloadEntry? = null,
@@ -156,7 +160,13 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
  * An item's offered actions and what performing one does, for the item menu and the player's action row alike.
  * The surfaces only draw the actions and tell the [ItemFeedback].
  */
-public class ItemActions(private val library: Library, private val downloads: DownloadManager) {
+public class ItemActions(
+    private val history: HistoryRepository,
+    private val channels: ChannelRepository,
+    private val playlists: PlaylistRepository,
+    private val queue: QueueRepository,
+    private val downloads: DownloadManager,
+) {
     /** The player context of [n]: its resolved streams decide whether it can be downloaded. */
     public fun player(n: NowPlaying): ItemContext.Player = ItemContext.Player(
         n.live,
@@ -165,36 +175,36 @@ public class ItemActions(private val library: Library, private val downloads: Do
         n.streams?.let { chooseDownload(it, n.item.type, null, n.audioOnly, null, downloads.supportsManifests) },
     )
 
-    /** The actions offered on [item] in [context], kept current from the Library. */
+    /** The actions offered on [item] in [context], kept current from the repositories. */
     public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = state(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
 
-    /** What [offered] shows before the Library answers: toggles off, no download. */
-    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = library.history.statusNow(item.source, item.itemId).watched, downloadKnown = false))
+    /** What [offered] shows before the repositories answer: toggles off, no download. */
+    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = history.statusNow(item.source, item.itemId).watched, downloadKnown = false))
 
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
         ItemAction.HideChannel -> item.creatorId?.let { id ->
             val name = item.creatorName.orEmpty()
-            library.channels.hide(HiddenChannel(item.source, id, name))
+            channels.hide(HiddenChannel(item.source, id, name))
             ItemFeedback.ChannelHidden(name)
         }
 
-        is ItemAction.Builtin -> if (library.playlistRepository.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
+        is ItemAction.Builtin -> if (playlists.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
 
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
 
         is ItemAction.Watched -> {
-            if (action.on) library.history.markUnwatched(item.source, item.itemId) else library.history.markWatched(item)
+            if (action.on) history.markUnwatched(item.source, item.itemId) else history.markWatched(item)
             null
         }
 
-        ItemAction.PlayNext -> queued(item, library.queueRepository.playNext(item), playNext = true)
+        ItemAction.PlayNext -> queued(item, queue.playNext(item), playNext = true)
 
         is ItemAction.Queue -> if (action.on) {
-            library.queueRepository.removeFromQueue(item)
+            queue.removeFromQueue(item)
             null
         } else {
-            queued(item, library.queueRepository.enqueue(item), playNext = false)
+            queued(item, queue.enqueue(item), playNext = false)
         }
 
         is ItemAction.Download -> if (action.enabled) {
@@ -210,12 +220,12 @@ public class ItemActions(private val library: Library, private val downloads: Do
     /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
     internal fun state(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
         val creatorId = item.creatorId
-        val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) library.channels.canHide(item.source, creatorId) else flowOf(false)
+        val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
         return combine(
-            library.playlistRepository.builtinsContaining(item),
-            library.db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-            library.queueRepository.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
-            library.history.status(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
+            playlists.builtinsContaining(item),
+            downloads.rows().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+            queue.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+            history.status(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
             canHide,
         ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()
     }
@@ -228,6 +238,6 @@ public class ItemActions(private val library: Library, private val downloads: Do
             QueueOutcome.AlreadyNext -> QueueChange.ALREADY_NEXT
         }
         val changed = change != QueueChange.ALREADY_QUEUED && change != QueueChange.ALREADY_NEXT
-        return ItemFeedback.Queued(change, if (changed) ({ library.queueRepository.undoQueue(item, r) }) else null)
+        return ItemFeedback.Queued(change, if (changed) ({ queue.undoQueue(item, r) }) else null)
     }
 }

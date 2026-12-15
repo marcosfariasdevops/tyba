@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.reflect.Method
@@ -79,26 +80,26 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     assertEquals(found.families, families, "Pref families declared by the module")
     assertEquals(prefs.size, prefs.map { it.key }.toSet().size, "duplicate Pref keys")
 
-    val a = testLibrary()
+    val a = testGraph()
     for (p in prefs) {
         val any = p.any()
         val v = samplePref(p)
-        a.set(any, v)
-        assertEquals(v, a.prefValue(any), p.key)
-        assertEquals(v, a.pref(any).first(), p.key)
-        a.set(any, p.default)
-        assertEquals(p.default, a.prefValue(any), p.key)
+        a.prefs.set(any, v)
+        assertEquals(v, a.prefs.prefValue(any), p.key)
+        assertEquals(v, a.prefs.pref(any).first(), p.key)
+        a.prefs.set(any, p.default)
+        assertEquals(p.default, a.prefs.prefValue(any), p.key)
     }
-    for (p in prefs) a.set(p.any(), samplePref(p))
+    for (p in prefs) a.prefs.set(p.any(), samplePref(p))
     val bytes = a.backup.export()
     val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
-    val b = testLibrary()
+    val b = testGraph()
     b.backup.restore(bytes)
     for (p in prefs) {
         // why: a plain backup.export() holds no Secrets, so a key routed there is not in this file
         val travels = backupSectionOf(p.key).let { it != null && it != BackupSection.SECRETS }
         assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
-        assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
+        assertEquals(if (travels) samplePref(p) else p.default, b.prefs.prefValue(p.any()), "restored: ${p.key}")
     }
 }
 

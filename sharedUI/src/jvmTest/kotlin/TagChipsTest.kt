@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -10,7 +11,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -26,30 +31,35 @@ globalThis.extension = {
     private val plain = """
 globalThis.extension = { async series(id) { return { id, title: "Manga", url: "https://t.test/m", type: "comic", genres: ["Drama"], sections: [] }; } };"""
 
-    private fun library(code: String): Library {
-        val lib = testLibrary()
+    private fun seededGraph(code: String): TestGraph {
+        val lib = testGraph()
         val mb = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test")) }
         return lib
     }
 
     @Test fun aSourceThatListsTagsMakesTheirChipsOpenable() = runDesktopComposeUiTest(420, 900) {
-        val lib = library(tagged)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("t.ext", "m"), onBack = {}) } }
+        val lib = seededGraph(tagged)
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Works tagged Action"), 5_000)
         onNodeWithContentDescription("Works tagged Action").assertHasClickAction()
     }
 
     @Test fun plainGenresAreChipsThatOpenNothing() = runDesktopComposeUiTest(420, 900) {
-        val lib = library(plain)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("t.ext", "m"), onBack = {}) } }
+        val lib = seededGraph(plain)
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasText("Drama"), 5_000)
         onNodeWithText("Drama").assertHasNoClickAction()
     }
 
     @Test fun theTagPageListsTheWorksAndPullsTheNextPage() = runDesktopComposeUiTest(420, 900) {
-        val lib = library(tagged)
-        setContent { TestHost(lib, shell = testShell()) { TagScreen(lib, TagRoute("t.ext", "t1", "Action"), onBack = {}) } }
+        val lib = seededGraph(tagged)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                val route = TagRoute("t.ext", "t1", "Action")
+                TagScreen(route, {}, onBack = {}, viewModel = remember { testTagViewModel(lib, route) })
+            }
+        }
         waitUntilAtLeastOneExists(hasContentDescription("First work", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Second work", substring = true), 5_000)
     }

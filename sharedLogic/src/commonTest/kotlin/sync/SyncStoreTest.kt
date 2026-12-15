@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
@@ -30,9 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -47,7 +45,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class Device(val id: String) {
-    val library: Library = testLibrary()
+    val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
 }
@@ -281,11 +279,11 @@ class SyncStoreTest {
         val b = device("b")
         val synced = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
         val local = boolPref("device.window.max", PrefScope.DEVICE, false)
-        a.library.set(synced, true)
-        a.library.set(local, true)
+        a.library.prefs.set(synced, true)
+        a.library.prefs.set(local, true)
         pull(b, a)
-        assertTrue(b.library.prefValue(synced))
-        assertEquals(false, b.library.prefValue(local))
+        assertTrue(b.library.prefs.prefValue(synced))
+        assertEquals(false, b.library.prefs.prefValue(local))
     }
 
     @Test fun concurrentEditsConverge() = runBlocking<Unit> {
@@ -467,7 +465,7 @@ class SyncStoreTest {
             ),
         )
         assertEquals(2, r.rejected)
-        assertEquals(false, b.library.prefValue(local))
+        assertEquals(false, b.library.prefs.prefValue(local))
         assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
     }
 
@@ -653,7 +651,7 @@ class SyncStoreTest {
         a.library.db.history().upsert(watched("old", 1_000))
         a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
         pull(b, a)
-        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        a.library.prefs.set(HistoryKeepPref, Retention.DAYS_30)
         assertEquals(1, a.library.history.prune(nowMillis = 400 * DAY))
         assertNull(a.store.logged("history", """["yt","old"]"""))
         assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))

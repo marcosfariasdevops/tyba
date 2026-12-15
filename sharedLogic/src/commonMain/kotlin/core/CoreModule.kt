@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,10 +59,12 @@ internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<
 
 /**
  * The app's infrastructure, the same on every platform (ADR 0002): the database and its DAOs, the HTTP clients, the background scope,
- * the clock, the dispatchers, the extensions' pacers, chat connector and store write queue. The platform module binds [AppScope],
- * [DatabaseFile], [CacheDir] and [BooksDir].
+ * the clock, the dispatchers, the settings ([PrefStore]), the platform's [DeviceState] and the [NetworkPolicy] over them, the extensions' pacers,
+ * chat connector and store write queue. The platform module binds [AppScope], [DatabaseFile], [CacheDir], [BooksDir] and the platform's
+ * `SyncHost`.
  */
-public val coreModule: Module = coreModule()
+// why: a getter, so each graph gets its own module (see repositoryModule)
+public val coreModule: Module get() = coreModule()
 
 /** [coreModule] over [ioDispatcher] and [defaultDispatcher]; a test can pass its own. */
 public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): Module = module {
@@ -99,11 +102,14 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single<HttpFetcher> { KtorFetcher() }
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }
-    // why: process-wide like the Library it serves, so nothing cancels it; tests that build a graph cancel it themselves
+    // why: process-wide, so nothing cancels it; tests that build a graph cancel it themselves
     single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
     single<() -> Long>(Clock) { { System.currentTimeMillis() } }
     single { Pacers() }
     single<ChatConnector> { KtorChatConnector() }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
     single { StoreWrites(get(BackgroundScope), get(IoDispatcher)) }
+    single { PrefStore(get(), get(BackgroundScope)) }
+    single { DeviceState() }
+    single { NetworkPolicy(get(), get(), get(), get(Clock), get()) }
 }

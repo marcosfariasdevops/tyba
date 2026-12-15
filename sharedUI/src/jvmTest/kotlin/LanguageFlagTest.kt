@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -12,8 +13,15 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CountryFlag
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FlagMark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.bundledFlagCodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.flagCountry
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.flagMark
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,7 +95,7 @@ class LanguageFlagTest {
 
     @Test fun aChapterRowShowsItsFlagAndGroup() = runDesktopComposeUiTest(420, 900) {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val code = """
 globalThis.extension = {
   async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume", sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 1 } ] }; },
@@ -95,8 +103,8 @@ globalThis.extension = {
     entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: 1 } } ] }; } };"""
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
-        runBlocking { lib.set(ReadingLanguagesPref, "pt") }
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        runBlocking { lib.prefs.set(ReadingLanguagesPref, "pt") }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("language-flag-BR"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         waitUntilAtLeastOneExists(hasContentDescription("Scans BR", substring = true), 5_000)
     }

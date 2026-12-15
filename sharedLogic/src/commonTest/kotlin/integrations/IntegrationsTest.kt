@@ -4,9 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,7 +36,7 @@ class IntegrationsTest {
     @Test fun hashPrefixIsFourHex() = assertEquals(4, hashPrefix(id).length)
 
     @Test fun servers() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertEquals("https://sponsor.ajay.app", lib.streams.integrationServer(IntegrationServer.SPONSORBLOCK).first())
         assertFalse(lib.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, "not a url"))
         assertTrue(lib.streams.setIntegrationServer(IntegrationServer.SPONSORBLOCK, " https://sb.test/ "))
@@ -55,7 +54,7 @@ class IntegrationsTest {
 
     @Test fun sponsorBlockOnlyWhenOn() = runBlocking {
         var calls = 0
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine { req ->
                     calls++
@@ -68,15 +67,15 @@ class IntegrationsTest {
         )
         assertEquals(emptyList(), lib.streams.fetchSegments(item))
         assertEquals(0, calls)
-        lib.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+        lib.prefs.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
         assertEquals(listOf(Segment(5.0, 9.0, SegmentCategory.FILLER)), lib.streams.fetchSegments(item))
         assertEquals(emptyList(), lib.streams.fetchSegments(item.copy(url = "https://peertube.test/w/abc")))
         assertEquals(1, calls)
     }
 
     @Test fun sponsorBlockNotFoundIsEmpty() = runBlocking {
-        val lib = testLibrary(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
-        lib.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+        val lib = testGraph(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
+        lib.prefs.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
         assertEquals(emptyList(), lib.streams.fetchSegments(item))
     }
 
@@ -115,9 +114,9 @@ class IntegrationsTest {
     }
 
     @Test fun deArrowConfigCarriesRandomFrame() = runBlocking {
-        val lib = testLibrary()
-        lib.set(IntegrationSwitch.DEARROW.pref, true)
-        lib.set(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref, true)
+        val lib = testGraph()
+        lib.prefs.set(IntegrationSwitch.DEARROW.pref, true)
+        lib.prefs.set(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref, true)
         assertEquals(true, lib.streams.deArrowConfig().first()?.randomFrame)
     }
 
@@ -129,7 +128,7 @@ class IntegrationsTest {
 
     @Test fun brandingCachedPerVideo() = runBlocking {
         var calls = 0
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine {
                     calls++
@@ -144,17 +143,17 @@ class IntegrationsTest {
     }
 
     @Test fun deArrowConfigOffByDefault() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertNull(lib.streams.deArrowConfig().first())
-        lib.set(IntegrationSwitch.DEARROW.pref, true)
+        lib.prefs.set(IntegrationSwitch.DEARROW.pref, true)
         assertEquals(DeArrowConfig("https://sponsor.ajay.app", "https://dearrow-thumb.ajay.app", true, true), lib.streams.deArrowConfig().first())
     }
 
     @Test fun segmentColorRoundTrip() = runBlocking {
-        val lib = testLibrary()
-        lib.set(segmentColorPref(SegmentCategory.SPONSOR), 0xFFFF0000)
+        val lib = testGraph()
+        lib.prefs.set(segmentColorPref(SegmentCategory.SPONSOR), 0xFFFF0000)
         assertEquals(mapOf(SegmentCategory.SPONSOR to 0xFFFF0000), lib.streams.segmentColors().first())
-        lib.set(segmentColorPref(SegmentCategory.SPONSOR), null)
+        lib.prefs.set(segmentColorPref(SegmentCategory.SPONSOR), null)
         assertEquals(emptyMap(), lib.streams.segmentColors().first())
     }
 
@@ -167,7 +166,7 @@ class IntegrationsTest {
 
     @Test fun votesOnlyWhenOnAndYouTube() = runBlocking {
         var calls = 0
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine { req ->
                     calls++
@@ -179,7 +178,7 @@ class IntegrationsTest {
         )
         assertNull(lib.streams.dislikeVotes(item))
         assertEquals(0, calls)
-        lib.set(IntegrationSwitch.RYD.pref, true)
+        lib.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertEquals(Votes(18000000, 500000), lib.streams.dislikeVotes(item))
         assertNull(lib.streams.dislikeVotes(item.copy(url = "https://peertube.test/w/abc")))
         assertEquals(1, calls)
@@ -187,7 +186,7 @@ class IntegrationsTest {
 
     @Test fun votesServerSetting() = runBlocking {
         var host = ""
-        val lib = testLibrary(
+        val lib = testGraph(
             HttpClient(
                 MockEngine { req ->
                     host = req.url.host
@@ -196,15 +195,15 @@ class IntegrationsTest {
             ),
         )
         assertEquals("https://returnyoutubedislikeapi.com", lib.streams.integrationServer(IntegrationServer.RYD).first())
-        lib.set(IntegrationSwitch.RYD.pref, true)
+        lib.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertTrue(lib.streams.setIntegrationServer(IntegrationServer.RYD, "https://ryd.test/"))
         lib.streams.dislikeVotes(item)
         assertEquals("ryd.test", host)
     }
 
     @Test fun votesNotFoundIsNull() = runBlocking {
-        val lib = testLibrary(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
-        lib.set(IntegrationSwitch.RYD.pref, true)
+        val lib = testGraph(HttpClient(MockEngine { respond("Not Found", HttpStatusCode.NotFound) }) { expectSuccess = true })
+        lib.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertNull(lib.streams.dislikeVotes(item))
     }
 }

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.platform.UriHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -11,6 +11,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
@@ -27,7 +30,7 @@ import kotlin.test.assertNull
 class PlaylistOriginTest {
     @Test fun syncedAndLocalHeaders() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.playlists().insert(Playlist(name = "S", remoteSource = "yt", remoteId = "PL1", syncedAtMillis = System.currentTimeMillis(), remoteCreatorId = "UC1", remoteCreatorName = "Chan"))
             db.playlists().insert(Playlist(name = "L"))
@@ -36,7 +39,7 @@ class PlaylistOriginTest {
         val back = runBlocking { getString(Res.string.nav_back) }
         val local = runBlocking { getString(Res.string.origin_local) }
         val syncedPrefix = runBlocking { getString(Res.string.origin_synced, "", "").substringBefore(" · ") }
-        setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
+        setContent { TestHost(lib) { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) } }
         waitUntilAtLeastOneExists(hasContentDescription("S, ", substring = true), 10_000)
         onNode(hasContentDescription("S, ", substring = true)).performClick()
         waitForIdle()

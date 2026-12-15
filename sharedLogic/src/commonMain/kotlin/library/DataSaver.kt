@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -10,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.decodeAudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.decodeQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.encode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -27,17 +29,18 @@ public val MeteredImagesOffPref: Pref<Boolean> = boolPref(SAVER_IMAGES_OFF_SETTI
 
 public fun meteredImagePref(k: ImageKind): Pref<ImageQuality?> = Pref(saverImageKey(k), PrefScope.SYNCED, null, { checkNotNull(it).name }) { v -> ImageQuality.entries.firstOrNull { it.name == v } }
 
-public fun Library.meteredImageQuality(): Flow<Map<ImageKind, ImageQuality>> = combine(ImageKind.entries.map { pref(meteredImagePref(it)) }) { qs ->
+/** The image quality per kind as set, before the Data saver applies. */
+public fun PrefStore.imagePrefs(): Flow<ImagePrefs> = combine(ImageKind.entries.map { k -> pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
+
+public fun PrefStore.meteredImageQuality(): Flow<Map<ImageKind, ImageQuality>> = combine(ImageKind.entries.map { pref(meteredImagePref(it)) }) { qs ->
     ImageKind.entries.zip(qs).mapNotNull { (k, q) -> q?.let { k to it } }.toMap()
 }
 
-public fun Library.networkImagesBlocked(): Flow<Boolean> = combine(metered, pref(MeteredImagesOffPref)) { m, off -> m && off }
+public suspend fun PrefStore.playbackQuality(metered: Boolean): Quality = (if (metered) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
 
-public suspend fun Library.playbackQuality(): Quality = (if (metered.value) prefValue(MeteredQualityPref) else null) ?: prefValue(QualityPref)
+public suspend fun PrefStore.playbackAudioQuality(metered: Boolean): AudioQuality = (if (metered) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
 
-public suspend fun Library.playbackAudioQuality(): AudioQuality = (if (metered.value) prefValue(MeteredAudioQualityPref) else null) ?: prefValue(AudioQualityPref)
-
-public suspend fun Library.currentImagePrefs(): ImagePrefs {
-    val base = extensions.imagePrefs().first()
-    return if (metered.value) ImagePrefs(base.quality + meteredImageQuality().first()) else base
+public suspend fun PrefStore.currentImagePrefs(metered: Boolean): ImagePrefs {
+    val base = imagePrefs().first()
+    return if (metered) ImagePrefs(base.quality + meteredImageQuality().first()) else base
 }

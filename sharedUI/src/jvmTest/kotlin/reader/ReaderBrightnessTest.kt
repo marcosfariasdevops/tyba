@@ -16,11 +16,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,8 +48,8 @@ class ReaderBrightnessTest {
 
     @Test fun theDisplayTabHasABrightnessSliderThatStartsAtTheScreensLevelAndSetsItAppOnly() = runComposeUiTest {
         val levels = ScreenLevels()
-        val library = testLibrary()
-        setContent { TestHost(library, levels = levels) { ReaderSettings(library, chapter, ReadingMode.PAGED_LTR, onShowZones = {}) {} } }
+        val graph = testGraph()
+        setContent { TestHost(graph, levels = levels) { ReaderSettings(graph.prefs, levels, chapter, ReadingMode.PAGED_LTR, overridden = false, onUseDefaults = {}, onShowZones = {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("Brightness").performScrollTo().assertExists()
         setLevel("reader-brightness", 0.3f)
@@ -59,9 +58,9 @@ class ReaderBrightnessTest {
 
     @Test fun theSliderFollowsTheUsersChoiceOfTheSystemsBrightness() = runComposeUiTest {
         val levels = ScreenLevels()
-        val library = testLibrary()
-        runBlocking { library.set(SystemBrightnessPref, true) }
-        setContent { TestHost(library, levels = levels) { ReaderSettings(library, chapter, ReadingMode.PAGED_LTR, onShowZones = {}) {} } }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(SystemBrightnessPref, true) }
+        setContent { TestHost(graph, levels = levels) { ReaderSettings(graph.prefs, levels, chapter, ReadingMode.PAGED_LTR, overridden = false, onUseDefaults = {}, onShowZones = {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         setLevel("reader-brightness", 0.9f)
         assertEquals(listOf("set 0.9 system=true"), levels.calls)
@@ -70,7 +69,7 @@ class ReaderBrightnessTest {
     @Test fun theBrightnessIsHeldWhileTheReaderShowsAndGivenBackWhenItGoes() = runComposeUiTest {
         val levels = ScreenLevels()
         var open by mutableStateOf(true)
-        setContent { TestHost(testLibrary(), levels = levels) { if (open) ReaderBrightness(levels, false) } }
+        setContent { TestHost(testGraph(), levels = levels) { if (open) ReaderBrightness(levels, false) } }
         waitForIdle()
         assertEquals(listOf("shown true system=false"), levels.calls)
         open = false
@@ -80,7 +79,7 @@ class ReaderBrightnessTest {
 
     @Test fun whereTheScreenCannotChangeThePagesAreDimmedByALayerThatNeverBrightens() = runComposeUiTest {
         val levels = VideoDim()
-        setContent { TestHost(testLibrary(), levels = levels) { BrightnessDim(levels) } }
+        setContent { TestHost(testGraph(), levels = levels) { BrightnessDim(levels) } }
         waitForIdle()
         onNodeWithTag("reader-brightness-dim").assertDoesNotExist()
         levels.setBrightness(0.2f, false)
@@ -93,7 +92,7 @@ class ReaderBrightnessTest {
 
     @Test fun aScreenThatChangesItsOwnBrightnessNeedsNoLayer() = runComposeUiTest {
         val levels = ScreenLevels(0.1f)
-        setContent { TestHost(testLibrary(), levels = levels) { BrightnessDim(levels) } }
+        setContent { TestHost(testGraph(), levels = levels) { BrightnessDim(levels) } }
         waitForIdle()
         onNodeWithTag("reader-brightness-dim").assertDoesNotExist()
     }

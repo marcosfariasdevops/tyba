@@ -16,8 +16,8 @@ class ArchitectureTest {
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
     /**
-     * A function whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)` adds a name
-     * to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
+     * A function on `PrefStore` whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)`,
+     * with or without `prefs.`, adds a name to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
      * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
      * an internal Pref (it is the only way in from outside core).
      */
@@ -28,10 +28,10 @@ class ArchitectureTest {
             .filter { it.type?.name?.startsWith("Pref<") == true }
             .map { it.name }
             .toSet()
-        val forward = Regex("""^=\s*(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
+        val forward = Regex("""^=\s*(?:prefs\.)?(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
         val found = sources.flatMap { it.functions(includeNested = false) }
             .withTopLevel()
-            .filter { it.receiverType?.name == "Library" && it.hasExpressionBody }
+            .filter { it.receiverType?.name == "PrefStore" && it.hasExpressionBody }
             .filter { f ->
                 val body = f.text.substringAfter(")", "").substringAfter("=", "").let { "=" + it.trim() }
                 val m = forward.matchEntire(body.lines().joinToString(" ") { it.trim() }) ?: return@filter false
@@ -120,6 +120,24 @@ class ArchitectureTest {
                 }
         }
         assertNone("composables take the graph as parameters; only a destination calls koinInject or koinViewModel", wildcards + found)
+    }
+
+    /**
+     * ADR 0002: the graph is Koin's, and each consumer takes the repositories and services it uses as constructor parameters. A type named
+     * `Library` in production code is the god object #951 deleted coming back, a facade that hands the whole graph to whoever holds it.
+     */
+    @Test fun noProductionTypeIsNamedLibrary() {
+        val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        // why: :testing's main source sets hold test fixtures, not production code
+        val production = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
+        assertTrue(production.size > 100, "found only ${production.size} files: is the source path right?")
+        val found = production.flatMap { f ->
+            f.classes(includeNested = true, includeLocal = true).map { it.name } +
+                f.interfaces(includeNested = true).map { it.name } +
+                f.objects(includeNested = true).map { it.name } +
+                f.typeAliases.map { it.name }
+        }.filter { it == "Library" }
+        assertNone("no production type is named Library: take the repositories and services from the Koin graph", found)
     }
 
     @Test fun fakesLiveInTheTestingModule() {

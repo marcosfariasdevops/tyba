@@ -3,11 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -40,7 +41,15 @@ public data class LinkContext(val source: String?, val sourceId: String? = null)
  */
 private const val LINK_CACHE_ENTRIES = 256
 
-public class LinkResolver(private val library: Library, private val limitMillis: Long = LINK_RESOLVE_MILLIS) {
+public class LinkResolver(
+    private val sourceCalls: SourceCalls,
+    private val extensions: ExtensionDao,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val limitMillis: Long = LINK_RESOLVE_MILLIS,
+) {
     private val cache = lruMap<Pair<String, LinkContext>, LinkResolution>(LINK_CACHE_ENTRIES)
     private val handleCache = lruMap<Pair<String, LinkContext>, LinkResolution>(LINK_CACHE_ENTRIES)
     private val lock = Mutex()
@@ -55,18 +64,18 @@ public class LinkResolver(private val library: Library, private val limitMillis:
     }
 
     /** The item [claim] points at, from its source's detail; throws when the source call fails. */
-    public suspend fun item(claim: LinkClaim): PlayItem = library.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
+    public suspend fun item(claim: LinkClaim): PlayItem = sourceCalls.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
 
     /** The playlist [url] as [claim]'s source describes it; null when the source has none, fails, or names another playlist than [claim]'s. */
-    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
+    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { sourceCalls.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
 
     // why: one timeout-and-cache path for URLs and @handles alike; a failure is a network blip, so only definite answers are cached
     private suspend fun resolveCached(key: String, context: LinkContext, cache: MutableMap<Pair<String, LinkContext>, LinkResolution>, lookup: suspend () -> LinkResolution): LinkResolution {
         val k = key to context
         lock.withLock { cache[k] }?.let { return it }
-        val job = library.scope.async { lookup() }
+        val job = scope.async { lookup() }
         // why: the limit is wall-clock time, also under a test's virtual clock, and a stuck extension must not hold the tap
-        val result = withContext(library.defaultDispatcher) { withTimeoutOrNull(limitMillis) { job.await() } }
+        val result = withContext(defaultDispatcher) { withTimeoutOrNull(limitMillis) { job.await() } }
         if (result == null) {
             job.cancel()
             return LinkResolution.Unclaimed
@@ -78,11 +87,11 @@ public class LinkResolver(private val library: Library, private val limitMillis:
 
     private suspend fun lookupHandle(handle: String, context: LinkContext): LinkResolution {
         val source = context.source ?: return LinkResolution.Unclaimed
-        val ext = library.db.extensions().observeInstalled().first().firstOrNull { it.id == source } ?: return LinkResolution.Unclaimed
+        val ext = extensions.observeInstalled().first().firstOrNull { it.id == source } ?: return LinkResolution.Unclaimed
         // why: a bundle that never names resolveHandle cannot implement it; skipping it saves starting its runtime on every tap
         if ("resolveHandle" !in ext.code) return LinkResolution.Unclaimed
         return try {
-            library.callSourceOrNull(ext.id, context.sourceId) { rt ->
+            sourceCalls.callSourceOrNull(ext.id, context.sourceId) { rt ->
                 rt.resolveHandle(handle)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
             } ?: LinkResolution.Unclaimed
         } catch (e: CancellationException) {
@@ -94,7 +103,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
     }
 
     private suspend fun lookup(url: String, context: LinkContext): LinkResolution {
-        val installed = library.db.extensions().observeInstalled().first().sortedBy { it.installedAtMillis }
+        val installed = extensions.observeInstalled().first().sortedBy { it.installedAtMillis }
         val spaces = installed.associate { e -> e.id to (runCatching { e.parsedManifest().idSpace }.getOrNull() ?: e.id) }
         val preferred = context.source?.let { spaces[it] ?: it }
         val ordered = installed.sortedBy { e ->
@@ -110,7 +119,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
             if ("resolveUrl" !in ext.code) continue
             try {
                 val sourceId = context.sourceId.takeIf { ext.id == context.source }
-                library.callSourceOrNull(ext.id, sourceId) { rt ->
+                sourceCalls.callSourceOrNull(ext.id, sourceId) { rt ->
                     rt.resolveUrl(url)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { return LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
                 }
             } catch (e: CancellationException) {
@@ -134,10 +143,3 @@ public fun linkDomain(url: String): String? {
 /** Domains whose links open without asking; synced and backed up. */
 public val TrustedLinkDomains: Pref<Set<String>> =
     Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
-
-public suspend fun Library.isTrustedLink(url: String): Boolean = linkDomain(url)?.let { it in prefValue(TrustedLinkDomains) } == true
-
-public suspend fun Library.setLinkDomainTrusted(domain: String, trusted: Boolean) {
-    val now = prefValue(TrustedLinkDomains)
-    set(TrustedLinkDomains, if (trusted) now + domain else now - domain)
-}

@@ -33,9 +33,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.WindowControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause

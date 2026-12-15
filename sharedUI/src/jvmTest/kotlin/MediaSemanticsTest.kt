@@ -14,13 +14,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -51,7 +58,7 @@ class MediaSemanticsTest {
     fun cardIsOneNode() = runComposeUiTest {
         val opened = mutableListOf<ChannelRoute>()
         var played = false
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened += it })) { MediaCard(item, onClick = { played = true }, meta = "Channel") } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaCard(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
         checkCard(opened) { played }
     }
 
@@ -59,20 +66,20 @@ class MediaSemanticsTest {
     fun rowIsOneNode() = runComposeUiTest {
         val opened = mutableListOf<ChannelRoute>()
         var played = false
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened += it })) { MediaRow(item, onClick = { played = true }, meta = "Channel") } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaRow(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
         checkCard(opened) { played }
     }
 
     @Test
     fun descriptionHasWatchedAndDownloaded() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { MediaCard(item, onClick = {}, watched = true, downloaded = true) } }
+        setContent { TestHost(testGraph()) { MediaCard(MediaItemUi(item, ItemStatus(watched = true, downloaded = true)), NoMenu, {}) } }
         onNode(hasContentDescription("Title, Channel, 12:34, ${s(Res.string.media_watched)}, ${s(Res.string.dlmenu_badge)}")).assertExists()
     }
 
     @Test
     fun headings() = runComposeUiTest {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 SectionHeader("Section")
                 AppBar("Screen", onBack = {})
             }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -19,10 +20,10 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,39 +42,39 @@ globalThis.extension = {
 
     private val db = testDatabase()
 
-    private fun library(languages: String): Library {
-        val lib = testLibrary(db)
+    private fun seededGraph(languages: String): TestGraph {
+        val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking {
-            lib.set(ReadingLanguagesPref, "en")
+            lib.prefs.set(ReadingLanguagesPref, "en")
             lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code(languages).encodeToByteArray()), approved = setOf("c.test"))
         }
         return lib
     }
 
     @Test fun pickingALanguageSavesItForTheWorkAndReloadsTheChapters() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja","en","pt-br"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph("""["ja","en","pt-br"]""")
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-en").assertIsOn()
         onNodeWithTag("work-language-pt-br").performClick()
         // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
+        assertEquals("en,pt-br", runBlocking { lib.prefs.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
     }
 
     @Test fun aWorkWithOneLanguageHasNoButton() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph("""["ja"]""")
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onAllNodesWithContentDescription("Languages").assertCountEquals(0)
     }
 
     @Test fun movingALanguageUpReordersThePick() = runDesktopComposeUiTest(420, 900) {
-        val lib = library("""["ja","en","pt-br"]""")
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph("""["ja","en","pt-br"]""")
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-pt-br").performClick()
@@ -82,7 +83,7 @@ globalThis.extension = {
         val actions = onNodeWithTag("work-language-pt-br").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label.startsWith("Move") && it.label.endsWith("up") }.action() }
         waitForIdle()
-        assertEquals("pt-br,en", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
+        assertEquals("pt-br,en", runBlocking { lib.prefs.prefValue(workLanguagesPref("c.ext", "m")) })
     }
 
     @Test fun aLongListIsBoundedAndScrolls() = runDesktopComposeUiTest(420, 900) {
@@ -91,8 +92,8 @@ globalThis.extension = {
             "el", "he", "hu", "id", "ro", "th", "uk", "vi", "bg", "hr", "sk", "sl", "sr", "lt", "lv", "et", "ms", "fa", "bn", "ta", "te", "ur", "ca", "eu", "gl",
         )
         assertEquals(45, tags.size)
-        val lib = library(tags.joinToString(",", "[", "]") { "\"$it\"" })
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph(tags.joinToString(",", "[", "]") { "\"$it\"" })
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         val bounds = onNodeWithTag("language-picker").getBoundsInRoot()

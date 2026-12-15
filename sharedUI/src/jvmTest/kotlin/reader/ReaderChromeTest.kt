@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,7 +22,7 @@ class ReaderChromeTest {
     @Test fun theBookmarkButtonAsksToToggleAndNamesWhatItDoes() = runComposeUiTest {
         var toggles = 0
         var marked by mutableStateOf(false)
-        setContent { TestHost(testLibrary()) { TopBar("Work", "Ch. 1", {}, bookmarked = marked, onBookmark = { toggles++ }) } }
+        setContent { TestHost(testGraph()) { TopBar("Work", "Ch. 1", {}, bookmarked = marked, onBookmark = { toggles++ }) } }
         waitForIdle()
         onNodeWithTag("reader-bookmark").assertContentDescriptionEquals("Bookmark this page").assertIsOff()
         onNodeWithTag("reader-bookmark").performClick()
@@ -35,7 +35,7 @@ class ReaderChromeTest {
     @Test fun theFullscreenButtonTogglesAndNamesTheNextState() = runComposeUiTest {
         var toggles = 0
         var on by mutableStateOf(false)
-        setContent { TestHost(testLibrary()) { TopBar("Work", "Ch. 1", {}, fullscreen = on, onFullscreen = { toggles++ }) } }
+        setContent { TestHost(testGraph()) { TopBar("Work", "Ch. 1", {}, fullscreen = on, onFullscreen = { toggles++ }) } }
         waitForIdle()
         onNodeWithTag("reader-fullscreen").assertContentDescriptionEquals("Enter fullscreen")
         onNodeWithTag("reader-fullscreen").performClick()
@@ -46,7 +46,7 @@ class ReaderChromeTest {
     }
 
     @Test fun aBarWithoutThemHasNeitherButton() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { TopBar("Work", "Ch. 1", {}) } }
+        setContent { TestHost(testGraph()) { TopBar("Work", "Ch. 1", {}) } }
         waitForIdle()
         onNodeWithTag("reader-bookmark").assertDoesNotExist()
         onNodeWithTag("reader-fullscreen").assertDoesNotExist()
@@ -56,7 +56,7 @@ class ReaderChromeTest {
         val picked = mutableListOf<PageAction>()
         var dismissed = 0
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 PageMenu(PageMenuTarget(3, Offset(10f, 10f)), listOf(PageAction.SAVE, PageAction.COPY), { picked += it }, { dismissed++ })
             }
         }

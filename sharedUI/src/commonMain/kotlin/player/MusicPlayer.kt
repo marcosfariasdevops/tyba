@@ -67,7 +67,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
@@ -95,22 +95,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
-import io.gitlab.marcosfariasdev.tyba.sharedui.HorizontalScrollFrame
-import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.WatchStartOverflow
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastLarge
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastLarge
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenPlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_about
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_close_queue
@@ -134,8 +132,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.withoutHiddenPlay
-import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchStartOverflow
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White
@@ -149,7 +147,7 @@ private const val SHEET_FULL_FRACTION = 0.9f
 private const val SHEET_DRAG_THRESHOLD = 40f
 
 @Composable
-internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
+internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, queue: PlayerQueue, onCollapse: () -> Unit) {
     val c = player.controller.controls.collectAsState().value ?: controlState(n, es)
     // why: the player fills the window, so the window class is its own width: the queue sits beside it from expanded, the About card and volume slider join from large
     val window = LocalShell.current.window
@@ -157,9 +155,9 @@ internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCol
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
             if (!window.atLeastExpanded) {
-                PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SHEET_FULL_FRACTION)
+                PhoneMusicPlayer(player, n, es, c, queue, onCollapse, maxHeight * SHEET_FULL_FRACTION)
             } else {
-                WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
+                WideMusicPlayer(player, n, es, c, queue, onCollapse, roomy = window.atLeastLarge)
             }
         }
     }
@@ -172,8 +170,8 @@ private fun BoxScope.Backdrop(n: NowPlaying) {
 }
 
 @Composable
-private fun TopBar(n: NowPlaying, onCollapse: () -> Unit) {
-    val controller = LocalPlayerUi.current.controller
+private fun TopBar(n: NowPlaying, controller: PlayerController, onCollapse: () -> Unit) {
+    val together = LocalPlayerActions.current.together()
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Tip(stringResource(Res.string.player_collapse)) { IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) } }
@@ -181,10 +179,10 @@ private fun TopBar(n: NowPlaying, onCollapse: () -> Unit) {
                 Text(stringResource(Res.string.music_playing_from).uppercase(), style = MaterialTheme.typography.labelSmall, color = OnArt.copy(alpha = 0.7f))
                 Text(rememberBranded(n.item).creatorName.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            rememberWatchStart(n.item, position = { controller.engine.state.value.positionMillis })?.let { WatchStartOverflow(it) }
+            together.start(n.item, position = { controller.engine.state.value.positionMillis })?.let { WatchStartOverflow(it) }
             Tip(stringResource(Res.string.music_play_video)) { IconButton({ controller.setAudioOnly(false) }) { Icon(Icons.Default.Videocam, stringResource(Res.string.music_play_video)) } }
         }
-        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
+        WatchSessionChip(together, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -218,8 +216,7 @@ private fun TrackTitle(n: NowPlaying, large: Boolean) {
 }
 
 @Composable
-private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
-    val controller = LocalPlayerUi.current.controller
+private fun Progress(es: EngineState, n: NowPlaying, controller: PlayerController, timesBeside: Boolean) {
     val dim = LocalContentColor.current.copy(alpha = 0.7f)
     val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true) }
     if (timesBeside) {
@@ -241,8 +238,7 @@ private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
 }
 
 @Composable
-private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
-    val controller = LocalPlayerUi.current.controller
+private fun Transport(es: EngineState, c: ControlState, controller: PlayerController, large: Boolean) {
     val options = controller.options.collectAsState().value.orEmpty()
     val loopRow = options.filterIsInstance<OptionRow.Toggle>().firstOrNull { it.id == OptionId.LOOP }
     val speedRow = options.filterIsInstance<OptionRow.Menu>().firstOrNull { it.id == OptionId.SPEED }
@@ -284,8 +280,7 @@ private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
 }
 
 @Composable
-private fun Volume(c: ControlState, modifier: Modifier) {
-    val controller = LocalPlayerUi.current.controller
+private fun Volume(c: ControlState, controller: PlayerController, modifier: Modifier) {
     val label = stringResource(Res.string.player_volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Tip(stringResource(if (c.muted) Res.string.player_unmute else Res.string.player_mute)) {
@@ -301,21 +296,10 @@ private fun Volume(c: ControlState, modifier: Modifier) {
     }
 }
 
-private class Queued(val id: Long, val item: PlayItem)
+private class Queued(val entry: QueueEntry, val item: PlayItem)
 
 @Composable
-private fun rememberQueue(): List<Queued> {
-    val library = LocalPlayerUi.current.library
-    val entries by remember(library) { library.queueRepository.queue() }.collectAsState(emptyList())
-    return remember(entries) { entries.upNext().map { Queued(it.id, it.toPlayItem()) } }
-}
-
-@Composable
-private fun rememberPlayQueued(): (Queued) -> Unit {
-    val player = LocalPlayerUi.current
-    val scope = rememberCoroutineScope()
-    return { q -> scope.launch { player.library.queueRepository.playFromQueue(q.id)?.let(player::open) } }
-}
+private fun rememberQueued(queue: PlayerQueue): List<Queued> = remember(queue.entries) { queue.entries.upNext().map { Queued(it, it.toPlayItem()) } }
 
 @Composable
 private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
@@ -332,36 +316,33 @@ private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun QueueList(modifier: Modifier) {
-    val queue = rememberQueue()
-    val play = rememberPlayQueued()
-    if (queue.isEmpty()) {
+private fun QueueList(queue: PlayerQueue, modifier: Modifier) {
+    val upNext = rememberQueued(queue)
+    if (upNext.isEmpty()) {
         Text(stringResource(Res.string.queue_empty), modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium)
     } else {
-        LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
+        LazyColumn(modifier) { itemsIndexed(upNext, key = { _, q -> q.entry.id }) { i, q -> TrackRow(q.item, i + 1) { queue.onPlay(q.entry) } } }
     }
 }
 
 @Composable
-private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
+private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = LocalPlayerActions.current.upNext().let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
 
 @Composable
-private fun About(n: NowPlaying) {
+private fun About(n: NowPlaying, controller: PlayerController) {
     rememberBranded(n.item).creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f)) }
     PlayerStats(n, Modifier.padding(top = Spacing.sm))
-    val controller = LocalPlayerUi.current.controller
+    val host = LocalPlayerActions.current
     n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
-        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
+        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
     }
 }
 
 @Composable
-private fun ColumnScope.QueueTabs(n: NowPlaying) {
-    val player = LocalPlayerUi.current
-    val controller = player.controller
+private fun ColumnScope.QueueTabs(player: PlayerUi, n: NowPlaying, queue: PlayerQueue) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val (related, upNextHidden) = relatedOf(n)
-    val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueue().size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
+    val labels = listOf(stringResource(Res.string.music_queue_count, rememberQueued(queue).size), stringResource(Res.string.queue_up_next), stringResource(Res.string.music_about))
     val shownTabs = listOfNotNull(0, 1.takeUnless { upNextHidden }, 2)
     if (tab !in shownTabs) tab = 0
     PrimaryTabRow(shownTabs.indexOf(tab), containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
@@ -369,27 +350,27 @@ private fun ColumnScope.QueueTabs(n: NowPlaying) {
     }
     val body = Modifier.weight(1f).fillMaxWidth()
     when (tab) {
-        0 -> QueueList(body)
+        0 -> QueueList(queue, body)
         1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { player.open(it) } } }
-        else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n) }
+        else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n, player.controller) }
     }
 }
 
 @Composable
-private fun BoxScope.PhoneMusicPlayer(n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, sheetMax: Dp) {
+private fun BoxScope.PhoneMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, queue: PlayerQueue, onCollapse: () -> Unit, sheetMax: Dp) {
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = SheetPeek)) {
-        TopBar(n, onCollapse)
+        TopBar(n, player.controller, onCollapse)
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { Cover(n, Modifier) }
         Column(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             TrackTitle(n, large = true)
             PlayerActions(n, compact = true)
-            Progress(es, n, timesBeside = false)
-            Transport(es, c, large = true)
+            Progress(es, n, player.controller, timesBeside = false)
+            Transport(es, c, player.controller, large = true)
         }
     }
     QueueSheet(queueOpen, { queueOpen = it }, sheetMax) { open ->
-        if (open) QueueTabs(n) else NextUpBar { queueOpen = true }
+        if (open) QueueTabs(player, n, queue) else NextUpBar(queue) { queueOpen = true }
     }
 }
 
@@ -432,13 +413,13 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
 }
 
 @Composable
-private fun NextUpBar(onOpen: () -> Unit) {
-    val queue = rememberQueue()
+private fun NextUpBar(queue: PlayerQueue, onOpen: () -> Unit) {
+    val queued = rememberQueued(queue)
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.music_open_queue), onClick = onOpen).padding(horizontal = Spacing.md, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val next = queue.firstOrNull()?.item
+        val next = queued.firstOrNull()?.item
         if (next == null) {
             Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
@@ -447,7 +428,7 @@ private fun NextUpBar(onOpen: () -> Unit) {
                 Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (queue.size > 1) Text(stringResource(Res.string.music_more_queued, queue.size - 1), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (queued.size > 1) Text(stringResource(Res.string.music_more_queued, queued.size - 1), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Default.KeyboardArrowUp, null)
     }
@@ -459,10 +440,10 @@ private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, onCollapse: () -> Unit, roomy: Boolean) {
+private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, queue: PlayerQueue, onCollapse: () -> Unit, roomy: Boolean) {
     val (related) = relatedOf(n)
     Column(Modifier.fillMaxSize()) {
-        TopBar(n, onCollapse)
+        TopBar(n, player.controller, onCollapse)
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
@@ -474,7 +455,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                                 PlayerActions(n, compact = true)
                                 HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
                                 Text(stringResource(Res.string.music_about), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                About(n)
+                                About(n, player.controller)
                             }
                         }
                     }
@@ -503,16 +484,16 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
             Card(Modifier.width(Sizes.sidePanel).fillMaxHeight().padding(bottom = Spacing.md)) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     Text(stringResource(Res.string.queue_title), Modifier.padding(Spacing.md), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    QueueList(Modifier.weight(1f))
+                    QueueList(queue, Modifier.weight(1f))
                 }
             }
         }
-        Dock(n, es, c, roomy)
+        Dock(n, es, c, player.controller, roomy)
     }
 }
 
 @Composable
-private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean) {
+private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, controller: PlayerController, roomy: Boolean) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -520,10 +501,10 @@ private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, roomy: Boolean
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {
-                Transport(es, c, large = false)
-                Progress(es, n, timesBeside = true)
+                Transport(es, c, controller, large = false)
+                Progress(es, n, controller, timesBeside = true)
             }
-            if (roomy) Volume(c, Modifier.weight(0.7f).padding(start = Spacing.lg))
+            if (roomy) Volume(c, controller, Modifier.weight(0.7f).padding(start = Spacing.lg))
         }
     }
 }

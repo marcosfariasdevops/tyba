@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
@@ -13,14 +14,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertNull
@@ -35,16 +37,16 @@ class TrackerSettingsTest {
         }
     }
 
-    private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent {
-        TestHost(library, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalTrackerConfig provides config, LocalUriHandler provides opened) {
-                SettingsScreen(library, SettingsSection.TRACKERS, {}, null)
+    private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, graph: TestGraph) = setContent {
+        TestHost(graph, shell = testShell(expanded = true)) {
+            CompositionLocalProvider(LocalUriHandler provides opened) {
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
             }
         }
     }
 
     @Test fun withNoConfigTheServicesAreNotAvailable() = runComposeUiTest {
-        screen(null, Opened(), testLibrary())
+        screen(null, Opened(), testGraph())
         onAllNodesWithText("Not available in this build").assertCountEquals(2)
         onNodeWithTag("tracker-connect-anilist").assertDoesNotExist()
         onNodeWithTag("tracker-connect-mal").assertDoesNotExist()
@@ -52,30 +54,30 @@ class TrackerSettingsTest {
 
     @Test fun connectOpensTheAuthorizePage() = runComposeUiTest {
         val opened = Opened()
-        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), opened, testLibrary())
+        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), opened, testGraph())
         onNodeWithTag("tracker-connect-anilist").performScrollTo().performClick()
         assertTrue(opened.urls.single().startsWith("https://anilist.co/api/v2/oauth/authorize"))
         onNodeWithTag("tracker-connect-mal").assertDoesNotExist()
     }
 
     @Test fun aRevokedSignInAsksToSignInAgain() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
-        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), Opened(), library)
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
+        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), Opened(), graph)
         onNodeWithText("Signed out by AniList. Connect again to keep sending changes.").assertExists()
         onNodeWithTag("tracker-connect-anilist").assertExists()
         onNodeWithTag("tracker-disconnect-anilist").assertDoesNotExist()
     }
 
     @Test fun aSignedInAccountCanBeDisconnected() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val pref = trackerAccountPref(TrackerService.ANILIST)
-        runBlocking { library.set(pref, TrackerAccount("t", null, 9, "Ann", "id")) }
-        screen(null, Opened(), library)
+        runBlocking { graph.prefs.set(pref, TrackerAccount("t", null, 9, "Ann", "id")) }
+        screen(null, Opened(), graph)
         onNodeWithText("Signed in as Ann").assertExists()
         onNodeWithTag("tracker-disconnect-anilist").performScrollTo().performClick()
         onAllNodesWithText("Disconnect").onLast().performClick()
-        waitUntil { runBlocking { library.prefValue(pref) } == null }
-        assertNull(runBlocking { library.prefValue(pref) })
+        waitUntil { runBlocking { graph.prefs.prefValue(pref) } == null }
+        assertNull(runBlocking { graph.prefs.prefValue(pref) })
     }
 }

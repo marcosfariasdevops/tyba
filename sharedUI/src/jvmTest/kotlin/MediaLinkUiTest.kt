@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,13 +18,19 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -40,11 +47,11 @@ class MediaLinkUiTest {
     private val clips = Subscription("other", "clips", "Alpha clips")
     private val gamma = Subscription("third", "g", "Gamma")
     private val db = testDatabase()
-    private val library: Library = testLibrary(db)
+    private val graph: TestGraph = testGraph(db)
 
     private fun subs(vararg s: Subscription) = runBlocking { db.subscriptions().insertIgnore(s.toList()) }
-    private fun link(a: Subscription, b: Subscription): Long = runBlocking { library.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember()) }
-    private fun links(): MediaLinks = runBlocking { library.mediaLinkRepository.mediaLinks().first() }
+    private fun link(a: Subscription, b: Subscription): Long = runBlocking { graph.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember()) }
+    private fun links(): MediaLinks = runBlocking { graph.mediaLinkRepository.mediaLinks().first() }
 
     private fun ComposeUiTest.assertTagCount(tag: String, count: Int) {
         waitForIdle()
@@ -64,7 +71,7 @@ class MediaLinkUiTest {
     @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
-        setContent { TestHost(library) { AddToMediaLinkPicker(library, gamma.asMember(), wide = true) {} } }
+        setContent { TestHost(graph) { AddToMediaLinkScreen(gamma.asMember(), wide = true) {} } }
         assertTagCount("link-picker-link", 1)
         onNodeWithTag("link-picker-link").performClick()
         assertIdle { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
@@ -74,7 +81,7 @@ class MediaLinkUiTest {
     @Test fun newMediaLinkPicksASubscriptionAndOpensTheNewPage() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val stack = ListStack()
-        setContent { TestHost(library, shell = testShell(stack = stack)) { AddToMediaLinkPicker(library, alpha.asMember(), wide = true) {} } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { AddToMediaLinkScreen(alpha.asMember(), wide = true) {} } }
         assertExists(hasTestTag("link-picker-new"))
         onNodeWithTag("link-picker-new").performClick()
         // why: the search field starts with the member's title, so only the subscriptions named like it are listed
@@ -90,8 +97,8 @@ class MediaLinkUiTest {
     @Test fun thePageShowsRecentThenOneTabPerMember() = runDesktopComposeUiTest(1000, 900) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
-        runBlocking { library.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        runBlocking { graph.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
+        setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-tab-recent"))
         assertTagCount("link-tab-member", 3)
         assertTagCount("link-member", 3)
@@ -101,7 +108,7 @@ class MediaLinkUiTest {
         subs(alpha, clips)
         val id = link(alpha, clips)
         var closed = false
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = { closed = true }) } }
+        setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = { closed = true }, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertTagCount("link-edit-member", 2)
@@ -117,7 +124,7 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         link(alpha, clips)
         link(alpha, gamma)
-        setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
         assertIdle { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         assertTrue(onAllNodesWithTag("channel-cell").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty())
     }
@@ -127,7 +134,7 @@ class MediaLinkUiTest {
         subs(alpha, clips)
         val id = link(alpha, clips)
         val draft = GroupDraft(null)
-        setContent { TestHost(library) { GroupEditor(library, draft, onDone = {}) } }
+        setContent { TestHost(graph) { TestGroupEditor(graph, draft, onDone = {}) } }
         assertExists(hasTestTag("media-link-row"))
         // why: the row can sit below the fold of the editor's list; the click action needs no pointer over it
         onNodeWithTag("media-link-row").performSemanticsAction(SemanticsActions.OnClick)
@@ -142,7 +149,7 @@ class MediaLinkUiTest {
             db.feed().upsertAll(listOf(FeedItem("hub", "m1", "manga-1", "Alpha manga", ContentType.COMIC, "Chapter 1", "https://h/m1")))
         }
         val id = link(alpha, clips)
-        setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
         assertExists(hasTestTag("link-add-member"))

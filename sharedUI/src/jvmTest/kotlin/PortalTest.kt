@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseAccent
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseColorScheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.parseSettingChanged
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.readPortalAppearance
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test

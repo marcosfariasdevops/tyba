@@ -9,8 +9,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ChannelStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.searchChannels
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.withoutSubscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_see_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -64,7 +68,7 @@ class SearchChannelsTest {
         var all = 0
         var opened: ChannelRoute? = null
         val channels = (1..25).map { ChannelRoute("s", "c$it", "Chan $it") }
-        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
+        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
         val label = runBlocking { getString(Res.string.search_channels_see_all, 25) }
         onNodeWithText(label).performClick()
         assertEquals(1, all)

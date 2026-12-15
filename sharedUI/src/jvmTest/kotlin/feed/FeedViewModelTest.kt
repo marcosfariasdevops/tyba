@@ -1,0 +1,208 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestCore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+
+/** FeedViewModel over the repositories of an in-memory library (docs/ui.md): what the Feed shows, and the state that survives process death in its SavedStateHandle. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedViewModelTest {
+    // why: viewModelScope runs on Main, which the JVM test classpath has none of
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<FeedViewModel>()
+
+    @AfterTest fun reset() {
+        made.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+    }
+
+    private val db = testDatabase()
+    private val graph: TestGraph = testGraph(db)
+    private val refreshed = mutableListOf<RefreshMode>()
+    private val titled = mutableListOf<Int>()
+
+    private val noOffer = object : ArchiveOffer {
+        override fun shown(): Flow<Boolean> = flowOf(false)
+
+        override suspend fun accept() = Unit
+
+        override suspend fun decline() = Unit
+    }
+
+    private fun item(id: String, title: String, at: Long, type: ContentType = ContentType.VIDEO, creator: String = "c1") = FeedItem("rss", id, creator, "Channel $creator", type, title, "u$id", publishedAtMillis = at, fetchedAtMillis = at)
+
+    private suspend fun seed(vararg items: FeedItem) {
+        db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+        db.feed().upsertAll(items.toList())
+    }
+
+    private var now = LocalDate(2026, 12, 14).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 12.hours.inWholeMilliseconds
+
+    private fun made(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
+        val core = TestCore(graph)
+        return FeedViewModel(
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
+        ).also { made += it }
+    }
+
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel = made(handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    // why: what Android does across process death: the handle's saved state, read back into a new handle
+    private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
+
+    private suspend fun FeedViewModel.titles() = uiState.first { it.items != null }.items.orEmpty().map { it.title }
+
+    @Test fun itemsAreNullUntilTheFirstQueryAnswers() {
+        assertNull(made().uiState.value.items)
+    }
+
+    @Test fun listsNewestFirst() = runTest {
+        seed(item("a", "Older", 1), item("b", "Newer", 2))
+        assertEquals(listOf("Newer", "Older"), viewModel().titles())
+    }
+
+    @Test fun theQueryFiltersAndIsRestoredFromTheSavedState() = runTest {
+        seed(item("a", "Gardening basics", 1), item("b", "Rust compiler tour", 2))
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.search("rust")
+        assertEquals(listOf("Rust compiler tour"), vm.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
+        val back = viewModel(handle.restored())
+        assertEquals("rust", back.query)
+        assertEquals(listOf("Rust compiler tour"), back.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
+    }
+
+    @Test fun thePicksNarrowTheListAndAreRestoredFromTheSavedState() = runTest {
+        seed(item("a", "A video", 1), item("b", "A podcast", 2, ContentType.PODCAST))
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        val picks = FeedFilter(types = setOf(ContentType.PODCAST))
+        vm.select(picks)
+        assertEquals(listOf("A podcast"), vm.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
+        assertEquals(picks, viewModel(handle.restored()).uiState.value.selection)
+    }
+
+    @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {
+        seed(item("a", "A", 1))
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.pick("rss/c1")
+        assertEquals("rss/c1", vm.uiState.first { it.channel != null }.channel)
+        assertEquals("rss/c1", viewModel(handle.restored()).uiState.first { it.channel != null }.channel)
+        vm.select(FeedFilter(types = setOf(ContentType.VIDEO)))
+        assertNull(vm.uiState.first { it.channel == null }.channel)
+    }
+
+    @Test fun aSavedPickThatNoLongerExistsReadsAsNoPick() = runTest {
+        val handle = SavedStateHandle(mapOf("types" to arrayListOf("VIDEO", "GONE"), "frequencies" to arrayListOf("GONE")))
+        assertEquals(FeedFilter(types = setOf(ContentType.VIDEO)), viewModel(handle).uiState.value.selection)
+    }
+
+    @Test fun aRoundStartsOnRequest() = runTest {
+        val vm = viewModel()
+        vm.refresh(RefreshMode.ALL)
+        assertEquals(listOf(RefreshMode.ALL), refreshed)
+    }
+
+    @Test fun titlesOfTheItemsOnScreenAreReported() = runTest {
+        viewModel().onScreen(listOf())
+        assertEquals(listOf(0), titled)
+    }
+
+    @Test fun theViewButtonsPickIsStoredAndShownAsTheLayout() = runTest {
+        val vm = viewModel()
+        assertEquals(LayoutScreen.FEED.default, vm.uiState.value.density)
+        vm.setDensity(FeedDensity(list = true))
+        assertTrue(vm.uiState.first { it.density.list }.density.list)
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.FEED.pref).first())
+    }
+
+    @Test fun theSfwSwitchTurnsSfwModeOnAndOffAboveSuggestive() = runTest {
+        graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        val vm = viewModel()
+        vm.setSfw(true)
+        assertTrue(vm.uiState.first { it.sfw.on }.sfw.offered)
+        vm.setSfw(false)
+        assertFalse(vm.uiState.first { !it.sfw.on }.sfw.on)
+        assertFalse(graph.prefs.pref(SfwModePref).first())
+    }
+
+    @Test fun anItemShowsItsWatchedMarkFromTheStatuses() = runTest {
+        seed(item("a", "Seen", 1))
+        val play = item("a", "Seen", 1).toPlayItem()
+        graph.history.markWatched(play)
+        assertTrue(viewModel().uiState.first { it.statuses.of(play).status.watched }.statuses.of(play).status.watched)
+    }
+
+    @Test fun theGateHidesNothingInAnEmptyFeed() = runTest {
+        assertNull(viewModel().hiddenBy(StoredList.Feed(FeedFilter(), 0, "")).first())
+    }
+
+    @Test fun theOpenChipsGroupsAreInTheStateAndItClosesAgain() = runTest {
+        val vm = viewModel()
+        vm.inspect(ChipInspect.AutoCategory("gaming"))
+        val open = vm.uiState.first { it.inspecting != null && it.grouped != null }
+        assertEquals(ChipInspect.AutoCategory("gaming"), open.inspecting)
+        assertNotNull(open.grouped)
+        vm.inspect(null)
+        assertNull(vm.uiState.first { it.inspecting == null }.inspecting)
+    }
+
+    @Test fun theDayTurnsAtMidnightInTheZone() = runTest {
+        val vm = made()
+        assertEquals(LocalDate(2026, 12, 14), vm.today(TimeZone.UTC))
+        var next: LocalDate? = null
+        val watching = launch { next = vm.todayChanges(TimeZone.UTC).first() }
+        advanceTimeBy(12.hours.inWholeMilliseconds)
+        now += 12.hours.inWholeMilliseconds
+        runCurrent()
+        assertEquals(LocalDate(2026, 12, 15), next)
+        watching.cancel()
+    }
+}

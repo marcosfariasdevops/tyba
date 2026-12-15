@@ -1,23 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import okio.Path
 import okio.Path.Companion.toPath
 
 /** Where downloads live. Never deletes or moves a file outside every download location (a restored backup can carry any path). */
-internal class DownloadStore(private val library: Library, private val host: DownloadHost) {
+internal class DownloadStore(private val prefs: PrefStore, private val host: DownloadHost) {
     fun locations(): List<DownloadLocation> = host.locations()
 
     /** The chosen location ([DownloadLocationPref]), else the first. */
     suspend fun current(): DownloadLocation {
-        val path = library.prefValue(DownloadLocationPref)
+        val path = prefs.prefValue(DownloadLocationPref)
         return host.locations().firstOrNull { it.path == path } ?: host.locations().first()
     }
 
-    suspend fun choose(to: DownloadLocation) = library.set(DownloadLocationPref, to.path)
+    suspend fun choose(to: DownloadLocation) = prefs.set(DownloadLocationPref, to.path)
 
     // why: a restored backup can carry any path, so only a folder under a location, not a location itself, holding the page index may go
     private fun chapterDir(path: String?): Path? = markedDir(path) { it.isChapterDir() }

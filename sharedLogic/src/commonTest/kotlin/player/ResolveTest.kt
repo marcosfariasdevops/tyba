@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +26,7 @@ class ResolveTest {
     private val rss = PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3")
 
     @Test fun rssItemIsItsEnclosure() = runTest {
-        val r = testLibrary().streams.resolveMedia(rss)
+        val r = testGraph().streams.resolveMedia(rss)
         assertEquals("https://x/p.mp3", r.streams.streams.single().url)
         assertNull(r.detail)
         assertNull(r.partIndex)
@@ -34,7 +34,7 @@ class ResolveTest {
     }
 
     @Test fun localDownloadWinsUnlessForDownload() = runTest {
-        val l = testLibrary()
+        val l = testGraph()
         val f = kotlin.io.path.createTempDirectory().toFile().resolve("p.mp3").apply { writeText("x") }
         l.db.downloads().upsert(
             DownloadEntry(
@@ -51,7 +51,7 @@ class ResolveTest {
     }
 
     @Test fun missingExtensionFails() = runTest {
-        assertFailsWith<ExtensionRejected> { testLibrary().streams.resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
+        assertFailsWith<ExtensionRejected> { testGraph().streams.resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
     }
 
     private val web = Stream("https://x/v.mp4", StreamKind.PROGRESSIVE)

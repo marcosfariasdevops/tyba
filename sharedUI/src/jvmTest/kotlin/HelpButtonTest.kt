@@ -16,10 +16,13 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -32,8 +35,8 @@ class HelpButtonTest {
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     private fun ComposeUiTest.devices(desktop: Boolean) {
-        val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = desktop), desktop = desktop) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = desktop), desktop = desktop) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
     }
 
     @Test fun theSyncSectionsHelpOpensARichTooltipOnTheDesktop() = runComposeUiTest {
@@ -71,7 +74,7 @@ class HelpButtonTest {
 
     private fun ComposeUiTest.bare(desktop: Boolean, learn: Boolean, opened: IntArray) {
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = desktop), desktop = desktop) {
+            TestHost(testGraph(), shell = testShell(expanded = desktop), desktop = desktop) {
                 HelpButton("Title", "Body", learnMore = if (learn) ({ opened[0]++ }) else null)
             }
         }

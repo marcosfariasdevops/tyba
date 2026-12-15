@@ -5,7 +5,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -13,8 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -23,10 +22,10 @@ class FeedPagingTest {
     @Test fun scrollingNearTheEndLoadsTheNextPage() = runComposeUiTest {
         val n = FEED_PAGE * 2 + 20
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
-            lib.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             db.feed().upsertAll(
                 (0 until n).map {
@@ -34,7 +33,7 @@ class FeedPagingTest {
                 },
             )
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         // why: a card merges its text into one content description
         fun card(i: Int) = hasContentDescription("Video $i", substring = true)
         onNode(card(FEED_PAGE)).assertDoesNotExist()

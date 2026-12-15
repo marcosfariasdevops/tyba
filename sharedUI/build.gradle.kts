@@ -42,6 +42,11 @@ kotlin {
             implementation(libs.zxing.core)
             // why: #725, App resolves the graph the entry points start with koinInject (ADR 0002)
             implementation(libs.koin.compose)
+            // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.lifecycle.viewmodel.savedstate)
+            implementation(libs.savedstate)
+            implementation(libs.koin.compose.viewmodel)
         }
         androidMain.dependencies {
             implementation(libs.coil.gif)

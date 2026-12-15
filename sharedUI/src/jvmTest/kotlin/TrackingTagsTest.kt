@@ -15,9 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,13 +30,13 @@ class TrackingTagsTest {
     private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
     @Test fun aTagInTheListOpensItsWorksAndItsStatusChipsFilterThem() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.set(StartSectionPref, LibrarySection.TRACKING)
+            graph.prefs.set(StartSectionPref, LibrarySection.TRACKING)
             listOf(work("a", "Alpha", TrackStatus.CURRENT, "Cozy"), work("b", "Beta", TrackStatus.COMPLETED, "Cozy"), work("c", "Gamma", TrackStatus.CURRENT))
-                .forEach { library.tracking.save(it) }
+                .forEach { graph.tracking.save(it) }
         }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(library, onPlay = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
@@ -45,7 +48,7 @@ class TrackingTagsTest {
         var saved: TrackedWork? = null
         val start = work("a", "Alpha", TrackStatus.CURRENT, "Old")
         setContent {
-            TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
+            TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(
                     start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
                     onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {},

@@ -19,11 +19,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberTestShelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -56,11 +61,11 @@ class BrowseViewShelvesTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.firstWidth(tag: String): Dp = onAllNodesWithTag(tag, useUnmergedTree = true)[0].getBoundsInRoot().let { it.right - it.left }
 
-    private fun set(lib: Library, density: FeedDensity) = runBlocking { lib.set(LayoutScreen.BROWSE.pref, density) }
+    private fun set(lib: TestGraph, density: FeedDensity) = runBlocking { lib.prefs.set(LayoutScreen.BROWSE.pref, density) }
 
     @Test fun homeShelvesFollowTheViewChoice() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
-        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), rememberShelfEnv(lib, 400.dp) {}, {}, {}) } }
+        val lib = testGraph()
+        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         assertTrue(count("card-thumb") > 0)
         assertEquals(0, count("row-thumb"))
@@ -80,8 +85,8 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun comicsShelvesFollowTheViewChoiceToo() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
-        setContent { TestHost(lib) { TypeHome(view(ContentType.COMIC), ContentType.COMIC, rememberLazyGridState(), rememberShelfEnv(lib, 400.dp) {}, {}, {}) } }
+        val lib = testGraph()
+        setContent { TestHost(lib) { TypeHome(view(ContentType.COMIC), ContentType.COMIC, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         val auto = firstWidth("card-thumb")
         set(lib, FeedDensity.LIST)
@@ -94,8 +99,8 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun theSourcePageFollowsTheViewChoice() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
-        setContent { TestHost(lib) { SourcePageBody(view(ContentType.VIDEO), tube, rememberLazyGridState(), rememberShelfEnv(lib, 400.dp) {}) {} } }
+        val lib = testGraph()
+        setContent { TestHost(lib) { SourcePageBody(view(ContentType.VIDEO), tube, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp)) {} } }
         waitForIdle()
         assertTrue(count("card-thumb") > 0)
         set(lib, FeedDensity.LIST)
@@ -105,11 +110,11 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun autoKeepsTheShelfAsItWas() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
-        var env by mutableStateOf(ShelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), FeedDensity.AUTO) {})
+        val lib = testGraph()
+        var env by mutableStateOf(shelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), FeedDensity.AUTO) {})
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         listOf(FeedDensity.AUTO).forEach { density ->
-            env = ShelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), density) {}
+            env = shelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), density) {}
             waitForIdle()
             val w = firstWidth("card-thumb")
             assertTrue(w >= 200.dp && w <= 260.dp, "card width $w")
@@ -119,17 +124,17 @@ class BrowseViewShelvesTest {
     }
 
     @Test fun listShelfCapsItsRows() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         set(lib, FeedDensity.LIST)
-        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, count = 10), ContentType.VIDEO, rememberLazyGridState(), rememberShelfEnv(lib, 400.dp) {}, {}, {}) } }
+        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, count = 10), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         assertEquals(4, count("row-thumb"))
     }
 
     @Test fun theListShelfShowsLoadingRows() = runDesktopComposeUiTest(400, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         set(lib, FeedDensity.LIST)
-        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, loading = true), ContentType.VIDEO, rememberLazyGridState(), rememberShelfEnv(lib, 400.dp) {}, {}, {}) } }
+        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, loading = true), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
         assertEquals(0, count("row-thumb"))
         assertEquals(0, count("card-thumb"))

@@ -250,7 +250,7 @@ sequenceDiagram
 ```
 
 ## History by device
-- Every watch session and history row records `deviceId` and `deviceName`. History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
+- Every watch session and history row records `deviceId` and `deviceName`, from `ThisDevice` (`sync/ThisDevice.kt`, in Koin). History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
 - An item appears under every device that watched it; a history row keeps the device that wrote it last. Stats count each session under its own device. A removed device keeps its entries and chip, labelled with the name on its newest row.
 
 ## Decisions

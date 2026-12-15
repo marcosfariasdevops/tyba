@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setIf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -65,16 +65,23 @@ private fun Exception.stopsPass(): Boolean = when (this) {
 }
 
 /** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005), each work again only when its entry changed. */
-internal class TrackerPush(private val library: Library) {
+internal class TrackerPush(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val http: HttpClient,
+    /** [Clock]. */
+    private val clock: () -> Long,
+    private val tracking: TrackingRepository,
+) {
     /** One pass over every signed-in service: sends each linked work whose entry changed since it was last sent. */
     suspend fun pushOnce(pace: Duration? = null): TrackerPushReport {
         val sent = mutableMapOf<TrackerService, Int>()
         val failed = mutableSetOf<TrackerService>()
         for (service in TrackerService.entries) {
             val pushedPref = trackerPushedPref(service)
-            val account = library.prefValue(trackerAccountPref(service))
+            val account = prefs.prefValue(trackerAccountPref(service))
             if (account == null) {
-                if (library.prefValue(pushedPref).isNotEmpty()) library.set(pushedPref, emptyMap())
+                if (prefs.prefValue(pushedPref).isNotEmpty()) prefs.set(pushedPref, emptyMap())
                 continue
             }
             if (account.needsLogin) continue
@@ -94,13 +101,13 @@ internal class TrackerPush(private val library: Library) {
         var sent = 0
         var attempted = 0
         var unflushed = 0
-        val pushed = library.prefValue(pushedPref).toMutableMap()
+        val pushed = prefs.prefValue(pushedPref).toMutableMap()
         var persisted: Map<String, String> = pushed.toMap()
         val works = trackerPushWorks(service)
 
         // why: the account may have been signed out or in again meanwhile; a write from the copy read at the start would undo that
         suspend fun store(new: TrackerAccount): Boolean {
-            if (!library.setIf(accountPref, stored, new)) {
+            if (!prefs.setIf(accountPref, stored, new)) {
                 superseded = true
                 return false
             }
@@ -111,7 +118,7 @@ internal class TrackerPush(private val library: Library) {
 
         suspend fun refresh(): Boolean {
             val refresh = account.refreshToken ?: return false
-            val tokens = MalClient(library.http, account.clientId).refresh(refresh, library.clock())
+            val tokens = MalClient(http, account.clientId).refresh(refresh, clock())
             if (!store(account.copy(token = tokens.access, refreshToken = tokens.refresh, expiresAtMillis = tokens.expiresAtMillis, needsLogin = false))) return false
             refreshed = true
             return true
@@ -125,7 +132,7 @@ internal class TrackerPush(private val library: Library) {
         suspend fun flush() {
             if (pushed == persisted) return
             persisted = pushed.toMap()
-            library.set(pushedPref, persisted)
+            prefs.set(pushedPref, persisted)
         }
 
         suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = try {
@@ -141,10 +148,10 @@ internal class TrackerPush(private val library: Library) {
         }
 
         try {
-            if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - library.clock() < refreshWithin.inWholeMilliseconds) refresh()
+            if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
             if (superseded) return sent to true
             for (w in works) {
-                val record = if (w.key !in pushed) library.db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
+                val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
                 val entry = trackerEntry(w.work, record)
                 val fingerprint = entry.fingerprint()
                 if (pushed[w.key] == fingerprint) continue
@@ -180,14 +187,14 @@ internal class TrackerPush(private val library: Library) {
 
     private suspend fun sendEntry(service: TrackerService, token: String, clientId: String, w: PushWork, entry: TrackerEntry) {
         when (service) {
-            TrackerService.ANILIST -> AniListClient(library.http).save(token, w.remoteId, entry)
-            TrackerService.MAL -> MalClient(library.http, clientId).save(token, w.remoteId, w.comic, entry)
+            TrackerService.ANILIST -> AniListClient(http).save(token, w.remoteId, entry)
+            TrackerService.MAL -> MalClient(http, clientId).save(token, w.remoteId, w.comic, entry)
         }
     }
 
     private suspend fun trackerPushWorks(service: TrackerService): List<PushWork> {
-        val links: Map<String, ExternalId> = library.db.externalIds().list().filter { it.localKey.startsWith("tracked|") && it.scheme == service.scheme && it.confirmed }.associateBy { it.localKey }
-        return library.db.tracked().list().mapNotNull { work ->
+        val links: Map<String, ExternalId> = db.externalIds().list().filter { it.localKey.startsWith("tracked|") && it.scheme == service.scheme && it.confirmed }.associateBy { it.localKey }
+        return db.tracked().list().mapNotNull { work ->
             val key = LocalKeys.tracked(work.source, work.seriesId)
             val link = links[key] ?: return@mapNotNull null
             val comic = when (work.type) {
@@ -202,8 +209,8 @@ internal class TrackerPush(private val library: Library) {
     /** Pushes whenever an account, a link or a tracked work changes, retrying a failed pass with backoff; runs until cancelled. */
     @OptIn(FlowPreview::class)
     suspend fun run() {
-        val accounts = combine(TrackerService.entries.map { library.pref(trackerAccountPref(it)) }) { it.toList() }
-        combine(accounts, library.db.externalIds().observeTracked(), library.tracking.works()) { a, _, _ -> a }
+        val accounts = combine(TrackerService.entries.map { prefs.pref(trackerAccountPref(it)) }) { it.toList() }
+        combine(accounts, db.externalIds().observeTracked(), tracking.works()) { a, _, _ -> a }
             .debounce(5_000.milliseconds)
             .collectLatest {
                 var wait = 1.minutes

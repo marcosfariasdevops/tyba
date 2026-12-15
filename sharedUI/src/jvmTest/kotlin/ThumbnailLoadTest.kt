@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadFailure
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailAttempt
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.classify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

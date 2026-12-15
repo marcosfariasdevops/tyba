@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reinstallExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
@@ -16,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -66,6 +71,9 @@ internal enum class MergeRule {
     BACKUP_WINS,
 }
 
+/** What the backup tables read and write: the database, the settings (whose secrets are sealed) and the extensions a restore installs again. */
+internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository)
+
 /** What an export carries from one table to the next (indexes other tables refer to). */
 internal class ExportRun {
     /** media_links id -> index in the mediaLinks table, set by that table. */
@@ -104,13 +112,13 @@ internal abstract class BackupTable<W>(
     val rule: MergeRule,
     val replaceKeepsLocal: Boolean = false,
 ) {
-    abstract suspend fun export(lib: Library, run: ExportRun): W
+    abstract suspend fun export(lib: BackupStores, run: ExportRun): W
 
     /** Runs inside the restore's one write transaction. */
-    abstract suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun)
+    abstract suspend fun restore(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun)
 
     /** Runs after that transaction commits (reinstalls, the extension store). */
-    open suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {}
+    open suspend fun afterCommit(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) {}
 }
 
 /** A [BackupTable] made of three functions, so a module is one call. */
@@ -121,13 +129,13 @@ internal fun <W> backupTable(
     roomTables: Set<String>,
     rule: MergeRule,
     replaceKeepsLocal: Boolean = false,
-    afterCommit: (suspend Library.(W, Boolean, RestoreRun) -> Unit)? = null,
-    export: suspend Library.(ExportRun) -> W,
-    restore: suspend Library.(W, Boolean, RestoreRun) -> Unit,
+    afterCommit: (suspend BackupStores.(W, Boolean, RestoreRun) -> Unit)? = null,
+    export: suspend BackupStores.(ExportRun) -> W,
+    restore: suspend BackupStores.(W, Boolean, RestoreRun) -> Unit,
 ): BackupTable<W> = object : BackupTable<W>(name, section, serializer, roomTables, rule, replaceKeepsLocal) {
-    override suspend fun export(lib: Library, run: ExportRun): W = lib.export(run)
-    override suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun) = lib.restore(value, replace, run)
-    override suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {
+    override suspend fun export(lib: BackupStores, run: ExportRun): W = lib.export(run)
+    override suspend fun restore(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) = lib.restore(value, replace, run)
+    override suspend fun afterCommit(lib: BackupStores, value: W, replace: Boolean, run: RestoreRun) {
         afterCommit?.invoke(lib, value, replace, run)
     }
 }
@@ -142,13 +150,13 @@ internal fun <E, W, K> rowTable(
     room: String,
     wire: KSerializer<W>,
     rule: MergeRule,
-    list: suspend Library.() -> List<E>,
+    list: suspend BackupStores.() -> List<E>,
     toWire: (E) -> W,
     toEntity: (W, RestoreRun) -> E,
     key: (E) -> K,
     time: ((E) -> Long)?,
-    deleteAll: suspend Library.() -> Unit,
-    write: suspend Library.(List<E>) -> Unit,
+    deleteAll: suspend BackupStores.() -> Unit,
+    write: suspend BackupStores.(List<E>) -> Unit,
     replaceKeepsLocal: Boolean = false,
 ): BackupTable<List<W>> = backupTable(name, section, ListSerializer(wire), setOf(room), rule, replaceKeepsLocal, export = { list().map(toWire) }) { value, replace, run ->
     val entities = value.map { toEntity(it, run) }.distinctBy(key)
@@ -500,7 +508,7 @@ private fun secrets() = backupTable(
     afterCommit = { value, replace, _ -> db.restoreStore(value.extensionStore, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
-        val settings = secrets.list()
+        val settings = prefs.secrets.list()
         val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }.toSet()
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
@@ -512,10 +520,10 @@ private fun secrets() = backupTable(
     },
 ) { s, _, run ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
-        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) secrets.putRestored(k, v, run)
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) prefs.secrets.putRestored(k, v, run)
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
-    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) secrets.putRestored(k, v, run)
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) prefs.secrets.putRestored(k, v, run)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)

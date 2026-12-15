@@ -5,6 +5,11 @@ import coil3.PlatformContext
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BlockedImageUrl
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadFailure
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnlyAllowedImages
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.classify
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.imageAllowed
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import java.awt.image.BufferedImage

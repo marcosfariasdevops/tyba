@@ -12,11 +12,11 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
 - **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS). Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data".
 
-The call path of one extension request, from `Library` through the QuickJS sandbox to the network and back:
+The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
 
 ```mermaid
 sequenceDiagram
-    participant L as Library
+    participant L as SourceCalls
     participant X as ExtensionRepository
     participant Q as ExtensionRuntime in QuickJS
     participant A as AllowlistedHttp
@@ -93,7 +93,7 @@ flowchart TD
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
-- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/library/` holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), installs (`install`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `rateLimitOf`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`) and the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`). Below it, the same file holds the extension side of a backup restore as database extensions the backup tables call (`reinstallExtensions`, `restoreStore`), and `extension/Repos.kt` the queue that writes the extensions' stores in order (`StoreWrites`). The trust rules it applies stay in `extension/Trust.kt`, and `extension/Call.kt` calls a source through `openRuntime`.
+- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/extension/` (built by Koin from the database, the HTTP clients, the settings, the platform state and network policy, the source relay and the store write queue) holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), installs (`install`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `rateLimitOf`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`) and the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`). Below it, the same file holds the extension side of a backup restore as database extensions the backup tables call (`reinstallExtensions`, `restoreStore`), and `extension/Repos.kt` the queue that writes the extensions' stores in order (`StoreWrites`). The trust rules it applies stay in `extension/Trust.kt`, and `SourceCalls` (`extension/SourceCalls.kt`, in Koin) calls a source through `openRuntime` (`callSource`, `callSourceOrNull`, `forEachOfSource`), keeps the page cache in front of those calls (`read`, `write`, `cachedOrFetch`) and a source's refresh stats (`sourceStats`).
 
 ## Domains
 
@@ -148,12 +148,12 @@ Settings has a **Third-party integrations** page. Every integration is off by de
 - **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 
-How the two YouTube-keyed integrations are reached. Both are built-in clients on `Library.http` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
+How the two YouTube-keyed integrations are reached. Both are built-in clients on the app's `HttpClient` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
 
 ```mermaid
 sequenceDiagram
     participant P as fetchSegments
-    participant L as Library
+    participant L as StreamRepository
     participant S as SponsorBlock server
     P->>L: sponsorBlockSegments with the PlayItem
     L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
@@ -164,12 +164,12 @@ sequenceDiagram
     L-->>P: Segment list, empty on any failure
 ```
 
-Return YouTube Dislike runs from the `produceState` in `PlayerActions.kt` (sharedUI) for the open item:
+Return YouTube Dislike runs from `PlayerViewModel` (sharedUI) for the open item:
 
 ```mermaid
 sequenceDiagram
-    participant U as PlayerActions
-    participant L as Library
+    participant U as PlayerViewModel
+    participant L as StreamRepository
     participant S as RYD server
     U->>L: dislikeVotes with the PlayItem
     L->>L: IntegrationSwitch.RYD off returns null with no request

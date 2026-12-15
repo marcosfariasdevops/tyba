@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicLong
@@ -16,9 +14,9 @@ import kotlin.test.assertTrue
 
 private class Switches(members: List<String> = listOf("peer")) {
     val now = AtomicLong(1_000_000)
-    val library: Library = testLibrary(clock = { now.get() })
+    val library: TestGraph = testGraph(clock = { now.get() })
     val store = SyncStore(library.db)
-    val selection = SyncSelection(library, store) { members }
+    val selection = SyncSelection(library.prefs, library.clock, store) { members }
     suspend fun of(peer: String = "peer") = selection.exchange(peer).selection
 }
 
@@ -129,9 +127,9 @@ class SyncSelectionTest {
 
     @Test fun pausedSendsNothing() = runTest {
         val sw = Switches()
-        sw.library.set(SyncPausedPref, true)
+        sw.library.prefs.set(SyncPausedPref, true)
         assertEquals(Selection.PAUSED, sw.of())
-        sw.library.set(SyncPausedPref, false)
+        sw.library.prefs.set(SyncPausedPref, false)
         assertEquals(Selection.ALL.tables, sw.of().tables)
     }
 
@@ -165,7 +163,7 @@ class SyncSelectionTest {
         sw.owingHistoryWithProgress("peer")
         sw.selection.exchange("peer").caughtUp(everything)
         assertTrue(sw.of().fullFrom.isEmpty())
-        assertTrue(sw.library.prefValue(RefetchFromPref).isEmpty())
+        assertTrue(sw.library.prefs.prefValue(RefetchFromPref).isEmpty())
     }
 
     @Test fun theProgressOfATypeThePeerDidNotTakeStays() = runTest {
@@ -179,7 +177,7 @@ class SyncSelectionTest {
         val sw = Switches(listOf("a", "b"))
         sw.owingHistoryWithProgress("a", "b")
         sw.selection.forget("a")
-        assertEquals(emptyMap(), sw.library.prefValue(RefetchFromPref)["a"].orEmpty())
+        assertEquals(emptyMap(), sw.library.prefs.prefValue(RefetchFromPref)["a"].orEmpty())
         assertEquals(SyncType.HISTORY.tables.toSet(), sw.of("b").fullFrom.keys)
     }
 
@@ -189,7 +187,7 @@ class SyncSelectionTest {
         sw.selection.setSyncs(SyncType.HISTORY, false)
         sw.selection.setSyncs(SyncType.HISTORY, true)
         for (p in listOf("a", "b")) assertTrue(sw.of(p).fullFrom.isEmpty())
-        assertTrue(sw.library.prefValue(RefetchFromPref).isEmpty())
+        assertTrue(sw.library.prefs.prefValue(RefetchFromPref).isEmpty())
     }
 
     @Test fun theProgressOfAnotherTypeSurvivesATypeTurnedBackOn() = runTest {
@@ -208,11 +206,11 @@ class SyncSelectionTest {
         val sw = Switches()
         val handoff = sw.selection.handoff
         assertFalse(handoff.first())
-        sw.library.set(SyncOnPref, true)
+        sw.library.prefs.set(SyncOnPref, true)
         assertTrue(handoff.first())
-        sw.library.set(SyncPausedPref, true)
+        sw.library.prefs.set(SyncPausedPref, true)
         assertFalse(handoff.first())
-        sw.library.set(SyncPausedPref, false)
+        sw.library.prefs.set(SyncPausedPref, false)
         sw.selection.setSyncs(SyncType.HANDOFF, false)
         assertFalse(handoff.first())
         assertFalse(sw.of().handoff)
@@ -243,7 +241,7 @@ class SyncSelectionTest {
     @Test fun aTypeOffWithNoRecordedTimeCountsAsLongOff() = runTest {
         val sw = started()
         val id = sw.library.playlistRepository.createPlaylist("Mine")
-        sw.library.set(SyncType.PLAYLISTS.onPref, false)
+        sw.library.prefs.set(SyncType.PLAYLISTS.onPref, false)
         sw.selection.setSyncs(SyncType.PLAYLISTS, true)
         assertEquals(0, sw.playlistEntry(id).ts)
     }
@@ -264,7 +262,7 @@ class SyncSelectionTest {
 
     @Test fun theFullPullDropsOnlyWhatThePeerWroteAndDidNotSend() = runTest {
         val sw = started()
-        val peer = testLibrary()
+        val peer = testGraph()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
         val p1 = peer.playlistRepository.createPlaylist("P1")
         val p2 = peer.playlistRepository.createPlaylist("P2")
@@ -306,7 +304,7 @@ class SyncSelectionTest {
 
     @Test fun aThirdDevicesRowIsKeptForReview() = runTest {
         val sw = started()
-        val third = testLibrary()
+        val third = testGraph()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
         val p = third.playlistRepository.createPlaylist("Theirs")
         sw.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
@@ -322,7 +320,7 @@ class SyncSelectionTest {
 
     @Test fun aLaterPeerKeepsTheRowsUnderReviewThatItSendsBack() = runTest {
         val sw = Switches(members = listOf("peer", "other")).also { it.store.start("me") }
-        val other = testLibrary()
+        val other = testGraph()
         val otherStore = SyncStore(other.db).also { it.start("other") }
         val p = other.playlistRepository.createPlaylist("FromOther")
         val sent = otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }

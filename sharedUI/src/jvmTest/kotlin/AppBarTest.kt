@@ -23,6 +23,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -34,12 +40,12 @@ class AppBarTest {
     private fun card(name: String) = hasContentDescription(name, substring = true) and hasClickAction()
 
     @Test fun historySearchFiltersTheListAsYouType() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.history.recordProgress(item("1", "Gardening basics"), 10_000, 100_000, live = false)
-            library.history.recordProgress(item("2", "Rust compiler tour"), 10_000, 100_000, live = false)
+            graph.history.recordProgress(item("1", "Gardening basics"), 10_000, 100_000, live = false)
+            graph.history.recordProgress(item("2", "Rust compiler tour"), 10_000, 100_000, live = false)
         }
-        setContent { TestHost(library, shell = testShell(expanded = true)) { HistorySection(library, {}, 800.dp, SectionBar("History", null)) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(graph)) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasSetTextAction()).onLast().performTextInput("rust")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening")).fetchSemanticsNodes().isEmpty() }
@@ -49,10 +55,10 @@ class AppBarTest {
     }
 
     @Test fun theFlexibleBarShowsTheTitleAndKeepsItWhenTheContentScrolls() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val title = "A rather long playlist title that needs a second line"
         setContent {
-            TestHost(library) {
+            TestHost(graph) {
                 val scroll = rememberBarScroll(BarKind.Medium)
                 Column(Modifier.fillMaxSize().barScroll(scroll)) {
                     AppBar(title, onBack = {}, scroll = scroll, flexible = true)

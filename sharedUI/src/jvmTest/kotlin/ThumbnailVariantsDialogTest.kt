@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,8 +17,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailVariantsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -42,11 +49,20 @@ class ThumbnailVariantsDialogTest {
         thumbnailVariants = variants,
     )
 
+    // why: the chooser's own ViewModel over the test library, with a fake fetcher instead of the network
+    @Composable
+    private fun Chooser(lib: TestGraph, item: PlayItem, deArrowThumbnail: String?, fetch: ThumbnailFetcher) {
+        val vm = remember(item) { ThumbnailVariantsViewModel(item, lib.artwork, lib.prefs, fetch) }
+        val state by vm.uiState.collectAsState()
+        ThumbnailVariantsDialog(item, state, vm.events, deArrowThumbnail, onDismiss = {})
+    }
+
     @Test fun listsTheOwnImageAndEachVariant() = runDesktopComposeUiTest(1000, 800) {
+        val lib = testGraph()
         val item = sampleItem()
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = null, fetchImage = { null })
+            TestHost(lib, shell = testShell(expanded = true)) {
+                Chooser(lib, item, null, { null })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("Thumbnails").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -55,10 +71,11 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun includesDeArrowVariantWhenProvided() = runDesktopComposeUiTest(1000, 800) {
+        val lib = testGraph()
         val item = sampleItem()
         setContent {
-            TestHost(testLibrary(), shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = "https://da.test/thumb.jpg", fetchImage = { null })
+            TestHost(lib, shell = testShell(expanded = true)) {
+                Chooser(lib, item, "https://da.test/thumb.jpg", { null })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("DeArrow").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -66,12 +83,12 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun tappingAVariantPinsItAndResetClearsThePin() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         val item = sampleItem()
         val payload = byteArrayOf(1, 2, 3)
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
-                ThumbnailVariantsDialog(item, onDismiss = {}, deArrowThumbnail = null, fetchImage = { payload })
+                Chooser(lib, item, null, { payload })
             }
         }
         waitUntil { runCatching { onAllNodesWithText("A").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
@@ -85,8 +102,8 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun saveVariantsStoresAndShowsDroppedVariantsOffline() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
-        runBlocking { lib.set(SaveThumbnailVariantsPref, true) }
+        val lib = testGraph()
+        runBlocking { lib.prefs.set(SaveThumbnailVariantsPref, true) }
         val bytesByUrl = mapOf(
             "https://e/primary.jpg" to byteArrayOf(10),
             "https://e/a.jpg" to byteArrayOf(20),
@@ -96,9 +113,9 @@ class ThumbnailVariantsDialogTest {
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
                 if (!dropped) {
-                    ThumbnailVariantsDialog(sampleItem(), onDismiss = {}, deArrowThumbnail = null, fetchImage = { url -> bytesByUrl[url] })
+                    Chooser(lib, sampleItem(), null, { url -> bytesByUrl[url] })
                 } else {
-                    ThumbnailVariantsDialog(sampleItem(variants = emptyList()), onDismiss = {}, deArrowThumbnail = null, fetchImage = { null })
+                    Chooser(lib, sampleItem(variants = emptyList()), null, { null })
                 }
             }
         }
@@ -114,15 +131,15 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun manualDownloadsSectionRendersAndTogglesSaveVariantsPref() = runDesktopComposeUiTest(1000, 800) {
-        val lib = testLibrary()
+        val lib = testGraph()
         setContent {
             TestHost(lib, shell = testShell(expanded = true)) {
-                Column { ManualDownloadsSection(lib, SettingsSection.MANUAL) }
+                Column { ManualDownloadsSection(testSettingsModel(lib), SettingsSection.MANUAL) }
             }
         }
         waitUntil { runCatching { onAllNodesWithText("Keep every thumbnail variant").fetchSemanticsNodes().isNotEmpty() }.isSuccess }
         onNodeWithText("Keep every thumbnail variant").performClick()
-        waitUntil { runBlocking { lib.prefValue(SaveThumbnailVariantsPref) } }
-        assertTrue(runBlocking { lib.prefValue(SaveThumbnailVariantsPref) })
+        waitUntil { runBlocking { lib.prefs.prefValue(SaveThumbnailVariantsPref) } }
+        assertTrue(runBlocking { lib.prefs.prefValue(SaveThumbnailVariantsPref) })
     }
 }

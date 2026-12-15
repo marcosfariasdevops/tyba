@@ -3,13 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -36,7 +35,7 @@ class TrackerPushTest {
     private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
     private var duringAniList: suspend () -> Unit = {}
 
-    private val library: Library = testLibrary(
+    private val library: TestGraph = testGraph(
         http = HttpClient(
             MockEngine { req ->
                 val call = Call(req.method, req.url.toString(), req.body.toByteArray().decodeToString(), req.headers[HttpHeaders.Authorization])
@@ -70,7 +69,7 @@ class TrackerPushTest {
         }
     }
 
-    private suspend fun signIn(service: TrackerService, expiresAt: Long = now + 10 * 86_400_000L, refresh: String? = if (service == mal) "r" else null) = library.set(trackerAccountPref(service), TrackerAccount("tok", refresh, expiresAt, "Ann", "cid"))
+    private suspend fun signIn(service: TrackerService, expiresAt: Long = now + 10 * 86_400_000L, refresh: String? = if (service == mal) "r" else null) = library.prefs.set(trackerAccountPref(service), TrackerAccount("tok", refresh, expiresAt, "Ann", "cid"))
 
     private suspend fun work(id: String, type: ContentType = ContentType.COMIC, progress: Int = 0, score: Int? = null): TrackedWork = TrackedWork("x", id, type, "T" + id, progress = progress, score = score, addedAtMillis = 1, updatedAtMillis = 1).also { library.db.tracked().upsert(it) }
 
@@ -166,7 +165,7 @@ class TrackerPushTest {
         assertEquals(2, calls.size)
         assertTrue(calls[0].url.endsWith("/token"))
         assertEquals("Bearer new", calls[1].auth)
-        val a = library.prefValue(trackerAccountPref(mal))!!
+        val a = library.prefs.prefValue(trackerAccountPref(mal))!!
         assertEquals("new", a.token)
         assertEquals("newr", a.refreshToken)
         assertEquals(now + 3_600_000L, a.expiresAtMillis)
@@ -182,7 +181,7 @@ class TrackerPushTest {
         link("b", "mal", "6")
         malPatch = HttpStatusCode.Unauthorized
         val report = push()
-        assertTrue(library.prefValue(trackerAccountPref(mal))!!.needsLogin)
+        assertTrue(library.prefs.prefValue(trackerAccountPref(mal))!!.needsLogin)
         assertEquals(setOf(mal), report.failed)
         assertEquals(1, saves().size)
         // why: one PATCH, one refresh, one retried PATCH; the second work is not tried
@@ -205,8 +204,8 @@ class TrackerPushTest {
         assertEquals(3, saves().size)
         assertEquals(mapOf(anilist to 2), report.sent)
         assertTrue(report.failed.isEmpty())
-        assertEquals(false, library.prefValue(trackerAccountPref(anilist))!!.needsLogin)
-        assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefValue(trackerPushedPref(anilist)).keys)
+        assertEquals(false, library.prefs.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+        assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
     }
 
     @Test fun tooManyRequestsStopsThePass() = runBlocking {
@@ -219,7 +218,7 @@ class TrackerPushTest {
         val report = push()
         assertEquals(1, saves().size)
         assertEquals(setOf(anilist), report.failed)
-        assertEquals(false, library.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+        assertEquals(false, library.prefs.prefValue(trackerAccountPref(anilist))!!.needsLogin)
     }
 
     @Test fun aSignOutDuringASendIsNotWrittenBack() = runBlocking {
@@ -227,9 +226,9 @@ class TrackerPushTest {
         work("a")
         link("a", "anilist", "1")
         aniListStatus = { HttpStatusCode.Unauthorized }
-        duringAniList = { library.set(trackerAccountPref(anilist), null) }
+        duringAniList = { library.prefs.set(trackerAccountPref(anilist), null) }
         push()
-        assertNull(library.prefValue(trackerAccountPref(anilist)))
+        assertNull(library.prefs.prefValue(trackerAccountPref(anilist)))
     }
 
     @Test fun signingOutForgetsWhatWasPushed() = runBlocking {
@@ -238,9 +237,9 @@ class TrackerPushTest {
         link("a", "anilist", "1")
         push()
         assertEquals(1, saves().size)
-        library.set(trackerAccountPref(anilist), null)
+        library.prefs.set(trackerAccountPref(anilist), null)
         push()
-        assertEquals(emptyMap(), library.prefValue(trackerPushedPref(anilist)))
+        assertEquals(emptyMap(), library.prefs.prefValue(trackerPushedPref(anilist)))
         signIn(anilist)
         push()
         assertEquals(2, saves().size)

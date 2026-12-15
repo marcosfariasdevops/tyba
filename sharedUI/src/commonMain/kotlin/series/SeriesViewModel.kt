@@ -1,0 +1,394 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.series
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, DOWNLOAD, COVER }
+
+/** The bytes of a custom cover; a class of its own, with identity equality, so the state holds no bare array. */
+internal class CustomCover(val bytes: ByteArray)
+
+/**
+ * The page's settings (docs/ui.md): its [density], the installed extensions ([sources]), the tracked type's score [scale], the work's language pick
+ * ([workLanguages], blank for the default) and the global [readingLanguages].
+ */
+internal data class SeriesSettings(
+    val density: FeedDensity = LayoutScreen.SERIES.default,
+    val sources: InstalledSources = InstalledSources(),
+    val scale: ScoreScale = scoreScalePref(ContentType.VIDEO).default,
+    val workLanguages: String = "",
+    val readingLanguages: String = ReadingLanguagesPref.default,
+)
+
+/**
+ * What the page's items and dialogs read (docs/ui.md): every item's status ([statuses]), the own covers by source and ref ([covers], an own volume's
+ * among them), the trackers the user is signed in to ([trackers]) and the work's links on them ([trackerLinks]), and the groups the Follow dialog
+ * offers ([grouped], loaded only while it is open).
+ */
+internal data class SeriesItems(
+    val statuses: ItemStatuses = ItemStatuses.EMPTY,
+    val covers: Map<Pair<String, String>, ByteArray> = emptyMap(),
+    val trackers: List<TrackerService> = emptyList(),
+    val trackerLinks: Map<TrackerService, String> = emptyMap(),
+    val grouped: GroupedSubscriptions? = null,
+)
+
+/**
+ * What the series page draws (docs/ui.md). [info] is null until the series first loads; [reload] counts the loads asked for since (the section lists load again on it);
+ * [hasCopy] is true for every source but a book on this device whose file is missing; [trackerLinking] is the tracker whose link dialog is open.
+ */
+internal data class SeriesUiState(
+    val info: SeriesInfo? = null,
+    val subscription: Subscription? = null,
+    val tracked: TrackedWork? = null,
+    val allTracked: List<TrackedWork> = emptyList(),
+    val continuing: SeriesContinue? = null,
+    val browsesTags: Boolean = false,
+    val customCover: CustomCover? = null,
+    val hasCopy: Boolean = true,
+    val reload: Int = 0,
+    val refreshing: Boolean = false,
+    val dialogs: Set<SeriesDialog> = emptySet(),
+    val trackerLinking: TrackerService? = null,
+    val settings: SeriesSettings = SeriesSettings(),
+    val items: SeriesItems = SeriesItems(),
+) {
+    /** The series is followed (a subscription of its kind). */
+    val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
+
+    fun shows(dialog: SeriesDialog): Boolean = dialog in dialogs
+}
+
+/**
+ * The series page's state (docs/ui.md): the series, whether it is followed or tracked, its custom cover, what to continue with and the open dialogs, with the
+ * mutations of following, tracking, covers, own volumes and the local copy. The open dialogs live in [handle], so they survive process death.
+ * The shared use cases give its entries' status ([itemStatus]) and menu ([actions]), its layout, the installed extensions, the titles language's
+ * changes, which load the series again, and what its description's links do ([linkTrust]).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class SeriesViewModel(
+    private val seriesRepository: SeriesRepository,
+    private val subscriptions: SubscriptionRepository,
+    private val tracking: TrackingRepository,
+    private val artwork: ArtworkRepository,
+    private val localBooks: LocalBookRepository,
+    private val downloads: DownloadManager,
+    groups: GroupRepository,
+    private val prefs: PrefStore,
+    itemStatus: ItemStatusUseCase,
+    actions: ItemActions,
+    layout: LayoutDensityUseCase,
+    sources: InstalledSourcesUseCase,
+    titles: TitlesChangesUseCase,
+    linkTrust: LinkTrustUseCase,
+    private val handle: SavedStateHandle,
+    /** Where the local copy's file check runs. */
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+    private val route = handle.toRoute<SeriesRoute>()
+    private val source = route.source
+    private val seriesId = route.seriesId
+
+    // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
+    private val isLocal = source == LOCAL_SOURCE
+    private val reloads = MutableStateFlow(0)
+    private val copyChanges = MutableStateFlow(0)
+    private val refreshing = MutableStateFlow(false)
+    private val openDialogs = handle.getMutableStateFlow(DIALOGS, emptyList<String>())
+    private val linking = handle.getMutableStateFlow<String?>(LINKING, null)
+
+    // why: the open work loads again on each reload, and the old text stays until the new arrives (docs/library.md)
+    private val info: Flow<SeriesInfo?> = reloads.flatMapLatest { flow<SeriesInfo?> { emit(seriesRepository.info(source, seriesId)) } }.onStart { emit(null) }
+
+    private val data = combine(
+        info,
+        subscriptions.of(source, seriesId).onStart<Subscription?> { emit(null) },
+        tracking.work(source, seriesId).onStart<TrackedWork?> { emit(null) },
+        tracking.works().onStart { emit(emptyList()) },
+        seriesRepository.seriesContinue(source, seriesId).onStart<SeriesContinue?> { emit(null) },
+    ) { i, s, t, all, c -> Data(i, s, t, all, c) }
+        // why: the page, the score scale and the language pick read one load, so a load asks the source once
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
+
+    private val extras = combine(
+        flow { emit(seriesRepository.browsesTags(source)) }.onStart { emit(false) },
+        artwork.customCover(source, seriesId).map { bytes -> bytes?.let(::CustomCover) }.onStart<CustomCover?> { emit(null) },
+        // why: a file check, so off the main thread
+        copyChanges.map { !isLocal || withContext(defaultDispatcher) { localBooks.hasCopy(seriesId) } }.onStart { emit(true) },
+        reloads,
+        refreshing,
+    ) { browses, cover, copy, reload, busy -> Extras(browses, cover, copy, reload, busy) }
+
+    private val dialogs = combine(openDialogs, linking) { open, service ->
+        Dialogs(SeriesDialog.entries.filter { it.name in open }.toSet(), TrackerService.entries.firstOrNull { it.name == service })
+    }
+
+    private val density = layout.density(LayoutScreen.SERIES)
+
+    // why: the score scale is the tracked type's, else the series', so it follows the row and the series as they load
+    private val scale: Flow<ScoreScale> = data.map { it.tracked?.type ?: it.info?.series?.type ?: ContentType.VIDEO }.distinctUntilChanged().flatMapLatest { prefs.pref(scoreScalePref(it)) }
+
+    // why: the pick is stored under the id the source gives the series, known once it loads
+    private val workLanguages: Flow<String> = data.map { it.info?.series?.id }.distinctUntilChanged().flatMapLatest { id -> id?.let { prefs.pref(workLanguagesPref(source, it)) } ?: flowOf("") }
+
+    private val settings = combine(density, sources.sources().onStart { emit(InstalledSources()) }, scale.onStart { emit(SeriesSettings().scale) }, workLanguages, prefs.pref(ReadingLanguagesPref)) { d, s, sc, w, r ->
+        SeriesSettings(d, s, sc, w, r)
+    }
+
+    private val trackers: Flow<List<TrackerService>> = combine(TrackerService.entries.map { s -> prefs.pref(trackerAccountPref(s)).map { a -> s.takeIf { a != null } } }) { it.filterNotNull() }
+
+    private val items = combine(
+        itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
+        artwork.customCovers().onStart { emit(emptyMap()) },
+        trackers.onStart { emit(emptyList()) },
+        tracking.links(source, seriesId).onStart { emit(emptyMap()) },
+        // why: the groups are read only while the Follow dialog is open
+        openDialogs.map { SeriesDialog.FOLLOW.name in it }.distinctUntilChanged().flatMapLatest { open -> if (open) groups.grouped() else flowOf(null) },
+    ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
+
+    val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
+        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, o.dialogs, o.trackerLinking, s, i)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+
+    /** What the entries' menus offer and do. */
+    val menu: ItemMenuEvents = actions.menuEvents()
+
+    /** What the description's links do. */
+    val links: LinkEvents = linkTrust.events()
+
+    /** What the tracker link dialog searches and stores through. */
+    val trackerEvents: TrackerLinkEvents = TrackerLinkEvents(tracking::searchTracker, tracking::link, tracking::unlink)
+
+    /** The series' sections holder, which the page makes in its own scope (it lives as long as the page shows the series). */
+    val sections: SectionsFactory = SectionsFactory(seriesRepository::sections)
+
+    init {
+        // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
+        viewModelScope.launch { titles.changes(source).collect { if (it > 0) reload() } }
+    }
+
+    /** Loads the series again, keeping what shows until the new arrives. */
+    fun reload() {
+        reloads.update { it + 1 }
+    }
+
+    /** A pull to refresh or a changed language: loads again with the loading bar on until [settled]. */
+    fun refresh() {
+        refreshing.value = true
+        reload()
+    }
+
+    /** The lists finished loading again. */
+    fun settled() {
+        refreshing.value = false
+    }
+
+    /** A book file was imported for this book: its copy is checked again and the page loads again. */
+    fun bookImported() {
+        copyChanges.update { it + 1 }
+        reload()
+    }
+
+    fun show(dialog: SeriesDialog) {
+        openDialogs.update { open -> if (dialog.name in open) open else ArrayList(open + dialog.name) }
+    }
+
+    fun hide(dialog: SeriesDialog) {
+        // why: an ArrayList, the list type a saved state takes on every platform
+        openDialogs.update { open -> ArrayList(open - dialog.name) }
+    }
+
+    fun linkTracker(service: TrackerService?) {
+        linking.value = service?.name
+    }
+
+    /** Stores the layout the View button picked. */
+    fun setDensity(d: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.SERIES.pref, d) }
+    }
+
+    /** Turns SFW mode off, the way out of a section it emptied. */
+    fun sfwOff() {
+        viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
+    /** How the followed series notifies. */
+    fun setNotify(mode: NotifyMode) {
+        val sub = uiState.value.subscription ?: return
+        viewModelScope.launch { subscriptions.setNotify(sub, mode) }
+    }
+
+    /** Saves [tags] as the languages of [series]' entries (empty for the default) and loads the entries again. */
+    fun pickLanguages(series: Series, tags: List<String>) {
+        viewModelScope.launch {
+            seriesRepository.pickWorkLanguages(source, series.id, tags)
+            refresh()
+        }
+    }
+
+    /** Makes [image] the series' own cover; throws CoverRejected when it cannot be one. */
+    suspend fun setCover(image: ByteArray) = artwork.setCustomCover(source, seriesId, image)
+
+    /** Makes [image] the own cover of [refId] on [source] (an own volume's); throws CoverRejected when it cannot be one. */
+    suspend fun setOwnCover(source: String, refId: String, image: ByteArray) = artwork.setCustomCover(source, refId, image)
+
+    /** Every entry of the series titled [title], with whether each is read and downloaded, for the download picker. */
+    suspend fun seriesChapters(title: String): List<SeriesChapter> = downloads.seriesChapters(source, seriesId, title)
+
+    /** Queues [chapters] for download; the number queued, 0 when every one was there already. */
+    suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
+
+    /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
+    suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(localBooks, bytes, fileName)
+
+    /** Follows [series] into the groups [groupIds] and the new groups [names]. */
+    suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
+        seriesRepository.followSeries(source, series, groupIds, names)
+    }
+
+    fun unfollow() {
+        viewModelScope.launch { subscriptions.remove(source, seriesId) }
+    }
+
+    /** A blank row for [series] to start tracking from. */
+    fun newWork(series: Series): TrackedWork = tracking.newWork(source, series)
+
+    /** Saves the tracking [row]; [follow] is what the dialog asks for, which asks for the groups when it turns following on. */
+    fun save(row: TrackedWork, follow: Boolean) {
+        val followed = uiState.value.followed
+        viewModelScope.launch { tracking.save(row) }
+        if (follow && !followed) show(SeriesDialog.FOLLOW)
+        if (!follow && followed) unfollow()
+    }
+
+    /** Stops tracking, and unfollows when it was followed. */
+    fun removeTracking() {
+        val followed = uiState.value.followed
+        hide(SeriesDialog.EDIT)
+        viewModelScope.launch {
+            tracking.untrack(source, seriesId)
+            if (followed) subscriptions.remove(source, seriesId)
+        }
+    }
+
+    /** Removes the book's copy on this device and checks the page again. */
+    fun removeCopy() {
+        viewModelScope.launch {
+            localBooks.removeCopy(seriesId)
+            bookImported()
+        }
+    }
+
+    fun resetCover() {
+        viewModelScope.launch { artwork.resetCustomCover(source, seriesId) }
+    }
+
+    fun deleteVolume(volumeId: String) {
+        viewModelScope.launch { seriesRepository.deleteCustomVolume(source, seriesId, volumeId) }
+    }
+
+    /** Adds an own volume holding [itemIds] and tells [made] its id. */
+    fun addVolume(name: String, from: Double?, to: Double?, itemIds: List<String>, made: (String) -> Unit) {
+        viewModelScope.launch { made(seriesRepository.addCustomVolume(source, seriesId, name, from, to, itemIds).id) }
+    }
+
+    fun updateVolume(volume: CustomVolume) {
+        viewModelScope.launch { seriesRepository.updateCustomVolume(volume) }
+    }
+
+    fun moveToVolume(volumeId: String, itemIds: List<String>) {
+        viewModelScope.launch { seriesRepository.moveToCustomVolume(source, seriesId, volumeId, itemIds) }
+    }
+
+    /** Groups the entries in blocks of [size]; null goes back to the source's own sections. */
+    fun group(size: Int?, overSource: Boolean) {
+        viewModelScope.launch { if (size == null) seriesRepository.clearGrouping(source, seriesId) else seriesRepository.setGrouping(source, seriesId, size, overSource) }
+    }
+
+    fun restoreVolumes() {
+        viewModelScope.launch { seriesRepository.clearCustomVolumes(source, seriesId) }
+    }
+
+    /** The volume dialogs' changes. */
+    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::restoreVolumes)
+
+    private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
+
+    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean)
+
+    private data class Dialogs(val dialogs: Set<SeriesDialog>, val trackerLinking: TrackerService?)
+
+    private companion object {
+        const val DIALOGS = "dialogs"
+        const val LINKING = "trackerLinking"
+
+        // why: the page keeps loading through a configuration change, then stops once nothing reads it
+        const val STOP_AFTER_MILLIS = 5_000L
+    }
+}

@@ -1,0 +1,142 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingSeededPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+
+private class RecordingFolder(val written: MutableList<String>) : AutoBackupFolder {
+    override suspend fun write(name: String, bytes: ByteArray) {
+        written += name
+    }
+    override suspend fun list(): List<String> = emptyList()
+    override suspend fun delete(name: String) {}
+}
+
+class StartupTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
+        val job = Job()
+        try {
+            block(CoroutineScope(threads.dispatcher + job))
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test fun migrationRunsBeforeTheFirstRefreshAndItsNotices() = startupTest { scope ->
+        val l = testGraph()
+        l.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("youtube", "a", "A", category = "Gaming"),
+                Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
+            ),
+        )
+        val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val notices = withTimeout(10_000) { l.startup.notices.take(3).toList() }
+        assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
+        assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
+    }
+
+    @Test fun theOfficialRepoIsPreAddedAtStart() = startupTest { scope ->
+        val l = testGraph()
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        val repos = withTimeout(10_000) { l.db.extensions().observeRepos().first { it.isNotEmpty() } }
+        assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
+    }
+
+    @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
+        val l = testGraph()
+        l.prefs.set(OfficialRepoRemovedPref, true)
+        l.startup.start(scope, backupFolder = MemoryBackupFolder())
+        // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
+        withTimeout(10_000) { l.prefs.pref(TrackingSeededPref).first { it } }
+        assertEquals(emptyList(), l.db.extensions().listRepos())
+    }
+
+    @Test fun aRefreshReportedFromAScreenOutlivesTheScreen() = startupTest { screen ->
+        val gate = CompletableDeferred<Unit>()
+        val l = testGraph(
+            http = HttpClient(
+                MockEngine {
+                    gate.await()
+                    respond("", HttpStatusCode.NotFound)
+                },
+            ) { expectSuccess = true },
+        )
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad")))
+        val round = l.startup.refreshAndReport(RefreshMode.ALL)
+        withTimeout(10_000) { l.feed.updates.first { it.running } }
+        screen.cancel()
+        gate.complete(Unit)
+        withTimeout(10_000) { round.join() }
+        assertEquals(StartupNotice.RefreshFailed(1), withTimeout(10_000) { l.startup.notices.first() })
+        assertTrue(!l.feed.updates.value.running)
+        assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
+    }
+
+    @Test fun startsOncePerLibrary() = runTest {
+        val now = AtomicLong(0)
+        val l = testGraph(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
+        l.prefs.set(AutoBackupFolderPref, "f")
+        val written = mutableListOf<String>()
+        val folder = RecordingFolder(written)
+        l.startup.start(backgroundScope, backupFolder = folder)
+        l.startup.start(backgroundScope, backupFolder = folder)
+        runCurrent()
+        assertEquals(1, written.size)
+        advanceTimeBy(30.minutes)
+        assertEquals(1, written.size)
+    }
+
+    @Test fun autoBackupWaitsForAFolder() = runTest {
+        val l = testGraph()
+        val written = mutableListOf<String>()
+        l.startup.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
+        runCurrent()
+        advanceTimeBy(300)
+        assertTrue(written.isEmpty())
+        l.prefs.set(AutoBackupFolderPref, "f")
+        advanceTimeBy(20)
+        runCurrent()
+        assertEquals(1, written.size)
+    }
+}
