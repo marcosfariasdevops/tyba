@@ -43,7 +43,7 @@ On a pull request `static`, `tests` and `lint` run Gradle only for the modules `
 
 A pull request whose base is a milestone's integration branch (`milestone/*`, [ADR 0024](adr/0024-milestone-integration-branches.md)) runs the light gate: `static`, `tests` and `lint` are skipped, and the `compile` job runs the `spotless` tasks and the `compile` line of `affected.sh`, the main and test Kotlin compilations of the affected modules for the JVM and Android (`compileKotlinJvm`, `compileTestKotlinJvm`, `compileAndroidMain` and `compileAndroidHostTest` in a KMP module, `compileKotlin` and `compileTestKotlin` in a JVM one, `compileDebugKotlin` and `compileDebugUnitTestKotlin` in `androidApp`). `checks` and `configure` run as usual, and `desktop.yml` does not run. No push runs `compile`, so it restores the `tests` job's Gradle home and build cache when it has none of its own (the `fallback-job` input of `.github/actions/gradle`). The milestone's pull request into `dev` runs the full gate. Before pushing to a branch into a milestone, compile locally with the same tasks through `tyba-gradle`.
 
-The model review is not part of the gate either, and how deep it goes follows from the paths a pull request touches: `scripts/dev/review-tier.sh` (tested by `scripts/dev/tests/review-tier-test.sh`) prints `skip`, `light`, `standard` or `deep`, `pr.sh` prints it after each push and labels the pull request `review:<tier>`, and `finish.sh` recomputes it on the head with the base branch's copy of the script (so a pull request that changes it never decides its own review, and a base without it counts as `standard`) before it queues auto-merge, which a `skip` head gets without a review and any other head once a reviewer of its tier or above approved it (the verdict line names the tier; one without a tier counts as `standard`). The tiers' agents come from the `variant:` lines of `.agents/roles/reviewer.md`, with model and effort set from the Artificial Analysis Intelligence Index (the second table):
+The model review is not part of the gate either, and how deep it goes follows from the paths a pull request touches: `scripts/dev/review-tier.sh` (tested by `scripts/dev/tests/review-tier-test.sh`) prints `skip`, `light`, `standard` or `deep`, `pr.sh` prints it after each push and labels the pull request `review:<tier>`, and `finish.sh` recomputes it on the head with the base branch's copy of the script (so a pull request that changes it never decides its own review, and a base without it counts as `standard`) before it queues auto-merge, which a `skip` head gets without a review and any other head once a reviewer of its tier or above approved it (the verdict line names the tier; one without a tier counts as `standard`). The tiers' agents come from the `variant:` lines of `.agents/roles/reviewer.md`, with model and effort set from the Artificial Analysis Intelligence Index read on 2026-12-15:
 
 | Tier | Agent | Claude Code | Codex effort | Antigravity | Why |
 |---|---|---|---|---|---|
@@ -51,31 +51,6 @@ The model review is not part of the gate either, and how deep it goes follows fr
 | `light` | `reviewer-light` | Sonnet 5.5, low | low | flash | index 26 in 2.5 min; Haiku 5.5 at medium scores 25 with more tokens and time |
 | `standard` | `reviewer` | Sonnet 5.5, high | medium | main model | index 41 at $1.64 a task, a third less than Opus 5.5 at medium (48, $2.45); CI catches what breaks code, and what needs depth is `deep` |
 | `deep` | `reviewer-deep` | Opus 5.5, xhigh | high | main model | index 58; high to xhigh gains 6 points, max only 1 more |
-
-The current Claude models on the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/providers/anthropic), read on 2026-12-15. Cost, output tokens and minutes are per Index task; the price is per million tokens at every effort, from the [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing):
-
-| Model | Price in / out per MTok | Effort | Index | Cost per task | Output tokens per task | Minutes per task |
-|---|---|---|---|---|---|---|
-| Fable 5.2 | $8 / $40 | max | 65 | $26.54 | 274k | 42.5 |
-| Fable 5.2 | $8 / $40 | xhigh | 62 | $14.83 | 162k | 25.2 |
-| Fable 5.2 | $8 / $40 | high | 62 | $9.08 | 97.8k | 15.4 |
-| Fable 5.2 | $8 / $40 | medium | 56 | $3.80 | 43.1k | 6.7 |
-| Fable 5.2 | $8 / $40 | low | 54 | $3.10 | 35.9k | 5.5 |
-| Opus 5.5 | $4 / $20 | max | 59 | $10.04 | 173k | 25.7 |
-| Opus 5.5 | $4 / $20 | xhigh | 58 | $6.05 | 103k | 15.4 |
-| Opus 5.5 | $4 / $20 | high | 52 | $3.46 | 60.1k | 8.9 |
-| Opus 5.5 | $4 / $20 | medium | 48 | $2.45 | 43.8k | 6.9 |
-| Opus 5.5 | $4 / $20 | low | 35 | $0.98 | 19.1k | 3.0 |
-| Sonnet 5.5 | $2 / $10 | max | 55 | $10.02 | 285k | 31.9 |
-| Sonnet 5.5 | $2 / $10 | xhigh | 50 | $4.09 | 122k | 14.1 |
-| Sonnet 5.5 | $2 / $10 | high | 41 | $1.64 | 58.4k | 6.6 |
-| Sonnet 5.5 | $2 / $10 | medium | 31 | $0.78 | 30.7k | 3.6 |
-| Sonnet 5.5 | $2 / $10 | low | 26 | $0.51 | 20.9k | 2.5 |
-| Haiku 5.5 | $0.10 / $0.50 | max | 37 | $1.87 | 226k | 14.8 |
-| Haiku 5.5 | $0.10 / $0.50 | xhigh | 35 | $1.09 | 136k | 9.4 |
-| Haiku 5.5 | $0.10 / $0.50 | high | 30 | $0.66 | 88.1k | 6.3 |
-| Haiku 5.5 | $0.10 / $0.50 | medium | 25 | $0.34 | 53.3k | 4.0 |
-| Haiku 5.5 | $0.10 / $0.50 | low | 19 | $0.12 | 28.2k | 2.1 |
 
 Two more workflows sit outside the gate. In pull request comments, repository owners, members and collaborators can use `/review`, `/improve`, `/describe` and `/ask` to run PR-Agent with DeepSeek (`.github/workflows/pr-agent.yml`). The job skips if `DEEPSEEK_API_KEY` is unavailable. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed and its integration branch, if it has one, has merged into `dev`; it checks again when that branch's pull request into `dev` merges.
 
