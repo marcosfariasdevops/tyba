@@ -94,7 +94,7 @@ private const val WATCH_QUIT_WAIT_MILLIS = 2_000L
 // why: quitting must not hang or fail on a session goodbye; peers notice a dropped connection anyway
 private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null) {
     withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) {
-        // why: the timeout is a cancellation, which is not caught, so withTimeoutOrNull ends the wait
+        // why: the timeout cancels this block, so withTimeoutOrNull ends the wait whatever the block caught; the goodbye's own failure, an Error included, is dropped so the quit goes on
         runCatchingContained { if (expected == null) end() else end(expected) }
     }
 }
