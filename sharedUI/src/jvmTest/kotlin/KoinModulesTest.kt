@@ -33,10 +33,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakeSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -68,6 +72,8 @@ class KoinModulesTest {
     private fun platformFakes(f: AppFixture, scope: CoroutineScope): Module = module {
         single { f.db }
         single { SyncHost() }
+        single<SyncSockets> { FakeSyncSockets() }
+        single<LoopbackRedirects> { FakeLoopbackRedirects() }
         single(CacheDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache" }
         single(BooksDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books" }
         single<PlayerEngine> { f.engine }
@@ -83,9 +89,11 @@ class KoinModulesTest {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares
+            // which each platform module declares, like the sync sockets and the loopback redirects
             extraTypes = listOf(
                 SyncHost::class,
+                SyncSockets::class,
+                LoopbackRedirects::class,
                 PlayerEngine::class,
                 DownloadHost::class,
                 PlayerPlatform::class,

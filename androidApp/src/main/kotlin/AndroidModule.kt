@@ -6,12 +6,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -29,6 +35,7 @@ import java.io.File
 
 /** Where the core module's files live on Android (ADR 0002): the database in the app's database dir, the cache in its cache dir, books in its files dir. */
 internal val androidCoreModule: Module = module {
+    includes(androidDatabaseModule)
     single<Path>(DatabaseFile) { androidContext().getDatabasePath("tyba.db").toOkioPath() }
     single<Path>(CacheDir) { androidContext().cacheDir.toOkioPath() }
     single<Path>(BooksDir) { File(androidContext().filesDir, "books").toOkioPath() }
@@ -39,6 +46,8 @@ internal val androidModule: Module = module {
     includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
     single<SyncHost> { androidSyncHost(androidContext()) }
+    single<SyncSockets> { JsseSyncSockets() }
+    single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<Tunnel> { androidTunnel(androidContext()) }
     single {
         AndroidStart(

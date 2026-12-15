@@ -53,14 +53,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -118,6 +122,7 @@ public class TestGraph(public val koin: Koin) {
     public val prefs: PrefStore by lazy { koin.get() }
     public val device: DeviceState by lazy { koin.get() }
     public val syncHost: SyncHost by lazy { koin.get() }
+    public val syncSockets: SyncSockets by lazy { koin.get() }
     public val networkPolicy: NetworkPolicy by lazy { koin.get() }
     public val networkPreferences: NetworkPreferences by lazy { koin.get() }
     public val tunnelControl: TunnelControl by lazy { koin.get() }
@@ -156,7 +161,8 @@ public class TestGraph(public val koin: Koin) {
 
 /**
  * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`), except
- * the directories, which go to the temp dir.
+ * the directories, which go to the temp dir. The platform's services ([syncSockets], [loopbackRedirects]) are the real ones unless the test
+ * passes a fake from :testing.
  */
 public fun TestGraph(
     db: TybaDatabase,
@@ -175,6 +181,8 @@ public fun TestGraph(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
+    syncSockets: SyncSockets = JsseSyncSockets(),
+    loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -206,6 +214,8 @@ public fun TestGraph(
                     single(BooksDir) { booksDir }
                     single { device }
                     single { syncHost }
+                    single { syncSockets }
+                    single { loopbackRedirects }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                 },
@@ -227,4 +237,19 @@ public fun testGraph(
     booksDir: Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books-${Random.nextLong().toULong()}").also { systemFileSystem().createDirectories(it) },
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-): TestGraph = TestGraph(db, http, extensionHttp, CoroutineScope(dispatcher), clock, syncHost = syncHost, tunnel = tunnel, booksDir = booksDir, webView = webView, secretVault = secretVault)
+    syncSockets: SyncSockets = JsseSyncSockets(),
+    loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
+): TestGraph = TestGraph(
+    db,
+    http,
+    extensionHttp,
+    CoroutineScope(dispatcher),
+    clock,
+    syncHost = syncHost,
+    tunnel = tunnel,
+    booksDir = booksDir,
+    webView = webView,
+    secretVault = secretVault,
+    syncSockets = syncSockets,
+    loopbackRedirects = loopbackRedirects,
+)

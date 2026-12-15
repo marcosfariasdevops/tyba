@@ -8,14 +8,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -31,6 +37,7 @@ import java.io.File
 
 /** The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process. */
 internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, window: () -> WindowState?): Module = module {
+    includes(desktopDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     // why: the core module's files: the database and books under XDG_DATA_HOME/tyba, the cache under XDG_CACHE_HOME/tyba; resolving the
     // database file creates the data dir, since Room does not make a missing parent directory
@@ -38,6 +45,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
     single<SyncHost> { desktopSyncHost(appVersion) }
+    single<SyncSockets> { JsseSyncSockets() }
+    single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<Tunnel> { desktopTunnel() }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }

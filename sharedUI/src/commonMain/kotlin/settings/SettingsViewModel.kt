@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
@@ -124,6 +125,9 @@ internal interface SettingsModel {
     fun cancelTrackerLogin(service: TrackerService)
 
     fun beginTrackerLogin(service: TrackerService, client: TrackerClient): String
+
+    /** The receiver a loopback client's sign-in comes back to; open it before the browser. */
+    fun openTrackerRedirect(): LoopbackRedirect
 
     suspend fun completeTrackerLogin(redirectUrl: String): TrackerLoginResult
 
@@ -244,6 +248,8 @@ internal class SettingsViewModel(
     override fun cancelTrackerLogin(service: TrackerService) = trackerLogin.cancel(service)
 
     override fun beginTrackerLogin(service: TrackerService, client: TrackerClient): String = trackerLogin.begin(service, client)
+
+    override fun openTrackerRedirect(): LoopbackRedirect = trackerLogin.openRedirect()
 
     override suspend fun completeTrackerLogin(redirectUrl: String): TrackerLoginResult = trackerLogin.complete(redirectUrl)
 
