@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets

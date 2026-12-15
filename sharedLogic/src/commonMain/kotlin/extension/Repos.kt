@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -96,8 +97,8 @@ public class StoreWrites(scope: CoroutineScope) {
         // why: on the scope's own dispatcher (BackgroundScope's IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
         scope.launch {
             for (write in ch) {
-                // why: a cancelled scope must end the loop, not log each queued write as a failure
-                runCatchingExceptions { write() }.onFailure { CrashReports.error("extension-store", it) }
+                // why: a cancelled scope must end the loop, not log each queued write as a failure; an Error from one write is logged too, since one that left would end the loop and every later write with it
+                runCatchingContained { write() }.onFailure { CrashReports.error("extension-store", it) }
             }
         }.invokeOnCompletion { ch.close() }
     }

@@ -16,6 +16,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -58,6 +59,15 @@ class StoreTest {
         assertFalse(f.exists())
         assertFalse(sub.exists())
         assertEquals(null, store().copyTo(row(File(outside, "g").path), b.toOkioPath()))
+    }
+
+    @Test fun aFailedCopyOfASidecarTakesBackTheFileCopiedBeforeIt() {
+        val f = File(a, "f.mp4").apply { writeText("video") }
+        val sub = File(a, "f.en.vtt").apply { writeText("sub") }
+        File(File(b, "f.en.vtt").apply { mkdirs() }, "keep").writeText("x")
+        assertFails { store().copyTo(row(f.path, listOf(Subtitle(sub.path, "en"))), b.toOkioPath()) }
+        assertFalse(File(b, "f.mp4").exists(), "the video copied before the sidecar failed is taken back")
+        assertTrue(f.exists() && sub.exists(), "the originals are never touched")
     }
 
     @Test fun currentFallsBackAndFollowsChoose() = runTest {
