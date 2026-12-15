@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
@@ -93,7 +94,8 @@ private const val WATCH_QUIT_WAIT_MILLIS = 2_000L
 // why: quitting must not hang or fail on a session goodbye; peers notice a dropped connection anyway
 private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null) {
     withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) {
-        runCatching { if (expected == null) end() else end(expected) }
+        // why: the timeout is a cancellation, which is not caught, so withTimeoutOrNull ends the wait
+        runCatchingContained { if (expected == null) end() else end(expected) }
     }
 }
 
