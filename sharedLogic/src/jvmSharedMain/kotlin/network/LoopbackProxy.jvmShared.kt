@@ -66,8 +66,6 @@ public class SocketLoopbackProxies(private val network: AppNetwork) : LoopbackPr
     override fun relayClients(proxy: LoopbackProxy): RelayClients = OkHttpRelayClients(network, proxy)
 }
 
-public actual fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
-
 /** The request or response head up to the blank line, read without taking a byte past it; null if the stream ends first. */
 public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
     val buf = ByteArrayOutputStream()

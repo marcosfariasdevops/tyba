@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.hostPort
@@ -23,9 +24,11 @@ import kotlin.test.assertTrue
 class ProxyBridgeTest {
     private val origin = ServerSocket(0)
     private var dialed: Pair<String, Int>? = null
-    private val bridge = ProxyBridge { host, port ->
-        dialed = host to port
-        Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+    private val bridge = AppNetwork.let { network ->
+        ProxyBridge(network, SocketLoopbackProxies(network)) { host, port ->
+            dialed = host to port
+            Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+        }
     }
     private val uri = URI(bridge.address())
     private val auth = "Proxy-Authorization: Basic " + Base64.getEncoder().encodeToString(uri.userInfo.toByteArray())
@@ -79,12 +82,16 @@ class ProxyBridgeTest {
 }
 
 class ProxyBridgeUpstreamAuthTest {
-    @AfterTest fun reset() = AppNetwork.apply(NetworkSettings())
+    private val network = AppNetwork
+
+    private fun bridge() = ProxyBridge(network, SocketLoopbackProxies(network))
+
+    @AfterTest fun reset() = network.apply(NetworkSettings())
 
     @Test fun `the bridge is used while only a tunnel is set`() {
-        assertEquals(null, ProxyBridge().url())
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(1080, "tyba", "pw")))
-        assertTrue(ProxyBridge().url() != null)
+        assertEquals(null, bridge().url())
+        network.apply(NetworkSettings(tunnel = TunnelRoute(1080, "tyba", "pw")))
+        assertTrue(bridge().url() != null)
     }
 
     private fun connect(bridge: ProxyBridge): String? {
@@ -106,8 +113,8 @@ class ProxyBridgeUpstreamAuthTest {
                 s.getOutputStream().write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
             }
         }
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "ana", "s3cret")))
-        assertEquals("HTTP/1.1 200 Connection established", connect(ProxyBridge()))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "ana", "s3cret")))
+        assertEquals("HTTP/1.1 200 Connection established", connect(bridge()))
         assertEquals("Basic " + Base64.getEncoder().encodeToString("ana:s3cret".toByteArray()), seen)
         upstream.close()
     }
@@ -120,8 +127,8 @@ class ProxyBridgeUpstreamAuthTest {
                 s.getOutputStream().write("HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n".toByteArray())
             }
         }
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "ana", "wrong")))
-        assertEquals("HTTP/1.1 502 Proxy Authentication Failed", connect(ProxyBridge()))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "ana", "wrong")))
+        assertEquals("HTTP/1.1 502 Proxy Authentication Failed", connect(bridge()))
         upstream.close()
     }
 
@@ -151,15 +158,15 @@ class ProxyBridgeUpstreamAuthTest {
 
     @Test fun `the bridge logs in to a SOCKS5 upstream proxy`() {
         val upstream = socks(accept = true)
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", upstream.localPort, "ana", "s3cret")))
-        assertEquals("HTTP/1.1 200 Connection established", connect(ProxyBridge()))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", upstream.localPort, "ana", "s3cret")))
+        assertEquals("HTTP/1.1 200 Connection established", connect(bridge()))
         upstream.close()
     }
 
     @Test fun `a SOCKS5 login the upstream rejects fails the bridge request with a clear reason`() {
         val upstream = socks(accept = true)
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", upstream.localPort, "ana", "nope")))
-        assertEquals("HTTP/1.1 502 Proxy Authentication Failed", connect(ProxyBridge()))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", upstream.localPort, "ana", "nope")))
+        assertEquals("HTTP/1.1 502 Proxy Authentication Failed", connect(bridge()))
         upstream.close()
     }
 }

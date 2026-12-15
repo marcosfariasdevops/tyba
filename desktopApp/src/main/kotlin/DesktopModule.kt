@@ -54,8 +54,9 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { desktopTunnel(get()) }
-    single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
+    single { ProxyBridge(get(), get()) }
+    single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
-    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered) }
+    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<ProxyBridge>()::url) }
     single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
 }

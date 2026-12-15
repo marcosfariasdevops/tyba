@@ -39,12 +39,6 @@ public interface LoopbackProxies {
     public fun relayClients(proxy: LoopbackProxy): RelayClients
 }
 
-/**
- * Opens a [LoopbackProxy] on 127.0.0.1 whose connections [dial] opens; a target [allowHost] refuses gets `403 Forbidden` before any dial
- * (ADR 0003). It listens from the first read of [LoopbackProxy.port].
- */
-public expect fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean = { true }): LoopbackProxy
-
 /** The login of one proxy run: [user], a random [password], and the [authorization] it takes. */
 internal class ProxyLogin {
     val user: String = "tyba"
