@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module

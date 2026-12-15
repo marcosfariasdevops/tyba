@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
@@ -77,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel

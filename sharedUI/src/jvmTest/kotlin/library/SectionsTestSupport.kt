@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -27,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.emptyFlow
