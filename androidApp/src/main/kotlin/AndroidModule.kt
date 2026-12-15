@@ -54,10 +54,11 @@ internal val androidModule: Module = module {
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
-    single<Tunnel> { androidTunnel(androidContext()) }
+    single<Tunnel> { androidTunnel(androidContext(), get()) }
     single {
         AndroidStart(
             context = androidContext(),
+            appNetwork = get(),
             tunnelControl = get(),
             network = get(),
             device = get(),

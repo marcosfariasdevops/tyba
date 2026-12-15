@@ -114,6 +114,8 @@ public class TunnelProviders(
     private val http: HttpClient,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** [AppNetwork.outsideTunnelHttp], for adding a provider and its first server list (ADR 0009). */
+    private val outside: HttpClient,
 ) {
     private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
         prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
@@ -124,7 +126,7 @@ public class TunnelProviders(
     }
 
     /** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
-    public suspend fun addMullvad(accountNumber: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+    public suspend fun addMullvad(accountNumber: String, outside: HttpClient = this.outside): ProviderAdd {
         val number = normalizeMullvadAccount(accountNumber) ?: return ProviderAdd.Failed(ProviderFailure.BAD_ACCOUNT_NUMBER)
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
         val api = MullvadApi(outside)
@@ -156,7 +158,7 @@ public class TunnelProviders(
     }
 
     /** Stores the Windscribe account in [text] (a WireGuard config with a preshared key) with the relay list, replacing any stored account. */
-    public suspend fun addWindscribe(text: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+    public suspend fun addWindscribe(text: String, outside: HttpClient = this.outside): ProviderAdd {
         val account = when (val r = parseWindscribeConfig(text)) {
             is WindscribeImport.Ok -> r.account
             is WindscribeImport.Invalid -> return ProviderAdd.Failed(ProviderFailure.BAD_CONFIG, problem = r.problem)
@@ -176,7 +178,7 @@ public class TunnelProviders(
     }
 
     /** Removes the stored account; a Mullvad device is deleted on the account first. Returns whether that worked; the local removal always happens. */
-    public suspend fun remove(outside: HttpClient = outsideTunnelHttp): Boolean {
+    public suspend fun remove(outside: HttpClient = this.outside): Boolean {
         val account = prefs.prefValue(TunnelProviderPref)
         val remote = if (account is MullvadAccount) {
             try {

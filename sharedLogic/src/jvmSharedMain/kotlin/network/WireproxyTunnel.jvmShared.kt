@@ -31,7 +31,7 @@ private const val OUTPUT_LINES = 40
 public class WireproxyTunnel(
     private val binary: () -> File?,
     private val workDir: File,
-    private val resolve: (String) -> List<InetAddress> = { AppNetwork.okHttpEngine.lookupInet(it) },
+    private val resolve: (String) -> List<InetAddress>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Tunnel {
     private val lock = Mutex()

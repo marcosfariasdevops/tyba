@@ -79,7 +79,7 @@ class NetworkPreferencesTest {
         val proxy = ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050)
         NetworkPreferences(lib).setProxy(proxy)
         try {
-            startAppNetwork(lib.tunnelControl, NetworkPreferences(lib))
+            startAppNetwork(lib.network, lib.tunnelControl, NetworkPreferences(lib))
             AppNetwork.ensureTunnel()
             assertEquals(proxy, AppNetwork.settings.proxy)
         } finally {

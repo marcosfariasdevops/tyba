@@ -13,6 +13,6 @@ import org.koin.dsl.module
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val networkModule: Module get() = module {
     single { AppNetwork }
-    single { TunnelControl(get(), get(), get(BackgroundScope), get(Clock), getOrNull<Tunnel>()) }
-    single { NetworkPreferences(get(), get(), get(BackgroundScope), get()) }
+    single { TunnelControl(get(), get(), get(BackgroundScope), get(Clock), getOrNull<Tunnel>(), get()) }
+    single { NetworkPreferences(get(), get(), get(BackgroundScope), get(), get()) }
 }

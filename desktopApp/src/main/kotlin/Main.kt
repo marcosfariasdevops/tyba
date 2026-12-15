@@ -112,7 +112,7 @@ fun main() {
     val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }) { windowState }) + sharedLogicModules + uiModule) }.koin
     val device = koin.get<DeviceState>()
     // why: the stored proxy, resolver and tunnel apply before the first request (each request waits for them), and the WebView before an extension asks for one
-    startAppNetwork(koin.get(), koin.get())
+    startAppNetwork(koin.get(), koin.get(), koin.get())
     device.webView = DesktopWebViewBackend(koin.get<Path>(CacheDir).toFile())
     val prefs = koin.get<PrefStore>()
     val clock = koin.get<() -> Long>(Clock)

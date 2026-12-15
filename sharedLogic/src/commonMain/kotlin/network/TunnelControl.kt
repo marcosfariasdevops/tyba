@@ -53,6 +53,8 @@ public class TunnelControl internal constructor(
     private val clock: () -> Long,
     /** The WireGuard client; null where a build has none (ADR 0009). */
     private val tunnel: Tunnel?,
+    /** The network whose traffic the tunnel carries. */
+    private val network: AppNetwork,
 ) {
     private val idle: TunnelState get() = if (tunnel?.available == true) TunnelState.Off else TunnelState.Unavailable
     private val _state = MutableStateFlow(idle)
@@ -167,7 +169,7 @@ public class TunnelControl internal constructor(
                 Target.NoMatch -> return
             }
             // why: the tunnel looks its server's address up as it starts, so that lookup goes through the stored resolver, never the system's
-            AppNetwork.awaitStored()
+            network.awaitStored()
             val route = t.start(config)
             // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
             if (target is Target.Provider && prefs.prefValue(TunnelProviderCurrentPref).isEmpty()) prefs.set(TunnelProviderCurrentPref, name)
@@ -175,7 +177,7 @@ public class TunnelControl internal constructor(
             _state.value = TunnelState.Up(name)
             // why: the first fetch left the tunnel and later ones go through it (ADR 0009); the call keeps the 24 h rule itself
             if (target is Target.Provider) {
-                scope.launch { TunnelProviders(prefs, http, clock).refreshRelays() }
+                scope.launch { TunnelProviders(prefs, http, clock, network.outsideTunnelHttp).refreshRelays() }
             }
         } catch (e: CancellationException) {
             throw e

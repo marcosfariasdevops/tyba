@@ -9,8 +9,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttpEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import okio.Path
@@ -36,10 +38,14 @@ public fun androidSyncHost(context: Context): SyncHost {
     ) { version }
 }
 
-/** Android's WireGuard client over the bundled wireproxy (ADR 0009). */
-public fun androidTunnel(context: Context): Tunnel {
+/** Android's WireGuard client over the bundled wireproxy (ADR 0009), which looks its server up through [network]'s resolver. */
+public fun androidTunnel(context: Context, network: AppNetwork): Tunnel {
     val app = context.applicationContext
-    return WireproxyTunnel({ File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } }, File(app.noBackupFilesDir, "tunnel"))
+    return WireproxyTunnel(
+        { File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } },
+        File(app.noBackupFilesDir, "tunnel"),
+        { network.okHttpEngine.lookupInet(it) },
+    )
 }
 
 // why: Android drops multicast packets unless an app holds a multicast lock, and mDNS is multicast

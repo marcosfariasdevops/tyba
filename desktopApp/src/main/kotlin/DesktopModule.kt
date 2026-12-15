@@ -53,7 +53,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
-    single<Tunnel> { desktopTunnel() }
+    single<Tunnel> { desktopTunnel(get()) }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered) }

@@ -221,6 +221,11 @@ public object AppNetwork {
     /** A Ktor client on [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). [block] configures it. */
     public fun httpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = engine.httpClient(route, publicOnlyDns, block)
 
+    /** A Ktor client on the route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
+    public val outsideTunnelHttp: HttpClient by lazy {
+        httpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
+    }
+
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
         engine.reconfigure(next)
@@ -244,11 +249,6 @@ private val LOCAL_SUFFIXES = listOf(".localhost", ".local", ".lan", ".internal",
 internal fun isLocalName(host: String): Boolean {
     val h = host.lowercase().trimEnd('.')
     return '.' !in h || LOCAL_SUFFIXES.any { h.endsWith(it) }
-}
-
-/** A Ktor client on [AppNetwork]'s route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
-public val outsideTunnelHttp: HttpClient by lazy {
-    appHttpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
 }
 
 // why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
