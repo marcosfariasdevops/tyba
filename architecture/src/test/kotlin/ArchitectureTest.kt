@@ -263,8 +263,10 @@ class ArchitectureTest {
 
     // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
     // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
-    // Room's KMP setup makes TybaDatabaseConstructor the one expected type
-    @Test fun platformServicesAreInterfacesTheKoinGraphBinds() {
+    // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the two forms it can tell from a declaration:
+    // an expect type and an expect fun that reads the Koin graph through a Scope; an expect fun that builds a service and returns its
+    // interface (networkEngine, openLoopbackProxy) is the factory form, which #1085 turns into a Koin binding before the rule can reject it too
+    @Test fun noExpectTypeAndNoExpectFunReadsTheKoinGraph() {
         val expectFunctions = project.functions().filter { it.hasExpectModifier }
         assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")
         val types = project.classes(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
