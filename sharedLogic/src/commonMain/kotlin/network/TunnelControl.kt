@@ -166,6 +166,8 @@ public class TunnelControl internal constructor(
                 is Target.Provider -> target.account.config(target.server)
                 Target.NoMatch -> return
             }
+            // why: the tunnel looks its server's address up as it starts, so that lookup goes through the stored resolver, never the system's
+            AppNetwork.awaitStored()
             val route = t.start(config)
             // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
             if (target is Target.Provider && prefs.prefValue(TunnelProviderCurrentPref).isEmpty()) prefs.set(TunnelProviderCurrentPref, name)
