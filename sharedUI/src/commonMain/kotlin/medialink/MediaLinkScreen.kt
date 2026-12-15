@@ -211,7 +211,7 @@ internal class MediaLinkEvents(
  * [viewModel]'s; an item plays through [onPlay].
  */
 @Composable
-internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
+internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel(parameters = mediaLinkParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val events = remember(viewModel) {

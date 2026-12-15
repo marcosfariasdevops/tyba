@@ -199,11 +199,11 @@ internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val win
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
 @Composable
-internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
+internal fun ScrollToTopOnReselect(place: PlaceRoot, state: LazyGridState) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+        reselected.collect { if (it == place) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
     }
 }
 

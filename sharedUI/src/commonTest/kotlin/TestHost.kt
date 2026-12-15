@@ -64,11 +64,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
@@ -329,10 +329,8 @@ internal fun testShell(
     rail: Boolean = false,
     expanded: Boolean = false,
     large: Boolean = false,
-    stack: ListStack = ListStack(),
-    openChannel: (ChannelRoute) -> Unit = {},
+    stack: NavState = NavState(),
 ): Shell {
-    stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
     val info = when {
         large -> windowInfo(1400, 900)
@@ -341,6 +339,9 @@ internal fun testShell(
     }
     return Shell(Navigator(stack, Overlays(PlayerSheet())), suite, info)
 }
+
+/** The channel pages opened on this stack, oldest first. */
+internal val NavState.channels: List<ChannelRoute> get() = shown.filterIsInstance<ChannelRoute>()
 
 /** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */
 internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {
@@ -388,21 +389,21 @@ internal fun TestHost(
 }
 
 /**
- * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(Dispatchers.Unconfined)` before the test.
+ * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(main)` before the test, [main] being `Dispatchers.Unconfined` unless a test passes another.
  * `collectAsStateWithLifecycle` collects on `Dispatchers.Main.immediate`, and the tests exclude `kotlinx-coroutines-swing`, so without a Main a screen
  * test fails. Work runs inline on the calling thread and `delay` keeps real time. Main stays set after the test, so a coroutine that finishes late still finds it;
  * a ViewModel test sets and resets Main itself. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
  */
 // why: the public kotlinx-coroutines-test API; a JUnit extension would not reach the JVM run, which is on JUnit 4 (kotlin-test-junit through :testing), and a ServiceLoader factory rests on coroutines internals
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runComposeUiTest(block: suspend ComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(Dispatchers.Unconfined)
+internal fun runComposeUiTest(main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend ComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(main)
     runV2ComposeUiTest(block = block)
 }
 
 /** [androidx.compose.ui.test.v2.runDesktopComposeUiTest] of a [width] by [height] pixel window, with the Main dispatcher of [runComposeUiTest]. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, block: suspend DesktopComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(Dispatchers.Unconfined)
+internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(main)
     runV2DesktopComposeUiTest(width, height, block = block)
 }

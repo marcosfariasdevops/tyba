@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
@@ -24,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
@@ -38,14 +38,14 @@ class MediaSemanticsTest {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
     private val item = PlayItem("s", "i1", ContentType.VIDEO, "Title", "u", creatorId = "c", creatorName = "Channel", durationSeconds = 754)
 
-    private fun ComposeUiTest.checkCard(opened: MutableList<ChannelRoute>, played: () -> Boolean) {
+    private fun ComposeUiTest.checkCard(stack: NavState, played: () -> Boolean) {
         val card = onNodeWithContentDescription("Title, Channel, 12:34")
         card.assertExists()
         assertEquals(Role.Button, card.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
         val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         val channel = actions.single { it.label == s(Res.string.channel_open) }
         runOnUiThread { channel.action() }
-        assertEquals(1, opened.size)
+        assertEquals(1, stack.channels.size)
         assertTrue(actions.any { it.label == s(Res.string.a11y_media_more) })
         onAllNodesWithText("Title").assertCountEquals(0)
         onNodeWithContentDescription(s(Res.string.common_more)).assertExists()
@@ -55,18 +55,18 @@ class MediaSemanticsTest {
 
     @Test
     fun cardIsOneNode() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         var played = false
-        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaCard(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
-        checkCard(opened) { played }
+        setContent { TestHost(testGraph(), shell = testShell(stack = stack)) { MediaCard(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
+        checkCard(stack) { played }
     }
 
     @Test
     fun rowIsOneNode() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         var played = false
-        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened += it })) { MediaRow(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
-        checkCard(opened) { played }
+        setContent { TestHost(testGraph(), shell = testShell(stack = stack)) { MediaRow(MediaItemUi(item), NoMenu, { played = true }, meta = "Channel") } }
+        checkCard(stack) { played }
     }
 
     @Test

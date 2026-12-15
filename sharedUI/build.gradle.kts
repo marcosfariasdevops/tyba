@@ -28,7 +28,7 @@ kotlin {
             implementation(libs.compose.components.resources)
             // why: @Preview in commonMain, rendered by the IDE from the jvm target
             implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation.compose)
+            implementation(libs.navigation3.ui)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
@@ -49,6 +49,8 @@ kotlin {
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.savedstate)
             implementation(libs.koin.compose.viewmodel)
+            // why: #1011, a ViewModel and its SavedStateHandle per back stack entry of NavDisplay (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.navigation3)
         }
         androidMain.dependencies {
             implementation(libs.coil.gif)

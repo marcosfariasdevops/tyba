@@ -118,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -128,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -255,7 +255,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().barScroll(scroll)) {
                 val gridState = rememberLazyGridState()
-                ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+                ScrollToTopOnReselect(LibraryRoute, gridState)
                 AppBar(bar.title, bar.onBack, scroll = scroll) {
                     ViewAction(LayoutScreen.PLAYLISTS, d, width, viewModel::setDensity)
                 }
@@ -304,7 +304,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         val items = state.items
         val entries = remember(items) { items?.map { it.entry } }
         val gridState = rememberLazyGridState()
-        ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+        ScrollToTopOnReselect(LibraryRoute, gridState)
         val syncing = state.syncing
         val synced = playlist?.synced == true
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }

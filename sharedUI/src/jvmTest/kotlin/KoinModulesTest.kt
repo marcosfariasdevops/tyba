@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
@@ -22,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -48,12 +46,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListOpening
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.engine.HttpClientEngine
@@ -92,16 +87,21 @@ class KoinModulesTest {
     @Test
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
-            // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; Koin hands a ViewModel its SavedStateHandle
-            // at the destination, from the NavBackStackEntry
-            // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin, like ReaderOpen the comic reader's and ChannelListOpening the channel list's; a Path is a directory the platform module names
-            // (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients, which each platform module declares, like the sync sockets and
-            // the loopback redirects
+            // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
+            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
+            // which each platform module declares, like the sync sockets and the loopback redirects
             extraTypes = listOf(
-                SyncHost::class, SyncSockets::class, LoopbackRedirects::class, PlayerEngine::class, DownloadHost::class, PlayerPlatform::class, CoroutineScope::class, HttpClientEngine::class, SavedStateHandle::class,
-                SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, Path::class, TrackerConfig::class,
-            ),
+                SyncHost::class,
+                SyncSockets::class,
+                LoopbackRedirects::class,
+                PlayerEngine::class,
+                DownloadHost::class,
+                PlayerPlatform::class,
+                CoroutineScope::class,
+                HttpClientEngine::class,
+                Path::class,
+                TrackerConfig::class,
+            ) + uiParameterTypes,
         )
     }
 

@@ -58,13 +58,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -165,7 +165,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
     val installed = state.sources.installed.orEmpty()
     val icons = state.sources.sourceIcons
     val matches = state.matches
-    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+    ScrollToTopOnReselect(LibraryRoute, gridState)
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
     Column(Modifier.fillMaxSize().barScroll(scroll)) {

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.navigation3.runtime.NavKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
@@ -18,52 +19,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
-internal object Routes {
-    const val FEED = "feed"
-
-    // why: under the feed's route, so the nav keeps Feed selected and reselecting Feed returns to its root (#9)
-    const val SUBSCRIPTIONS = "feed/subscriptions"
-    const val GROUPS = "feed/subscriptions/groups"
-    const val LIBRARY = "library"
-    const val BROWSE = "browse"
-    const val SETTINGS = "settings"
-    const val FAILED_SUBSCRIPTIONS = "settings/failed"
-    const val TUNNEL_INFO = "settings/tunnel"
-}
-
-/** A top-level place in the navigation bar or rail. */
-internal enum class Destination(val route: String) { Feed(Routes.FEED), Library(Routes.LIBRARY), Browse(Routes.BROWSE) }
-
 /** Which group or auto-category [GroupsScreen] should open focused on. */
 internal sealed interface GroupsFocus {
     data class UserGroup(val groupId: Long) : GroupsFocus
     data class AutoCategory(val category: String) : GroupsFocus
 }
 
-/** The back stack the [Navigator] drives: `NavController` in the app, a list in tests. A route is a [String] or a typed route object. */
-internal interface NavStack {
-    /** The top entry's route, or null while the stack is empty. */
-    val top: Any?
-
-    /** Tells two entries with the same route apart, so a page reopened under it counts as a new one. */
-    val topId: Any?
-    fun navigate(route: Any, singleTop: Boolean = false)
-    fun pop()
-
-    /** Pops down to [route], keeping it. */
-    fun popTo(route: String)
-
-    /** Goes to the top-level [route]: saves what is above the start destination and brings back what [route] held when it was left. */
-    fun switchTo(route: String)
-}
-
 /**
  * Where the app is and how it moves: the selected destination, the back-stack rules for the pages pushed over it,
  * Settings as the last item of the navigation, and closing the overlays (the player, the reader) whenever a page opens.
- * Screens call it through [Shell]; whatever moves the stack without it (system back) is reported with [onStackChanged].
+ * Screens call it through [Shell]; App's `NavDisplay` shows [stack] and sends system back to [back].
  */
 internal class Navigator(
-    private val stack: NavStack,
+    private val stack: NavState,
     private val overlays: Overlays,
     lastDestination: Destination = Destination.Feed,
     settingsSection: SettingsSection? = null,
@@ -73,36 +41,35 @@ internal class Navigator(
         private set
     var settingsSection by mutableStateOf(settingsSection)
     var groupsFocus by mutableStateOf<GroupsFocus?>(null)
-    private var here by mutableStateOf(stack.top)
+    private val here: NavKey get() = stack.top
 
-    private val reselectedRoutes = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
-    /** The route of a destination selected again while at its root, for its screen to scroll to the top. */
-    val reselected: SharedFlow<String> = reselectedRoutes
+    /** The place of a destination selected again while at its own page, for its screen to scroll to the top. */
+    val reselected: SharedFlow<PlaceRoot> = reselectedRoots
 
-    val inSettings: Boolean get() = here == Routes.SETTINGS || here == Routes.FAILED_SUBSCRIPTIONS || here == Routes.TUNNEL_INFO
-    val atBrowse: Boolean get() = here == Routes.BROWSE
+    // why: a page pushed over Settings (a channel from Failed subscriptions) keeps Settings the place showing
+    val inSettings: Boolean get() = stack.current == SettingsRoute
+    val atBrowse: Boolean get() = here == BrowseRoute
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
-    fun onStackChanged() {
-        val top = stack.top
-        here = top
-        if (top is String) Destination.entries.firstOrNull { top == it.route || top.startsWith(it.route + "/") }?.let { lastDestination = it }
+    // why: the place showing is the destination, whatever page tops its stack; Settings keeps the destination it was opened over selected
+    private fun moved() {
+        Destination.entries.firstOrNull { it.root == stack.current }?.let { lastDestination = it }
     }
 
     fun select(d: Destination) {
         val leavingSettings = inSettings
-        // why: otherwise restoreState would bring a channel page back when switching destinations
+        // why: otherwise the place would show the channel page again when it is selected next
         while (stack.top is PushedRoute) stack.pop()
-        // why: leaving Settings through the nav drops it from the stack, or it would be saved and restored as part of the destination under it
+        // why: leaving Settings through the nav drops the page it was on, so it opens at the page it was left on, not a sub-page
         if (leavingSettings) stack.pop()
-        val at = stack.top as? String
         when {
-            at == d.route -> if (!leavingSettings) reselectedRoutes.tryEmit(d.route)
-            at?.startsWith(d.route + "/") == true -> if (!leavingSettings) stack.popTo(d.route)
-            else -> stack.switchTo(d.route)
+            stack.current != d.root -> stack.switchTo(d.root)
+            stack.top == d.root -> if (!leavingSettings) reselectedRoots.tryEmit(d.root)
+            !leavingSettings -> stack.popToRoot()
         }
-        onStackChanged()
+        moved()
     }
 
     /** Brings the Feed up from outside the app (a notification, the tray). */
@@ -115,15 +82,15 @@ internal class Navigator(
 
     fun openSettings(category: SettingsCategory? = null) {
         if (category != settingsSection?.category) settingsSection = category?.sections?.first()
-        stack.switchTo(Routes.SETTINGS)
-        onStackChanged()
+        stack.switchTo(SettingsRoute)
+        moved()
     }
 
     /** Opens Settings on [section]: its category's page, landed on the section's header (docs/ui.md). */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
-        stack.switchTo(Routes.SETTINGS)
-        onStackChanged()
+        stack.switchTo(SettingsRoute)
+        moved()
     }
 
     /** The Settings entry of the bar or rail: opens Settings where it was left. */
@@ -131,13 +98,13 @@ internal class Navigator(
         if (!inSettings) openSettings(settingsSection?.category)
     }
 
-    fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
+    fun openSubscriptions() = open(SubscriptionsRoute, singleTop = true)
     fun openGroups(focus: GroupsFocus? = null) {
         groupsFocus = focus
-        open(Routes.GROUPS)
+        open(GroupsRoute)
     }
-    fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
-    fun openTunnelInfo() = open(Routes.TUNNEL_INFO, singleTop = true)
+    fun openFailedSubscriptions() = open(FailedSubscriptionsRoute, singleTop = true)
+    fun openTunnelInfo() = open(TunnelInfoRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
 
@@ -152,14 +119,15 @@ internal class Navigator(
     fun openBrowseSection(r: BrowseSectionRoute) = open(r)
     fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
+    /** Back on the stack: system back through `NavDisplay`, and the ← of a page. */
     fun back() {
         stack.pop()
-        onStackChanged()
+        moved()
     }
 
-    private fun open(route: Any, singleTop: Boolean = false) = collapsing {
-        stack.navigate(route, singleTop)
-        onStackChanged()
+    private fun open(page: NavKey, singleTop: Boolean = false) = collapsing {
+        stack.push(page, singleTop)
+        moved()
     }
 
     private inline fun collapsing(go: () -> Unit) {
@@ -168,32 +136,32 @@ internal class Navigator(
     }
 
     private sealed interface Forward {
-        data class Page(val route: Any) : Forward
+        data class Page(val page: NavKey) : Forward
         data class Reopen(val overlay: Overlay) : Forward
     }
     private val forward = ArrayDeque<Forward>()
 
     // why: forward is only meaningful while the user is still where mouse-back left them
-    private var landedOn: Any? = null
+    private var landedOn = -1
     private var landedOverlay: Overlay? = null
 
-    private fun stillLanded() = stack.topId == landedOn && overlays.open === landedOverlay
+    private fun stillLanded() = stack.moves == landedOn && overlays.open === landedOverlay
     private fun land() {
-        landedOn = stack.topId
+        landedOn = stack.moves
         landedOverlay = overlays.open
-        onStackChanged()
+        moved()
     }
 
     /** The mouse's back button: [systemBack] runs the same back handlers as Esc and the ← buttons, and [mouseForward] can undo it. */
     fun mouseBack(systemBack: () -> Unit) {
         if (!stillLanded()) forward.clear()
         val wasOpen = overlays.open
-        val route = stack.top
-        val id = stack.topId
+        val page = stack.top
+        val moves = stack.moves
         systemBack()
         when {
             wasOpen != null && wasOpen.reopenable && !wasOpen.isOpen -> forward.addLast(Forward.Reopen(wasOpen))
-            id != null && stack.topId != id && route != null -> forward.addLast(Forward.Page(route))
+            stack.moves != moves -> forward.addLast(Forward.Page(page))
         }
         land()
     }
@@ -206,7 +174,9 @@ internal class Navigator(
         }
         when (val f = forward.removeLastOrNull() ?: return) {
             is Forward.Reopen -> f.overlay.reopen()
-            is Forward.Page -> stack.navigate(f.route, singleTop = f.route is String)
+
+            // why: Back from a place's own page showed the Feed, so forward shows that place again, with its stack
+            is Forward.Page -> if (f.page is PlaceRoot) stack.switchTo(f.page) else stack.push(f.page, singleTop = f.page is PlaceRoute)
         }
         land()
     }

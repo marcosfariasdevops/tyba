@@ -249,8 +249,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
 /**
- * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside the
- * NavHost, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
+ * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
+ * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
