@@ -11,7 +11,6 @@ import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -97,14 +96,8 @@ public class StoreWrites(scope: CoroutineScope) {
         // why: on the scope's own dispatcher (BackgroundScope's IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
         scope.launch {
             for (write in ch) {
-                try {
-                    write()
-                } catch (e: CancellationException) {
-                    // why: a cancelled scope must end the loop, not log each queued write as a failure
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    CrashReports.error("extension-store", e)
-                }
+                // why: a cancelled scope must end the loop, not log each queued write as a failure
+                runCatchingExceptions { write() }.onFailure { CrashReports.error("extension-store", it) }
             }
         }.invokeOnCompletion { ch.close() }
     }

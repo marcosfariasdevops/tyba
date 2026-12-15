@@ -401,6 +401,7 @@ public class ExtensionRuntime private constructor(
         ): QuickJs {
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
+            var loaded = false
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.evaluationTimeoutMillis = callTimeoutMillis
@@ -459,11 +460,11 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
+                loaded = true
                 return js
-            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                // why: cleans up, then rethrows the same exception
-                js.close()
-                throw e
+            } finally {
+                // why: a script that fails to load, or a load that is cancelled, leaves no engine open
+                if (!loaded) js.close()
             }
         }
     }

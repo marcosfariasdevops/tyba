@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -70,7 +69,7 @@ public class LinkResolver(
     public suspend fun item(claim: LinkClaim): PlayItem = sourceCalls.callSource(claim.source, claim.sourceId) { it.detail(claim.target.id) }.item.toPlayItem(claim.source, claim.sourceId)
 
     /** The playlist [url] as [claim]'s source describes it; null when the source has none, fails, or names another playlist than [claim]'s. */
-    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatching { sourceCalls.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
+    public suspend fun playlist(claim: LinkClaim, url: String): PlaylistRef? = runCatchingExceptions { sourceCalls.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == claim.target.id }
 
     // why: one timeout-and-cache path for URLs and @handles alike; a failure is a network blip, so only definite answers are cached
     private suspend fun resolveCached(key: String, context: LinkContext, cache: MutableMap<Pair<String, LinkContext>, LinkResolution>, lookup: suspend () -> LinkResolution): LinkResolution {
@@ -93,14 +92,12 @@ public class LinkResolver(
         val ext = extensions.observeInstalled().first().firstOrNull { it.id == source } ?: return LinkResolution.Unclaimed
         // why: a bundle that never names resolveHandle cannot implement it; skipping it saves starting its runtime on every tap
         if ("resolveHandle" !in ext.code) return LinkResolution.Unclaimed
-        return try {
+        return runCatchingExceptions {
             sourceCalls.callSourceOrNull(ext.id, context.sourceId) { rt ->
                 rt.resolveHandle(handle)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
             } ?: LinkResolution.Unclaimed
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
+            // why: the failure is reported, never fatal here; a cancellation is not caught
             LinkResolution.Failed(ext.id, e.errorText())
         }
     }
@@ -120,15 +117,13 @@ public class LinkResolver(
         for (ext in ordered) {
             // why: a bundle that never names resolveUrl cannot implement it; skipping it saves starting its runtime on every tap
             if ("resolveUrl" !in ext.code) continue
-            try {
-                val sourceId = context.sourceId.takeIf { ext.id == context.source }
+            val sourceId = context.sourceId.takeIf { ext.id == context.source }
+            runCatchingExceptions {
                 sourceCalls.callSourceOrNull(ext.id, sourceId) { rt ->
                     rt.resolveUrl(url)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { return LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            }.onFailure { e ->
+                // why: the failure is reported, never fatal here; a cancellation is not caught
                 if (failure == null) failure = LinkResolution.Failed(ext.id, e.errorText())
             }
         }

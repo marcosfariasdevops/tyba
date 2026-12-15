@@ -14,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -37,14 +36,13 @@ public class SourceCalls internal constructor(
     public suspend inline fun <T> callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T {
         val watch = relay.watch(source)
         while (true) {
-            try {
-                return (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { relay.succeeded(watch) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                if (!relay.reroute(watch, e)) throw e
-            }
+            runCatchingExceptions {
+                (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { relay.succeeded(watch) }
+            }.fold(
+                onSuccess = { return it },
+                // why: the failure is reported, never fatal here; a cancellation is not caught
+                onFailure = { e -> if (!relay.reroute(watch, e)) throw e },
+            )
         }
     }
 
@@ -52,18 +50,20 @@ public class SourceCalls internal constructor(
     public suspend inline fun <T> callSourceOrNull(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T? {
         val watch = relay.watch(source)
         while (true) {
-            try {
-                return extensions.openRuntime(source, sourceId)?.use(block).also { relay.succeeded(watch) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ExtensionUnloadable) {
-                // why: an OrNull caller asks whether the source can answer at all; the rejection itself shows where callSource reports source errors
-                CrashReports.error("extension", e)
-                return null
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                if (!relay.reroute(watch, e)) throw e
-            }
+            runCatchingExceptions {
+                extensions.openRuntime(source, sourceId)?.use(block).also { relay.succeeded(watch) }
+            }.fold(
+                onSuccess = { return it },
+                onFailure = { e ->
+                    if (e is ExtensionUnloadable) {
+                        // why: an OrNull caller asks whether the source can answer at all; the rejection itself shows where callSource reports source errors
+                        CrashReports.error("extension", e)
+                        return null
+                    }
+                    // why: the failure is reported, never fatal here; a cancellation is not caught
+                    if (!relay.reroute(watch, e)) throw e
+                },
+            )
         }
     }
 
@@ -78,12 +78,8 @@ public class SourceCalls internal constructor(
         onOutcome: suspend (K, CallOutcome) -> Unit,
         each: suspend (ExtensionRuntime, K) -> Unit,
     ) {
-        val rt = try {
-            extensions.openRuntime(source)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        val rt = runCatchingExceptions { extensions.openRuntime(source) }.getOrElse { e ->
+            // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
             val failed = CallOutcome.Failed(e.errorText())
             for (k in items) onOutcome(k, failed)
@@ -95,13 +91,11 @@ public class SourceCalls internal constructor(
         }
         rt.use {
             for (k in items) {
-                val outcome = try {
+                val outcome = runCatchingExceptions<CallOutcome> {
                     each(rt, k)
                     CallOutcome.Ok
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                }.getOrElse { e ->
+                    // why: the failure is reported, never fatal here; a cancellation is not caught
                     CrashReports.error("extension", e)
                     CallOutcome.Failed(e.errorText())
                 }
@@ -115,10 +109,8 @@ public class SourceCalls internal constructor(
         val row = cache.get(entry.source, entry.owner, entry.key) ?: return null
         val value = try {
             lenientJson.decodeFromString(entry.serializer, row.json)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
+        } catch (e: IllegalArgumentException) {
+            // why: our own code wrote this row, so only a stale shape fails here (SerializationException is an IllegalArgumentException); a background pass must not fail its caller, and the error log keeps the cause for the user to export
             CrashReports.error("source-cache", e)
             return null
         }

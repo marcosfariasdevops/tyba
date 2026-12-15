@@ -148,6 +148,12 @@ class SourceCacheTest {
         assertNull(l.sourceCalls.read(CacheEntry.channelHeader("src", "c1")))
     }
 
+    @Test fun aRowOfAnOlderJsonShapeIsAbsent() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", "[1]", 0))
+        assertNull(l.sourceCalls.read(CacheEntry.channelHeader("src", "c1")))
+    }
+
     @Test fun headersAndPagesUseTheirOwnWindow() = runBlocking<Unit> {
         var now = 1_000_000L
         val l = testGraph(clock = { now })
