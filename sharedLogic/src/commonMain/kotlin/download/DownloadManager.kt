@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
@@ -437,12 +438,14 @@ public class DownloadManager(
             }
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         }.onFailure { t ->
-            // why: what the source, the network or the disk throws is one failed attempt, recorded on the row. An Error is recorded too, and then
-            // leaves: a row still RUNNING would go back to QUEUED on the next launch and be claimed again at once, so an item that always throws
-            // one would end every launch; counted, it fails after its retries. A cancellation leaves without a record
+            // why: what the source, the network or the disk throws is one failed attempt, recorded on the row, and an Error is too, so a row is
+            // never left RUNNING (it would go back to QUEUED on the next launch and be claimed again at once, and an item that always throws
+            // one would end every launch). A VM failure (isFatal) leaves after the record, like a crash, at most MAX_RETRIES + 1 times per
+            // item; any other Error is this item's failure, as in SourceCalls.forEachOfSource, and does not end the app. A cancellation
+            // leaves without a record
             if (t !is Exception) CrashReports.error("download", t)
             withContext(NonCancellable) { recordFailedAttempt(e, t) }
-            if (t !is Exception) throw t
+            if (t.isFatal()) throw t
         }
     }
 

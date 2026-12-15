@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.matchPending
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -30,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
-import kotlinx.coroutines.CancellationException
 
 /**
  * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
@@ -85,12 +85,9 @@ internal class SeriesFeed(
 
     // why: a failure of the import's leftovers must never fail the page that happens to load the chapters
     suspend fun applyPendingSafely(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
-        try {
+        runCatchingExceptions {
             applyPendingProgress(source, seriesId, ref, items)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
         }
     }

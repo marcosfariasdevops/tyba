@@ -46,6 +46,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+// why: an Error (out of memory while the backup is built) is not an Exception, so a test throws one of its own
+private class WriteError : Error("write")
+
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
 /** Restores [bytes] with every repo it holds ticked, as a user would who accepts them all (a new repo is unticked by default). */
@@ -388,6 +391,22 @@ class BackupTest {
         assertTrue(folder.files.isEmpty())
         now += 1
         assertTrue(lib.backup.autoBackupIfDue(folder))
+    }
+
+    @Test fun anErrorWhileWritingAnAutoBackupIsRecordedAsATryToo() = runTest {
+        val lib = autoLib { 1_000_000L }
+        lib.prefs.set(AutoBackupFolderPref, "f")
+        val folder = object : AutoBackupFolder {
+            override suspend fun write(name: String, bytes: ByteArray): Unit = throw WriteError()
+
+            override suspend fun list(): List<String> = emptyList()
+
+            override suspend fun delete(name: String) = Unit
+        }
+        assertFailsWith<WriteError> { lib.backup.autoBackupIfDue(folder) }
+        assertEquals("1000000", lib.prefs.prefValue(AutoBackupTriedPref), "the try is recorded, or a backup that always fails with an Error would end every launch")
+        assertNull(lib.prefs.prefValue(AutoBackupLastPref))
+        assertFalse(lib.backup.autoBackupIfDue(folder))
     }
 
     @Test fun aFailedWritePrunesNothing() = runTest {

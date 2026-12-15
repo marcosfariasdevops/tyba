@@ -1505,7 +1505,7 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
 
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
-// why: the meta text keeps no state; the row only appears when a flag leads it
+// why: the text is one call in each layout: without a flag it sits in a Box (top-aligned in the slot the caller sizes), with one in a centred Row, so a single call site would move it
 @Suppress("ContentSlotReused")
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
     if (leading == null) {

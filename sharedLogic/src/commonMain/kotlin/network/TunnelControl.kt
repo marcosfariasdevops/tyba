@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -7,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,7 +160,7 @@ public class TunnelControl internal constructor(
         }
         _route.value = TunnelRoute(null)
         _state.value = TunnelState.Connecting(name)
-        try {
+        runCatchingExceptions {
             val config = when (target) {
                 is Target.File -> parseWireGuardConfig(name, target.server.config)
                 is Target.Provider -> target.account.config(target.server)
@@ -177,10 +177,7 @@ public class TunnelControl internal constructor(
             if (target is Target.Provider) {
                 scope.launch { TunnelProviders(prefs, http, clock).refreshRelays() }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             _route.value = TunnelRoute(null)
             _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }

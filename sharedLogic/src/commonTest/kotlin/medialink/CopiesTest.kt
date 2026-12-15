@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
@@ -195,6 +197,15 @@ class CopiesTest {
         lib.mediaLinkRepository.setPreferredSource(b, "odysee")
         assertTrue("ya" !in lib.feedKeys())
         assertTrue("oa" in lib.feedKeys())
+    }
+
+    @Test fun aRowThisBuildCannotReadDoesNotStopTheSyncThatAppliedIt() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(yt, pt))
+        lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        // why: a peer on a newer app can sync a content type this build does not know; Room's reader of the column throws for it
+        lib.db.useWriterConnection { it.execSQL("UPDATE media_link_members SET type = 'FROM_A_NEWER_APP'") }
+        lib.copies.rematchAfterSync(setOf("media_link_members"))
     }
 
     @Test fun theMediaLinkPageIndexUsesOnlyItsOwnLink() = runTest {

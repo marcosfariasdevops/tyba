@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SUBTITLES_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -34,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isWatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -251,11 +252,9 @@ public class PlayerController internal constructor(
 
     /** Runs one collector step; a failure is reported and the collection goes on. */
     internal suspend inline fun guarded(block: suspend () -> Unit) {
-        try {
+        runCatchingContained {
             block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        }.onFailure { e ->
             // why: one failed database write must not end the collector for the rest of the process
             CrashReports.error("player", e)
         }
@@ -430,7 +429,7 @@ public class PlayerController internal constructor(
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
         var index: Int? = null
-        try {
+        runCatchingExceptions {
             val r = streamRepository.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
@@ -458,10 +457,7 @@ public class PlayerController internal constructor(
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             entry?.let { loadEntries(shown, it) }
             if (p.live) history.recordProgress(item, 0, null, true)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             val msg = e.errorText()
             _nowPlaying.update { it?.copy(loading = false, error = msg) }
             _notices.emit(PlayerNotice.Failed(msg))
