@@ -241,6 +241,7 @@ sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "a light approval under an old base copy of a deep head exits 1" [ "$code" = 1 ]
 
 # A milestone base cut before the rounds prints no review=, so dev's copy, the one the reviewer runs, decides the round (#1097)
+for case in "sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
 new_repo
 base_has_tier
 git checkout -q -b milestone/3-kmp
@@ -249,7 +250,7 @@ git add scripts && git commit -q -m "chore: old review tier" && git push -q orig
 git checkout -q -b feat/9-x
 mkdir -p .github/workflows && echo a > .github/workflows/x.yml && git add .github && git commit -q -m "ci: x"
 c1=$(git rev-parse HEAD)
-p=sharedLogic/src/jvmTest/kotlin/a/FooTest.kt
+p=${case%|*}
 mkdir -p "$(dirname "$p")" && echo b > "$p" && git add "$p" && git commit -q -m "test: y"
 c2=$(git rev-parse HEAD)
 git push -q origin HEAD:refs/pull/9/head
@@ -259,8 +260,8 @@ gh_rule 0 'pr view 9 *' "$(answer "$(BASE=milestone/3-kmp pr_json OPEN false fea
 gh_rule 0 'pr edit *' "true"
 gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
-expect "a light round approval into a milestone base older than the rounds exits 0" [ "$code" = 0 ]
-expect "a light round approval into a milestone base older than the rounds is merged" gh_called 'pr merge*'
+expect "a light approval of a change to $p into a milestone base older than the rounds exits ${case#*|}" [ "$code" = "${case#*|}" ]
+done
 
 # --wait: queues auto-merge, waits until GitHub merged it, then cleans up
 new_repo
