@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
@@ -24,7 +25,7 @@ import kotlin.test.assertTrue
 
 /** docs/ui.md: moving the downloads runs on the library's scope, which can end while the move is under way. */
 @OptIn(ExperimentalTestApi::class)
-class DownloadLocationMoveTest {
+class DownloadLocationMoveTest : UiTest() {
     @Test
     fun aMoveThatIsCancelledResetsTheBusyStateAndShowsNoFailure() = runComposeUiTest {
         val graph = testGraph()
