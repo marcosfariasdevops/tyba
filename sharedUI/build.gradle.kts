@@ -59,6 +59,12 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
+            // why: the screen tests (TestHost) build the app's graph from the fakes and the in-memory Room library of :testing, on the JVM and on the Android host
+            implementation(projects.testing)
+            // why: MihonImportScreenTest serves a repo index from a MockEngine
+            implementation(libs.ktor.client.mock)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
         matching { it.name == "androidHostTest" }.configureEach {
             dependencies {
@@ -69,17 +75,11 @@ kotlin {
             }
         }
         jvmTest.dependencies {
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
-            implementation(projects.testing)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
-            // why: MihonImportScreenTest serves a repo index from a MockEngine
-            implementation(libs.ktor.client.mock)
             // why: #725, KoinModulesTest checks that every module resolves
             implementation(libs.koin.test)
-            implementation(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
         }
     }
 }
