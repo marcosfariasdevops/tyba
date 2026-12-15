@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
@@ -167,7 +168,7 @@ public class TestGraph(public val koin: Koin) {
  * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`): a
  * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
  * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
- * :testing.
+ * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other.
  */
 public fun TestGraph(
     db: TybaDatabase,
@@ -224,7 +225,8 @@ public fun TestGraph(
                     single { syncSockets }
                     single { loopbackRedirects }
                     single { networkEngine }
-                    single<LoopbackProxies> { loopbackProxies ?: SocketLoopbackProxies(get()) }
+                    // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
+                    single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                 },
