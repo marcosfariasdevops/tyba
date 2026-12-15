@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
@@ -30,7 +31,7 @@ import kotlin.test.assertTrue
 
 /** QueueViewModel (docs/ui.md) over the in-memory queue repository of testGraph(): QueueRepository is too large to fake without restating it. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class QueueViewModelTest {
+class QueueViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

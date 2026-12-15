@@ -24,13 +24,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ import kotlin.test.assertTrue
 
 /** Browse's type bar, a source's page and Manage shelves over a catalog state made by hand, so no extension has to run. */
 @OptIn(ExperimentalTestApi::class)
-class BrowseShelvesTest {
+class BrowseShelvesTest : UiTest() {
     private val trending = CatalogSection("s1", "Trending", ContentType.VIDEO)
     private val gaming = CatalogSection("s2", "Gaming", ContentType.VIDEO)
     private val news = CatalogSection("s3", "News", ContentType.VIDEO)
@@ -68,7 +69,7 @@ class BrowseShelvesTest {
 
     private val env = shelfEnv(400.dp, emptyList(), mapOf("a" to "Alpha"), emptyMap(), FeedDensity.AUTO) {}
 
-    @Test fun theTypeBarShowsOnlyTheTypesThatAreOffered() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theTypeBarShowsOnlyTheTypesThatAreOffered() = runComposeUiTest(400, 800) {
         val picked = mutableListOf<ContentType>()
         setContent { TestHost(testGraph()) { BrowseTypeBar(listOf(ContentType.VIDEO, ContentType.COMIC), ContentType.VIDEO, { picked += it }) } }
         onNodeWithText("Videos").assertExists()
@@ -79,7 +80,7 @@ class BrowseShelvesTest {
         assertEquals(listOf(ContentType.COMIC), picked)
     }
 
-    @Test fun aSourcePageOpensPinnedSectionsAsShelvesAndListsTheRestAsChips() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSourcePageOpensPinnedSectionsAsShelvesAndListsTheRestAsChips() = runComposeUiTest(400, 800) {
         val opened = mutableListOf<String>()
         setContent { TestHost(testGraph()) { SourcePageBody(view(), tube, rememberLazyGridState(), env) { opened += it } } }
         onNodeWithText("Trending").assertExists()
@@ -91,7 +92,7 @@ class BrowseShelvesTest {
         assertEquals(listOf("s2"), opened)
     }
 
-    @Test fun aSourcePageWithOnePinStacksTheShelfsCardsInColumnsOfTwo() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSourcePageWithOnePinStacksTheShelfsCardsInColumnsOfTwo() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { SourcePageBody(pairView(listOf(pinned)), tube, rememberLazyGridState(), env) {} } }
         val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
         val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
@@ -99,7 +100,7 @@ class BrowseShelvesTest {
         assertEquals(first.left, second.left)
     }
 
-    @Test fun aSourcePageWithTwoPinsKeepsOneRowEach() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSourcePageWithTwoPinsKeepsOneRowEach() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { SourcePageBody(pairView(listOf(pinned, ShelfPin("a", "s2"))), tube, rememberLazyGridState(), env) {} } }
         val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
         val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
@@ -107,13 +108,13 @@ class BrowseShelvesTest {
         assertTrue(second.left > first.left, "second card sits beside the first")
     }
 
-    @Test fun aSourcePageWithNothingPinnedSaysHowToPin() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSourcePageWithNothingPinnedSaysHowToPin() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { SourcePageBody(view(pins = emptyList()), tube, rememberLazyGridState(), env) {} } }
         onNodeWithText("Pin a section to keep it open here and on Videos.").assertExists()
         onNodeWithText("Trending").assertExists()
     }
 
-    @Test fun aTypesHomeListsItsSourcesAndShelvesAndLeavesManagingToTheTopBar() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aTypesHomeListsItsSourcesAndShelvesAndLeavesManagingToTheTopBar() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         onNodeWithText("Sources").assertExists()
         onNodeWithText("3 sections").assertExists()
@@ -121,14 +122,14 @@ class BrowseShelvesTest {
         onNodeWithText("Manage shelves").assertDoesNotExist()
     }
 
-    @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runDesktopComposeUiTest(400, 800) {
+    @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
         onNodeWithText("Sources").assertExists()
         onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
     }
 
-    @Test fun manageShelvesPinsAndUnpinsFromTheRows() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun manageShelvesPinsAndUnpinsFromTheRows() = runComposeUiTest(1000, 800) {
         val toggled = mutableListOf<ShelfPin>()
         setContent { TestHost(testGraph(), shell = testShell(rail = true)) { ManageShelves(view(toggled = toggled), mapOf("a" to "Alpha"), emptyMap(), ContentType.VIDEO) {} } }
         onNodeWithText("Videos").assertDoesNotExist()
@@ -148,7 +149,7 @@ class BrowseShelvesTest {
         { _, _ -> },
     )
 
-    @Test fun manageShelvesShowsOnlyThePickedTypeAndSwitchesWithTheTypeChips() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun manageShelvesShowsOnlyThePickedTypeAndSwitchesWithTheTypeChips() = runComposeUiTest(1000, 800) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true)) { ManageShelves(manyView(), names, emptyMap(), ContentType.COMIC) {} } }
         onNodeWithText("Popular manga").assertExists()
         onNodeWithText("Trending").assertDoesNotExist()
@@ -157,7 +158,7 @@ class BrowseShelvesTest {
         onNodeWithText("Popular manga").assertDoesNotExist()
     }
 
-    @Test fun manageShelvesFoldsEachSourcesOtherSectionsUnderItsHeader() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun manageShelvesFoldsEachSourcesOtherSectionsUnderItsHeader() = runComposeUiTest(1000, 800) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true)) { ManageShelves(manyView(), names, emptyMap(), ContentType.VIDEO) {} } }
         onNodeWithText("On Browse").assertExists()
         onNodeWithText("Trending").assertExists()
@@ -184,7 +185,7 @@ class BrowseShelvesTest {
         assertEquals(true, nav.highlighted(Destination.Browse))
     }
 
-    @Test fun beforeAnyTypeIsKnownTheHomeShowsSkeletonsAndFailedSourcesNotNothing() = runDesktopComposeUiTest(400, 800) {
+    @Test fun beforeAnyTypeIsKnownTheHomeShowsSkeletonsAndFailedSourcesNotNothing() = runComposeUiTest(400, 800) {
         val failed = CatalogSource("b", emptySet(), null, "HTTP 400")
         val pending = CatalogSource("c", emptySet(), listOf(CatalogSection("x", "Untyped", null)), null)
         var state by mutableStateOf(CatalogState(listOf(failed, pending), emptyList(), emptyList(), hidden = false, loading = true))
@@ -215,7 +216,7 @@ class BrowseShelvesTest {
         provisional = !loaded,
     )
 
-    @Test fun aShelfKeepsItsTitleAndPlaceWhenTheCatalogReplacesTheProvisionalView() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aShelfKeepsItsTitleAndPlaceWhenTheCatalogReplacesTheProvisionalView() = runComposeUiTest(400, 800) {
         var shown by mutableStateOf(provisionalView())
         val grid = LazyGridState()
         setContent { TestHost(testGraph()) { TypeHome(shown, ContentType.VIDEO, grid, env, {}, {}) } }
@@ -230,7 +231,7 @@ class BrowseShelvesTest {
         assertEquals(before, grid.firstVisibleItemIndex)
     }
 
-    @Test fun aProvisionalSourcePageDrawsLabelsAndChipSkeletonsWithoutAPinToggle() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aProvisionalSourcePageDrawsLabelsAndChipSkeletonsWithoutAPinToggle() = runComposeUiTest(400, 800) {
         var shown by mutableStateOf(provisionalView())
         var source by mutableStateOf(shown.state.sources.first())
         setContent { TestHost(testGraph()) { SourcePageBody(shown, source, rememberLazyGridState(), env) {} } }

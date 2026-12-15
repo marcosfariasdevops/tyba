@@ -15,7 +15,7 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -85,7 +85,7 @@ globalThis.extension = {
         waitUntilDoesNotExist(hasTestTag("organize-default"), 10_000)
     }
 
-    @Test fun aWorksSizeReplacesTheGlobalOneAndDefaultGivesItBack() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aWorksSizeReplacesTheGlobalOneAndDefaultGivesItBack() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(pagedCode)
         open(lib)
         waitFor(hasTestTag("volume-block:3"))
@@ -107,7 +107,7 @@ globalThis.extension = {
         assertNull(grouping(lib))
     }
 
-    @Test fun forcingBlocksReplacesTheSourcesVolumes() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun forcingBlocksReplacesTheSourcesVolumes() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(sectionsCode)
         open(lib)
         waitFor(hasTestTag("volume-v1"))
@@ -121,7 +121,7 @@ globalThis.extension = {
         assertEquals(true, grouping(lib)?.overSource)
     }
 
-    @Test fun theDialogLinksToNewVolume() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun theDialogLinksToNewVolume() = runComposeUiTest(420, 2000) {
         open(seededGraph(pagedCode))
         waitFor(hasTestTag("volume-block:3"))
         openOrganize()
@@ -129,7 +129,7 @@ globalThis.extension = {
         waitFor(hasTestTag("volume-title"))
     }
 
-    @Test fun withOwnVolumesTheDialogSaysTheyShowInsteadAndOffersRestore() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun withOwnVolumesTheDialogSaysTheyShowInsteadAndOffersRestore() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(pagedCode)
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -139,7 +139,7 @@ globalThis.extension = {
         waitFor(hasText("Restore") and hasClickAction())
     }
 
-    @Test fun withoutOwnVolumesThereIsNoNoteOrRestore() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun withoutOwnVolumesThereIsNoNoteOrRestore() = runComposeUiTest(420, 2000) {
         open(seededGraph(pagedCode))
         waitFor(hasTestTag("volume-block:3"))
         openOrganize()

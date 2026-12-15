@@ -18,8 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
@@ -27,7 +28,7 @@ import kotlin.test.assertEquals
 
 /** Unit and UI tests for Browse error formatting, grouping, setup actions, and type filtering. */
 @OptIn(ExperimentalTestApi::class)
-class BrowseErrorsTest {
+class BrowseErrorsTest : UiTest() {
     private val rssErr = "Error: RSS: add the address of a podcast feed in this extension's settings\n" +
         "    at configuredFeeds (rss.js:187:63)\n    at feeds (rss.js:268:42)\n    at <anonymous> (prelude.js:33:47)\n    at <eval> (call.js:1:17)"
     private val jellyfinErr = "Error: Jellyfin: set the server address, user name and password in this extension's settings\n" +
@@ -69,7 +70,7 @@ class BrowseErrorsTest {
         assertEquals(listOf("v", "u"), result.map { it.key })
     }
 
-    @Test fun singleSetupIssueShowsCleanedMessageAndOpensSettings() = runDesktopComposeUiTest(400, 800) {
+    @Test fun singleSetupIssueShowsCleanedMessageAndOpensSettings() = runComposeUiTest(400, 800) {
         val opened = mutableListOf<String>()
         val issue = BrowseIssue("jellyfin", "Jellyfin", null, jellyfinErr, needsSetup = true)
         setContent {
@@ -85,7 +86,7 @@ class BrowseErrorsTest {
         assertEquals(listOf("jellyfin"), opened)
     }
 
-    @Test fun multipleSetupIssuesCollapseByDefaultAndExpandOnClick() = runDesktopComposeUiTest(400, 800) {
+    @Test fun multipleSetupIssuesCollapseByDefaultAndExpandOnClick() = runComposeUiTest(400, 800) {
         val opened = mutableListOf<String>()
         val issues = listOf(
             BrowseIssue("jellyfin", "Jellyfin", null, jellyfinErr, needsSetup = true),
@@ -106,7 +107,7 @@ class BrowseErrorsTest {
         assertEquals(listOf("plex"), opened)
     }
 
-    @Test fun singleErrorIssueHidesStackUntilDetailsAndRetries() = runDesktopComposeUiTest(400, 800) {
+    @Test fun singleErrorIssueHidesStackUntilDetailsAndRetries() = runComposeUiTest(400, 800) {
         val retried = mutableListOf<String>()
         val issue = BrowseIssue("ext", "Example", null, networkErr, needsSetup = false)
         setContent {
@@ -126,7 +127,7 @@ class BrowseErrorsTest {
         onNode(hasText("ext.js:12:4", substring = true)).assertExists()
     }
 
-    @Test fun multipleErrorIssuesCollapseRetryAllAndExpand() = runDesktopComposeUiTest(400, 800) {
+    @Test fun multipleErrorIssuesCollapseRetryAllAndExpand() = runComposeUiTest(400, 800) {
         val retried = mutableListOf<String>()
         val issues = listOf(
             BrowseIssue("a", "Alpha", null, "HTTP 500", needsSetup = false),
@@ -148,7 +149,7 @@ class BrowseErrorsTest {
         onNodeWithTag("browse-error-details-b").assertExists()
     }
 
-    @Test fun browseInlineErrorCoversSetupAndFailureModes() = runDesktopComposeUiTest(400, 800) {
+    @Test fun browseInlineErrorCoversSetupAndFailureModes() = runComposeUiTest(400, 800) {
         var setupClicks = 0
         var retryClicks = 0
         setContent {
@@ -180,7 +181,7 @@ class BrowseErrorsTest {
         onNodeWithTag("inline-error-dialog").assertExists()
     }
 
-    @Test fun typeHomeFiltersNoticesByTypeAndMarksFailedSourceTiles() = runDesktopComposeUiTest(400, 800) {
+    @Test fun typeHomeFiltersNoticesByTypeAndMarksFailedSourceTiles() = runComposeUiTest(400, 800) {
         val videoSetup = CatalogSource("jellyfin", setOf(ContentType.VIDEO), null, jellyfinErr, needsSetup = true)
         val videoFailed = CatalogSource("broken", setOf(ContentType.VIDEO), null, "HTTP 502", needsSetup = false)
         val bookSetup = CatalogSource("opds", setOf(ContentType.BOOK), null, opdsErr, needsSetup = true)
@@ -204,7 +205,7 @@ class BrowseErrorsTest {
         onNodeWithText("OPDS catalog").assertDoesNotExist()
     }
 
-    @Test fun sourcePageBodyRendersSetupAndRetryErrorCards() = runDesktopComposeUiTest(400, 800) {
+    @Test fun sourcePageBodyRendersSetupAndRetryErrorCards() = runComposeUiTest(400, 800) {
         val retried = mutableListOf<String>()
         val setupSource = CatalogSource("jellyfin", setOf(ContentType.VIDEO), null, jellyfinErr, needsSetup = true)
         val failedSource = CatalogSource("broken", setOf(ContentType.VIDEO), null, networkErr, needsSetup = false)

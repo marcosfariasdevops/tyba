@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
@@ -71,7 +71,7 @@ class MediaLinkUiTest {
         assertTrue(condition())
     }
 
-    @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         setContent { TestHost(graph) { AddToMediaLinkScreen(gamma.asMember(), wide = true) {} } }
@@ -81,7 +81,7 @@ class MediaLinkUiTest {
         assertEquals(1, links().links.size)
     }
 
-    @Test fun newMediaLinkPicksASubscriptionAndOpensTheNewPage() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun newMediaLinkPicksASubscriptionAndOpensTheNewPage() = runComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val stack = NavState()
         setContent { TestHost(graph, shell = testShell(stack = stack)) { AddToMediaLinkScreen(alpha.asMember(), wide = true) {} } }
@@ -97,7 +97,7 @@ class MediaLinkUiTest {
         assertEquals(made.id, (stack.shown.last() as MediaLinkRoute).id)
     }
 
-    @Test fun thePageShowsRecentThenOneTabPerMember() = runDesktopComposeUiTest(1000, 900) {
+    @Test fun thePageShowsRecentThenOneTabPerMember() = runComposeUiTest(1000, 900) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         runBlocking { graph.mediaLinkRepository.addToMediaLink(id, gamma.asMember()) }
@@ -107,7 +107,7 @@ class MediaLinkUiTest {
         assertTagCount("link-member", 3)
     }
 
-    @Test fun editMembersMovesAMemberDownAndRemovingTheLastButOneClosesThePage() = runDesktopComposeUiTest(1000, 900) {
+    @Test fun editMembersMovesAMemberDownAndRemovingTheLastButOneClosesThePage() = runComposeUiTest(1000, 900) {
         subs(alpha, clips)
         val id = link(alpha, clips)
         var closed = false
@@ -123,7 +123,7 @@ class MediaLinkUiTest {
         assertIdle { links().byId(id) == null && closed }
     }
 
-    @Test fun aSubscriptionInTwoMediaLinksShowsInsideEachAndNotOnItsOwn() = runDesktopComposeUiTest(1000, 800) {
+    @Test fun aSubscriptionInTwoMediaLinksShowsInsideEachAndNotOnItsOwn() = runComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         link(alpha, clips)
         link(alpha, gamma)
@@ -133,7 +133,7 @@ class MediaLinkUiTest {
     }
 
     // why: tall, so the editor's lazy list composes the media link rows under its form without scrolling
-    @Test fun tickingAMediaLinkInTheGroupEditorTicksNoneOfItsMembers() = runDesktopComposeUiTest(1000, 2400) {
+    @Test fun tickingAMediaLinkInTheGroupEditorTicksNoneOfItsMembers() = runComposeUiTest(1000, 2400) {
         subs(alpha, clips)
         val id = link(alpha, clips)
         val draft = GroupDraft(null)
@@ -145,7 +145,7 @@ class MediaLinkUiTest {
         assertTrue(draft.added.isEmpty() && draft.banned.isEmpty())
     }
 
-    @Test fun addMemberFromEditMembersAddsAPickedSubscriptionWithItsSeriesType() = runDesktopComposeUiTest(1000, 900) {
+    @Test fun addMemberFromEditMembersAddsAPickedSubscriptionWithItsSeriesType() = runComposeUiTest(1000, 900) {
         val manga = Subscription("hub", "manga-1", "Alpha manga", kind = SubscriptionKind.SERIES)
         subs(alpha, clips, manga)
         runBlocking {

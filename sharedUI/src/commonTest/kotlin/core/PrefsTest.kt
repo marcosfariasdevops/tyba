@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
@@ -12,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class PrefsTest {
+class PrefsTest : UiTest() {
     @Test
     fun theFirstCompositionReadsTheStoredValueNotTheDefault() = runComposeUiTest {
         val graph = testGraph()

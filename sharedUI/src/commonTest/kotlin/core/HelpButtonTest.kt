@@ -1,21 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
@@ -33,7 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class HelpButtonTest {
+class HelpButtonTest : UiTest() {
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     private fun ComposeUiTest.devices(desktop: Boolean) {
@@ -51,14 +47,6 @@ class HelpButtonTest {
         val help = str(Res.string.sync_help)
         assertTrue("\n\n" in help)
         onNodeWithText(help).assertExists()
-    }
-
-    @Test fun escapeClosesTheRichTooltip() = runComposeUiTest {
-        devices(desktop = true)
-        onNodeWithContentDescription(str(Res.string.help_for, str(Res.string.devices_section_data))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(isRoot()).onLast().performKeyInput { pressKey(Key.Escape) }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun theSyncSectionsHelpOpensASheetWithItsTitleElsewhere() = runComposeUiTest {

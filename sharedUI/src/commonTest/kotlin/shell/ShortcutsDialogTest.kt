@@ -7,13 +7,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class ShortcutsDialogTest {
-    @Test fun listsAppAndPlayerShortcutsAndLeavesWithClose() = runDesktopComposeUiTest(1000, 900) {
+class ShortcutsDialogTest : UiTest() {
+    @Test fun listsAppAndPlayerShortcutsAndLeavesWithClose() = runComposeUiTest(1000, 900) {
         var open by mutableStateOf(true)
         setContent { TestHost(testGraph(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
         waitForIdle()

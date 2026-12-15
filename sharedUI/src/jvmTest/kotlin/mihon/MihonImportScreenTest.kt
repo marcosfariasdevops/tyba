@@ -21,7 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -69,7 +69,7 @@ class MihonImportScreenTest {
         return l
     }
 
-    @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runDesktopComposeUiTest(900, 1200) {
+    @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runComposeUiTest(900, 1200) {
         val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
@@ -94,7 +94,7 @@ class MihonImportScreenTest {
         assertNotNull(runBlocking { db.tracked().get("ms.ext", "alpha") })
     }
 
-    @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
+    @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runComposeUiTest(900, 1200) {
         val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }

@@ -17,8 +17,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import kotlin.math.abs
 import kotlin.test.Test
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
 
 /** docs/ui.md: the side pane's own width decides, one pane under medium-expanded and two from expanded, with the panes and handle tagged. */
 @OptIn(ExperimentalTestApi::class)
-class SidePaneTest {
+class SidePaneTest : UiTest() {
     private fun androidx.compose.ui.test.ComposeUiTest.host(width: Int) = setContent {
         Box(Modifier.fillMaxSize()) {
             SidePane(
@@ -40,14 +41,14 @@ class SidePaneTest {
         }
     }
 
-    @Test fun belowExpandedThereIsOnePane() = runDesktopComposeUiTest(800, 800) {
+    @Test fun belowExpandedThereIsOnePane() = runComposeUiTest(800, 800) {
         host(700)
         onNodeWithTag("t-fallback").assertExists()
         onNodeWithTag("t-main-pane").assertDoesNotExist()
         onNodeWithTag("t-side-pane").assertDoesNotExist()
     }
 
-    @Test fun fromExpandedTheSidePaneIsBesideTheMainPane() = runDesktopComposeUiTest(1200, 800) {
+    @Test fun fromExpandedTheSidePaneIsBesideTheMainPane() = runComposeUiTest(1200, 800) {
         host(1200)
         onNodeWithTag("t-main-pane").assertExists()
         onNodeWithTag("t-side-pane").assertExists()
@@ -57,7 +58,7 @@ class SidePaneTest {
 
     @OptIn(ExperimentalMaterial3AdaptiveApi::class)
     @Test
-    fun sidePaneScaffoldRestoresAnchoredWidthAfterShrink() = runDesktopComposeUiTest(1300, 800) {
+    fun sidePaneScaffoldRestoresAnchoredWidthAfterShrink() = runComposeUiTest(1300, 800) {
         var widthDp by mutableIntStateOf(1300)
         setContent {
             Box(Modifier.width(widthDp.dp).fillMaxHeight()) {
@@ -88,7 +89,7 @@ class SidePaneTest {
         assertTrue(abs(restoredSide.width - initialSide.width) <= 4f, "side width ${restoredSide.width}, expected ${initialSide.width}")
     }
 
-    @Test fun sidePaneRestoresTwoPanesAndWidthAfterCrossingBreakpoint() = runDesktopComposeUiTest(1300, 800) {
+    @Test fun sidePaneRestoresTwoPanesAndWidthAfterCrossingBreakpoint() = runComposeUiTest(1300, 800) {
         var widthDp by mutableIntStateOf(1300)
         setContent {
             Box(Modifier.width(widthDp.dp).fillMaxHeight()) {
@@ -118,7 +119,7 @@ class SidePaneTest {
 
     @OptIn(ExperimentalMaterial3AdaptiveApi::class)
     @Test
-    fun listDetailRestoresAnchoredWidthAfterShrinkAndBreakpoint() = runDesktopComposeUiTest(1300, 800) {
+    fun listDetailRestoresAnchoredWidthAfterShrinkAndBreakpoint() = runComposeUiTest(1300, 800) {
         val anchors = listOf(PaneExpansionAnchor.Offset.fromStart(240.dp), PaneExpansionAnchor.Offset.fromStart(340.dp))
         var widthDp by mutableIntStateOf(1300)
         setContent {

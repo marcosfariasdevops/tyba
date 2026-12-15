@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
@@ -22,7 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -34,7 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class ExtensionPageScrollTest {
+class ExtensionPageScrollTest : UiTest() {
     private val manifest = buildString {
         append("""{"id":"e","name":"Long Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[],"settings":[""")
         append((0 until 30).joinToString(",") { """{"key":"s$it","type":"toggle","title":"Toggle $it"}""" })
@@ -60,17 +61,17 @@ class ExtensionPageScrollTest {
         onNodeWithText("Toggle 0").assertIsNotDisplayed()
     }
 
-    @Test fun aLongExtensionPageScrollsToItsLastRowInPortrait() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aLongExtensionPageScrollsToItsLastRowInPortrait() = runComposeUiTest(400, 800) {
         openLongPage(testShell())
         assertScrollsToUninstall()
     }
 
-    @Test fun aLongExtensionPageScrollsToItsLastRowInLandscape() = runDesktopComposeUiTest(900, 400) {
+    @Test fun aLongExtensionPageScrollsToItsLastRowInLandscape() = runComposeUiTest(900, 400) {
         openLongPage(Shell(Navigator(NavState(), Overlays(PlayerSheet())), NavigationSuiteType.ShortNavigationBarCompact, windowInfo(900, 400)))
         assertScrollsToUninstall()
     }
 
-    @Test fun aSwipeUpMovesTheFirstToggleOffTheScreen() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSwipeUpMovesTheFirstToggleOffTheScreen() = runComposeUiTest(400, 800) {
         openLongPage(testShell())
         val before = onNodeWithText("Toggle 0").fetchSemanticsNode().positionInRoot.y
         onNode(hasScrollAction()).performTouchInput { swipeUp() }

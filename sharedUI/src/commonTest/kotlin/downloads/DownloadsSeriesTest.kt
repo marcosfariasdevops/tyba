@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
@@ -37,7 +38,7 @@ private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: 
 private fun words(s: SeriesDownloads) = SeriesWords("${s.done} of ${s.rows.size}", "${s.active} left", "${s.failed} failed")
 
 @OptIn(ExperimentalTestApi::class)
-class DownloadsSeriesTest {
+class DownloadsSeriesTest : UiTest() {
     @Test fun aSelectedTileIsSelectedForAssistiveTech() = runComposeUiTest {
         val series = seriesDownloads(listOf(row("1"))).single()
         var picked by mutableStateOf(false)

@@ -12,10 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -25,7 +26,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class ExtensionAudienceUiTest {
+class ExtensionAudienceUiTest : UiTest() {
     @Test fun mixedContentIsLabeledInTheAvailableRow() {
         checkAvailableLabel(Audience.MIXED, Res.string.ext_audience_mixed)
     }
@@ -34,7 +35,7 @@ class ExtensionAudienceUiTest {
         checkAvailableLabel(Audience.ADULT, Res.string.ext_audience_adult)
     }
 
-    private fun checkAvailableLabel(audience: Audience, label: StringResource) = runDesktopComposeUiTest {
+    private fun checkAvailableLabel(audience: Audience, label: StringResource) = runComposeUiTest {
         val entry = IndexEntry("test.ext", "Test extension", "1.0.0", "m.json", "b.js", "sig", audience = audience)
         val offer = Available("https://r.example/index.json", entry)
         val text = runBlocking { getString(label) }
@@ -50,7 +51,7 @@ class ExtensionAudienceUiTest {
         checkLabels(adultAudience = "adult")
     }
 
-    private fun checkLabels(adultAudience: String) = runDesktopComposeUiTest(400, 1600) {
+    private fun checkLabels(adultAudience: String) = runComposeUiTest(400, 1600) {
         val db = testDatabase()
         val graph = testGraph(db)
         val manifest = """

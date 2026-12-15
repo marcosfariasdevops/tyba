@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.FakeHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -33,7 +34,7 @@ import kotlin.test.assertTrue
 
 /** HistoryViewModel over FakeHistoryRepository (docs/ui.md): what History shows, and the state that survives process death in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class HistoryViewModelTest {
+class HistoryViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

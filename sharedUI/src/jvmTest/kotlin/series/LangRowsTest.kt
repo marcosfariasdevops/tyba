@@ -24,7 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
@@ -69,7 +69,7 @@ globalThis.extension = {
     private fun ComposeUiTest.count(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().size
     private fun ComposeUiTest.description(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().single().config[SemanticsProperties.ContentDescription].joinToString()
 
-    @Test fun oneRowPerChapterWithEveryFlag() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun oneRowPerChapterWithEveryFlag() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         // why: the source's first load runs on the JS runtime
         waitFor(chapter(1))
@@ -82,7 +82,7 @@ globalThis.extension = {
         onNodeWithTag("entry-flags-more", useUnmergedTree = true).assertTextEquals("+1")
     }
 
-    @Test fun aLaterPageJoinsTheRow() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aLaterPageJoinsTheRow() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(chapter(2))
         // why: the footer pulls the second page when it comes into view, which is a JS call
@@ -90,7 +90,7 @@ globalThis.extension = {
         assertEquals(1, count(chapter(2)))
     }
 
-    @Test fun theMenuListsEveryTranslation() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun theMenuListsEveryTranslation() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(chapter(1))
         waitForIdle()
@@ -100,7 +100,7 @@ globalThis.extension = {
         waitFor(hasText("English · EN Scans"))
     }
 
-    @Test fun aSingleTranslationLooksAsBefore() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aSingleTranslationLooksAsBefore() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-v2"))
         onNodeWithTag("volume-v2").performClick()
@@ -113,7 +113,7 @@ globalThis.extension = {
         assertEquals(0, count(hasText("Languages")))
     }
 
-    @Test fun selectingARowSelectsEveryTranslation() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun selectingARowSelectsEveryTranslation() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         open(lib)
         waitFor(chapter(1))

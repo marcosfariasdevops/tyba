@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -24,7 +25,7 @@ import kotlin.test.assertEquals
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
-class RefreshBoxTest {
+class RefreshBoxTest : UiTest() {
     private val list: @androidx.compose.runtime.Composable () -> Unit = {
         LazyColumn(Modifier.testTag("list")) { items(30) { Text("row $it") } }
     }

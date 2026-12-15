@@ -22,9 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberTestShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -36,7 +37,7 @@ import kotlin.test.assertTrue
 
 /** The View choice made on Browse home reaches the home shelves and the source page. */
 @OptIn(ExperimentalTestApi::class)
-class BrowseViewShelvesTest {
+class BrowseViewShelvesTest : UiTest() {
     private val pin = ShelfPin("a", "s1")
     private val comicPin = ShelfPin("m", "c1")
     private val tube = CatalogSource("a", setOf(ContentType.VIDEO), listOf(CatalogSection("s1", "Trending", ContentType.VIDEO)), null)
@@ -62,7 +63,7 @@ class BrowseViewShelvesTest {
 
     private fun set(lib: TestGraph, density: FeedDensity) = runBlocking { lib.prefs.set(LayoutScreen.BROWSE.pref, density) }
 
-    @Test fun homeShelvesFollowTheViewChoice() = runDesktopComposeUiTest(400, 800) {
+    @Test fun homeShelvesFollowTheViewChoice() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
@@ -83,7 +84,7 @@ class BrowseViewShelvesTest {
         assertTrue(auto > two, "auto $auto wider than two columns $two")
     }
 
-    @Test fun comicsShelvesFollowTheViewChoiceToo() = runDesktopComposeUiTest(400, 800) {
+    @Test fun comicsShelvesFollowTheViewChoiceToo() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         setContent { TestHost(lib) { TypeHome(view(ContentType.COMIC), ContentType.COMIC, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
         waitForIdle()
@@ -97,7 +98,7 @@ class BrowseViewShelvesTest {
         assertTrue(firstWidth("card-thumb") > auto)
     }
 
-    @Test fun theSourcePageFollowsTheViewChoice() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theSourcePageFollowsTheViewChoice() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         setContent { TestHost(lib) { SourcePageBody(view(ContentType.VIDEO), tube, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp)) {} } }
         waitForIdle()
@@ -108,7 +109,7 @@ class BrowseViewShelvesTest {
         assertEquals(0, count("card-thumb"))
     }
 
-    @Test fun autoKeepsTheShelfAsItWas() = runDesktopComposeUiTest(400, 800) {
+    @Test fun autoKeepsTheShelfAsItWas() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         var env by mutableStateOf(shelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), FeedDensity.AUTO) {})
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
@@ -122,7 +123,7 @@ class BrowseViewShelvesTest {
         }
     }
 
-    @Test fun listShelfCapsItsRows() = runDesktopComposeUiTest(400, 800) {
+    @Test fun listShelfCapsItsRows() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         set(lib, FeedDensity.LIST)
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, count = 10), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
@@ -130,7 +131,7 @@ class BrowseViewShelvesTest {
         assertEquals(4, count("row-thumb"))
     }
 
-    @Test fun theListShelfShowsLoadingRows() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theListShelfShowsLoadingRows() = runComposeUiTest(400, 800) {
         val lib = testGraph()
         set(lib, FeedDensity.LIST)
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, loading = true), ContentType.VIDEO, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp), {}, {}) } }
