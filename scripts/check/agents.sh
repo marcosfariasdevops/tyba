@@ -18,7 +18,8 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
-# why: Claude Code has no ignore file, only Read deny rules; deriving them keeps the two lists from drifting
+# why: Claude Code has no ignore file, only Read deny rules; deriving them keeps the two lists from drifting. Byte order (LC_ALL=C), so
+# a run under any locale writes the same file (#1047)
 expected_deny() {
     awk '
         /^[ \t]*(#|$)/ { next }
@@ -27,7 +28,7 @@ expected_deny() {
             dir = (p ~ /\/$/); sub(/\/$/, "", p)
             prefix = (p ~ /\//) ? "./" : "./**/"
             print "Read(" prefix p (dir ? "/**" : "") ")"
-        }' .antigravityignore | sort -u
+        }' .antigravityignore | LC_ALL=C sort -u
 }
 
 # agents: one line per agent the roles generate, "<role> <name> <model> <effort> <Codex effort> <Antigravity model>", "-" for none.
@@ -254,7 +255,7 @@ done
     miss "CLAUDE.md: its first line must be @AGENTS.md, or Claude Code stops reading AGENTS.md. Put the import back on line 1."
 
 expected_deny > "$want"
-jq -r '.permissions.deny[]' .claude/settings.json | sort -u > "$have"
+jq -r '.permissions.deny[]' .claude/settings.json | LC_ALL=C sort -u > "$have"
 if ! cmp -s "$want" "$have"; then
     miss ".claude/settings.json: permissions.deny is out of step with .antigravityignore (the lines below: '<' only in the ignore file, '>' only in the settings). Run: sh scripts/check/agents.sh --write"
     diff "$want" "$have" | sed -n 's/^\([<>]\)/    \1/p' >> "$misses" || true
