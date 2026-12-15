@@ -23,8 +23,8 @@ class FatalTest {
     }
 
     @Test fun anExceptionIsNot() {
-        assertFalse(IllegalStateException().isFatal())
-        assertFalse(java.io.IOException().isFatal())
+        assertFalse(IllegalStateException("state").isFatal())
+        assertFalse(java.io.IOException("io").isFatal())
     }
 
     @Test fun aCauseDoesNotMakeItFatal() {
