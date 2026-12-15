@@ -232,8 +232,7 @@ internal class TestWindowMode : WindowMode {
 
 /**
  * Cancels the scopes of [viewModels] and waits for their work to end; a ViewModel test calls it before `resetMain`. Work still running on
- * another thread, such as an extension call on its runtime's dispatcher, resumes through Main when it ends, and would fail a later test
- * with uncaught exceptions once Main is reset.
+ * another thread, such as an extension call on its runtime's dispatcher, resumes on Main when it ends, so it would run inside the next test.
  */
 // why: bounded, so a coroutine that ignores cancellation fails this test instead of hanging the whole jvmTest run
 internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
