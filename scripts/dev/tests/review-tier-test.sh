@@ -77,7 +77,8 @@ is "a schema in test resources" "$(change sharedLogic/src/commonTest/resources/s
 move() {
     printf 'diff --git a/%s b/%s\nsimilarity index %s\nrename from %s\nrename to %s\n' "$1" "$2" "${3:-100%}" "$1" "$2"
 }
-is "a pure move of code" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt)" skip
+is "a pure move of code" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt)" light
+is "a pure move of a resource" "$(move sharedUI/src/commonMain/composeResources/drawable/a.xml sharedUI/src/commonMain/composeResources/drawable-night/a.xml)" light
 is "a pure move and a code change" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt; change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
 is "a move that changes content" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt 92%)" standard
 is "a pure move into the workflows" "$(move docs/a.yml .github/workflows/a.yml)" deep
@@ -88,6 +89,8 @@ is "a module plugin line" "$(add sharedLogic/build.gradle.kts '    alias(libs.pl
 is "a detekt plugin dependency" "$(add sharedLogic/build.gradle.kts '    detektPlugins(libs.detekt.formatting)')" deep
 is "a dependency and another build line" "$(add sharedLogic/build.gradle.kts '            implementation(libs.a)' '    jvmToolchain(21)')" deep
 is "a dependency line in the root build file" "$(add build.gradle.kts '    implementation(libs.a)')" deep
+is "a dependency line of the extension API" "$(add extension-api/build.gradle.kts '    api(libs.kotlinx.coroutines.core)')" deep
+is "a migration test in build-logic" "$(change build-logic/convention/src/test/kotlin/MigrationTest.kt)" deep
 is "a dependency line in build-logic" "$(add build-logic/convention/build.gradle.kts '    implementation(libs.a)')" deep
 # adr <section of the hunk header> <line>...: a diff of an ADR whose hunk lines follow the header as given (' ' context, '+', '-')
 adr() {
@@ -203,9 +206,11 @@ expect "--label reads no pull request diff" ! gh_called 'pr diff*'
 pr_view() {
     gh_rule 0 'pr view 9 *' "printf '%s\\n' '{\"baseRefName\":\"dev\",\"headRefOid\":\"$1\",\"author\":{\"login\":\"me\"},\"reviews\":$2}'"
 }
-# review_json <author> <tier> <commit>: one review whose first line is a verdict at the tier
+# review_json <author> <tier> <commit the verdict names, empty for none> [<commit GitHub attaches>] [<state>]: one review whose first
+# line is a verdict at the tier
 review_json() {
-    printf '{"author":{"login":"%s"},"body":"Verdict: request changes, reviewed by M (V), round 1, risk low, tier %s\\nsummary","commit":{"oid":"%s"}}' "$1" "$2" "$3"
+    printf '{"author":{"login":"%s"},"state":"%s","body":"Verdict: request changes, reviewed by M (V), round 1, risk low, tier %s%s\\nsummary","commit":{"oid":"%s"}}' \
+        "$1" "${5:-COMMENTED}" "$2" "${3:+, commit $3}" "${4:-$3}"
 }
 # commit_file <path>: commits a new file at the path and prints the commit
 commit_file() {
@@ -220,7 +225,7 @@ round() {
     c2=$(commit_file "$2")
     git push -q origin HEAD:refs/pull/9/head
     git checkout -q dev
-    pr_view "$c2" "$(printf '%s' "$3" | sed "s/C1/$c1/g")"
+    pr_view "$c2" "$(printf '%s' "$3" | sed -e "s/C1/$c1/g" -e "s/C2/$c2/g")"
     gh_rule 0 'pr edit 9 *' "true"
     out=$(sh "$tier" --pr 9 2> /dev/null) || true
 }
@@ -249,6 +254,53 @@ round $code $test "[$(review_json other standard C1)]"
 expect "a review by another account does not count" has "$out" "review=standard"
 round $code $test "[$(review_json me standard 0000000000000000000000000000000000000000)]"
 expect "a reviewed commit missing from the branch does not count" has "$out" "review=standard"
+round $code $test "[$(review_json me standard '' C1)]"
+expect "a verdict that names no commit does not count" has "$out" "review=standard"
+round $code $test "[$(review_json me standard C1 0000000000000000000000000000000000000000)]"
+expect "the commit the verdict names counts, not the one GitHub attaches" has "$out" "since=$c1"
+round $code $test "[$(review_json me standard C1 C1 DISMISSED)]"
+expect "a dismissed review does not count" has "$out" "review=standard"
+round $code $test "[$(review_json me standard C1), $(review_json me standard C2)]"
+expect "a review at the tier on the head needs the tier again" has "$out" "review=standard"
+expect "a review on the head names no commit" ! has "$out" "since="
+# A force push: the reviewed commit exists, but is no longer on the branch
+new_repo
+git checkout -q -b feat/9-x
+c1=$(commit_file $code)
+git reset -q --hard dev
+c2=$(commit_file $test)
+git push -q origin HEAD:refs/pull/9/head
+pr_view "$c2" "[$(review_json me standard "$c1")]"
+gh_rule 0 'pr edit 9 *' "true"
+out=$(sh "$tier" --pr 9 2> /dev/null) || true
+expect "a reviewed commit no longer on the branch does not count" has "$out" "review=light"
+expect "that force push names no commit" ! has "$out" "since="
+# A merge of the base after the review brings in no one else's change
+new_repo
+git checkout -q -b feat/9-x
+c1=$(commit_file $code)
+git checkout -q dev
+commit_file $flow > /dev/null
+git push -q origin dev
+git checkout -q feat/9-x
+git merge -q --no-edit dev
+c2=$(commit_file $test)
+git push -q origin HEAD:refs/pull/9/head
+pr_view "$c2" "[$(review_json me standard "$c1")]"
+gh_rule 0 'pr edit 9 *' "true"
+out=$(sh "$tier" --pr 9 2> /dev/null) || true
+expect "a merge of the base after the review keeps the round light" has "$out" "review=light"
+# The ADR rule through git's markdown driver
+for case in "Context|standard" "Decision|deep"; do
+    new_repo
+    mkdir -p docs/adr
+    printf '# 0001: A\n\nStatus: accepted\n\n## Context\nOne.\nTwo.\nThree.\nFour.\n\n## Decision\nFive.\nSix.\nSeven.\nEight.\n' > docs/adr/0001-a.md
+    git add docs && git commit -q -m "docs: a" && git push -q origin dev
+    git checkout -q -b feat/9-x
+    if [ "${case%|*}" = Context ]; then sed -i 's/^Three\.$/Third./' docs/adr/0001-a.md; else sed -i 's/^Seven\.$/Seventh./' docs/adr/0001-a.md; fi
+    git commit -q -am "docs: edit"
+    expect "an ADR edit in its ${case%|*} section from git is ${case#*|}" [ "$(sh "$tier" dev...HEAD | sed -n 's/^tier=//p')" = "${case#*|}" ]
+done
 # --head: the commit pr.sh just pushed, before GitHub's head catches up
 new_repo
 git checkout -q -b feat/9-x
