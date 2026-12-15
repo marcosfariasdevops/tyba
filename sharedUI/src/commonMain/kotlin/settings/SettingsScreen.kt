@@ -306,9 +306,8 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
-// why: a section shows under a header or alone, and its rows keep their state in prefs, not in the composition
-@Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
+    if (shown != null && shown != section) return
     if (shown == null) {
         val focus = LocalSettingFocus.current
         val requester = remember { BringIntoViewRequester() }
@@ -323,10 +322,8 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
             // why: a category with one section would only repeat the page's title
             if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         }
-        SettingsGroup { content() }
-    } else if (shown == section) {
-        SettingsGroup { content() }
     }
+    SettingsGroup { content() }
 }
 
 // why: a rectangle taller than any page, so bringing it into view puts its top at the top of the page rather than its bottom at the bottom

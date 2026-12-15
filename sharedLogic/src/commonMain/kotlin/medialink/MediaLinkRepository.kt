@@ -250,24 +250,10 @@ internal class RoomMediaLinkRepository(
                     combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
                 }
             }
-        combine(link, mediaLinkUploads(id), fetched, channelRepository.distractions(), sourceOrder(), continues) { args ->
-            @Suppress("UNCHECKED_CAST")
-            val view = args[0] as MediaLinkView?
-
-            @Suppress("UNCHECKED_CAST")
-            val uploads = args[1] as List<FeedItem>
-
-            @Suppress("UNCHECKED_CAST")
-            val got = args[2] as Map<MemberKey, Fetched>
-            val d = args[3] as Distractions
-
-            @Suppress("UNCHECKED_CAST")
-            val order = args[4] as List<String>
-
-            @Suppress("UNCHECKED_CAST")
-            val next = args[5] as List<MemberContinue>
-            view?.let { page(it, uploads, got, d, order, next) }
-        }.distinctUntilChanged().collect { send(it) }
+        // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>
+        val shown = combine(link, mediaLinkUploads(id), fetched, ::Triple)
+        val around = combine(channelRepository.distractions(), sourceOrder(), continues, ::Triple)
+        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next) } }.distinctUntilChanged().collect { send(it) }
     }
 
     /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */
