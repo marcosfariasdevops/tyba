@@ -61,7 +61,7 @@ private suspend fun run(args: List<String>): Int {
             if (pos.size < 3) return usage()
             val ext = ExtensionDir(File(pos[0]))
             val loaded = ext.load()
-            val rec = record(loaded, pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(), grants, checkedSettings(loaded.manifest, settings), source)
+            val rec = record(loaded, pos[2], pos.drop(3).map { it.takeUnless { a -> a == "-" } }, KtorFetcher(harnessNetwork), grants, checkedSettings(loaded.manifest, settings), source)
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
             println("wrote $file (${rec.exchanges.size} requests)")
@@ -84,9 +84,9 @@ private suspend fun run(args: List<String>): Int {
                     if (l.isEmpty()) acc.add(mutableListOf()) else acc.last().add(l)
                     acc
                 }.filter { it.isNotEmpty() }
-                recordChatFrames(ext.load(), pos[2], batches, KtorFetcher(), grants, opt("source").lastOrNull())
+                recordChatFrames(ext.load(), pos[2], batches, KtorFetcher(harnessNetwork), grants, opt("source").lastOrNull())
             } else {
-                recordChatLive(ext.load(), pos[2], seconds, KtorChatConnector(), KtorFetcher(), grants, opt("source").lastOrNull())
+                recordChatLive(ext.load(), pos[2], seconds, KtorChatConnector(harnessNetwork), KtorFetcher(harnessNetwork), grants, opt("source").lastOrNull())
             }
             val file = File(ext.testsDir, "${pos[1]}.json").also { it.parentFile.mkdirs() }
             file.writeText(json.encodeToString(rec) + "\n")
@@ -162,7 +162,7 @@ internal suspend fun replayAll(dirs: List<ExtensionDir>, settings: Map<String, S
 /** Reads [input] (file or http(s) URL), reports the resolved format through [log], returns the WebVTT. */
 internal suspend fun subtitleCommand(input: String, format: String? = null, log: (String) -> Unit): String {
     val text = if (input.startsWith("http://") || input.startsWith("https://")) {
-        KtorFetcher().fetchWithoutRedirects(HttpRequest(input)).body
+        KtorFetcher(harnessNetwork).fetchWithoutRedirects(HttpRequest(input)).body
     } else {
         File(input).readText()
     }

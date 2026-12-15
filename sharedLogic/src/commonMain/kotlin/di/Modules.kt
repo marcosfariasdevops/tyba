@@ -117,6 +117,7 @@ public val repositoryModule: Module get() = module {
             chatConnector = get(),
             cacheDir = get(CacheDir),
             clock = get(Clock),
+            webViewProxies = get(),
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }

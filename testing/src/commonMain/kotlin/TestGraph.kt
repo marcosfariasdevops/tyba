@@ -23,8 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
@@ -167,17 +165,18 @@ public class TestGraph(public val koin: Koin) {
 }
 
 /**
- * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`), except
- * the directories, which go to the temp dir. The platform's services ([syncSockets], [loopbackRedirects], [networkEngine],
- * [loopbackProxies]) are the real ones unless the test passes a fake from :testing.
+ * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`): a
+ * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
+ * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
+ * :testing.
  */
 public fun TestGraph(
     db: TybaDatabase,
     http: HttpClient = appClient(),
-    extensionHttp: HttpFetcher = KtorFetcher(),
+    extensionHttp: HttpFetcher? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     clock: () -> Long = { System.currentTimeMillis() },
-    chatConnector: ChatConnector = KtorChatConnector(),
+    chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,
     cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
@@ -213,10 +212,10 @@ public fun TestGraph(
                 module {
                     single<TybaDatabase> { db }
                     single<HttpClient> { http }
-                    single<HttpFetcher> { extensionHttp }
+                    extensionHttp?.let { e -> single<HttpFetcher> { e } }
                     single<CoroutineScope>(BackgroundScope) { scope }
                     single<() -> Long>(Clock) { clock }
-                    single<ChatConnector> { chatConnector }
+                    chatConnector?.let { c -> single<ChatConnector> { c } }
                     single { pacers }
                     single { prefs }
                     single(CacheDir) { cacheDir }
