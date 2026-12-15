@@ -1,12 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOverview
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_connected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_paused
@@ -23,10 +20,12 @@ data class DevicesRequest(val deviceId: String? = null, val pair: Boolean = fals
 /** The tray's Devices section: the paired [devices] and whether sync is [paused] on this device. */
 class TrayDevices(val devices: List<TrayDevice>, val paused: Boolean)
 
-/** The paired devices for the tray menu, kept current; null until the first answer. */
+/**
+ * The paired devices for the tray menu from [overview], null until the first answer. The caller collects `SyncService.overview()`: the tray is
+ * composed under the desktop `application {}`, outside any window, where there is no lifecycle owner and the list must stay live while the window is hidden.
+ */
 @Composable
-fun trayDevices(sync: SyncService): TrayDevices? {
-    val overview by remember(sync) { sync.overview() }.collectAsStateWithLifecycle(null)
+fun trayDevices(overview: SyncOverview?): TrayDevices? {
     // why: read only to recompose each minute, so "Last seen 2 h ago" does not go stale between sync events
     val minute = produceState(0) {
         while (true) {
