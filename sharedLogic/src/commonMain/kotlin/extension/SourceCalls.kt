@@ -107,8 +107,10 @@ public class SourceCalls internal constructor(
     /** [entry]'s value with its freshness, in one read; null when there is no row or it no longer decodes (an older JSON shape counts as absent). */
     internal suspend fun <T> read(entry: CacheEntry<T>): Cached<T>? {
         val row = cache.get(entry.source, entry.owner, entry.key) ?: return null
-        val value = runCatchingExceptions { lenientJson.decodeFromString(entry.serializer, row.json) }.getOrElse { e ->
-            // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
+        val value = try {
+            lenientJson.decodeFromString(entry.serializer, row.json)
+        } catch (e: IllegalArgumentException) {
+            // why: our own code wrote this row, so only a stale shape fails here (SerializationException is an IllegalArgumentException); a background pass must not fail its caller, and the error log keeps the cause for the user to export
             CrashReports.error("source-cache", e)
             return null
         }
