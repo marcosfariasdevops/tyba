@@ -25,11 +25,11 @@ open=$(gh pr list --head "$branch" --state open --json number,url,baseRefName)
 existing=$(printf '%s' "$open" | jq -r '.[0].url // empty')
 [ -n "$existing" ] || [ -f "$body" ] || { echo "pr.sh: a new pull request needs --body-file <file>" >&2; exit 1; }
 git push -q -u origin "$branch"
-# tier <url> <base>: the review tier of the pushed head against its base, on stderr; read from git, since GitHub's diff can lag a push
-# just made. A failure only warns, since finish.sh recomputes it
+# tier <url> <base>: the review tier of the pushed head against its base, and the tier this round needs (#1088), on stderr; the head
+# is the local one, since GitHub's can lag a push just made. A failure only warns, since finish.sh recomputes it
 tier() {
     git fetch -q origin "$2" 2> /dev/null || true
-    sh "$here/review-tier.sh" --label "${1##*/}" "origin/$2...HEAD" >&2 ||
+    sh "$here/review-tier.sh" --pr "${1##*/}" --head "$(git rev-parse HEAD)" >&2 ||
         echo "pr.sh: no review tier; run sh scripts/dev/review-tier.sh --pr ${1##*/}" >&2
 }
 if [ -n "$existing" ]; then
