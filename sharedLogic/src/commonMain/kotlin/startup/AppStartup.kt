@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

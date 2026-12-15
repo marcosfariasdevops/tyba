@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job

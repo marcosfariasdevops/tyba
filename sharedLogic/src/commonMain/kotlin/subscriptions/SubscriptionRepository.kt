@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

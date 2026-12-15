@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_copy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_share
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

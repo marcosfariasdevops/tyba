@@ -18,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okio.Path
 

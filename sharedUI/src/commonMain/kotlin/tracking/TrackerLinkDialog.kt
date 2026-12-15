@@ -60,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_query
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_unlink
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
