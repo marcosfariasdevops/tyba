@@ -12,11 +12,12 @@
 # Prints tier=<tier>, agent=<the reviewer agent to run now, empty for skip>, reason=<the deciding path>: <why> and review=<the tier
 # this round needs>. With --pr, once a verdict by the pull request's author at its tier or above names commit <c> on the branch
 # ("..., tier <t>, commit <c>"), the round reviews only what changed since in the files the pull request changes: review= is that
-# tier, at least light and at most the pull request's tier, and since=<c> follows. A diff it cannot read (colour, a quoted path or one with a space, no diff header, an empty pull request diff)
-# counts as code.
+# tier, at least light and at most the pull request's tier, and since=<c> follows. A diff it cannot read (colour, a quoted path or
+# one with a space, no diff header, an empty pull request diff) counts as code, and gets no lighter round.
 # Usage: sh scripts/dev/review-tier.sh [--label <n>] <git range> | -   (-: a unified diff on stdin)
-#        sh scripts/dev/review-tier.sh --pr <n> [--head <commit>]   (from git when origin has the pull request's head, else gh pr diff;
-#                                                                     --head: that commit instead of GitHub's head, for pr.sh)
+#        sh scripts/dev/review-tier.sh --pr <n> [--head <commit>]
+#   (from git when origin has the pull request's head, else gh pr diff)
+#   (--head: that commit instead of GitHub's head, for pr.sh)
 # --pr and --label label pull request <n> review:<tier>, which only warns when it fails
 set -euf
 
@@ -280,6 +281,8 @@ if [ -n "$head" ] && [ "$tier" != skip ]; then
         shift 2
     done
     [ -z "$since" ] || since=$(git rev-parse -q --verify "$since^{commit}" 2> /dev/null) || since=''
+    # why: the round reads only the paths the diff header names, so a diff it could not read in full gets no lighter round
+    if printf '%s\n' "$paths" | grep -qx unreadable; then since=''; fi
     if [ -n "$since" ] && [ "$since" != "$head" ] && git merge-base --is-ancestor "$since" "$head" 2> /dev/null; then
         full=$rank full_tier=$tier full_reason=$reason
         # why: only the paths the pull request changes, so a merge of its base after the review brings in no one else's change

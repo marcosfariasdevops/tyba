@@ -3,7 +3,9 @@
 # - open: a pull request in conflict with its base (dev, or a milestone's integration branch, ADR 0024) stops it with an error (auto-merge never merges one); otherwise, when it is ready and
 #   either its head's review tier is skip (the base's scripts/dev/review-tier.sh, #998) or the latest review by its author's account
 #   (the reviewer posts as that account, AGENTS.md, Review) on its head says "Verdict: approve" at the tier that round needs or above
-#   (review-tier.sh's review=: the pull request's tier, or after a review at that tier the tier of what changed since, #1088), queues GitHub
+#   (review-tier.sh's review=: the pull request's tier, or after a review at that tier the tier of what changed since, #1088) and,
+#   when the verdict names a commit (", commit <sha>"), that commit is the head; a verdict that names none, from before #1088, counts
+#   on the commit GitHub attached it to. Then it queues GitHub
 #   auto-merge, which merges once the required check passes; a "risk high" verdict only labels it risk:high. Anything else stops, and
 #   the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
