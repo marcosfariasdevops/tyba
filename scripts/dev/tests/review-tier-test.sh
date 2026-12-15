@@ -10,6 +10,14 @@ change() {
     printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-%s\n+%s\n' "$1" "$1" "$1" "$1" "${2:-old}" "${3:-new}"
 }
 
+# add <path> <line>...: a unified diff that adds the lines to one file
+add() {
+    f=$1
+    shift
+    printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,%s @@\n' "$f" "$f" "$f" "$f" "$#"
+    printf '+%s\n' "$@"
+}
+
 # tier_of <diff>: the tier= line review-tier.sh prints for the diff
 tier_of() {
     printf '%s\n' "$1" | sh "$tier" - | sed -n 's/^tier=//p'
@@ -35,6 +43,30 @@ is "a strings file below a values directory" "$(change sharedUI/src/commonMain/c
 is "a topic string file whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings_about.xml '    <string name="a">%1$s</string>' '    <string name="a">%2$s</string>')" standard
 is "a string whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">%1$s</string>' '    <string name="a">%1$d</string>')" standard
 is "a string that lost a placeholder" "$(change androidApp/src/main/res/values-zh/strings.xml '    <string name="a">%1$s %2$s</string>' '    <string name="a">%1$s</string>')" standard
+
+# Release notes and translations in the metainfo and the desktop file change nothing that runs, so they are not deep, but any other
+# line of those files, or a block tag left unclosed, still is
+meta=packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
+desk=packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop
+is "a metainfo release line" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />')" skip
+is "a metainfo release with notes" "$(add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '        <p>Faster feed.</p>' '        <ul>' '          <li>Fixed the queue.</li>' '        </ul>' '      </description>' '    </release>')" skip
+is "a translated metainfo summary" "$(add $meta '  <summary xml:lang="pt">Agregador de vídeo</summary>' '  <p xml:lang="zh">内容聚合器</p>')" skip
+is "a metainfo launchable" "$(add $meta '  <launchable type="desktop-id">x.desktop</launchable>')" deep
+is "a metainfo homepage" "$(add $meta '  <url type="homepage">https://example.org</url>')" deep
+is "the metainfo app name" "$(change $meta '  <name>Tyba</name>' '  <name>Other</name>')" deep
+is "a release line and a content rating" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />' '  <content_rating type="oars-1.1" />')" deep
+is "a translated desktop name" "$(add $desk 'Name[pt]=Tyba' 'Comment[zh_CN]=内容聚合器' 'Keywords[pt]=vídeo;')" skip
+is "the desktop Exec line" "$(change $desk 'Exec=tyba' 'Exec=tyba --x')" deep
+is "a translated desktop Exec" "$(add $desk 'Exec[pt]=sh')" deep
+is "a lone closing description" "$(add $meta '  </description>')" deep
+is "a removed releases tag" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +0,0 @@\n-  <releases>\n' $meta $meta $meta $meta)" deep
+is "tags closed out of order" "$(add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '    </release>' '      </description>')" deep
+is "a removed description tag" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +0,0 @@\n-  <description>\n' $meta $meta $meta $meta)" deep
+is "an added releases block" "$(add $meta '  <releases>' '  </releases>')" deep
+is "a description moved around its text" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,3 +1,3 @@\n-  <description>\n+  </description>\n   <p>x</p>\n-  </description>\n+  <description>\n' $meta $meta $meta $meta)" deep
+is "a release with notes and a changelog" "$(change CHANGELOG.md; add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '        <p>x</p>' '      </description>' '    </release>')" skip
+is "a release line and a Gradle property" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />'; change gradle.properties 'org.gradle.caching=true' 'org.gradle.caching=false')" deep
+is "a metainfo moved" "$(printf 'diff --git a/%s b/packaging/x.metainfo.xml\nrename from %s\nrename to packaging/x.metainfo.xml\n' $meta $meta)" deep
 
 is "the root AGENTS.md" "$(change AGENTS.md)" light
 is "a nested AGENTS.md" "$(change sharedUI/AGENTS.md)" light

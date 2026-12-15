@@ -1,8 +1,9 @@
 ---
 name: reviewer
 description: Reviews the pull request of the current branch against its issue and the repository rules, then posts the review on GitHub with `gh`. Give it the worktree path, the pull request number and the round number; it reports the verdict and its findings. Review tier: standard (scripts/dev/review-tier.sh).
-model: opus
-effort: medium
+model: sonnet
+effort: high
+codex-effort: medium
 tools: Read, Grep, Glob, Bash, Write
 guard: reviewer
 variant: reviewer-light model=sonnet effort=low antigravity=flash

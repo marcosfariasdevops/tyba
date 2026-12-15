@@ -16,7 +16,7 @@ Delegate when it pays: output that would fill the session (file dumps, logs, web
 | Bounded change in one area with a known interface: a screen on an existing ViewModel, a repository over a DAO, a script fix | `general-purpose` | sonnet | medium |
 | Change that needs design: across modules, concurrency and coroutines, sync, Room migrations, the player engines, security | `general-purpose` | opus | high |
 | TDD red, then green | `test-writer`, then `implementer`, each in its worktree from `scripts/dev/tdd-worktree.sh` | their own (sonnet) | their own (medium) |
-| Review a pushed draft pull request | the agent `sh scripts/dev/review-tier.sh --pr <n>` names (`pr.sh` prints it): `reviewer-light`, `reviewer` or `reviewer-deep`; none for `skip` | its own (sonnet; opus; opus) | its own (low; medium; xhigh) |
+| Review a pushed draft pull request | the agent `sh scripts/dev/review-tier.sh --pr <n>` names (`pr.sh` prints it): `reviewer-light`, `reviewer` or `reviewer-deep`; none for `skip` | its own (sonnet; sonnet; opus) | its own (low; high; xhigh) |
 | Plan a feature or an ADR before writing code | `Plan` | opus | high |
 | Two or more issues at once | the `parallel-issues` skill | per unit, from this table | per unit |
 
