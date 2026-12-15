@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
@@ -120,10 +121,11 @@ class UploadsWorker(context: Context, params: WorkerParameters) :
         val prefs = get<PrefStore>()
         val deviceSync = get<SyncService>()
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
-        if (prefs.prefValue(SyncOnPref) && get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { deviceSync.start() }
+        // why: scheduled; a sync that cannot start only means no catch-up before the round; a cancellation (the worker stopped) is not caught
+        if (prefs.prefValue(SyncOnPref) && get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatchingContained { deviceSync.start() }
         get<DeviceState>().onBattery.value = !isCharging(applicationContext)
         get<FeedRepository>().refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
-        if ((!get<SyncHost>().deviceSyncAllowed.value || !AndroidUploads.inForeground) && !prefs.prefValue(SyncReachablePref)) runCatching { deviceSync.stop() }
+        if ((!get<SyncHost>().deviceSyncAllowed.value || !AndroidUploads.inForeground) && !prefs.prefValue(SyncReachablePref)) runCatchingContained { deviceSync.stop() }
         return Result.success()
     }
 }
