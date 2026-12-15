@@ -7,9 +7,9 @@ AGP 9 no longer lets the KMP plugin share a module with `com.android.application
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
-- `commonMain` is platform-neutral, without JDK APIs (`java.*`, `javax.*`), and uses multiplatform libraries. Following the Kotlin docs, `expect`/`actual` holds small stateless functions; a platform service with state or dependencies is a `commonMain` interface the platform Koin module binds, faked in `testing`. No `expect` types (Room's constructor aside); `ArchitectureTest` checks.
+- `commonMain` is platform-neutral, without JDK APIs (`java.*`, `javax.*`), and uses multiplatform libraries. Following the Kotlin docs, `expect`/`actual` holds small stateless functions; a platform service with state or dependencies is a `commonMain` interface the platform Koin module binds, faked in `testing`. No `expect` types (Room's constructor aside) or `expect` service factories; `ArchitectureTest` checks.
 - The default hierarchy template applies, plus `jvmSharedMain`, the intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for code identical on both; code that differs stays in `jvmMain` and `androidMain`.
-- Directories are relative to the module's base package, not the full package chain.
+- Directories are relative to the module's base package.
 - `sharedLogic` and `sharedUI` have one package per feature (`history/`, `feed/`) with its models, repository, Koin module, ViewModel and screens; shared code in `core/`, Room entities, DAOs, converters and migrations in `database/`; `ArchitectureTest` checks.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
