@@ -685,7 +685,7 @@ public class SyncService(
                 name(),
                 DB_VERSION,
                 pairing = if (c.dialed) pairing else pairingOpen,
-                app = syncHost.appVersion.takeIf { knownMember },
+                app = if (knownMember) syncHost.appVersion() else null,
                 platform = syncHost.description.takeIf { knownMember },
             )
             val greeting = greet(c.channel, mine) ?: return
