@@ -132,7 +132,7 @@ if [ "$state" = OPEN ]; then
     # and its rounds (#1097). Without a copy, or with a diff it cannot read, the head counts as code
     tier_ref=$base
     case $base in milestone/*) git fetch -q origin dev 2> /dev/null || true; git cat-file -e origin/dev:scripts/dev/review-tier.sh 2> /dev/null && tier_ref=dev ;; esac
-    [ "$tier_ref" = dev ] || git fetch -q origin "$base" 2> /dev/null || true
+    [ "$tier_ref" != "$base" ] || git fetch -q origin "$base" 2> /dev/null || true
     out=$(git show "origin/$tier_ref:scripts/dev/review-tier.sh" 2> /dev/null | sh -s -- --pr "$pr" 2> /dev/null) || out=''
     tier=$(printf '%s\n' "$out" | sed -n 's/^tier=//p')
     [ -n "$tier" ] || tier=standard
