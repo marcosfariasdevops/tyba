@@ -21,7 +21,6 @@ import okio.Path
 import org.koin.core.module.Module
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.named
-import org.koin.core.scope.Scope
 import org.koin.dsl.module
 
 /** The app's process-wide `CoroutineScope` on the main thread. The entry point's platform module binds it, since the desktop's `main` makes it before the graph (ADR 0002). */
@@ -39,7 +38,7 @@ public val IoDispatcher: Qualifier = named("ioDispatcher")
 /** The `CoroutineDispatcher` for CPU-bound work. */
 public val DefaultDispatcher: Qualifier = named("defaultDispatcher")
 
-/** The SQLite file of [TybaDatabase], an Okio `Path` the platform module binds. */
+/** The SQLite file of [TybaDatabase], an Okio `Path` the platform module binds; its Room builder opens the database there. */
 public val DatabaseFile: Qualifier = named("databaseFile")
 
 /** Files the app can rebuild (images, converted subtitles, transcripts): the platform's cache dir, not the temp dir (docs/network.md). The platform module binds it. */
@@ -54,21 +53,20 @@ public fun appClient(): HttpClient = appHttpClient {
     install(HttpTimeout) { requestTimeoutMillis = 30_000 }
 }
 
-/** Room's builder for the database at [file], on the platform's own Room entry point. */
-internal expect fun Scope.tybaDatabaseBuilder(file: Path): RoomDatabase.Builder<TybaDatabase>
-
 /**
  * The app's infrastructure, the same on every platform (ADR 0002): the database and its DAOs, the HTTP clients, the background scope,
  * the clock, the dispatchers, the settings ([PrefStore]), the platform's [DeviceState] and the [NetworkPolicy] over them, the extensions' pacers,
- * chat connector and store write queue. The platform module binds [AppScope], [DatabaseFile], [CacheDir], [BooksDir] and the platform's
- * `SyncHost`.
+ * chat connector and store write queue. The platform module binds [AppScope], Room's `RoomDatabase.Builder` over [DatabaseFile], [CacheDir],
+ * [BooksDir] and the platform's `SyncHost`.
  */
 // why: a getter, so each graph gets its own module (see repositoryModule)
 public val coreModule: Module get() = coreModule()
 
 /** [coreModule] over [ioDispatcher] and [defaultDispatcher]; a test can pass its own. */
 public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): Module = module {
-    single { tybaDatabaseBuilder(get(DatabaseFile)).tyba() }
+    // why: Room's builder is the platform's entry point (a Context on Android, a file path on the desktop), so the platform module binds it
+    // (androidDatabaseModule, desktopDatabaseModule) and the configuration every platform shares is applied here
+    single { get<RoomDatabase.Builder<TybaDatabase>>().tyba() }
     single { get<TybaDatabase>().subscriptions() }
     single { get<TybaDatabase>().groups() }
     single { get<TybaDatabase>().feed() }

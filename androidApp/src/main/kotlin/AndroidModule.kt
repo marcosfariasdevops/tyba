@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
@@ -34,6 +35,7 @@ import java.io.File
 
 /** Where the core module's files live on Android (ADR 0002): the database in the app's database dir, the cache in its cache dir, books in its files dir. */
 internal val androidCoreModule: Module = module {
+    includes(androidDatabaseModule)
     single<Path>(DatabaseFile) { androidContext().getDatabasePath("tyba.db").toOkioPath() }
     single<Path>(CacheDir) { androidContext().cacheDir.toOkioPath() }
     single<Path>(BooksDir) { File(androidContext().filesDir, "books").toOkioPath() }

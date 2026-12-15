@@ -1,10 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import okio.Path
+import org.koin.core.module.Module
+import org.koin.dsl.module
 import java.io.File
+
+/** The desktop's Room entry point (ADR 0002): the builder for the database at [DatabaseFile]; `desktopModule` includes it. */
+// why: a getter, so each graph gets its own module (see repositoryModule)
+public val desktopDatabaseModule: Module get() = module {
+    single { Room.databaseBuilder<TybaDatabase>(get<Path>(DatabaseFile).toString()) }
+}
 
 /** The desktop's facts for device sync: mDNS, the host's name and system, and [appVersion]. */
 public fun desktopSyncHost(appVersion: suspend () -> String? = { null }): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)

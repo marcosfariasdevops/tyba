@@ -7,11 +7,23 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import okio.Path
+import org.koin.core.module.Module
+import org.koin.dsl.module
 import java.io.File
+
+/** Android's Room entry point (ADR 0002): the builder for the database at [DatabaseFile]; `androidModule` includes it. */
+// why: a getter, so each graph gets its own module (see repositoryModule)
+public val androidDatabaseModule: Module get() = module {
+    // why: Room on Android opens the file through a Context, which the entry point's androidContext() puts in the graph
+    single { Room.databaseBuilder<TybaDatabase>(get<Context>(), get<Path>(DatabaseFile).toString()) }
+}
 
 /** Android's facts for device sync: mDNS under a multicast lock, the device's name and model, and the app's version. */
 public fun androidSyncHost(context: Context): SyncHost {

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
@@ -36,6 +37,7 @@ import java.io.File
 
 /** The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process. */
 internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, window: () -> WindowState?): Module = module {
+    includes(desktopDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     // why: the core module's files: the database and books under XDG_DATA_HOME/tyba, the cache under XDG_CACHE_HOME/tyba; resolving the
     // database file creates the data dir, since Room does not make a missing parent directory
