@@ -133,7 +133,17 @@ if [ "$state" = OPEN ]; then
     out=$(git show "origin/$base:scripts/dev/review-tier.sh" 2> /dev/null | sh -s -- --pr "$pr" 2> /dev/null) || out=''
     tier=$(printf '%s\n' "$out" | sed -n 's/^tier=//p')
     [ -n "$tier" ] || tier=standard
-    # why: a base copy older than the rounds (#1088) prints no review=, and then the round needs the pull request's tier
+    # why: a milestone base cut before the rounds (#1088) prints no review=, while the reviewer runs the main checkout's copy (dev's)
+    # and reviews the round at its review=; dev's copy decides then, so both agree, and the pull request's own copy still never does
+    # (#1097)
+    if [ "$base" != dev ] && ! printf '%s\n' "$out" | grep -q '^review='; then
+        git fetch -q origin dev 2> /dev/null || true
+        dev_out=$(git show "origin/dev:scripts/dev/review-tier.sh" 2> /dev/null | sh -s -- --pr "$pr" 2> /dev/null) || dev_out=''
+        if printf '%s\n' "$dev_out" | grep -q '^review='; then out=$dev_out; tier=$(printf '%s\n' "$out" | sed -n 's/^tier=//p'); fi
+        [ -n "$tier" ] || tier=standard
+    fi
+    # why: a base copy older than the rounds (#1088), with no newer copy in dev, prints no review=, and then the round needs the pull
+    # request's tier
     need=$(printf '%s\n' "$out" | sed -n 's/^review=//p')
     [ -n "$need" ] || need=$tier
     since=$(printf '%s\n' "$out" | sed -n 's/^since=/, the change since /p')
