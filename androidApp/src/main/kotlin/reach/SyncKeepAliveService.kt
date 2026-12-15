@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -66,13 +67,14 @@ class SyncKeepAliveService : Service() {
         verdictJob = MainScope().launch {
             get<NetworkPolicy>().syncNetworkVerdict().collect { v ->
                 if (v == NetworkVerdict.NONE) {
-                    runCatching { deviceSync.stop() }
+                    // why: loop-bound (the verdict collector); a failed stop or start must not end it; a cancellation is not caught
+                    runCatchingContained { deviceSync.stop() }
                     releaseLocks()
                     getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = true))
                 } else {
                     deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
                     // why: after a reboot nothing else has started device sync, as no activity exists
-                    runCatching { deviceSync.start() }
+                    runCatchingContained { deviceSync.start() }
                     holdMulticast()
                     getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
                 }
@@ -88,7 +90,7 @@ class SyncKeepAliveService : Service() {
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
             val deviceSync = get<SyncService>()
-            MainScope().launch { runCatching { deviceSync.stop() } }
+            MainScope().launch { runCatchingContained { deviceSync.stop() } }
         }
         super.onDestroy()
     }

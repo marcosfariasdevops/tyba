@@ -7,6 +7,7 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -304,7 +305,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val cols = columns(this, ch.table)
-                val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()
+                // why: a key a peer wrote that this build cannot read rejects the row; whatever the read throws on it is that row's failure, so it does not end the batch or the session before its cursor moves; a cancellation is not caught
+                val pk = runCatchingContained { normalizedPk(this, cols, ch.pk) }.getOrNull()
                 if (pk == null) {
                     rejected++
                     continue
@@ -338,7 +340,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         continue
                     }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
-                    val wrote = runCatching {
+                    val wrote = runCatchingContained {
                         usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()

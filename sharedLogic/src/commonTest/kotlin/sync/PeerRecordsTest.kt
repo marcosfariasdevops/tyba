@@ -3,10 +3,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,6 +45,31 @@ class PeerRecordsTest {
         assertEquals(5_000L, gone.lastSeenAtMillis)
         assertEquals(3L to 5L, gone.details.sent to gone.details.received)
         assertEquals("0.14.2", gone.details.app)
+    }
+
+    // why: Room's queries run on a dispatcher in the app, so a cancelled caller is resumed through it and gets a CancellationException back; the default Unconfined test database completes every call in place and never would
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.IO used in a body
+    private fun onDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): TestGraph = testGraph(db = testDatabase(dispatcher), clock = { now })
+
+    @Test fun aConnectionCancelledWhileItEndsStillRecordsItsEnd() = runBlocking<Unit> {
+        val dispatching = onDispatcher()
+        val dispatchingRecords = PeerRecords(dispatching.db, dispatching.prefs, dispatching.clock, SyncStore(dispatching.db, dispatching.clock))
+        dispatching.db.sync().putDevice(SyncDevice("p", "Phone", "cert", 1))
+        dispatchingRecords.connected("p", dialed = true, address = "10.0.0.2:47110", inboundHost = null, hello = null)
+        now = 5_000
+        // why: stop() cancels the session's job, and the session reports its end from a finally
+        val session = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                dispatchingRecords.disconnected("p", current = true)
+            }
+        }
+        yield()
+        session.cancelAndJoin()
+        val gone = dispatchingRecords.overview("me").first().single { it.device.id == "p" }
+        assertEquals(false, gone.status.connected)
+        assertEquals(5_000L, gone.lastSeenAtMillis)
     }
 
     @Test fun aReconnectStartsTheCountsOverAndKeepsWhatItLearned() = runBlocking<Unit> {

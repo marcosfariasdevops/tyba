@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
@@ -43,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberCreatorIds
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -156,13 +156,8 @@ internal class RoomChannelRepository(
     override suspend fun supportsCreator(source: String): Boolean {
         if (source == RSS_SOURCE) return false
         val ext = db.extensions().installed(source) ?: return false
-        return try {
-            Capability.CREATOR in ext.parsedManifest().capabilities
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            false
-        }
+        // why: a stored manifest that no longer decodes offers nothing
+        return ext.manifestOrNull()?.let { Capability.CREATOR in it.capabilities } == true
     }
 
     override suspend fun info(source: String, creatorId: String, fallbackName: String?): ChannelInfo {

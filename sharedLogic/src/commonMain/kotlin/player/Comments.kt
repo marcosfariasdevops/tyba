@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,13 +104,8 @@ public class CommentThreads(
         }
     }
 
-    private suspend fun load(cursor: String?): Page<Comment>? = try {
-        fetch(cursor)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        null
-    }
+    // why: user-triggered (comments opening or scrolling); a page the source cannot give shows as failed, whatever it throws
+    private suspend fun load(cursor: String?): Page<Comment>? = runCatchingExceptions { fetch(cursor) }.getOrNull()
 
     private fun thread(id: String) = _state.value.threads.firstOrNull { it.comment.id == id }
 

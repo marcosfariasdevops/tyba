@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -123,15 +122,9 @@ internal class RoomSubscriptionRepository(
         if (error == null) groupRepository.categorizeLater()
     }
 
-    // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
+    // why: user-triggered (a subscribe); the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
     private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
-        try {
-            db.storeDetails(clock, source, creatorId, rt.creator(creatorId))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return
-        }
+        runCatchingExceptions { db.storeDetails(clock, source, creatorId, rt.creator(creatorId)) }
     }
 
     override suspend fun remove(source: String, creatorId: String) {

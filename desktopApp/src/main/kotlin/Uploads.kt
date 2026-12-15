@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -78,7 +79,7 @@ internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
             ProcessBuilder("gdbus", "monitor", "--session", "--dest", "org.freedesktop.Notifications").redirectErrorStream(true).start().also { p ->
                 Thread({ p.inputStream.bufferedReader().forEachLine(::onLine) }, "notification-actions").apply { isDaemon = true }.start()
             }
-        } catch (ignored: Exception) {
+        } catch (ignored: IOException) {
             null
         }
     }
@@ -115,7 +116,11 @@ private fun freedesktopNotify(title: String, body: String, openLabel: String): L
     ).redirectErrorStream(true).start()
     val out = p.inputStream.bufferedReader().readText()
     if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) Regex("""uint32 (\d+)""").find(out)?.groupValues?.get(1)?.toLong() else null
-} catch (ignored: Exception) {
+} catch (ignored: IOException) {
+    null
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
     null
 }
 

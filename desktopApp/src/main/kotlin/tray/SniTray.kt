@@ -126,13 +126,14 @@ class SniTray private constructor(private val connection: DBusConnection, privat
         internal fun export(title: String, pixmaps: List<IconPixmap>, menu: List<MenuEntry>, onActivate: () -> Unit): Pair<SniTray, String> {
             val connection = session()
             val dbusMenu = DbusMenu(menu)
+            var exported = false
             try {
                 connection.exportObject(ITEM_PATH, StatusNotifierItem("tyba", title, pixmaps, onActivate))
                 connection.exportObject(MENU_PATH, dbusMenu)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: cleans up, then rethrows the same exception
-                connection.close()
-                throw e
+                exported = true
+            } finally {
+                // why: closes the connection when the export did not finish, whatever ended it, and the failure goes on to the caller
+                if (!exported) connection.close()
             }
             return SniTray(connection, dbusMenu) to connection.uniqueName
         }
@@ -143,13 +144,14 @@ class SniTray private constructor(private val connection: DBusConnection, privat
          */
         internal fun show(title: String, pixmaps: List<IconPixmap>, menu: List<MenuEntry>, onActivate: () -> Unit): SniTray {
             val (tray, name) = export(title, pixmaps, menu, onActivate)
+            var registered = false
             try {
                 // why: registering by unique name (the watcher looks for /StatusNotifierItem on it) needs no --own-name in the Flatpak, and closing the connection unregisters
                 tray.connection.getRemoteObject(WATCHER, "/StatusNotifierWatcher", StatusNotifierWatcher::class.java).registerStatusNotifierItem(name)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: cleans up, then rethrows the same exception
-                tray.close()
-                throw e
+                registered = true
+            } finally {
+                // why: closes the tray when the registration did not finish, whatever ended it, and the failure goes on to the caller
+                if (!registered) tray.close()
             }
             return tray
         }

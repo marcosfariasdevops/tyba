@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -98,13 +98,10 @@ public class SuggestionsSession internal constructor(
         }
     }
 
-    private suspend fun askQuietly(source: String, q: String): List<String> = try {
+    // why: user-triggered (typing); a source that cannot suggest offers nothing, whatever it throws, and the other sources' suggestions still show
+    private suspend fun askQuietly(source: String, q: String): List<String> = runCatchingExceptions {
         withTimeoutOrNull(SUGGEST_TIMEOUT_MILLIS) { ask(source, q) }.orEmpty()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        emptyList()
-    }
+    }.getOrDefault(emptyList())
 
     /** The field closed: nothing is offered until the next [onQuery]. */
     public fun clear() {

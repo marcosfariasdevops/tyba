@@ -10,7 +10,9 @@ import kotlinx.coroutines.CancellationException
  * and goes on. This is the one place that owns that catch-all, in place of a `@Suppress("TooGenericExceptionCaught")` per site. A coroutine
  * that is cancelled must stop, so a bare `runCatching` (it also catches [CancellationException]) is not enough, and an [Error] (out of memory,
  * a broken JVM) is not a failure of the call. A call a person asked for (a tap, a search, an import) uses this, and so does a one-off pass
- * that is not repeated on its own; a loop uses [runCatchingContained].
+ * that is not repeated on its own; a loop uses [runCatchingContained]. So does a call a person asked for whose site already contained an [Error]
+ * as that call's own failure (it showed it, as the stream detail read or the downloads move do): switching it here would let the Error leave a
+ * screen action that used to report it, so such a site keeps [runCatchingContained] and only its cancellation changes.
  */
 public inline fun <T> runCatchingExceptions(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException || it !is Exception) throw it }
 

@@ -257,7 +257,8 @@ internal class Refresh(
             claim?.let { mine ->
                 withContext(NonCancellable) {
                     val end = clock()
-                    runCatching { db.refreshLease().put(mine.copy(untilMillis = end, finishedAtMillis = if (completed) end else mine.finishedAtMillis)) }
+                    // why: scheduled, and the round's own result or failure must not be replaced by the release's: a lease that is not put back runs out on its own; an Error is logged
+                    runCatchingContained { db.refreshLease().put(mine.copy(untilMillis = end, finishedAtMillis = if (completed) end else mine.finishedAtMillis)) }.onFailure { e -> if (e !is Exception) CrashReports.error("refresh", e) }
                 }
             }
             running = null

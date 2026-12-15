@@ -305,31 +305,49 @@ public class SyncService(
 
     public suspend fun start() {
         val me = identity()
+        // why: read before anything is bound, so a cancellation of this read leaves nothing to undo
+        val deviceName = name()
         lifecycle.withLock {
             if (running?.isActive == true) return
             store.start(me.id)
             val tls = sockets.tls(me)
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
-            server = s
-            _boundPort.value = s.localPort
-            _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
-            val job = scope.launch(start = CoroutineStart.LAZY) {
-                launch { watchRemovals(me.id) }
-                launch { acceptLoop(s) }
-                launch { dialLoop() }
-                launch {
-                    while (isActive) {
-                        store.prune()
-                        delay(PRUNE_EVERY_MILLIS)
+            var launched = false
+            try {
+                server = s
+                _boundPort.value = s.localPort
+                // why: discovery is an extra, so whatever the platform's mDNS stack throws leaves sync running without it, an Error included; a cancellation is not caught
+                _discovering.value = runCatchingContained { discovery.start(me.id, deviceName, s.localPort) }.isSuccess
+                val job = scope.launch(start = CoroutineStart.LAZY) {
+                    launch { watchRemovals(me.id) }
+                    launch { acceptLoop(s) }
+                    launch { dialLoop() }
+                    launch {
+                        while (isActive) {
+                            store.prune()
+                            delay(PRUNE_EVERY_MILLIS)
+                        }
                     }
+                    launch { closeTunnelsWhenRelayEnds() }
+                    launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
                 }
-                launch { closeTunnelsWhenRelayEnds() }
-                launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
+                running = job
+                // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
+                runScope = CoroutineScope(scope.coroutineContext + job)
+                job.start()
+                launched = true
+            } finally {
+                // why: a start that leaves before its loops run (a cancellation from the discovery, the worker stopped) must not keep the socket or offer its port, since stop() has no job to stop
+                if (!launched) {
+                    runCatching { s.close() }
+                    running?.cancel()
+                    running = null
+                    runScope = null
+                    server = null
+                    _boundPort.value = null
+                    _discovering.value = false
+                }
             }
-            running = job
-            // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
-            runScope = CoroutineScope(scope.coroutineContext + job)
-            job.start()
         }
     }
 
@@ -645,8 +663,9 @@ public class SyncService(
         records.unreachable(id)
     }
 
+    // why: loop-bound (the dial loop tries the next address): one dial's failure, an Error out of the handshake included, is that address's and not the loop's; a cancellation is not caught
     private suspend fun connect(target: PeerAddress): Connection? = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingContained {
             val tls = sockets.tls(identity())
             val socket = tls.syncSocket()
             // why: the socket is closed unless it leaves in a Connection, whatever ended the dial

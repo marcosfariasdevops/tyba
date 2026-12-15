@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CreatorCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -33,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -417,13 +417,10 @@ internal class RoomGroupRepository(
         writes.cached(item)?.let { return it }
         db.itemCategories().get(item.source, item.itemId)?.let { return it }
         if (pause > 0) delay(pause)
-        val category = try {
+        // why: scheduled (the auto-category pass, whose own runCatchingContained logs an Error); an item the source cannot describe stays uncategorized
+        val category = runCatchingExceptions {
             rt.detail(item.itemId).category?.trim().orEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return null
-        }
+        }.getOrElse { return null }
         writes.put(ItemCategory(item.source, item.itemId, category))
         return category
     }
