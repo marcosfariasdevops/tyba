@@ -18,11 +18,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell

@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigationevent.DirectNavigationEventInput
@@ -31,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking

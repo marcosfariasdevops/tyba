@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
@@ -21,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_yes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_type_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

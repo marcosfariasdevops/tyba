@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
@@ -29,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
