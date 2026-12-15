@@ -10,6 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -41,6 +45,8 @@ class RepositoryModuleTest {
                         single { SyncHost() }
                         single<SyncSockets> { JsseSyncSockets() }
                         single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+                        single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+                        single<LoopbackProxies> { SocketLoopbackProxies(get()) }
                     },
             )
         }.koin
