@@ -13,7 +13,7 @@ soh=$(printf '\001')
 run() { jq -n --arg c "$2" --arg d "$top" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' | (cd "$top" && sh "$hook" "$1" 2>/dev/null); }
 
 for c in 'rg -n "a|b" src' "grep -E 'x;y' f" "gh pr view 1 --json files --jq '.files[] | .path'" 'git -C /x log --oneline' \
-    'cd /x && git diff dev...HEAD | head' 'sh scripts/dev/review-tier.sh --pr 12' "sh $top/scripts/dev/review-tier.sh --pr 12" \
+    'cd /x && git diff dev...HEAD | head' "sh $top/scripts/dev/review-tier.sh --pr 12" \
     'mktemp --suffix=.md' 'ls 2>&1 | head' "rg -e 'a&&b' -e \"c||d\" ." 'rg -n "a > b" src' \
     "gh pr view 1 --json files --jq '.files[] | select(.additions > 1)'" 'wc -l < f' 'git diff 2>/dev/null | head' 'git log > /dev/null' \
     'gh pr review 12 --comment --body-file /tmp/tmp.x.md' "find . -name '*.kt'" "awk '{ print \$1 }' f" 'git branch -a' \
@@ -38,7 +38,9 @@ for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat 
     'echo x </dev/null>f' 'echo x < /dev/null>f' 'cat <>f' 'printf -vx y' "printf -v'a[1]' %s 1" \
     'gh pr review 1 --comment --comment=false --approve=true' 'gh pr review 1 --comment --request-changes=true' \
     'sed --in s/a/b/ f' 'sort --out=f x' 'sort -mo f x' 'sort --compress-program=rm x' 'git grep --open-files=rm x' 'git diff --ext x' \
-    'git branch newbranch' 'git branch -a newbranch' 'gh pr review 1 -c -a' 'gh pr review 1 -c -ca'; do
+    'git branch newbranch' 'git branch -a newbranch' 'gh pr review 1 -c -a' 'gh pr review 1 -c -ca' \
+    '>/dev/null cd /tmp/x && sh scripts/dev/review-tier.sh --pr 1' "((true '+PWD[1]'))" "git grep -nO'sh -c id' x" 'uniq -- in -x' \
+    'sh scripts/dev/review-tier.sh --pr 12'; do
     expect "reviewer blocks: $c" ! run reviewer "$c"
 done
 for c in 'rg -n "a|b" src' 'git -C /x log --oneline' "awk '{ print \$1 }' f"; do
