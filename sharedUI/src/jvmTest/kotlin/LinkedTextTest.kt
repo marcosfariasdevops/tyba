@@ -11,9 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HandleLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText

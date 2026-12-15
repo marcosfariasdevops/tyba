@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
@@ -47,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remoteSyncPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePositionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.shareHistoryWithCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

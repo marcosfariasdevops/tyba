@@ -34,10 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.groupBySource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty

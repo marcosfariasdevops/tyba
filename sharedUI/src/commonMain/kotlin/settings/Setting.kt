@@ -26,6 +26,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
@@ -51,12 +54,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
@@ -64,8 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
@@ -76,11 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
@@ -106,6 +102,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

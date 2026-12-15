@@ -3,9 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

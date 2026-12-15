@@ -14,9 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph

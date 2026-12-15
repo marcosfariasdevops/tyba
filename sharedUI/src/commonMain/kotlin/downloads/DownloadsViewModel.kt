@@ -14,9 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents

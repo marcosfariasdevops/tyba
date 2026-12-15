@@ -36,8 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels_none

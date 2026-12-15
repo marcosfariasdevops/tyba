@@ -9,9 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi

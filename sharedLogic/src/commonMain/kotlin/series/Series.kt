@@ -17,15 +17,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchPending
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordsHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberSeriesIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
@@ -76,7 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue

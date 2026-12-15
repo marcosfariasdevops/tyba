@@ -11,13 +11,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
@@ -27,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CancellationException

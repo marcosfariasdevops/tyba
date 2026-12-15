@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -22,8 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

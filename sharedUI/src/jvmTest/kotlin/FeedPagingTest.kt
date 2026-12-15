@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_PAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

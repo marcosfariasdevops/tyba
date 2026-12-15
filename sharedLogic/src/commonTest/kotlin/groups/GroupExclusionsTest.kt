@@ -9,13 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupReason
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

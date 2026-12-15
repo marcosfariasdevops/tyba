@@ -9,9 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkTotals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey

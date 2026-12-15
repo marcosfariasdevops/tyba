@@ -1,13 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref

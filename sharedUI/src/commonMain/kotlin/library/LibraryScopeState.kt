@@ -8,12 +8,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.feedFilterOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 
 /**
  * A Library scope (GLOSSARY) as screen state: the user's picks, reconciled with what the app offers now. [scope] never shows a pick the

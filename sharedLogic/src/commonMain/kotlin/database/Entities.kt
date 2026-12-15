@@ -12,11 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -42,9 +42,9 @@ public data class Subscription(
     val alwaysArchiveSinceMillis: Long? = null,
     /** The channel's category (most common among its newest items), set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = none. */
     val category: String? = null,
-    /** The median gap between the channel's known uploads ([io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
+    /** The median gap between the channel's known uploads ([io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
-    /** Whether this channel's new uploads notify: follow [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
+    /** Whether this channel's new uploads notify: follow [io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
     @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
     /** The channel's description on its source, for group rules (docs/library.md); null = not fetched yet, "" = it has none. */
     val description: String? = null,

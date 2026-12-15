@@ -7,11 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdatesDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ParsedFeed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UPDATES_KEEP_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupRounds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ParsedFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get

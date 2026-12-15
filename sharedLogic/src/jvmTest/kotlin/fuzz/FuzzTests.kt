@@ -10,9 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml

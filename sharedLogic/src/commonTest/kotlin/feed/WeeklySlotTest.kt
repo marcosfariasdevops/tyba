@@ -2,15 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelSignals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WeeklySlot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextSlotCheckAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.planRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.weeklySlot
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone

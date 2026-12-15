@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 /** How often a channel uploads, from the median gap between its known uploads; the feed filters by it. */
 public enum class UploadFrequency { DAILY, FEW_PER_WEEK, WEEKLY, RARELY }

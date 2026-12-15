@@ -1,8 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
 
 public const val AVATAR_CONCURRENCY: Int = 2
 

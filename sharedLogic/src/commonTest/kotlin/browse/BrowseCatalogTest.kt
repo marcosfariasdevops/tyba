@@ -19,12 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSetti
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseCatalog
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS_PER_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation

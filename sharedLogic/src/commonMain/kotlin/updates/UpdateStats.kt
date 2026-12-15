@@ -1,9 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadCadence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Watch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WeeklySlot
 
 /**
  * One source as Settings > Updates shows it: subscriptions per watch tier, calls and refusals in the last 24 h,
