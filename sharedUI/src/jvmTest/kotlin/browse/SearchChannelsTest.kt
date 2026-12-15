@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -66,13 +68,13 @@ class SearchChannelsTest {
     @Test
     fun stripShowsCountAndOpens() = runComposeUiTest {
         var all = 0
-        var opened: ChannelRoute? = null
+        val stack = NavState()
         val channels = (1..25).map { ChannelRoute("s", "c$it", "Chan $it") }
-        setContent { TestHost(testGraph(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
+        setContent { TestHost(testGraph(), shell = testShell(stack = stack)) { ChannelStrip(channels) { all++ } } }
         val label = runBlocking { getString(Res.string.search_channels_see_all, 25) }
         onNodeWithText(label).performClick()
         assertEquals(1, all)
         onNodeWithText("Chan 1").performClick()
-        assertEquals(channels[0], opened)
+        assertEquals(channels[0], stack.channels.lastOrNull())
     }
 }

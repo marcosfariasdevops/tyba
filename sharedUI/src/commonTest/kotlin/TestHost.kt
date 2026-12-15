@@ -64,11 +64,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
@@ -329,10 +329,8 @@ internal fun testShell(
     rail: Boolean = false,
     expanded: Boolean = false,
     large: Boolean = false,
-    stack: ListStack = ListStack(),
-    openChannel: (ChannelRoute) -> Unit = {},
+    stack: NavState = NavState(),
 ): Shell {
-    stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
     val info = when {
         large -> windowInfo(1400, 900)
@@ -341,6 +339,9 @@ internal fun testShell(
     }
     return Shell(Navigator(stack, Overlays(PlayerSheet())), suite, info)
 }
+
+/** The channel pages opened on this stack, oldest first. */
+internal val NavState.channels: List<ChannelRoute> get() = shown.filterIsInstance<ChannelRoute>()
 
 /** Material's V2 window classes for a window of [widthDp] by [heightDp], as `currentWindowAdaptiveInfoV2` computes them. */
 internal fun windowInfo(widthDp: Int, heightDp: Int): WindowAdaptiveInfo {

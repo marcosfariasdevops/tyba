@@ -231,7 +231,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
  * a media link's channel tab. An item's tap goes to [onPlay].
  */
 @Composable
-internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
+internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription

@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
@@ -246,7 +248,7 @@ class CommentsBelowTest {
     }
 
     @Test fun tappingCommentOrReplyAuthorNameOrAvatarOpensItsChannel() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         val feed = mapOf<String?, Page<Comment>>(
             null to Page(
                 listOf(
@@ -267,7 +269,7 @@ class CommentsBelowTest {
         )
         val graph = testGraph()
         setContent {
-            TestHost(graph, shell = testShell(openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(stack = stack)) {
                 Page { CommentsBelow(threads(graph) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
@@ -277,9 +279,8 @@ class CommentsBelowTest {
         assertEquals(Role.Button, onNodeWithTag("comment-avatar-a").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
         onNodeWithText("@alice").performClick()
         onNodeWithTag("comment-avatar-a").performClick()
-        assertEquals(listOf(alice, alice), opened)
+        assertEquals(listOf(alice, alice), stack.channels)
 
-        opened.clear()
         onNodeWithText("1 reply").performClick()
         waitUntil { runCatching { onNodeWithText("reply comment").assertExists() }.isSuccess }
         val carol = ChannelRoute("s", "UC3", "@carol", "https://example.com/c.png")
@@ -287,11 +288,11 @@ class CommentsBelowTest {
         assertEquals(Role.Button, onNodeWithTag("comment-avatar-a.1").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
         onNodeWithText("@carol").performClick()
         onNodeWithTag("comment-avatar-a.1").performClick()
-        assertEquals(listOf(carol, carol), opened)
+        assertEquals(listOf(alice, alice, carol, carol), stack.channels)
     }
 
     @Test fun blankOrMissingAuthorIdStaysNonInteractive() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         val feed = mapOf<String?, Page<Comment>>(
             null to Page(
                 listOf(
@@ -305,7 +306,7 @@ class CommentsBelowTest {
         )
         val graph = testGraph()
         setContent {
-            TestHost(graph, shell = testShell(openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(stack = stack)) {
                 Page { CommentsBelow(threads(graph) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
@@ -323,6 +324,6 @@ class CommentsBelowTest {
             assertNull(node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
             node.performClick()
         }
-        assertEquals(emptyList(), opened)
+        assertEquals(emptyList(), stack.channels)
     }
 }

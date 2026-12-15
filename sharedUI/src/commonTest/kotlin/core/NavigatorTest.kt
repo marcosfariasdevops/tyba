@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.navigation3.runtime.NavKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
@@ -35,49 +36,8 @@ internal class TestReader(var open: Boolean = false) : Overlay {
     }
 }
 
-/** [NavStack] over a list, with `NavController`'s save and restore of top-level destinations. */
-internal class ListStack(start: String = Routes.FEED) : NavStack {
-    private class Entry(val route: Any, val id: Int)
-    private var ids = 0
-    private val entries = mutableListOf(Entry(start, ids++))
-    private val saved = mutableMapOf<Any, List<Entry>>()
-    var onNavigate: (Any) -> Unit = {}
-
-    val routes: List<Any> get() = entries.map { it.route }
-    override val top: Any? get() = entries.lastOrNull()?.route
-    override val topId: Any? get() = entries.lastOrNull()?.id
-
-    override fun navigate(route: Any, singleTop: Boolean) {
-        onNavigate(route)
-        if (!(singleTop && top == route)) entries += Entry(route, ids++)
-    }
-
-    override fun pop() {
-        if (entries.size > 1) entries.removeAt(entries.lastIndex)
-    }
-
-    override fun popTo(route: String) {
-        while (top != route) pop()
-    }
-
-    override fun switchTo(route: String) {
-        val above = entries.drop(1)
-        // why: NavController also files the saved pages under the start destination, the one popUpTo keeps
-        if (above.isNotEmpty()) {
-            above.forEach { saved[it.route] = above }
-            saved.getOrPut(entries.first().route) { above }
-        }
-        entries.retainAll { it === entries.first() }
-        val restored = saved.remove(route)?.also { pages -> saved.values.removeAll { it === pages } }
-        when {
-            restored != null -> entries += restored
-            top != route -> entries += Entry(route, ids++)
-        }
-    }
-}
-
 class NavigatorTest {
-    private val stack = ListStack()
+    private val stack = NavState()
     private val player = PlayerSheet()
     private val reader = TestReader()
     private val nav = Navigator(stack, Overlays(player, reader))
@@ -85,7 +45,7 @@ class NavigatorTest {
 
     private val listeners = mutableListOf<Job>()
 
-    private fun reselections() = mutableListOf<String>().also { heard ->
+    private fun reselections() = mutableListOf<PlaceRoot>().also { heard ->
         listeners += CoroutineScope(UnconfinedTestDispatcher()).launch(start = CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
     }
 
@@ -96,14 +56,14 @@ class NavigatorTest {
         nav.openChannel(channel)
         nav.openMediaLink(MediaLinkRoute(1, "Alice"))
         nav.select(Destination.Feed)
-        assertEquals(listOf<Any>(Routes.FEED), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
     }
 
     @Test fun reselectingADestinationPopsToItsRoot() {
         nav.openSubscriptions()
         nav.openGroups()
         nav.select(Destination.Feed)
-        assertEquals(listOf<Any>(Routes.FEED), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
     }
 
     @Test fun reselectingADestinationAtItsRootAsksItToScrollUp() {
@@ -111,25 +71,63 @@ class NavigatorTest {
         nav.select(Destination.Library)
         assertEquals(emptyList(), heard)
         nav.select(Destination.Library)
-        assertEquals(listOf(Routes.LIBRARY), heard)
+        assertEquals(listOf<PlaceRoot>(LibraryRoute), heard)
     }
 
     @Test fun switchingDestinationsKeepsEachOnesPagesButDropsChannels() {
         nav.openSubscriptions()
         nav.select(Destination.Library)
-        assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SubscriptionsRoute, LibraryRoute), stack.shown)
         assertEquals(Destination.Library, nav.lastDestination)
         nav.openChannel(channel)
         nav.select(Destination.Feed)
-        assertEquals(listOf<Any>(Routes.FEED, Routes.SUBSCRIPTIONS), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SubscriptionsRoute), stack.shown)
         nav.select(Destination.Library)
-        assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SubscriptionsRoute, LibraryRoute), stack.shown)
+    }
+
+    @Test fun backFromADestinationsOwnPageShowsTheFeedAsItWasLeft() {
+        nav.openSubscriptions()
+        nav.select(Destination.Library)
+        nav.back()
+        assertEquals(listOf<NavKey>(FeedRoute, SubscriptionsRoute), stack.shown)
+        assertTrue(nav.highlighted(Destination.Feed))
+    }
+
+    @Test fun aPageLeftForSettingsIsThereWhenItsDestinationIsSelectedAgain() {
+        nav.select(Destination.Library)
+        nav.openChannel(channel)
+        nav.openSettings()
+        nav.back()
+        nav.select(Destination.Library)
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute, channel), stack.shown)
+    }
+
+    @Test fun backToThePageTheFeedWasLeftOnForSettingsHighlightsTheFeed() {
+        nav.openChannel(channel)
+        nav.openSettings()
+        nav.select(Destination.Library)
+        nav.back()
+        assertEquals(channel, stack.top)
+        assertTrue(nav.highlighted(Destination.Feed))
+        assertFalse(nav.highlighted(Destination.Library))
+    }
+
+    @Test fun leavingSettingsForThePageAPlaceWasLeftOnHighlightsThatPlace() {
+        nav.openChannel(channel)
+        nav.openSettings()
+        nav.select(Destination.Library)
+        nav.openSettings()
+        nav.select(Destination.Feed)
+        assertEquals(channel, stack.top)
+        assertTrue(nav.highlighted(Destination.Feed))
+        assertFalse(nav.highlighted(Destination.Library))
     }
 
     @Test fun settingsIsANavigationDestination() {
         nav.select(Destination.Library)
         nav.openSettings()
-        assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute), stack.shown)
         assertFalse(Destination.entries.any(nav::highlighted))
     }
 
@@ -137,41 +135,53 @@ class NavigatorTest {
         nav.select(Destination.Library)
         nav.openSettings()
         nav.select(Destination.Library)
-        assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute), stack.shown)
         assertFalse(nav.inSettings)
     }
 
     @Test fun tunnelInfoIsASettingsPageAndBackReturnsToSettings() {
         nav.openSettings()
         nav.openTunnelInfo()
-        assertEquals(Routes.TUNNEL_INFO, stack.top)
+        assertEquals(TunnelInfoRoute, stack.top)
         assertTrue(nav.inSettings)
         nav.back()
-        assertEquals(Routes.SETTINGS, stack.top)
+        assertEquals(SettingsRoute, stack.top)
     }
 
     @Test fun leavingTunnelInfoThroughTheNavBarShapesTheStackLikeFailedSubscriptions() {
         nav.openSettings()
         nav.openFailedSubscriptions()
         nav.select(Destination.Library)
-        val expected = stack.routes
+        val expected = stack.shown
         nav.select(Destination.Feed)
         nav.openSettings()
         nav.openTunnelInfo()
         nav.select(Destination.Library)
-        assertEquals(expected, stack.routes)
+        assertEquals(expected, stack.shown)
+    }
+
+    @Test fun aPageOpenedOverSettingsKeepsSettingsHighlighted() {
+        nav.openSettings()
+        nav.openFailedSubscriptions()
+        nav.openChannel(channel)
+        assertTrue(nav.inSettings)
+        Destination.entries.forEach { assertFalse(nav.highlighted(it)) }
+        nav.select(Destination.Library)
+        assertFalse(nav.inSettings)
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute), stack.shown)
+        assertEquals(listOf<NavKey>(SettingsRoute), stack.stack(SettingsRoute))
     }
 
     @Test fun settingsKeepsTheDestinationItWasOpenedFrom() {
         nav.select(Destination.Library)
         nav.openSettings()
-        assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute), stack.shown)
         assertFalse(Destination.entries.any(nav::highlighted))
         assertEquals(Destination.Library, nav.lastDestination)
         nav.selectSettings()
-        assertEquals(listOf<Any>(Routes.FEED, Routes.SETTINGS), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute), stack.shown)
         nav.select(Destination.Library)
-        assertEquals(listOf<Any>(Routes.FEED, Routes.LIBRARY), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute), stack.shown)
         assertTrue(nav.highlighted(Destination.Library))
     }
 
@@ -210,15 +220,24 @@ class NavigatorTest {
         nav.mouseBack { reader.open = false }
         nav.mouseForward()
         assertFalse(reader.open)
-        assertEquals(listOf<Any>(Routes.FEED), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
     }
 
     @Test fun mouseBackPopsAndForwardReopens() {
         nav.openChannel(channel)
         nav.mouseBack(nav::back)
-        assertEquals(listOf<Any>(Routes.FEED), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
         nav.mouseForward()
-        assertEquals(listOf<Any>(Routes.FEED, channel), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, channel), stack.shown)
+    }
+
+    @Test fun mouseBackFromADestinationsOwnPageAndForwardReturnsToIt() {
+        nav.select(Destination.Library)
+        nav.mouseBack(nav::back)
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
+        nav.mouseForward()
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute), stack.shown)
+        assertTrue(nav.highlighted(Destination.Library))
     }
 
     @Test fun mouseBackCollapsesThePlayerAndForwardExpandsIt() {
@@ -233,14 +252,14 @@ class NavigatorTest {
         nav.mouseBack(nav::back)
         nav.openSubscriptions()
         nav.mouseForward()
-        assertEquals(listOf<Any>(Routes.FEED, Routes.SUBSCRIPTIONS), stack.routes)
+        assertEquals(listOf<NavKey>(FeedRoute, SubscriptionsRoute), stack.shown)
     }
 
     @Test fun searchingSelectsBrowseUnlessAlreadyThere() {
         val heard = reselections()
         nav.showSearch()
         nav.showSearch()
-        assertEquals(Routes.BROWSE, stack.top)
+        assertEquals(BrowseRoute, stack.top)
         assertEquals(emptyList(), heard)
     }
 }

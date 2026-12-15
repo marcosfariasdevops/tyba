@@ -53,7 +53,7 @@ class SeriesViewModelTest {
     private val route = SeriesRoute("s.ext", "m", "Title")
 
     private fun TestScope.viewModel(
-        handle: SavedStateHandle = seriesHandleOf(route),
+        handle: SavedStateHandle = SavedStateHandle(),
         graph: TestGraph = testGraph(),
         series: SeriesRepository = graph.seriesRepository,
     ): SeriesViewModel = testSeriesViewModel(graph, route, handle, series).also { vm ->
@@ -86,7 +86,7 @@ class SeriesViewModelTest {
     }
 
     @Test fun theOpenDialogsAreRestoredFromTheSavedState() = runTest {
-        val handle = seriesHandleOf(route)
+        val handle = SavedStateHandle()
         viewModel(handle).show(SeriesDialog.LINK)
         val vm = viewModel(handle.restored())
         assertEquals(setOf(SeriesDialog.LINK), vm.uiState.first { it.dialogs.isNotEmpty() }.dialogs)

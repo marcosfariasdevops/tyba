@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -147,11 +146,11 @@ internal class SeriesViewModel(
     sources: InstalledSourcesUseCase,
     titles: TitlesChangesUseCase,
     linkTrust: LinkTrustUseCase,
+    private val route: SeriesRoute,
     private val handle: SavedStateHandle,
     /** Where the local copy's file check runs. */
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val route = handle.toRoute<SeriesRoute>()
     private val source = route.source
     private val seriesId = route.seriesId
 

@@ -79,8 +79,8 @@ internal data class ChannelUiState(
 )
 
 /**
- * A channel page's header, subscription and dialogs (docs/ui.md), for the channel its navigation route names ([handle] holds the route's arguments, as
- * Navigation fills it). The open dialogs live in [handle], so they survive process death. The uploads tabs are not here: a media link's channel tab shares them.
+ * A channel page's header, subscription and dialogs (docs/ui.md), for the channel [route] names, which its destination passes as a Koin parameter
+ * ([channelParameters]). The open dialogs live in [handle], so they survive process death. The uploads tabs are not here: a media link's channel tab shares them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChannelViewModel(
@@ -98,11 +98,12 @@ internal class ChannelViewModel(
     titles: TitlesChangesUseCase,
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
+    route: ChannelRoute,
     handle: SavedStateHandle,
 ) : ViewModel() {
-    private val source: String = checkNotNull(handle[SOURCE])
-    private val creatorId: String = checkNotNull(handle[CREATOR_ID])
-    private val name: String? = handle[NAME]
+    private val source: String = route.source
+    private val creatorId: String = route.creatorId
+    private val name: String? = route.name
     private val key = SubKey(source, creatorId)
 
     private val info = MutableStateFlow<ChannelInfo?>(null)
@@ -239,10 +240,6 @@ internal class ChannelViewModel(
     private class Dialogs(val refreshing: Boolean, val confirmUnsub: Boolean, val subscribing: Boolean, val linking: Boolean)
 
     private companion object {
-        // why: the names of ChannelRoute's properties, which Navigation saves its arguments under
-        const val SOURCE = "source"
-        const val CREATOR_ID = "creatorId"
-        const val NAME = "name"
         const val CONFIRM_UNSUB = "confirmUnsub"
         const val SUBSCRIBING = "subscribing"
         const val LINKING = "linking"

@@ -151,7 +151,7 @@ class SubscriptionsViewModelTest {
     @Test fun aChannelFollowsItsSubscriptionAndTheSavedDialogs() = runTest {
         seed()
         val route = ChannelRoute("rss", "https://h/alpha", "Alpha")
-        val handle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar))
+        val handle = SavedStateHandle()
         val vm = testChannelViewModel(graph, route, handle).tracked()
         backgroundScope.launch { vm.uiState.collect {} }
         assertEquals("Alpha", vm.uiState.first { it.subscription != null }.subscription?.name)

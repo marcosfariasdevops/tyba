@@ -223,7 +223,7 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 /** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
+internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel(parameters = seriesParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription

@@ -77,18 +77,18 @@ class ContextMenusTest {
     private fun check(
         items: List<String>,
         seed: suspend (TestGraph, TybaDatabase) -> Unit,
-        content: @Composable (TestGraph, ListStack) -> Unit,
+        content: @Composable (TestGraph, NavState) -> Unit,
         ready: ComposeUiTest.() -> Unit,
         entry: ComposeUiTest.() -> SemanticsNodeInteraction,
         more: ComposeUiTest.() -> SemanticsNodeInteraction,
         width: Int = 1000,
-        clicked: ComposeUiTest.(ListStack) -> Boolean,
+        clicked: ComposeUiTest.(NavState) -> Boolean,
     ) {
         for (viaRightClick in listOf(true, false)) {
             runDesktopComposeUiTest(width, 2000) {
                 val db = testDatabase()
                 val lib = testGraph(db).also { runBlocking { seed(it, db) } }
-                val stack = ListStack()
+                val stack = NavState()
                 setContent { TestHost(lib, shell = testShell(stack = stack)) { content(lib, stack) } }
                 ready()
                 val was = clicked(stack)
@@ -150,6 +150,6 @@ class ContextMenusTest {
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },
         { onAllNodes(hasContentDescription(s(Res.string.common_more_options))).onFirst() },
-        clicked = { it.routes.size > 1 },
+        clicked = { it.shown.size > 1 },
     )
 }

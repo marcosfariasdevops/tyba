@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -117,7 +116,7 @@ internal data class MediaLinkUiState(
 
 /**
  * A media link's page state over the repositories (ADR 0006): the page and its watch time, the open tab, the open dialogs and the actions on the link and
- * its members. The link is the route's, read from [handle]; the tab and the open dialogs live in [handle], so they survive process death. The open member's
+ * its members. The link is [route]'s, a Koin parameter ([mediaLinkParameters]); the tab and the open dialogs live in [handle], so they survive process death. The open member's
  * own page comes from [channels] or [series]; the shared use cases give the items' status ([itemStatus]) and menu ([actions]), the layout, the installed
  * extensions, the content gate and what a post's links do ([linkTrust]).
  */
@@ -137,9 +136,10 @@ internal class MediaLinkViewModel(
     sources: InstalledSourcesUseCase,
     private val gate: ContentGateUseCase,
     linkTrust: LinkTrustUseCase,
+    route: MediaLinkRoute,
     handle: SavedStateHandle,
 ) : ViewModel() {
-    private val id = handle.toRoute<MediaLinkRoute>().id
+    private val id = route.id
 
     private val tab = handle.getMutableStateFlow(TAB, RECENT_TAB)
     private val renaming = handle.getMutableStateFlow(RENAMING, false)

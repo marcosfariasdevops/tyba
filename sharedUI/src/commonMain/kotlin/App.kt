@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,13 +68,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.reduced
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
@@ -105,11 +102,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DataSaverImageLoader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -122,17 +124,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavStack
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TabMemories
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
@@ -142,8 +145,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.pushedKinds
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberShownEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reopenLanguageSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.screenName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
@@ -261,32 +265,6 @@ private val Destination.label: StringResource get() = when (this) {
     Destination.Browse -> Res.string.nav_browse
 }
 
-/** [NavStack] over the app's `NavController`. */
-private class NavControllerStack(private val nav: NavHostController) : NavStack {
-    override val top: Any? get() = nav.currentBackStackEntry?.let { e ->
-        pushedKinds.firstNotNullOfOrNull { it.routeOf(e) } ?: e.destination.route
-    }
-    override val topId: Any? get() = nav.currentBackStackEntry?.id
-
-    override fun navigate(route: Any, singleTop: Boolean) {
-        if (route is String) nav.navigate(route) { launchSingleTop = singleTop } else nav.navigate(route) { launchSingleTop = singleTop }
-    }
-
-    override fun pop() {
-        nav.popBackStack()
-    }
-
-    override fun popTo(route: String) {
-        nav.popBackStack(route, inclusive = false)
-    }
-
-    override fun switchTo(route: String) = nav.navigate(route) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
@@ -316,7 +294,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
             val colors = themeColors(look.palette, look.mode, systemTheme())
             TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(io)), look.correction, look.correctionIntensity, wholeApp), colors) {
                 SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
-                val nav = rememberNavController()
+                val navState = rememberNavState()
                 val reduce = reduceMotion()
                 val scope = rememberCoroutineScope()
                 val notices = remember { Notices(SnackbarHostState(), scope) }
@@ -340,22 +318,16 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val chrome = MaterialTheme.colorScheme.surfaceContainer
                 val overlays = remember(player) { Overlays(player) }
                 val navigator = rememberSaveable(
-                    nav,
+                    navState,
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
+                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
                     ),
-                ) { Navigator(NavControllerStack(nav), overlays) }
-                // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0015)
-                LaunchedEffect(nav, navigator) { nav.currentBackStackEntryFlow.collect { navigator.onStackChanged() } }
+                ) { Navigator(navState, overlays) }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
                 var pairFromTray by remember { mutableStateOf(false) }
-                // why: the graph is set by the NavHost below the gate, so after an unlock it can lag the state change by a frame
-                val untilShown: suspend () -> Unit = {
-                    lock?.state?.first { it == LockState.OPEN }
-                    nav.currentBackStackEntryFlow.first()
-                }
+                val untilShown: suspend () -> Unit = { lock?.state?.first { it == LockState.OPEN } }
                 desktop?.openFeed?.let { openFeed ->
                     LaunchedEffect(openFeed, lock) {
                         openFeed.collect {
@@ -427,9 +399,9 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     onDispose { player.showSeries = {} }
                 }
                 // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
-                val screen = screenName(nav.currentBackStackEntryAsState().value?.destination)
+                val screen = screenName(navState.top)
                 DisposableEffect(screen) {
-                    if (screen != null) Diagnostics.mark("screen $screen")
+                    Diagnostics.mark("screen $screen")
                     onDispose {}
                 }
                 val inSettings = navigator.inSettings
@@ -535,47 +507,50 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             navIcon()
                         }
                     }
-                    val content: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier) {
+                    val back = navigator::back
+                    val pages = entryProvider<NavKey> {
+                        entry<FeedRoute> {
+                            Tab(tabs, FeedRoute) {
+                                FeedScreen(
+                                    onPlay = player::open,
+                                    onOpenSubscriptions = navigator::openSubscriptions,
+                                    onSearchSources = { q ->
+                                        search.field.submit(q, BrowsePlace.Home)
+                                        navigator.showSearch()
+                                    },
+                                )
+                            }
+                        }
+                        entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
+                        entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
+                        entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
+                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
+                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
+                        entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
+                        entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
+                        entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
+                        entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
+                    }
+                    // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
+                    val shownEntries = rememberShownEntries(navState, pages)
+                    val content: @Composable () -> Unit = {
+                        Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
                                 Surface(Modifier.fillMaxSize()) {
-                                    NavHost(
-                                        nav,
-                                        startDestination = Routes.FEED,
-                                        enterTransition = { navEnter(reduce) },
-                                        exitTransition = { navExit(reduce) },
-                                        popEnterTransition = { navEnter(reduce) },
-                                        popExitTransition = { navExit(reduce) },
-                                    ) {
-                                        val back = navigator::back
-                                        composable(Routes.FEED) {
-                                            Tab(tabs, Routes.FEED) {
-                                                FeedScreen(
-                                                    onPlay = player::open,
-                                                    onOpenSubscriptions = navigator::openSubscriptions,
-                                                    onSearchSources = { q ->
-                                                        search.field.submit(q, BrowsePlace.Home)
-                                                        navigator.showSearch()
-                                                    },
-                                                )
-                                            }
-                                        }
-                                        composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
-                                        composable(Routes.GROUPS) { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
-                                        composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                                        composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(search, onPlay = player::open) } }
-                                        composable<ChannelRoute> { entry -> ChannelScreen(entry.toRoute(), onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                                        composable<SeriesRoute> { entry -> SeriesScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<MediaLinkRoute> { entry -> MediaLinkScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<TagRoute> { entry -> TagScreen(entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(search, entry.toRoute(), onPlay = player::open, onBack = back) }
-                                        composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(onBack = back) }
-                                        composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
-                                        composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
-                                    }
+                                    // why: the app owns its back stacks (docs/ui.md); NavDisplay shows them and hands system back, predictive back included, to the navigator
+                                    NavDisplay(
+                                        entries = shownEntries,
+                                        onBack = back,
+                                        transitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
+                                        popTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
+                                        predictivePopTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
+                                    )
                                 }
                                 // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
                                 if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
@@ -616,24 +591,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             // why: the destinations and Settings sit as one group in the middle of the rail
                             navigationItemVerticalArrangement = Arrangement.Center,
                         ) {
-                            if (rail) {
-                                // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                                val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                                // why: docs/ui.md, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
-                                Column(Modifier.fillMaxSize()) {
-                                    if (desktop?.window != null) {
-                                        WindowButtonStrip()
-                                    } else {
-                                        Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
-                                    }
-                                    Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            // why: docs/ui.md, with a rail the desktop window buttons sit in the chrome above the card, without a title bar
+                            ShellFrame(rail, header = {
+                                when {
+                                    !rail -> WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                                    desktop?.window != null -> WindowButtonStrip()
+                                    else -> Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
                                 }
-                            } else {
-                                Column(Modifier.fillMaxSize()) {
-                                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                                    content(Modifier.weight(1f))
-                                }
-                            }
+                            }, content = content)
                         }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                         ReaderScreen(player, together)
@@ -704,5 +669,20 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
 
             else -> icon()
         }
+    }
+}
+
+/**
+ * The frame around the pages: [header], then [content]; with [rail], [content] is a rounded card on the chrome (docs/ui.md).
+ * [content] keeps one slot for the rail and the bar, so a window crossing the breakpoint keeps every page's saved state.
+ */
+@Composable
+internal fun ShellFrame(rail: Boolean, header: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier.fillMaxSize()) {
+        header()
+        val card = if (rail) Modifier.padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large) else Modifier
+        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+        val navInsets = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)) else Modifier
+        Box(Modifier.weight(1f).then(card).then(navInsets)) { content() }
     }
 }
