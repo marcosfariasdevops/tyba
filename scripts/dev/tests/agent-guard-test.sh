@@ -23,7 +23,10 @@ for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat 
     'echo "a\\"; rm x' "echo 'a'\"b\"; rm x" 'gh pr review 1 --approve' 'sed -i s/a/b/ f' \
     "echo \$'\\'';rm x" "echo # '$nl"'cat x;rm y #'"'" "cat <<true$nl"'true '"'$nl"'true'"$nl"'cat x ; rm y' \
     'echo "${HOME#'"'"'"'"'"'}"; rm y' 'echo a\>& rm x' 'cd /tmp/x && sh scripts/dev/review-tier.sh --pr 1' \
-    'sh /tmp/x/scripts/dev/review-tier.sh --pr 1' 'a/b=c ls' 'PATH= ls' 'HOME='; do
+    'sh /tmp/x/scripts/dev/review-tier.sh --pr 1' 'a/b=c ls' 'PATH= ls' 'HOME=' \
+    "echo \`echo '\`; rm x; echo \`'\`" 'echo `echo "``echo x;rm y`' 'git -C "/tmp/a log b/../.." commit -am x' \
+    'sh scripts/dev/review-tier.sh --label --base=master dev' 'sh scripts/dev/review-tier.sh --pr 1 --title=x' 'sh scripts/dev/review-tier.sh --pr x1' \
+    'gh pr review 1 --comment --body x "--approve"' 'sed "-i" s/a/b/ f' "find . -ex''ec rm {} +"; do
     expect "reviewer blocks: $c" ! run reviewer "$c"
 done
 for c in 'rg -n "a|b" src' 'git -C /x log --oneline' "awk '{ print \$1 }' f"; do
