@@ -15,7 +15,7 @@ public val syncModule: Module get() = module {
     single {
         // why: lazy, so building device sync does not build the media links' copies and the tracking under them; a peer's changes come later
         val copies = inject<Copies>()
-        SyncService(get(), get(), get(), get(Clock), onApplied = { copies.value.rematchAfterSync(it) })
+        SyncService(get(), get(), get(), get(Clock), get(), onApplied = { copies.value.rematchAfterSync(it) })
     }
     single { ThisDevice(get()) }
     single {
