@@ -263,6 +263,17 @@ expect "a dismissed review does not count" has "$out" "review=standard"
 round $code $test "[$(review_json me standard C1), $(review_json me standard C2)]"
 expect "a review at the tier on the head needs the tier again" has "$out" "review=standard"
 expect "a review on the head names no commit" ! has "$out" "since="
+# A pull request whose diff names a path it cannot read gets no lighter round
+new_repo
+git checkout -q -b feat/9-x
+c1=$(commit_file $code)
+mkdir -p docs && echo a > 'docs/a b.md' && git add docs && git commit -q -m "docs: a b"
+c2=$(git rev-parse HEAD)
+git push -q origin HEAD:refs/pull/9/head
+pr_view "$c2" "[$(review_json me standard "$c1")]"
+gh_rule 0 'pr edit 9 *' "true"
+out=$(sh "$tier" --pr 9 2> /dev/null) || true
+expect "an unreadable path keeps the round at the tier" has "$out" "review=standard"
 # A force push: the reviewed commit exists, but is no longer on the branch
 new_repo
 git checkout -q -b feat/9-x
