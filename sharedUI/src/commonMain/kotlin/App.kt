@@ -539,8 +539,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
-                    val content: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier) {
+                    val content: @Composable () -> Unit = {
+                        Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
                                 Surface(Modifier.fillMaxSize()) {
                                     // why: the app owns its back stacks (docs/ui.md); NavDisplay shows them and hands system back, predictive back included, to the navigator
@@ -677,12 +677,12 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
  * [content] keeps one slot for the rail and the bar, so a window crossing the breakpoint keeps every page's saved state.
  */
 @Composable
-internal fun ShellFrame(rail: Boolean, header: @Composable () -> Unit, content: @Composable (Modifier) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
+internal fun ShellFrame(rail: Boolean, header: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier.fillMaxSize()) {
         header()
         val card = if (rail) Modifier.padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large) else Modifier
         // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
         val navInsets = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)) else Modifier
-        Box(Modifier.weight(1f).then(card)) { content(Modifier.fillMaxSize().then(navInsets)) }
+        Box(Modifier.weight(1f).then(card).then(navInsets)) { content() }
     }
 }
