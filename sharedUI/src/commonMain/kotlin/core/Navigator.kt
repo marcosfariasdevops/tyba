@@ -48,7 +48,8 @@ internal class Navigator(
     /** The place of a destination selected again while at its own page, for its screen to scroll to the top. */
     val reselected: SharedFlow<PlaceRoot> = reselectedRoots
 
-    val inSettings: Boolean get() = (here as? PlaceRoute)?.root == SettingsRoute
+    // why: a page pushed over Settings (a channel from Failed subscriptions) keeps Settings the place showing
+    val inSettings: Boolean get() = stack.current == SettingsRoute
     val atBrowse: Boolean get() = here == BrowseRoute
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
