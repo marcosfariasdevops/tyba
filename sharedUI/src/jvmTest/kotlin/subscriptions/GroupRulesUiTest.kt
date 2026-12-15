@@ -29,7 +29,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
@@ -58,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import kotlinx.coroutines.flow.first

@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -16,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

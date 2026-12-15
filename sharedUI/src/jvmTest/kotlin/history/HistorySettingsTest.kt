@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -28,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection

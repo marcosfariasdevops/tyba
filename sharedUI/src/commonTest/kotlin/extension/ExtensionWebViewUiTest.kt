@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -26,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

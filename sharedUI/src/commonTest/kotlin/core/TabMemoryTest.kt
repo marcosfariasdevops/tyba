@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map

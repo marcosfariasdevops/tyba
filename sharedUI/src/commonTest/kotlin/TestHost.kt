@@ -14,6 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -113,12 +116,15 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
@@ -126,6 +132,8 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.util.Collections
 import java.util.WeakHashMap
+import androidx.compose.ui.test.v2.runComposeUiTest as runV2ComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest as runV2DesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 // why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
@@ -378,4 +386,24 @@ internal fun TestHost(
             LocalGridMargin provides shell.window.windowMargin,
         ) { Surface { content() } }
     }
+}
+
+/**
+ * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(Dispatchers.Unconfined)` before the test.
+ * `collectAsStateWithLifecycle` collects on `Dispatchers.Main.immediate`, and the tests exclude `kotlinx-coroutines-swing`, so without a Main a screen
+ * test fails. Work runs inline on the calling thread and `delay` keeps real time. Main stays set after the test, so a coroutine that finishes late still finds it;
+ * a ViewModel test sets and resets Main itself. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
+ */
+// why: the public kotlinx-coroutines-test API; a JUnit extension would not reach the JVM run, which is on JUnit 4 (kotlin-test-junit through :testing), and a ServiceLoader factory rests on coroutines internals
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+internal fun runComposeUiTest(block: suspend ComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(Dispatchers.Unconfined)
+    runV2ComposeUiTest(block = block)
+}
+
+/** [androidx.compose.ui.test.v2.runDesktopComposeUiTest] of a [width] by [height] pixel window, with the Main dispatcher of [runComposeUiTest]. */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, block: suspend DesktopComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(Dispatchers.Unconfined)
+    runV2DesktopComposeUiTest(width, height, block = block)
 }

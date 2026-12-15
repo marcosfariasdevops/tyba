@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
@@ -37,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection

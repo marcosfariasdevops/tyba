@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
@@ -84,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel

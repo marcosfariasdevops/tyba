@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -23,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_queue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_dislike
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_like
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_unlike
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import kotlinx.coroutines.runBlocking
