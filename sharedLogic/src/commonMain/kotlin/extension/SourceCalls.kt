@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
