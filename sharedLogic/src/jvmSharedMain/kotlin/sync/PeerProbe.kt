@@ -7,7 +7,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
-internal actual fun probePeer(address: String, target: PeerAddress, identity: DeviceIdentity, timeoutMillis: Int): Probe {
+internal fun probePeer(address: String, target: PeerAddress, identity: DeviceIdentity, timeoutMillis: Int): Probe {
     val resolved = InetSocketAddress(target.hostString, target.port)
     if (resolved.isUnresolved) return Probe(address, Reach.UNKNOWN_HOST)
     val socket = syncContext(identity).syncSocket()

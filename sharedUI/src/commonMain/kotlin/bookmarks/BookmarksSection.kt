@@ -34,12 +34,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -105,7 +105,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
                 state.byChannel -> {
                     val d = state.density
                     val gridState = rememberLazyGridState()
-                    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+                    ScrollToTopOnReselect(LibraryRoute, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size
                     PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                         items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { events.onChannel(c.key) } }
@@ -114,7 +114,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
 
                 else -> {
                     val gridState = rememberLazyGridState()
-                    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+                    ScrollToTopOnReselect(LibraryRoute, gridState)
                     MediaGrid(listLayout, gridState) {
                         groups.forEach { g ->
                             item(key = "item/${g.item.source}/${g.item.itemId}", span = { GridItemSpan(maxLineSpan) }, contentType = "item") {

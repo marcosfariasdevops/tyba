@@ -24,11 +24,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -171,7 +171,7 @@ class BrowseShelvesTest {
     }
 
     @Test fun backFromASourcePageLeavesBrowseSelected() {
-        val stack = ListStack()
+        val stack = NavState()
         val nav = Navigator(stack, Overlays())
         nav.select(Destination.Browse)
         nav.openBrowseSource(BrowseSourceRoute("a"))
@@ -180,7 +180,7 @@ class BrowseShelvesTest {
         nav.back()
         assertEquals(BrowseSourceRoute("a"), stack.top)
         nav.back()
-        assertEquals(Routes.BROWSE, stack.top)
+        assertEquals(BrowseRoute, stack.top)
         assertEquals(true, nav.highlighted(Destination.Browse))
     }
 

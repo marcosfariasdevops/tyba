@@ -24,7 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupEditor
@@ -83,7 +83,7 @@ class MediaLinkUiTest {
 
     @Test fun newMediaLinkPicksASubscriptionAndOpensTheNewPage() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
-        val stack = ListStack()
+        val stack = NavState()
         setContent { TestHost(graph, shell = testShell(stack = stack)) { AddToMediaLinkScreen(alpha.asMember(), wide = true) {} } }
         assertExists(hasTestTag("link-picker-new"))
         onNodeWithTag("link-picker-new").performClick()
@@ -93,8 +93,8 @@ class MediaLinkUiTest {
         assertIdle { links().links.size == 1 }
         val made = links().links.single()
         assertEquals(listOf(alpha.memberKey, clips.memberKey), made.keys)
-        assertIdle { stack.routes.lastOrNull() is MediaLinkRoute }
-        assertEquals(made.id, (stack.routes.last() as MediaLinkRoute).id)
+        assertIdle { stack.shown.lastOrNull() is MediaLinkRoute }
+        assertEquals(made.id, (stack.shown.last() as MediaLinkRoute).id)
     }
 
     @Test fun thePageShowsRecentThenOneTabPerMember() = runDesktopComposeUiTest(1000, 900) {

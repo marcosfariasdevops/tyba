@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
@@ -60,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
@@ -196,8 +196,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val type = pickedType(view.state.types, state.type)
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
-    ScrollToTopOnReselect(Routes.BROWSE, session.field.grid)
-    ScrollToTopOnReselect(Routes.BROWSE, session.homeGrid)
+    ScrollToTopOnReselect(BrowseRoute, session.field.grid)
+    ScrollToTopOnReselect(BrowseRoute, session.homeGrid)
     LaunchedEffect(type) {
         if (session.homeType != type) {
             session.homeType = type

@@ -44,16 +44,16 @@ internal fun testGroupsViewModel(graph: TestGraph, handle: SavedStateHandle = Sa
 /** The Failed subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testFailedSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): FailedSubscriptionsViewModel = FailedSubscriptionsViewModel(graph.subscriptions, graph.feed, TestCore(graph).sources, handle)
 
-/** The Channel ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): Navigation puts the route's arguments in the saved state. */
+/** The Channel ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): the route is its Koin parameter, [handle] its entry's saved state. */
 internal fun testChannelViewModel(
     graph: TestGraph,
     route: ChannelRoute,
-    handle: SavedStateHandle = SavedStateHandle(mapOf("source" to route.source, "creatorId" to route.creatorId, "name" to route.name, "avatar" to route.avatar)),
+    handle: SavedStateHandle = SavedStateHandle(),
 ): ChannelViewModel {
     val core = TestCore(graph)
     return ChannelViewModel(
         graph.subscriptions, graph.channels, graph.mediaLinkRepository, graph.feed, graph.prefs, graph.groups, graph.playlistRepository,
-        core.status, core.actions, core.links, core.gate, core.titles, core.density, core.sources, handle,
+        core.status, core.actions, core.links, core.gate, core.titles, core.density, core.sources, route, handle,
     )
 }
 

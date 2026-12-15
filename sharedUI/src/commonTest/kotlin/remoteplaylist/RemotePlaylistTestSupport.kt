@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
-import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
@@ -9,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
-/** A [RemotePlaylistViewModel] over [graph], as Koin builds it at the destination, with the route's fields in its SavedStateHandle as the navigation graph puts them, so toRoute reads them back. */
+/** A [RemotePlaylistViewModel] of [route] over [graph], as Koin builds it at the destination, with the route as its Koin parameter. */
 internal fun testRemotePlaylistViewModel(graph: TestGraph, route: RemotePlaylistRoute): RemotePlaylistViewModel = RemotePlaylistViewModel(
     graph.channels,
     graph.playlistRepository,
@@ -18,21 +17,7 @@ internal fun testRemotePlaylistViewModel(graph: TestGraph, route: RemotePlaylist
     LayoutDensityUseCase(graph.prefs),
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     graph.prefs,
-    remotePlaylistHandle(route),
-)
-
-// why: a nullable field the route leaves null is left out, as the navigation graph leaves it out of the arguments
-internal fun remotePlaylistHandle(route: RemotePlaylistRoute): SavedStateHandle = SavedStateHandle(
-    buildMap<String, Any?> {
-        put("source", route.source)
-        put("playlistId", route.playlistId)
-        put("title", route.title)
-        put("itemCount", route.itemCount)
-        route.thumbnail?.let { put("thumbnail", it) }
-        route.creatorId?.let { put("creatorId", it) }
-        route.creatorName?.let { put("creatorName", it) }
-        route.creatorAvatar?.let { put("creatorAvatar", it) }
-    },
+    route,
 )
 
 private fun remoteItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)

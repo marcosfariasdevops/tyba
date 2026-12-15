@@ -21,7 +21,14 @@ import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedTrustManager
 
-internal actual fun syncTls(identity: DeviceIdentity): SyncTls = JvmSyncTls(syncContext(identity))
+/** [SyncSockets] on the platform's JSSE provider, the same on the JVM and Android. */
+public class JsseSyncSockets : SyncSockets {
+    override fun tls(identity: DeviceIdentity): SyncTls = JvmSyncTls(syncContext(identity))
+
+    override fun probe(address: String, target: PeerAddress, identity: DeviceIdentity, timeoutMillis: Int): Probe = probePeer(address, target, identity, timeoutMillis)
+
+    override fun splice(peer: Upstream, destination: Upstream): Unit = spliceTunnel(peer, destination)
+}
 
 private class JvmSyncTls(private val context: SSLContext) : SyncTls {
     override fun syncSocket(): TlsSocket = JvmTlsSocket(context.syncSocket())

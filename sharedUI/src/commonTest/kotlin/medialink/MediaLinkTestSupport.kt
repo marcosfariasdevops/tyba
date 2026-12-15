@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
-/** A [MediaLinkViewModel] over [graph]'s repositories for [route], as Koin builds it, with the saved state Navigation would hand the destination. */
-internal fun testMediaLinkViewModel(graph: TestGraph, route: MediaLinkRoute, handle: SavedStateHandle = mediaLinkHandle(route)) = MediaLinkViewModel(
+/** A [MediaLinkViewModel] over [graph]'s repositories for [route], as Koin builds it: the route is its Koin parameter, [handle] its entry's saved state. */
+internal fun testMediaLinkViewModel(graph: TestGraph, route: MediaLinkRoute, handle: SavedStateHandle = SavedStateHandle()) = MediaLinkViewModel(
     graph.mediaLinkRepository,
     graph.history,
     graph.seriesRepository,
@@ -27,15 +27,8 @@ internal fun testMediaLinkViewModel(graph: TestGraph, route: MediaLinkRoute, han
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     ContentGateUseCase(graph.prefs, graph.gatekeeper),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    route,
     handle,
-)
-
-/** The saved state of a media link destination: the route's properties by name, which `toRoute` reads back. */
-internal fun mediaLinkHandle(route: MediaLinkRoute) = SavedStateHandle(
-    buildMap<String, Any?> {
-        put("id", route.id)
-        route.name?.let { put("name", it) }
-    },
 )
 
 private fun mediaLinkItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)

@@ -110,7 +110,7 @@ private class TagEvents(
 
 /** The tag page (docs/library.md): the works [route]'s source lists under the tag, from [viewModel]; a card's tap goes to [onPlay]. */
 @Composable
-internal fun TagScreen(route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
+internal fun TagScreen(route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel(parameters = tagParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = remember(viewModel) { TagEvents(viewModel::refresh, viewModel::loadMore, viewModel::setDensity, viewModel::sfwOff, viewModel.menu) }
     TagContent(state, events, route, onPlay, onBack)

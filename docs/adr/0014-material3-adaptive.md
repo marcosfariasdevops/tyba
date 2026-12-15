@@ -8,6 +8,7 @@ The shell once chose its navigation by hand and every screen derived its own lay
 ## Decision
 - Follow the library's own way: window classes for screens that fill the window, the pane's own width for content in a pane.
 - Navigation is the navigation suite; there is no desktop header and no menu bar.
+- The back stacks are the app's own state, shown by Navigation 3's `NavDisplay`, one stack per place of the suite ([docs/ui.md](../ui.md#destinations-and-navigation)). A list and detail that are two destinations would use the adaptive list-detail scene strategy; the list-detail layouts inside one destination (Library's sections, Settings' categories, a bookmark's items) stay `ListDetailPaneScaffold`, whose bar and selection belong to that destination.
 - Use the canonical layouts (list-detail, supporting pane) where a screen fits one.
 - Use Material's components over hand-made ones; where Material has none, the app has exactly one shared component.
 - One pattern per concern across screens.
@@ -15,6 +16,7 @@ The shell once chose its navigation by hand and every screen derived its own lay
 
 ## Alternatives
 - A hand-made navigation decision: ignores Material's tabletop and short-window rules.
+- Navigation Compose's `NavHost` with typed routes: the back stack is the library's, not the app's, and Navigation 3 is the current Jetpack and Compose Multiplatform line.
 - Window-class breakpoints everywhere: a narrow pane of a wide window still reads expanded.
 - A Swing `MenuBar`: ignores the color scheme, shapes and type, and has no Android counterpart.
 - Per-screen widgets: a second widget beside the one Material ships, drifting per screen.

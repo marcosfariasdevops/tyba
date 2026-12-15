@@ -212,6 +212,8 @@ public class SyncService(
     private val syncHost: SyncHost,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** The platform's TLS sockets, probe and splice. */
+    private val sockets: SyncSockets,
     private val discovery: Discovery = syncHost.discovery,
     private val platformName: String = syncHost.deviceName,
     private val port: Int = SYNC_PORT,
@@ -301,7 +303,7 @@ public class SyncService(
         lifecycle.withLock {
             if (running?.isActive == true) return
             store.start(me.id)
-            val tls = syncTls(me)
+            val tls = sockets.tls(me)
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
             server = s
             _boundPort.value = s.localPort
@@ -618,7 +620,7 @@ public class SyncService(
     /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
     public suspend fun probe(address: String): Probe = withContext(ioDispatcher) {
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
-        probePeer(address, target, identity(), CONNECT_TIMEOUT_MILLIS)
+        sockets.probe(address, target, identity(), CONNECT_TIMEOUT_MILLIS)
     }
 
     private suspend fun dialPeer(id: String) {
@@ -640,7 +642,7 @@ public class SyncService(
 
     private suspend fun connect(target: PeerAddress): Connection? = withContext(ioDispatcher) {
         runCatching {
-            val tls = syncTls(identity())
+            val tls = sockets.tls(identity())
             val socket = tls.syncSocket()
             // why: the socket is closed unless it leaves in a Connection, whatever ended the dial
             var handedOver = false
@@ -773,7 +775,7 @@ public class SyncService(
             peers.serveTunnel(c.peerId, t, c.channel, admit = c::admit) { up ->
                 withContext(ioDispatcher) {
                     c.socket.soTimeout = 0
-                    spliceTunnel(c.socket.asUpstream(), up)
+                    sockets.splice(c.socket.asUpstream(), up)
                 }
             }
         } finally {

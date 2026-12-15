@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -61,7 +59,7 @@ internal data class RemotePlaylistUiState(
 
 /**
  * A source playlist, paged through [channels], each item with its status from [itemStatus], and saved to the library as a synced playlist through
- * [playlists]; [actions] are its items' menu. The playlist is the destination's [RemotePlaylistRoute], read from [handle]; the first page loads when
+ * [playlists]; [actions] are its items' menu. The playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when
  * the ViewModel is made.
  */
 internal class RemotePlaylistViewModel(
@@ -72,9 +70,8 @@ internal class RemotePlaylistViewModel(
     layout: LayoutDensityUseCase,
     sources: InstalledSourcesUseCase,
     private val prefs: PrefStore,
-    handle: SavedStateHandle,
+    private val route: RemotePlaylistRoute,
 ) : ViewModel() {
-    private val route = handle.toRoute<RemotePlaylistRoute>()
     private val paging = MutableStateFlow(Paging())
     private val density = layout.density(LayoutScreen.REMOTE_PLAYLIST)
 

@@ -13,18 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
-/** The saved state a navigation entry holds for [route]: its arguments under the property names, which `toRoute` reads back. */
-internal fun seriesHandleOf(route: SeriesRoute): SavedStateHandle = SavedStateHandle(
-    buildMap {
-        put("source", route.source)
-        put("seriesId", route.seriesId)
-        route.title?.let { put("title", it) }
-        route.poster?.let { put("poster", it) }
-    },
-)
-
-/** The series page's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); [series] stands in for its series repository. */
-internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: SavedStateHandle = seriesHandleOf(route), series: SeriesRepository = graph.seriesRepository): SeriesViewModel = SeriesViewModel(
+/** The series page's ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): the route is its Koin parameter, [handle] its entry's saved state; [series] stands in for its series repository. */
+internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: SavedStateHandle = SavedStateHandle(), series: SeriesRepository = graph.seriesRepository): SeriesViewModel = SeriesViewModel(
     series,
     graph.subscriptions,
     graph.tracking,
@@ -39,6 +29,7 @@ internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: S
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     TitlesChangesUseCase(graph.titles),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    route,
     handle,
 )
 

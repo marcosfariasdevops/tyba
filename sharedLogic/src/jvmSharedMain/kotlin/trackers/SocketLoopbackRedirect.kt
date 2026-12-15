@@ -13,7 +13,10 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 
-internal actual fun openLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher): LoopbackRedirect = SocketLoopbackRedirect(port, ioDispatcher)
+/** [LoopbackRedirects] on server sockets, the same on the JVM and Android; accepts on [ioDispatcher]. */
+public class SocketLoopbackRedirects(private val ioDispatcher: CoroutineDispatcher) : LoopbackRedirects {
+    override fun open(port: Int): LoopbackRedirect = SocketLoopbackRedirect(port, ioDispatcher)
+}
 
 internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher) : LoopbackRedirect {
     private val sockets: List<ServerSocket>

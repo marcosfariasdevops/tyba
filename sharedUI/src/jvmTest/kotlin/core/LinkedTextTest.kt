@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -116,22 +117,21 @@ class LinkedTextTest {
         lib: TestGraph,
         text: String,
         uris: Uris,
-        opened: MutableList<ChannelRoute> = mutableListOf(),
+        stack: NavState = NavState(),
         context: LinkContext = LinkContext(null),
-        stack: ListStack = ListStack(),
     ) = setContent {
-        TestHost(lib, shell = testShell(stack = stack, openChannel = { opened += it })) {
+        TestHost(lib, shell = testShell(stack = stack)) {
             CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, context, remember { testLinkEvents(lib) }, remember { testItemActions(lib).menuEvents() }, {}) }
         }
     }
 
     @Test fun aClaimedChannelOpensInTheApp() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         val uris = Uris()
-        show(seededGraph(), "https://claims.test/c/me", uris, opened)
+        show(seededGraph(), "https://claims.test/c/me", uris, stack)
         onNodeWithText("https://claims.test/c/me").performClick()
-        waitUntil(timeoutMillis = 15_000) { opened.isNotEmpty() }
-        assertEquals(ChannelRoute("c.ext", "me"), opened.single())
+        waitUntil(timeoutMillis = 15_000) { stack.channels.isNotEmpty() }
+        assertEquals(ChannelRoute("c.ext", "me"), stack.channels.single())
         assertEquals(emptyList(), uris.opened)
     }
 
@@ -176,17 +176,17 @@ class LinkedTextTest {
     }
 
     @Test fun aClaimedHandleOpensTheChannel() = runComposeUiTest {
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         val uris = Uris()
-        show(seededGraph(), "@alice", uris, opened, context = LinkContext("c.ext"))
+        show(seededGraph(), "@alice", uris, stack, context = LinkContext("c.ext"))
         onNodeWithText("@alice").performClick()
-        waitUntil(timeoutMillis = 15_000) { opened.isNotEmpty() }
-        assertEquals(ChannelRoute("c.ext", "UC_alice"), opened.single())
+        waitUntil(timeoutMillis = 15_000) { stack.channels.isNotEmpty() }
+        assertEquals(ChannelRoute("c.ext", "UC_alice"), stack.channels.single())
         assertEquals(emptyList(), uris.opened)
     }
 
     @Test fun anUnclaimedHandleFallsBackToSourceBrowseSearch() = runComposeUiTest {
-        val stack = ListStack()
+        val stack = NavState()
         val uris = Uris()
         show(seededGraph(), "@unknown", uris, context = LinkContext("c.ext"), stack = stack)
         onNodeWithText("@unknown").performClick()
@@ -196,7 +196,7 @@ class LinkedTextTest {
     }
 
     @Test fun aSourceWithoutResolveHandleFallsBackToBrowseSearch() = runComposeUiTest {
-        val stack = ListStack()
+        val stack = NavState()
         val uris = Uris()
         show(seededGraph(withResolveHandle = false), "@alice", uris, context = LinkContext("c.ext"), stack = stack)
         onNodeWithText("@alice").performClick()
