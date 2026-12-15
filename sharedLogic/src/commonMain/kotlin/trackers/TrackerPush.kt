@@ -221,6 +221,7 @@ internal class TrackerPush(
                 while (true) {
                     // why: this loop starts with the app, so an Error out of one push (a stack overflow in a tracker's reply) would end it, the start-up coroutine it shares and, on Android, the process, on every launch; it is logged and the push waits its backoff like a failed one. Only a VM failure leaves
                     val report = runCatchingContained { pushOnce() }.onFailure { e ->
+                        // why: a fatal Error is not logged here, unlike the other isFatal sites: it leaves for the platform's uncaught handler, which records it (TybaApp, CrashLog), and CrashReports.error is for an error that was caught and handled
                         if (e.isFatal()) throw e
                         if (e !is Exception) CrashReports.error("trackers", e)
                     }.getOrNull()
