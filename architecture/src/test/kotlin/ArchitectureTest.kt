@@ -146,7 +146,7 @@ class ArchitectureTest {
         val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost")
         val found = project.files.filter { f ->
             val pkg = f.packagee?.name
-            (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library"
+            (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library" || pkg?.startsWith("$base.sharedlogic.library.") == true
         }.map { "${it.packagee?.name}: ${it.name}" }
         assertNone("put the file in its feature package (sharedlogic.<feature>, sharedui.<feature>), or in core when several features share it", found)
     }
@@ -154,60 +154,85 @@ class ArchitectureTest {
     /** ADR 0002: the Room database is one package, so it can become a module of its own. */
     @Test fun roomLivesInTheDatabasePackage() {
         val database = "$base.sharedlogic.database"
-        val annotations = setOf("Entity", "Dao", "Database")
+        val annotations = setOf("Entity", "Dao", "Database", "DatabaseView", "Fts3", "Fts4")
         val parents = listOf("AutoMigrationSpec", "Migration")
+        // why: Room's documented `val M = object : Migration(1, 2) { ... }` has no declared type
+        val anonymous = Regex("""=\s*object\s*:\s*(?:AutoMigrationSpec|Migration)\b""")
         val found = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name != database }.flatMap { f ->
-            (f.classes() + f.interfaces()).filter { c -> c.annotations.any { it.name in annotations } || parents.any { c.hasParentWithName(it) } }
+            (f.classes() + f.interfaces() + f.objects()).filter { c -> c.annotations.any { it.name in annotations } || parents.any { c.hasParentWithName(it) } }
                 .map { "${f.name}: ${it.name}" } +
                 f.functions().filter { fn -> fn.annotations.any { it.name == "TypeConverter" } }.map { "${f.name}: ${it.name}" } +
-                f.properties().filter { it.type?.name == "Migration" }.map { "${f.name}: ${it.name}" }
+                f.properties().filter { it.type?.name == "Migration" || anonymous.containsMatchIn(it.text) }.map { "${f.name}: ${it.name}" }
         }
         assertNone("Room entities, DAOs, converters and migrations go in sharedlogic.database", found)
     }
 
     /**
-     * ADR 0002: core holds only what several features share. A commonMain file of `sharedui.core` or `sharedlogic.core` is used by main
-     * code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI root and the apps are one, "app"),
-     * or by a core file that is. A Koin module (`*Module`) is exempt, and a ViewModel belongs to its destination, never to core.
+     * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
+     * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
+     * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
+     * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * the apps' platform wiring (`Platform.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
+        fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
         val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
-        val core = files.filter { it.packagee?.name in corePackages && "/src/commonMain/" in it.path }
-        assertTrue(core.size > 10, "found only ${core.size} core files: is the source path right?")
+        val coreFiles = files.filter { it.packagee?.name.inCore() }
+        assertTrue(coreFiles.count { "/src/commonMain/" in it.path } > 10, "found only ${coreFiles.size} core files: is the source path right?")
         val feature = Regex("""^${Regex.escape(base)}\.shared(?:logic|ui)\.(\w+)""")
         fun KoFileDeclaration.feature() = feature.find(packagee?.name.orEmpty())?.groupValues?.get(1) ?: "app"
 
-        // the names a core file offers: its non-private top-level declarations
-        val offers = core.associateWith { f ->
-            val declared: List<KoNameProvider> = f.classes(includeNested = false) + f.interfaces(includeNested = false) +
-                f.objects(includeNested = false) + f.functions(includeNested = false) + f.properties(includeNested = false) + f.typeAliases
-            declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
+        // the names a file offers: its non-private top-level declarations (a local one is not reachable from outside)
+        fun KoFileDeclaration.offered(): Set<String> {
+            val declared: List<KoNameProvider> = classes(includeNested = false, includeLocal = false) + interfaces(includeNested = false) +
+                objects(includeNested = false) + functions(includeNested = false, includeLocal = false) +
+                properties(includeNested = false) + typeAliases
+            return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
+        // a unit is a file with its platform actuals, so an actual follows its expect
+        val common = coreFiles.filter { "/src/commonMain/" in it.path }
+        fun KoFileDeclaration.unitKey(): String {
+            val module = path.substringBefore("/src/")
+            val own = "$module/${packagee?.name}/${name.removeSuffix(".android").removeSuffix(".jvmShared").removeSuffix(".jvm")}"
+            if ("/src/commonMain/" in path || common.any { it.path.substringBefore("/src/") == module && "$module/${it.packagee?.name}/${it.name}" == own }) return own
+            // an actual in a file of its own name goes with the common file that declares its expect
+            val names = offered()
+            val expect = common.firstOrNull { it.path.substringBefore("/src/") == module && it.packagee?.name == packagee?.name && it.offered().any { n -> n in names } }
+            return expect?.let { "$module/${it.packagee?.name}/${it.name}" } ?: own
+        }
+        val units = coreFiles.groupBy { it.unitKey() }.values.toList()
+        val offers = units.associateWith { u -> u.flatMap { it.offered() }.toSet() }
         fun KoFileDeclaration.imports(pkg: String, names: Set<String>) = imports.any { i ->
             val inner = i.name.removePrefix("$pkg.").takeIf { i.name.startsWith("$pkg.") } ?: return@any false
             inner == "*" || inner.substringBefore('.') in names
         }
 
-        val consumers = core.associateWith { f ->
-            files.filter { m -> m.packagee?.name !in corePackages && m.feature() != "core" && m.imports(f.packagee!!.name, offers.getValue(f)) }
+        val consumers = units.associateWith { u ->
+            files.filter { m -> !m.packagee?.name.inCore() && u.any { f -> m.imports(f.packagee!!.name, offers.getValue(u)) } }
                 .map { it.feature() }.toMutableSet()
         }
+        // why: a comment or a string that says a name is not a use of it
+        val code = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
+        val text = coreFiles.associateWith { code.replace(it.text, " ") }
         // a core file that other core files use is as shared as their users
-        val users = core.associateWith { f ->
-            val word = Regex("""\b(?:${offers.getValue(f).joinToString("|") { Regex.escape(it) }})\b""")
-            core.filter { g -> g != f && !g.name.endsWith("Module") && offers.getValue(f).isNotEmpty() && word.containsMatchIn(g.text) }
+        val users = units.associateWith { u ->
+            val names = offers.getValue(u)
+            val word = Regex("""\b(?:${names.joinToString("|") { Regex.escape(it) }})\b""")
+            units.filter { v -> v != u && names.isNotEmpty() && v.none { it.name.endsWith("Module") } && v.any { word.containsMatchIn(text.getValue(it)) } }
         }
         do {
             var grew = false
-            for ((f, us) in users) for (g in us) grew = consumers.getValue(f).addAll(consumers.getValue(g)) || grew
+            for ((u, us) in users) for (v in us) grew = consumers.getValue(u).addAll(consumers.getValue(v)) || grew
         } while (grew)
 
-        val single = core.filter { f ->
-            !f.name.endsWith("Module") && offers.getValue(f).isNotEmpty() && consumers.getValue(f).size < 2
-        }.map { "${it.packagee?.name}.${it.name} (used by ${consumers.getValue(it).ifEmpty { setOf("nothing") }.joinToString()})" }
+        // why: `Platform.kt` is each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
+        val appWiring = setOf("Module", "Platform")
+        val single = units.filter { u ->
+            u.none { f -> appWiring.any { f.name.endsWith(it) } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+        }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
         assertNone("move the file to the one feature package that uses it, or delete it", single)
-        val viewModels = core.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel") }.map { "${f.name}: ${it.name}" } }
+        val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }
         assertNone("a ViewModel belongs to its destination's feature package, not core", viewModels)
     }
 
