@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -47,7 +48,8 @@ class PeerRecordsTest {
     }
 
     // why: Room's queries run on a dispatcher in the app, so a cancelled caller is resumed through it and gets a CancellationException back; the default Unconfined test database completes every call in place and never would
-    private fun onDispatcher(): TestGraph = testGraph(db = testDatabase(Dispatchers.IO), clock = { now })
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.IO used in a body
+    private fun onDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): TestGraph = testGraph(db = testDatabase(dispatcher), clock = { now })
 
     @Test fun aConnectionCancelledWhileItEndsStillRecordsItsEnd() = runBlocking<Unit> {
         val dispatching = onDispatcher()
