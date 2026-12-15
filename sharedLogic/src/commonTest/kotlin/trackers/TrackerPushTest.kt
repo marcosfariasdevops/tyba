@@ -29,6 +29,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -45,6 +46,7 @@ class TrackerPushTest {
     private var malPatch = HttpStatusCode.OK
     private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
     private var duringAniList: suspend () -> Unit = {}
+    private var failingWith: (String) -> Throwable? = { null }
 
     private val library: TestGraph = testGraph(
         http = HttpClient(
@@ -53,6 +55,7 @@ class TrackerPushTest {
                 calls += call
                 when {
                     req.url.host == "graphql.anilist.co" -> {
+                        failingWith(call.body)?.let { throw it }
                         duringAniList()
                         respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus(call.body), json)
                     }
@@ -219,6 +222,28 @@ class TrackerPushTest {
         assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
     }
 
+    @Test fun anErrorFromOneWorkIsSkippedAndTheRestSync() = runBlocking {
+        signIn(anilist)
+        for (id in listOf("a", "b", "c")) {
+            work(id)
+            link(id, "anilist", (id[0] - 'a' + 1).toString())
+        }
+        failingWith = { body -> if (body.contains("\"mediaId\":2,")) PushError() else null }
+        val report = push()
+        assertEquals(3, saves().size)
+        assertEquals(mapOf(anilist to 2), report.sent)
+        assertTrue(report.failed.isEmpty())
+        assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
+    }
+
+    @Test fun aVmFailureOutOfASendLeavesThePass() = runBlocking<Unit> {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        failingWith = { OutOfMemoryError("test") }
+        assertFailsWith<OutOfMemoryError> { push() }
+    }
+
     @Test fun tooManyRequestsStopsThePass() = runBlocking {
         signIn(anilist)
         for (id in listOf("a", "b")) {
@@ -244,8 +269,9 @@ class TrackerPushTest {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         val loop = scope.launch { library.trackerPush.run() }
         withTimeout(30_000) { reached.await() }
-        delay(500)
+        delay(1_500)
         assertTrue(loop.isActive, "the loop is the app's, started at launch: an Error ends a push, not it")
+        assertEquals(1, saves().size, "the failed work is not sent again at once")
         assertEquals(emptyMap(), library.prefs.prefValue(trackerPushedPref(anilist)))
         scope.cancel()
     }
