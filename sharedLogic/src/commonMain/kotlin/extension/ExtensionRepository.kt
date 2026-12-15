@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -405,13 +404,7 @@ public class RoomExtensionRepository(
                 continue
             }
             // why: the index is read as data only and nothing from the repo is run (docs/backup.md)
-            try {
-                urls.putAll(parseMihonIndex(http.getLimited(url, MIHON_INDEX_MAX).decodeToString()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ignored: Exception) {
-                failed += repo.url
-            }
+            runCatchingExceptions { urls.putAll(parseMihonIndex(http.getLimited(url, MIHON_INDEX_MAX).decodeToString())) }.onFailure { failed += repo.url }
         }
         return SourceHosts(urls, failed)
     }
@@ -436,12 +429,8 @@ internal suspend fun TybaDatabase.reinstallExtensions(repository: ExtensionRepos
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
         if (extensions().installed(e.id) != null) continue
-        outcomes += try {
-            restoreExtension(repository, e)
-        } catch (c: CancellationException) {
-            // why: a cancelled restore stops here instead of recording every remaining extension as failed
-            throw c
-        } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
+        // why: a cancelled restore stops here instead of recording every remaining extension as failed
+        outcomes += runCatchingExceptions { restoreExtension(repository, e) }.getOrElse { t ->
             ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
         }
     }
