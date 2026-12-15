@@ -39,7 +39,7 @@ private class Node(
     dialEveryMillis: Long = 100,
 ) {
     val library: TestGraph = testGraph(clock = clock, syncHost = host)
-    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
+    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -71,7 +71,7 @@ class SyncServiceTest {
     // why: a TLS connection to the node from a device it has never seen
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): TlsSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
-        syncTls(identity).syncSocket().apply {
+        to.library.syncSockets.tls(identity).syncSocket().apply {
             connect(PeerAddress("127.0.0.1", port), 5_000)
             // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
             soTimeout = 10_000
