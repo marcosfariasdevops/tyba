@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
@@ -31,7 +32,7 @@ import kotlin.test.assertTrue
 // why: BookmarkRepository has a dozen methods (highlights, toggles) the section never calls, so a fake would restate the Room one; the in-memory Room repository is the real behaviour
 /** BookmarksViewModel over the in-memory repository of testGraph() (docs/ui.md): what Bookmarks shows, and the state that survives process death in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class BookmarksViewModelTest {
+class BookmarksViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

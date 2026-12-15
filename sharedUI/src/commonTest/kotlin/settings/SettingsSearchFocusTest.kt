@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -28,7 +29,7 @@ import kotlin.test.assertTrue
 
 /** Settings' search takes focus (and so the keyboard) only on a tap, never when the screen appears. */
 @OptIn(ExperimentalTestApi::class)
-class SettingsSearchFocusTest {
+class SettingsSearchFocusTest : UiTest() {
     private var focus: androidx.compose.ui.focus.FocusManager? = null
 
     @Composable private fun Probe() {

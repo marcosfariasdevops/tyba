@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
@@ -22,7 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class DistractionsSettingsTest {
+class DistractionsSettingsTest : UiTest() {
     private fun ComposeUiTest.toggle(tag: String) {
         onNodeWithTag(tag).performScrollTo()
         onNode(hasAnyAncestor(hasTestTag(tag)) and isToggleable(), useUnmergedTree = true).performClick()

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,7 @@ import kotlin.test.assertNull
 
 /** BrowseViewModel over the in-memory library (docs/ui.md): the search state that survives process death in its SavedStateHandle, and the type picked on the home. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class BrowseViewModelTest {
+class BrowseViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

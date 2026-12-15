@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -18,7 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-class TabMemoryTest {
+class TabMemoryTest : UiTest() {
     @Test fun theSameParamsGiveTheSameValue() = runTest {
         val memory = TabMemory(backgroundScope)
         val first = memory.value("slot", 1) { Any() }
@@ -62,7 +63,7 @@ class TabMemoryTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun outsideATabThereIsNoTabMemory() = runDesktopComposeUiTest {
+    fun outsideATabThereIsNoTabMemory() = runComposeUiTest {
         var composed = false
         var tab: TabMemory? = null
         setContent {

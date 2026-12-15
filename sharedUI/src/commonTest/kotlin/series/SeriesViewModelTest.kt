@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -38,7 +39,7 @@ import kotlin.test.assertTrue
 
 /** SeriesViewModel over the test library's repositories (docs/ui.md): what the page shows, the open dialogs that survive process death in its SavedStateHandle, and the settings and items it reads. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SeriesViewModelTest {
+class SeriesViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

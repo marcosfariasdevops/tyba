@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +21,7 @@ import kotlin.test.assertTrue
 
 /** WatchTogetherViewModel over a test library's watch session (docs/ui.md): the link and its entry survive process death, and nothing shows before a session runs. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class WatchTogetherViewModelTest {
+class WatchTogetherViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

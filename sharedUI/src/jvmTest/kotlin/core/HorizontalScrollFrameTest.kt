@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,7 +45,7 @@ class HorizontalScrollFrameTest {
     }
 
     @Test
-    fun rowUnderMouse() = runDesktopComposeUiTest(400, 300) {
+    fun rowUnderMouse() = runComposeUiTest(400, 300) {
         lateinit var state: LazyListState
         setContent {
             state = rememberLazyListState()

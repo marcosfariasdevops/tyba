@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio
@@ -20,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class AudioSettingTest {
+class AudioSettingTest : UiTest() {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     @Test

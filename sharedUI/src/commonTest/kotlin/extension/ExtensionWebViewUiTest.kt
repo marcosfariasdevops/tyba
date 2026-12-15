@@ -20,12 +20,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -39,14 +40,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class ExtensionWebViewUiTest {
+class ExtensionWebViewUiTest : UiTest() {
     private val withoutWebView = """{"id":"plain","name":"Plain","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
     private val withWebView = """{"id":"wv","name":"WebExt","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search","webview"]}"""
 
     private fun s(r: StringResource) = runBlocking { getString(r) }
     private fun p(r: PluralStringResource, n: Int) = runBlocking { getPluralString(r, n, n) }
 
-    private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+    private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(400, 1600) {
         val db = testDatabase()
         val graph = testGraph(db).apply { device.webView = webView }
         runBlocking {

@@ -15,11 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -33,12 +34,12 @@ import kotlin.test.assertNull
 
 /** ADR 0003: the extension page's server, text and secret fields. */
 @OptIn(ExperimentalTestApi::class)
-class ExtensionSettingFieldsTest {
+class ExtensionSettingFieldsTest : UiTest() {
     private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":[],"userDomains":true,"capabilities":[],"settings":[{"key":"server","type":"server","title":"Server"},{"key":"user","type":"text","title":"User name"},{"key":"password","type":"secret","title":"Password"}]}"""
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(400, 1600) {
         val db = testDatabase()
         val graph = testGraph(db)
         runBlocking {

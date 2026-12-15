@@ -15,7 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -137,8 +136,6 @@ import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
-import androidx.compose.ui.test.v2.runComposeUiTest as runV2ComposeUiTest
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest as runV2DesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 // why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
@@ -395,21 +392,34 @@ internal fun TestHost(
 }
 
 /**
- * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(main)` before the test and `resetMain` after it, [main] being `Dispatchers.Unconfined` unless a test passes another.
+ * The platform's `runComposeUiTest` with a Main dispatcher, in a window of [width] by [height] dp: `Dispatchers.setMain(main)` before the test and `resetMain` after it, [main] being `Dispatchers.Unconfined` unless a test passes another.
  * `collectAsStateWithLifecycle` collects on `Dispatchers.Main.immediate`, and the tests exclude `kotlinx-coroutines-swing`, so without a Main a screen
  * test fails. Work runs inline on the calling thread and `delay` keeps real time. The coroutines that ran on Main end with the test, before Main is reset: a ViewModel
  * a screen took lives in a store nothing clears, and one still waiting in a `delay` would reach for the reset Main inside a later test. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
+ * The test's class extends [UiTest], so the Android host run has the Android framework the screen draws on.
  */
 // why: the public kotlinx-coroutines-test API; a JUnit extension would not reach the JVM run, which is on JUnit 4 (kotlin-test-junit through :testing), and a ServiceLoader factory rests on coroutines internals
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runComposeUiTest(main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend ComposeUiTest.() -> Unit) = withScreenTestMain(main) { runV2ComposeUiTest(block = block) }
+internal fun runComposeUiTest(
+    width: Int = 1024,
+    height: Int = 768,
+    main: CoroutineDispatcher = Dispatchers.Unconfined,
+    block: suspend ComposeUiTest.() -> Unit,
+) = withScreenTestMain(main) { runPlatformComposeUiTest(width, height, block) }
 
-/** [androidx.compose.ui.test.v2.runDesktopComposeUiTest] of a [width] by [height] pixel window, with the Main dispatcher of [runComposeUiTest]. */
-@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) = withScreenTestMain(main) { runV2DesktopComposeUiTest(width, height, block = block) }
+/** The library's `runComposeUiTest` of the platform, in a window of [width] by [height] dp at one pixel per dp. */
+@OptIn(ExperimentalTestApi::class)
+internal expect fun runPlatformComposeUiTest(width: Int, height: Int, block: suspend ComposeUiTest.() -> Unit)
+
+/**
+ * The base class of a test that composes UI. On the Android host it runs on Robolectric (the Android docs' runner for Compose UI host
+ * tests), which supplies the Android framework that Compose's Android actuals draw on; on the JVM it adds nothing.
+ */
+// why: JUnit 4 takes a class's runner from its @RunWith, which a subclass inherits; commonTest cannot name Robolectric, so the Android host's actual carries it
+expect abstract class UiTest()
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
+internal fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
     // why: a TestDispatcher is a Delay on virtual time, which ScreenTestMain does not pass on, so a test that wants one sets Main itself and uses the library's runComposeUiTest
     require(main !is TestDispatcher) { "a screen test takes a plain Main dispatcher; to run on a TestDispatcher set Main yourself and call the library's runComposeUiTest" }
     val screenMain = ScreenTestMain(main)

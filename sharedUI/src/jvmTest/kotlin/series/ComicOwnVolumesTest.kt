@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.sectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_empty_chapter
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -84,7 +84,7 @@ globalThis.extension = {
         onNode(hasText("Save") and hasClickAction()).performClick()
     }
 
-    @Test fun oneSectionWithoutVolumeNumbersShelvesBlocksOfTenChapters() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun oneSectionWithoutVolumeNumbersShelvesBlocksOfTenChapters() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-block:3"))
         onNodeWithTag("volume-block:1").assertIsSelected()
@@ -94,7 +94,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(11)))
     }
 
-    @Test fun choosingABlockListsOnlyItsChapters() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun choosingABlockListsOnlyItsChapters() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-block:3"))
         onNodeWithTag("volume-block:3").performClick()
@@ -104,7 +104,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun aSingleBlockStillShowsTheShelf() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aSingleBlockStillShowsTheShelf() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 8))
         waitFor(chapter(8))
         waitFor(hasTestTag("volume-block:1"))
@@ -112,32 +112,32 @@ globalThis.extension = {
         waitFor(hasText("Download volume"))
     }
 
-    @Test fun aWorkWithNoChaptersKeepsTheEmptyState() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aWorkWithNoChaptersKeepsTheEmptyState() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 0))
         waitFor(hasText(runBlocking { getString(Res.string.series_empty_chapter) }))
         assertTrue(hasNo(hasTestTag("volume-shelf")))
     }
 
-    @Test fun oneVolumeOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
+    @Test fun oneVolumeOnAWidePageUsesThePanes() = runComposeUiTest(1300, 900) {
         val lib = seededGraph(count = 8)
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
         waitFor(hasTestTag("volume-panes"))
     }
 
-    @Test fun theShelfEndsWithANewVolumeTile() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun theShelfEndsWithANewVolumeTile() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-block:3"))
         waitFor(hasTestTag("volume-new"))
     }
 
-    @Test fun newVolumeIsInThePageMenu() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun newVolumeIsInThePageMenu() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 8))
         waitFor(chapter(8))
         onNode(hasContentDescription("More options")).performClick()
         waitFor(hasText("New volume"))
     }
 
-    @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         open(lib)
         waitFor(hasTestTag("volume-block:3"))
@@ -160,7 +160,7 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(12)))
     }
 
-    @Test fun theVolumeMenuOfAnOwnVolumeOffersRenameChangeCoverAndDelete() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun theVolumeMenuOfAnOwnVolumeOffersRenameChangeCoverAndDelete() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -190,21 +190,21 @@ globalThis.extension = {
         onNodeWithTag("volume-title").assertTextContains("Arc A")
     }
 
-    @Test fun rightClickOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun rightClickOnAVolumeOpensItsFullMenu() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performMouseInput { rightClick() } }
     }
 
-    @Test fun longPressOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun longPressOnAVolumeOpensItsFullMenu() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
         assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performTouchInput { longClick() } }
     }
 
-    @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -217,7 +217,7 @@ globalThis.extension = {
         waitFor(hasTestTag("volume-title") and hasText("Arc A"))
     }
 
-    @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun restoreSourceVolumesAsksThenClearsTheOwnVolumes() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
@@ -233,7 +233,7 @@ globalThis.extension = {
         assertTrue(customs(lib).isEmpty())
     }
 
-    @Test fun withoutOwnVolumesThePageMenuHasNoRestore() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun withoutOwnVolumesThePageMenuHasNoRestore() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-block:3"))
         onNode(hasContentDescription("More options")).performClick()
@@ -241,7 +241,7 @@ globalThis.extension = {
         assertTrue(hasNo(hasText("Restore source volumes")))
     }
 
-    @Test fun aLongPressStartsSelectionAndTapsToggleRows() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aLongPressStartsSelectionAndTapsToggleRows() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         // why: the series page walks every cursor first; a row that is replaced while it loads drops the press
         waitFor(hasTestTag("volume-block:3"))
@@ -258,7 +258,7 @@ globalThis.extension = {
         waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
     }
 
-    @Test fun movingSelectedChaptersToAnOwnVolumeCallsMoveAndEndsSelection() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun movingSelectedChaptersToAnOwnVolumeCallsMoveAndEndsSelection() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         val arc = runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 3.0) }
         open(lib)
@@ -278,7 +278,7 @@ globalThis.extension = {
         assertTrue("c5" in customs(lib).single().itemIds)
     }
 
-    @Test fun movingFromABlockToANewVolumeCreatesAnOwnVolumeHoldingTheSelection() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun movingFromABlockToANewVolumeCreatesAnOwnVolumeHoldingTheSelection() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         open(lib)
         waitFor(hasTestTag("volume-block:3"))
@@ -298,7 +298,7 @@ globalThis.extension = {
         assertEquals(setOf("c2", "c3"), picks.itemIds.toSet())
     }
 
-    @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun downloadVolumeOnAnOwnVolumeQueuesItsChapters() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)

@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.FakePaged
 import kotlinx.coroutines.runBlocking
@@ -23,10 +24,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class PagedTailTest {
+class PagedTailTest : UiTest() {
     private val layout = GridLayout(FeedDensity.LIST, 400.dp)
 
-    @Test fun aFlingPastTheLoadedItemsStaysWhereItLandsWhenAPageArrives() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aFlingPastTheLoadedItemsStaysWhereItLandsWhenAPageArrives() = runComposeUiTest(400, 800) {
         val list = FakePaged(20)
         val state = LazyGridState()
         setContent {
@@ -54,7 +55,7 @@ class PagedTailTest {
         onNodeWithText("Item $landed").assertExists()
     }
 
-    @Test fun noSlotsWhenNoMorePages() = runDesktopComposeUiTest(400, 800) {
+    @Test fun noSlotsWhenNoMorePages() = runComposeUiTest(400, 800) {
         val list = FakePaged(20, more = false).also { it.end.value = ListEnd.NONE }
         setContent {
             TestHost(testGraph()) {

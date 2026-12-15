@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
@@ -31,7 +32,7 @@ import kotlin.test.assertTrue
  */
 // why: PlaylistRepository is too large to fake for these cases, so the ViewModel runs over the real in-memory repository of testGraph()
 @OptIn(ExperimentalCoroutinesApi::class)
-class PlaylistsViewModelTest {
+class PlaylistsViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

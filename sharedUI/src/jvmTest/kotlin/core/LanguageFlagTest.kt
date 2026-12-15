@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
@@ -62,17 +62,17 @@ class LanguageFlagTest {
         assertEquals(FlagMark.Letters("CA"), flagMark("ca"))
     }
 
-    @Test fun anUnknownTagShowsLetters() = runDesktopComposeUiTest {
+    @Test fun anUnknownTagShowsLetters() = runComposeUiTest {
         setContent { LanguageFlag("xx") }
         onNodeWithTag("language-flag-letters-XX").assertExists()
     }
 
-    @Test fun aBlankTagShowsTheGenericIcon() = runDesktopComposeUiTest {
+    @Test fun aBlankTagShowsTheGenericIcon() = runComposeUiTest {
         setContent { LanguageFlag(null) }
         onNodeWithTag("language-flag-none").assertExists()
     }
 
-    @Test fun aRomanizedFlagCarriesItsBadgeAndALettersBadgeDraws() = runDesktopComposeUiTest {
+    @Test fun aRomanizedFlagCarriesItsBadgeAndALettersBadgeDraws() = runComposeUiTest {
         setContent {
             Column {
                 LanguageFlag("ja-ro")
@@ -84,14 +84,14 @@ class LanguageFlagTest {
         onNodeWithTag("language-flag-letters-LA").assertExists()
     }
 
-    @Test fun everyBundledFlagDraws() = runDesktopComposeUiTest(400, 800) {
+    @Test fun everyBundledFlagDraws() = runComposeUiTest(400, 800) {
         for (chunk in bundledFlagCodes.sorted().chunked(40)) {
             setContent { Column { chunk.forEach { CountryFlag(it, height = 4.dp) } } }
             for (c in chunk) onNodeWithTag("language-flag-$c").assertExists()
         }
     }
 
-    @Test fun aChapterRowShowsItsFlagAndGroup() = runDesktopComposeUiTest(420, 900) {
+    @Test fun aChapterRowShowsItsFlagAndGroup() = runComposeUiTest(420, 900) {
         val db = testDatabase()
         val lib = testGraph(db)
         val code = """

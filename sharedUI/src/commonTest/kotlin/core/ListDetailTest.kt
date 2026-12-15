@@ -22,7 +22,8 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -30,7 +31,7 @@ import kotlin.test.assertNull
 
 /** The list-detail module's invariant: on one pane the selection is null iff the list shows (ADR 0014 and docs/ui.md). */
 @OptIn(ExperimentalTestApi::class)
-class ListDetailTest {
+class ListDetailTest : UiTest() {
     private var systemBack: () -> Unit = {}
     private var selection: String? = null
     private var detailKey: String? = "unset"
@@ -74,7 +75,7 @@ class ListDetailTest {
     private val list = hasTestTag("t-list-pane")
     private val detail = hasTestTag("t-detail-pane")
 
-    @Test fun onePaneShowsTheListIffNothingIsPicked() = runDesktopComposeUiTest(400, 800) {
+    @Test fun onePaneShowsTheListIffNothingIsPicked() = runComposeUiTest(400, 800) {
         setContent { Host() }
         waitUntilAtLeastOneExists(list)
         waitUntilDoesNotExist(detail)
@@ -88,7 +89,7 @@ class ListDetailTest {
         assertNull(selection)
     }
 
-    @Test fun onePaneDetailBackClearsTheSelection() = runDesktopComposeUiTest(400, 800) {
+    @Test fun onePaneDetailBackClearsTheSelection() = runComposeUiTest(400, 800) {
         setContent { Host(start = "a") }
         waitUntilAtLeastOneExists(hasTestTag("detail-back"))
         runOnIdle { assertNotNull(backs.last())() }
@@ -96,13 +97,13 @@ class ListDetailTest {
         assertNull(selection)
     }
 
-    @Test fun aSelectionMadeBeforeShowsTheDetailFirst() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aSelectionMadeBeforeShowsTheDetailFirst() = runComposeUiTest(400, 800) {
         setContent { Host(start = "a") }
         waitUntilAtLeastOneExists(detail)
         waitUntilDoesNotExist(list)
     }
 
-    @Test fun twoPanesShowBothAndLeaveBackAlone() = runDesktopComposeUiTest(1200, 800) {
+    @Test fun twoPanesShowBothAndLeaveBackAlone() = runComposeUiTest(1200, 800) {
         setContent { Host(start = "a") }
         waitUntilAtLeastOneExists(list)
         waitUntilAtLeastOneExists(detail)
@@ -113,15 +114,17 @@ class ListDetailTest {
         assertEquals("a", selection)
     }
 
-    @Test fun twoPanesBackClearsWhenAsked() = runDesktopComposeUiTest(1200, 800) {
+    @Test fun twoPanesBackClearsWhenAsked() = runComposeUiTest(1200, 800) {
         setContent { Host(start = "a", backOnTwoPanes = true) }
         waitUntilAtLeastOneExists(detail)
         runOnIdle { systemBack() }
+        // why: on Robolectric the back's recomposition waits on the paused main looper, which waitForIdle runs and waitUntil alone does not
+        waitForIdle()
         waitUntil { selection == null && detailKey == null }
         assertNull(detailKey)
     }
 
-    @Test fun twoPanesWithNothingPickedGiveNull() = runDesktopComposeUiTest(1200, 800) {
+    @Test fun twoPanesWithNothingPickedGiveNull() = runComposeUiTest(1200, 800) {
         setContent { Host() }
         waitUntilAtLeastOneExists(detail)
         waitUntil { detailKey == null }

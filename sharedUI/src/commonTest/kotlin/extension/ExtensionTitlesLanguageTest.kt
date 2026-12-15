@@ -13,7 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -24,10 +25,10 @@ import kotlin.test.assertEquals
 
 /** docs/library.md: the extension page's "Titles language" row picks one source's language. */
 @OptIn(ExperimentalTestApi::class)
-class ExtensionTitlesLanguageTest {
+class ExtensionTitlesLanguageTest : UiTest() {
     private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[],"languages":["ja"]}"""
 
-    private fun page(block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runDesktopComposeUiTest(400, 800) {
+    private fun page(block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(400, 800) {
         val db = testDatabase()
         val graph = testGraph(db)
         runBlocking {

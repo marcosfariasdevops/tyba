@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.architecture
 
 import com.lemonappdev.konsist.api.KoModifier
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
 import com.lemonappdev.konsist.api.ext.list.withTopLevel
@@ -147,7 +148,7 @@ class ArchitectureTest {
 
     /** ADR 0002: the root of sharedUI holds only the app entry, and sharedLogic has no `library` package. */
     @Test fun codeLivesInAFeaturePackage() {
-        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost")
+        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android")
         val found = project.files.filter { f ->
             val pkg = f.packagee?.name
             (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library" || pkg?.startsWith("$base.sharedlogic.library.") == true
@@ -269,7 +270,9 @@ class ArchitectureTest {
     @Test fun noExpectTypeAndNoExpectFunIsAService() {
         val expectFunctions = project.functions().filter { it.hasExpectModifier }
         assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")
-        val types = project.classes(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
+        // why: UiTest is no service but the base class whose Android host actual carries Robolectric's runner (JUnit 4 inherits @RunWith), the one way a commonTest class gets one
+        val runnerBase = { c: KoClassDeclaration -> c.name == "UiTest" && c.path.endsWith("/sharedUI/src/commonTest/kotlin/TestHost.kt") }
+        val types = project.classes(includeNested = true).filter { it.hasExpectModifier && !runnerBase(it) }.map { "${it.containingFile.name}: ${it.name}" } +
             project.interfaces(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
             project.objects(includeNested = true).filter { it.hasModifier(KoModifier.EXPECT) && it.parents().none { p -> p.name.substringBefore('<') == "RoomDatabaseConstructor" } }.map { "${it.containingFile.name}: ${it.name}" }
         assertNone("declare a platform service as an interface the platform Koin module binds, not an expect type", types)
@@ -307,12 +310,24 @@ class ArchitectureTest {
     @Test fun screenTestsRunOnTheWrapperOrSetMainThemselves() {
         val library = Regex("""\bandroidx\.compose\.ui\.test\.(?:v2\.)?run(?:Desktop)?ComposeUiTest\b""")
         val setsMain = Regex("""\bsetMain\(""")
+        // why: the wrapper is common and each test source set's actual (TestHost.jvm.kt, TestHost.android.kt) calls its platform's library function
+        val testHost = Regex("""/sharedUI/src/\w+Test/kotlin/TestHost(\.\w+)?\.kt$""")
         val code = project.files.associateWith { commentsAndStrings.replace(it.text, " ") }
         val users = code.filterValues { library.containsMatchIn(it) }
         assertTrue(users.size >= 3, "found only ${users.size} files on the library's runComposeUiTest: is the pattern right?")
         val found = users
-            .filter { (f, text) -> !f.path.endsWith("/sharedUI/src/commonTest/kotlin/TestHost.kt") && !setsMain.containsMatchIn(text) }
+            .filter { (f, text) -> !testHost.containsMatchIn(f.path) && !setsMain.containsMatchIn(text) }
             .map { (f, _) -> "${f.moduleName}: ${f.name}" }
         assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
+    }
+
+    // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits
+    // @RunWith); a screen test without it fails there only, with a framework class that is not mocked or a missing Android actual
+    @Test fun sharedUiScreenTestsExtendUiTest() {
+        val composes = Regex("""\brunComposeUiTest\b""")
+        val tests = project.classes().filter { "/sharedUI/src/commonTest/" in it.path && !it.path.endsWith("/TestHost.kt") && composes.containsMatchIn(commentsAndStrings.replace(it.text, " ")) }
+        assertTrue(tests.size > 100, "found only ${tests.size} screen test classes: is the source path right?")
+        val found = tests.filter { c -> c.parents().none { it.name == "UiTest" } }.map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("extend UiTest (sharedUI's TestHost), so the Android host runs the screen test on Robolectric", found)
     }
 }

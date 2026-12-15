@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
@@ -18,7 +19,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PushedRoutesTest {
+class PushedRoutesTest : UiTest() {
     // why: the marker is not sealed (each route lives in its feature package), so the registry test below compares the registry with this list
     private fun samples(): List<PushedRoute> = listOf(
         ChannelRoute("s", "c"),
