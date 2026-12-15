@@ -16,6 +16,7 @@ command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 hookroot=$(cd "$(dirname "$0")/../.." && pwd)
 cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
+blanks=$(printf ' \t\nx'); blanks=${blanks%x}
 [ -n "$cwd" ] || cwd=$(pwd)
 
 deny() { echo "$role: $1" >&2; exit 2; }
@@ -23,38 +24,44 @@ deny() { echo "$role: $1" >&2; exit 2; }
 is_test() { printf '%s' "$1" | grep -Eq '(^|/)src/[A-Za-z]*[Tt]est/|(^|/)src/test/|Test\.kt$|(^|/)testing/'; }
 is_code() { printf '%s' "$1" | grep -Eq '(^|/)src/[A-Za-z]*Main/|(^|/)src/main/'; }
 
-# split_commands <command>: one line per simple command. It splits on ; | & ( ) and newlines outside quotes, and starts a new line
-# at each $( and backtick, inside double quotes too, so what a substitution, a subshell or a process substitution runs is checked
-# like any other command; an operator inside quotes (an rg pattern, a --jq filter) stays part of its word. It fails (exit 3) on what
-# it does not model, rather than guess where bash splits: a backtick, a backslash or # outside quotes, a here-document or here-string,
-# $'...', $"..." and ${...}
-split_commands() {
+# words <command>: each simple command on one line, its words separated by the unit separator (0x1f), quotes removed, exactly as bash
+# will pass them. It exits 3 on anything outside single quotes that bash would expand or that it does not model, so no word can change
+# after the check: $, a backtick, a backslash, braces, glob characters, ~, #, a here-document, >& to a file, a control character, an
+# unclosed quote; and $, a backtick or a backslash inside double quotes. A newline inside quotes becomes a blank. An unquoted > or < is
+# written as 0x1c or 0x1d, so a redirection is told apart from a quoted > in a pattern. ; | & ( ) and newlines
+# outside quotes end a command, so a subshell or a process substitution is checked as its own command
+words() {
   printf '%s' "$1" | awk '
-    BEGIN { RS = "\001" }
-    {
-      s = $0; n = length(s); top = 1; st[1] = "C"; out = ""
+    function endword() { if (inword) line = line (line == "" ? "" : "\037") word; word = ""; inword = 0 }
+    function endcmd() { endword(); if (line != "") out = out line "\n"; line = "" }
+    { s = s (NR > 1 ? "\n" : "") $0 }
+    END {
+      n = length(s); q = ""
       for (i = 1; i <= n; i++) {
-        c = substr(s, i, 1); nx = substr(s, i + 1, 1); cur = st[top]
-        if (cur == "S") { if (c == "\047") top--; out = out c; continue }
-        if (cur == "D") {
-          if (c == "\\") { out = out c nx; i++ }
-          else if (c == "$" && nx == "{") exit 3
-          else if (c == "\"") { top--; out = out c }
-          else if (c == "$" && nx == "(") { st[++top] = "C"; out = out "\n"; i++ }
-          else if (c == "`") exit 3
-          else out = out c
+        c = substr(s, i, 1); nx = substr(s, i + 1, 1)
+        if (c ~ /[\001-\010\013-\037\177]/) exit 3
+        if (q == "S") { if (c == "\047") q = ""; else word = word (c == "\n" ? " " : c); continue }
+        if (q == "D") {
+          if (c == "\"") q = ""
+          else if (c == "$" || c == "`" || c == "\\") exit 3
+          else word = word (c == "\n" ? " " : c)
           continue
         }
-        if (c == "`" || c == "\\" || c == "#" || (c == "<" && nx == "<") || (c == "$" && (nx == "\047" || nx == "\"" || nx == "{"))) exit 3
-        if (c == "\047") { st[++top] = "S"; out = out c }
-        else if (c == "\"") { st[++top] = "D"; out = out c }
-        else if (c == "(") { st[++top] = "C"; out = out "\n" }
-        else if (c == ")") { if (top > 1 && cur == "C") top--; out = out "\n" }
-        else if (c == "&" && (substr(s, i - 1, 1) == ">" || substr(s, i - 1, 1) == "<")) out = out c
-        else if (c == ";" || c == "|" || c == "&" || c == "\n") out = out "\n"
-        else out = out c
+        if (c == "\047") { q = "S"; inword = 1; continue }
+        if (c == "\"") { q = "D"; inword = 1; continue }
+        if (index("$`\\{}*?[]~#", c)) exit 3
+        if (c == "<" && nx == "<") exit 3
+        if (c == ">" && nx == "&" && substr(s, i + 2, 1) !~ /[0-9]/) exit 3
+        if (c == ">") { word = word "\034"; inword = 1; continue }
+        if (c == "<") { word = word "\035"; inword = 1; continue }
+        if (c == "&" && (substr(s, i - 1, 1) == ">" || substr(s, i - 1, 1) == "<")) { word = word c; inword = 1; continue }
+        if (c == " " || c == "\t") { endword(); continue }
+        if (index(";|&()\n", c)) { endcmd(); continue }
+        word = word c; inword = 1
       }
-      print out
+      if (q != "") exit 3
+      endcmd()
+      printf "%s", out
     }'
 }
 
@@ -74,44 +81,91 @@ review_tier() {
   done | grep -Fxq "$script"
 }
 
+# check_command <word...>: one simple command, redirections already taken out
+check_command() {
+  case $1 in
+    find) for w; do case $w in -delete | -exec | -execdir | -ok | -okdir | -fprint | -fprint0 | -fprintf | -fls) deny "find may only list" ;; esac; done ;;
+    ls | cat | head | tail | wc | grep | uniq | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk)
+      [ "$1" != uniq ] || [ "$(for w; do case $w in -*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
+    sort) for w; do case $w in -o* | --output*) deny "sort -o writes a file" ;; esac; done ;;
+    rg) for w; do case $w in --pre | --pre=*) deny "rg --pre runs a command" ;; esac; done ;;
+    printf) [ "${2:-}" != -v ] || deny "printf -v assigns a variable" ;;
+    sed) for w; do case $w in --in-place* | -i* | -[!-]*i*) deny "sed -i edits files" ;; esac; done ;;
+    git)
+      shift
+      if [ "${1:-}" = -C ]; then
+        printf '%s' "${2:-}" | grep -Eq '^[A-Za-z0-9_./][A-Za-z0-9_./-]*$' || deny "git -C takes a plain directory"
+        shift 2
+      fi
+      sub=${1:-}
+      case $sub in log | show | diff | grep | status | blame | rev-parse | ls-files | branch | merge-base | describe) ;; *) deny "git $sub is not read-only" ;; esac
+      for w; do case $w in --output* | -O* | --open-files-in-pager* | --ext-diff) deny "git $w writes a file or runs a command" ;; esac; done
+      [ "$sub" != branch ] || for w; do
+        case $w in
+          branch | -a | -r | -l | -v | -vv | --all | --remotes | --list | --show-current | --contains | --merged | --no-merged | --sort=* | --format=* | --points-at) ;;
+          -*) deny "git branch may only list" ;;
+        esac
+      done ;;
+    cd) ;;
+    mktemp)
+      [ "$role" = reviewer ] || deny "$1 is not read-only"
+      shift
+      for w; do case $w in -d | --directory | -u | --dry-run | -q | --quiet | --suffix=*) ;; *) deny "mktemp takes only -d and --suffix, in the system temporary directory" ;; esac; done ;;
+    sh)
+      shift
+      { [ "$role" = reviewer ] && review_tier "$@"; } || deny "sh runs only scripts/dev/review-tier.sh --pr <n>, for the reviewer" ;;
+    gh)
+      [ "$role" = reviewer ] || deny "gh is not read-only"
+      case "${2:-} ${3:-}" in
+        "pr view" | "pr diff" | "pr checks" | "issue view" | "run view" | "run list") ;;
+        "pr review")
+          comment=
+          for w; do case $w in --approve | --request-changes | -[!-]*a* | -[!-]*r*) deny "post a --comment review only" ;; --comment | -c) comment=1 ;; esac; done
+          [ -n "$comment" ] || deny "post the review with gh pr review <n> --comment" ;;
+        *) deny "gh ${2:-} ${3:-} is not allowed: read the pull request, its issue and CI, and post one comment review" ;;
+      esac ;;
+    *) deny "$1 is not on the read-only list (ls, cat, head, tail, wc, rg, grep, find, sed, awk, jq, git log/show/diff/grep/status/blame)" ;;
+  esac
+}
+
 read_only_bash() {
-  [ "$role" = reviewer ] || ! printf '%s' "$1" | grep -q '\$(\|`' || deny "no command substitution"
-  printf '%s' "$1" | grep -Eq '(^|[^0-9&])>[^&]|>>' && ! printf '%s' "$1" | grep -Eq '^[^>]*(2>/dev/null|>/dev/null|2>&1)[^>]*$' &&
-    deny "no redirection into files"
-  parts=$(split_commands "$1") || deny "write the command without a backtick, a backslash or # outside quotes, a here-document, \$'...' or \${...}"
+  parts=$(words "$1") ||
+    deny "write the command without \$, backticks, backslashes, braces, globs, ~ or # outside single quotes (quote patterns), and without a here-document"
+  us=$(printf '\037')
+  gt=$(printf '\034')
+  lt=$(printf '\035')
   has_cd=
-  ! printf '%s\n' "$parts" | grep -Eq '^[[:space:]]*cd([[:space:]]|$)' || has_cd=1
-  printf '%s\n' "$parts" | while IFS= read -r part; do
-    set -- $part
+  ! printf '%s\n' "$parts" | grep -Eq "^cd($us|\$)" || has_cd=1
+  printf '%s\n' "$parts" | while IFS= read -r line; do
+    IFS=$us
+    # shellcheck disable=SC2086 # split on the unit separator only
+    set -- $line
+    IFS=$blanks
     [ $# -gt 0 ] || continue
-    # why: the flag checks read the words without quotes, so "-i" or --ap''prove counts as the flag it is
-    flat=" $(printf '%s' "$part" | tr -d "\"'") "
-    case $1 in
-      [A-Za-z_]*=*)
-        { [ $# -eq 1 ] && printf '%s' "$1" | grep -Eq '^[a-z_][a-z0-9_]*='; } || deny "only a lowercase variable, assigned on its own: $1" ;;
-      find) case $flat in *" -delete"* | *" -exec"* | *" -execdir"* | *" -ok"*) deny "find may only list" ;; esac ;;
-      ls | cat | head | tail | wc | rg | grep | sort | uniq | cut | tr | awk | jq | file | stat | pwd | echo | printf | diff | realpath | dirname | basename | true) ;;
-      sed) case $flat in *" -i"*) deny "sed -i edits files" ;; esac ;;
-      git)
-        # why: the words are split on blanks, so a quoted directory with a blank in it would move the subcommand
-        case ${3:-} in *[\"\']*) [ "${2:-}" != -C ] || deny "git -C takes a directory without quotes" ;; esac
-        sub=${2:-}
-        [ "$sub" != -C ] || sub=${4:-}
-        case $sub in log | show | diff | grep | status | blame | rev-parse | ls-files | branch | merge-base | describe) ;; *) deny "git $sub is not read-only" ;; esac ;;
-      sh)
-        shift
-        [ "$role" = reviewer ] && review_tier "$@" || deny "sh runs only scripts/dev/review-tier.sh of this repository's worktrees, for the reviewer" ;;
-      cd) ;;
-      mktemp) [ "$role" = reviewer ] || deny "$1 is not read-only" ;;
-      gh)
-        [ "$role" = reviewer ] || deny "gh is not read-only"
-        case "${2:-} ${3:-}" in
-          "pr view" | "pr diff" | "pr checks" | "issue view" | "run view" | "run list") ;;
-          "pr review") case $flat in *" --approve"* | *" -a "* | *" --request-changes"* | *" -r "*) deny "post a --comment review only" ;; *" --comment "* | *" -c "*) ;; *) deny "post the review with gh pr review <n> --comment" ;; esac ;;
-          *) deny "gh ${2:-} ${3:-} is not allowed: read the pull request, its issue and CI, and post one comment review" ;;
-        esac ;;
-      *) deny "$1 is not on the read-only list (ls, cat, head, tail, wc, rg, grep, find, sed, awk, jq, git log/show/diff/grep/status/blame)" ;;
-    esac
+    # take out the redirections: only to /dev/null, between descriptors, or reading a file
+    argv=
+    redirect=
+    for w; do
+      if [ -n "$redirect" ]; then
+        [ "$redirect" = "<" ] || [ "$w" = /dev/null ] || deny "no redirection into files"
+        redirect=
+        continue
+      fi
+      case $w in
+        "$gt" | "1$gt" | "2$gt") redirect='>' ;;
+        "$lt") redirect='<' ;;
+        "$gt/dev/null" | "1$gt/dev/null" | "2$gt/dev/null" | "2$gt&1" | "1$gt&2" | "$gt&2" | "$lt"?*) ;;
+        *"$gt"* | *"$lt"*) deny "no redirection into files" ;;
+        *) argv="$argv$us$w" ;;
+      esac
+    done
+    [ -z "$redirect" ] || deny "a redirection without a target"
+    IFS=$us
+    # shellcheck disable=SC2086
+    set -- ${argv#"$us"}
+    IFS=$blanks
+    [ $# -gt 0 ] || continue
+    check_command "$@"
   done || exit 2
 }
 
