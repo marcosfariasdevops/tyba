@@ -373,7 +373,7 @@ class SyncServiceTest {
     }
 
     @Test fun aStrangersHelloCarriesOnlyTheName() = runBlocking<Unit> {
-        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = "1.2.3"))
+        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = { "1.2.3" }))
         b.sync.start()
         val socket = stranger(b)
         val hello = threads.run { SocketChannel(socket).receive() }
@@ -503,7 +503,7 @@ class SyncServiceTest {
 
     @Test fun aPeersDetailsArriveWithItsConnectionAndStayAfter() = runBlocking<Unit> {
         val a = node("Desktop")
-        val b = node("Phone", host = SyncHost(deviceName = "Phone", description = "Android 16 · Google Pixel 8", appVersion = "0.14.2"))
+        val b = node("Phone", host = SyncHost(deviceName = "Phone", description = "Android 16 · Google Pixel 8", appVersion = { "0.14.2" }))
         b.sync.selection.setSyncs(SyncType.QUEUE, false)
         pair(a, b)
         b.library.db.subscriptions().upsert(Subscription("yt", "s", "From the phone"))

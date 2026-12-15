@@ -36,7 +36,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
+private class RelayNode(name: String, dial: (suspend (String, Int) -> Upstream)? = null) {
     val library: TestGraph = testGraph(clock = { System.currentTimeMillis() })
     val sync = if (dial == null) {
         SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = 100)

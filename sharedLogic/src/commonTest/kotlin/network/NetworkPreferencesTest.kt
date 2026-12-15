@@ -4,7 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +71,22 @@ class NetworkPreferencesTest {
         NetworkPreferences(lib).setProxy(null)
         assertEquals(null, NetworkPreferences(lib).storedProxy())
         assertEquals("", lib.prefs.prefValue(ProxyPasswordPref))
+    }
+
+    @Test fun `the stored proxy applies in a start-up coroutine that requests wait for`() = runBlocking {
+        val lib = testGraph()
+        val proxy = ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050)
+        NetworkPreferences(lib).setProxy(proxy)
+        try {
+            startAppNetwork(lib.tunnelControl, NetworkPreferences(lib))
+            AppNetwork.ensureTunnel()
+            assertEquals(proxy, AppNetwork.settings.proxy)
+        } finally {
+            lib.scope.cancel()
+            AppNetwork.startup = null
+            AppNetwork.tunnelHooks = null
+            AppNetwork.apply(NetworkSettings())
+        }
     }
 
     private val evil = "https://evil.example/dns-query"
