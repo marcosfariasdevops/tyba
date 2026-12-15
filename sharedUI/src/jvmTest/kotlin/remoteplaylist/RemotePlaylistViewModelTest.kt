@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedui.testRemotePlaylistViewModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers

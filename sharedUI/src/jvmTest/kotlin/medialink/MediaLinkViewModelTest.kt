@@ -13,9 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaLinkHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import io.gitlab.marcosfariasdev.tyba.sharedui.testMediaLinkViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel

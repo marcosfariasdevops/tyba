@@ -11,7 +11,7 @@ import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AnimatedSkiaImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
-import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.fixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
