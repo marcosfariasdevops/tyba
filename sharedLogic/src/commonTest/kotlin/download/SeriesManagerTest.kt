@@ -29,6 +29,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -222,6 +223,22 @@ class SeriesManagerTest {
         t.m.readAlong(t.opened(2))
         assertEquals(setOf("c2", "c3", "c4", "c5"), t.dao.list().map { it.itemId }.toSet(), "c1 read and deleted; c2 open, c3 next, c4 pinned, c5 unread")
         assertTrue(t.lib.prefs.prefValue(RemovedDownloadsPref).isEmpty(), "a chapter read on is not a removal")
+    }
+
+    @Test fun aSourceThatFailsOnOneChapterDoesNotEndTheWatch() = runBlocking<Unit> {
+        val threads = TestThreads()
+        val scope = threads.scope()
+        val down = SERIES_BUNDLE.replace("async section(seriesId, sectionId, cursor) {", "async section(seriesId, sectionId, cursor) {\n    if (sectionId === \"down\") throw new Error(\"source down\");")
+        val t = SeriesEnv(down, scope = scope)
+        t.lib.prefs.set(DownloadAheadPref, 1)
+        t.m.start()
+        t.lib.history.recordPageProgress(PlayItem(SRC, "bad", ContentType.COMIC, "Bad", "u", entry = EntryRef("cm", "Comic", "down", 9, 9.0)), 0, 10)
+        threads.use {
+            it.run { delay(300) }
+            t.lib.history.recordPageProgress(chapter(1), 0, 10)
+            it.run { withTimeout(10_000) { t.dao.observe().first { rows -> rows.any { r -> r.itemId == "c2" } } } }
+            scope.cancel()
+        }
     }
 
     @Test fun aChapterOpenedOnThisDeviceStartsReadAlongAndOneFromAnotherDoesNot() = runBlocking<Unit> {

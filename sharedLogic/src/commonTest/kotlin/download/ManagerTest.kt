@@ -33,12 +33,16 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -51,6 +55,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -59,7 +64,7 @@ import kotlin.test.assertTrue
 private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
 private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
 
-private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
+private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, resolve: (suspend (PlayItem) -> Pair<Detail?, Streams>)? = null) {
     var now = 1_000_000L
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
@@ -85,7 +90,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
             }
         },
     )
-    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
+    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, resolve ?: { detail to streams })
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
@@ -93,6 +98,9 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
 
 // why: mirrors the cap the manager keeps; the constant is private to its file
 private const val KEPT = 500
+
+// why: an Error (out of memory, a broken JVM) is not the failure of one download, so a test throws one of its own
+private class Fatal : Error("fatal")
 
 class ManagerTest {
     private val threads = TestThreads()
@@ -171,6 +179,39 @@ class ManagerTest {
         assertEquals(0, t.row("1").attempts)
         assertTrue(t.m.runNext())
         assertEquals(DownloadStatus.DONE, t.row("1").status)
+    }
+
+    @Test fun anExceptionFromTheSourceIsAFailedAttempt() = runTest {
+        val t = Env(resolve = { error("source down") })
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun anErrorFromTheSourceIsNotAFailedAttempt() = runTest {
+        val t = Env(resolve = { throw Fatal() })
+        t.m.download(item("1"))
+        assertFailsWith<Fatal> { t.m.runNext() }
+        val r = t.row("1")
+        assertEquals(DownloadStatus.RUNNING, r.status, "the row is neither failed nor requeued: the Error leaves the runner")
+        assertEquals(0, r.attempts)
+    }
+
+    @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {
+        val reached = CompletableDeferred<Unit>()
+        val t = Env(resolve = {
+            reached.complete(Unit)
+            awaitCancellation()
+        })
+        t.m.download(item("1"))
+        val job = launch { t.m.runNext() }
+        threads.run { withTimeout(10_000) { reached.await() } }
+        job.cancelAndJoin()
+        val r = t.row("1")
+        assertEquals(DownloadStatus.RUNNING, r.status)
+        assertEquals(0, r.attempts)
     }
 
     @Test fun pauseResume() = runTest {
