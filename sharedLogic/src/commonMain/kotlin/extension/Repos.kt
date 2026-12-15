@@ -13,7 +13,6 @@ import io.ktor.http.Url
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -89,13 +88,14 @@ internal class DbExtensionStore(
 }
 
 /**
- * Extension store and WebView session writes, run one at a time in call order on [scope] with [dispatcher]; a failed write is logged and the
- * next one runs.
+ * Extension store and WebView session writes, run one at a time in call order on [scope], the background scope; a failed write is logged and
+ * the next one runs.
  */
-public class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatcher) {
+public class StoreWrites(scope: CoroutineScope) {
     // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-        scope.launch(dispatcher) {
+        // why: on the scope's own dispatcher (IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
+        scope.launch {
             for (write in ch) {
                 try {
                     write()
