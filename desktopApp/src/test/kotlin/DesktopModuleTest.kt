@@ -19,7 +19,7 @@ class DesktopModuleTest {
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }) { null }) + sharedLogicModules + uiModule) }.verify(
-            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
+            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
             // (from the build's ids) and loopback (the literal true). DownloadManager,
             // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.

@@ -6,18 +6,17 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.Base64
 import kotlin.concurrent.thread
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ProxyAuthTest {
-    @AfterTest fun reset() = AppNetwork.apply(NetworkSettings())
+    private val network = AppNetwork(OkHttpNetworkEngine)
 
     private val basic = "Basic " + Base64.getEncoder().encodeToString("ana:s3cret".toByteArray())
 
-    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = network.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** An HTTP proxy that asks for Basic credentials with a 407 and serves "ok" once it gets them; [seen] collects the requests' Proxy-Authorization. */
     private fun httpProxy(seen: MutableList<String?>): ServerSocket {
@@ -46,7 +45,7 @@ class ProxyAuthTest {
     @Test fun `an HTTP proxy gets the login after its 407`() {
         val seen = mutableListOf<String?>()
         val proxy = httpProxy(seen)
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort, "ana", "s3cret")))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort, "ana", "s3cret")))
         assertEquals("ok", get("http://example.invalid/feed"))
         assertEquals(basic, seen.last())
         proxy.close()
@@ -54,9 +53,9 @@ class ProxyAuthTest {
 
     @Test fun `a wrong or missing HTTP login fails closed with a clear error`() {
         val proxy = httpProxy(mutableListOf())
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort, "ana", "wrong")))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort, "ana", "wrong")))
         assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("rejected"))
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort)))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort)))
         assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("needs a username"))
         proxy.close()
     }
@@ -100,7 +99,7 @@ class ProxyAuthTest {
     @Test fun `a SOCKS5 proxy gets the login and the unresolved name`() {
         val connected = mutableListOf<String>()
         val proxy = socksProxy(connected)
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "s3cret")))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "s3cret")))
         assertEquals("ok", get("http://example.invalid/feed"))
         assertEquals(listOf("example.invalid"), connected)
         proxy.close()
@@ -108,7 +107,7 @@ class ProxyAuthTest {
 
     @Test fun `a rejected SOCKS5 login fails closed with a clear error`() {
         val proxy = socksProxy(mutableListOf())
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "nope")))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "nope")))
         assertTrue(assertFailsWith<ProxyAuthException> { get("http://example.invalid/feed") }.message.orEmpty().contains("rejected"))
         proxy.close()
     }

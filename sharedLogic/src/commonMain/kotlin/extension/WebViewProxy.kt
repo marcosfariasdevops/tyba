@@ -1,32 +1,33 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.openLoopbackProxy
 import okio.Closeable
 import okio.IOException
 
 /**
- * Dials [host]:[port] through [AppNetwork] with fail-closed semantics:
+ * Dials [host]:[port] through this network with fail-closed semantics:
  * - Active-but-down WireGuard tunnel throws [io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelDownException].
- * - Active HTTP/SOCKS5 proxy or tunnel routes through [io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp].
+ * - Active HTTP/SOCKS5 proxy or tunnel routes the way [AppNetwork.dialLikeApp] does.
  * - Direct/DoH mode resolves through [publicOnly] over [AppNetwork.lookup] so public domains cannot rebind to LAN/loopback.
  * Waits for the stored settings and the tunnel first, then connects on the caller's thread.
  */
-public suspend fun dialWebViewUpstream(host: String, port: Int): Upstream {
-    AppNetwork.ensureTunnel()
-    return AppNetwork.engine.dial(host, port, publicOnly = true)
+public suspend fun AppNetwork.dialWebViewUpstream(host: String, port: Int): Upstream {
+    ensureTunnel()
+    return engine.dial(host, port, publicOnly = true)
 }
 
 /**
- * Per-session authenticated loopback HTTP proxy enforcing [policy] and routing via [dial] ([AppNetwork]).
+ * Per-session authenticated loopback HTTP proxy, opened by [proxies], enforcing [policy] and routing via [dial].
  * Rejects any disallowed host with `403 Forbidden` before dialing.
  */
 public class WebViewProxy(
     public val policy: WebViewPolicy,
-    dial: suspend (String, Int) -> Upstream = ::dialWebViewUpstream,
+    proxies: LoopbackProxies,
+    dial: suspend (String, Int) -> Upstream,
 ) : Closeable {
-    private val proxy = openLoopbackProxy(
+    private val proxy = proxies.open(
         dial = { host, port ->
             if (!policy.isHostAllowed(host)) throw IOException("blocked host: $host")
             dial(host, port)
@@ -48,4 +49,9 @@ public class WebViewProxy(
     public fun authorization(): String = proxy.authorization()
 
     override fun close(): Unit = proxy.close()
+}
+
+/** Opens the [WebViewProxy] of each WebView session: a loopback proxy from [proxies] that dials through [network] ([dialWebViewUpstream]). */
+public class WebViewProxies(private val network: AppNetwork, private val proxies: LoopbackProxies) {
+    public fun open(policy: WebViewPolicy): WebViewProxy = WebViewProxy(policy, proxies) { host, port -> network.dialWebViewUpstream(host, port) }
 }

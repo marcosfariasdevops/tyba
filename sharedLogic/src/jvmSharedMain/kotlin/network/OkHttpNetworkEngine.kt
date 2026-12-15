@@ -27,12 +27,15 @@ import java.net.URI
 import java.net.UnknownHostException
 import kotlin.io.encoding.Base64
 
-/** [AppNetwork] on OkHttp, with java.net sockets for the proxies that dial like it. Reads [AppNetwork.settings] at each new connection. */
-internal class OkHttpNetworkEngine : NetworkEngine {
+/**
+ * [AppNetwork] on OkHttp, with java.net sockets for the proxies that dial like it. Reads [network]'s settings at each new connection.
+ * Its companion is the [NetworkEngine.Factory] the platform modules bind.
+ */
+public class OkHttpNetworkEngine internal constructor(private val network: AppNetwork) : NetworkEngine {
     @Volatile private var resolver: Dns = Dns.SYSTEM
     private val plain = OkHttpClient()
 
-    private val settings: NetworkSettings get() = AppNetwork.settings
+    private val settings: NetworkSettings get() = network.settings
 
     private val selector = object : ProxySelector() {
         override fun select(uri: URI?): List<Proxy> = listOf(proxy() ?: Proxy.NO_PROXY)
@@ -41,7 +44,8 @@ internal class OkHttpNetworkEngine : NetworkEngine {
         override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: java.io.IOException?) {}
     }
 
-    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login; it answers only for the configured proxy's port, and with nothing for any other asker
+    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login, so the engine built last answers (the app builds one network per process);
+    // it answers only for the configured proxy's port, and with nothing for any other asker
     private val socksLogin = object : Authenticator() {
         override fun getPasswordAuthentication(): PasswordAuthentication? {
             val t = settings.tunnel
@@ -78,30 +82,30 @@ internal class OkHttpNetworkEngine : NetworkEngine {
         val response = try {
             chain.proceed(chain.request())
         } catch (e: IOException) {
-            if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(AppNetwork.authMessage(), e)
+            if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(network.authMessage(), e)
             throw e
         }
         if (response.code == 407 && settings.proxy?.type == ProxyType.HTTP) {
             response.close()
-            throw ProxyAuthException(AppNetwork.authMessage())
+            throw ProxyAuthException(network.authMessage())
         }
         response
     }
 
     // why: OkHttp runs interceptors on its own blocking threads, so each request waits there for the stored settings and the tunnel
-    val client: OkHttpClient = OkHttpClient.Builder()
+    internal val client: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(selector)
         .proxyAuthenticator(proxyAuthenticator)
         .addInterceptor { chain ->
-            runBlocking { AppNetwork.ensureTunnel() }
+            runBlocking { network.ensureTunnel() }
             chain.proceed(chain.request())
         }
         .addInterceptor(
             BlockSwitch(
-                canSwitch = { settings.tunnel?.port != null && AppNetwork.tunnelHooks?.canSwitch() == true },
+                canSwitch = { settings.tunnel?.port != null && network.tunnelHooks?.canSwitch() == true },
                 switch = {
-                    AppNetwork.tunnelHooks?.switchAfterBlock()
-                    AppNetwork.ensureTunnel()
+                    network.tunnelHooks?.switchAfterBlock()
+                    network.ensureTunnel()
                 },
             ),
         )
@@ -113,35 +117,35 @@ internal class OkHttpNetworkEngine : NetworkEngine {
      * For the few requests that must not use the WireGuard tunnel: adding a provider and its first server list (ADR 0009).
      * The proxy and DoH still apply.
      */
-    val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
+    internal val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(outsideSelector)
         .proxyAuthenticator(proxyAuthenticator)
         .addInterceptor { chain ->
-            runBlocking { AppNetwork.awaitStored() }
+            runBlocking { network.awaitStored() }
             chain.proceed(chain.request())
         }
         .addInterceptor(proxyAuthGuard)
         .dns { host -> lookupInet(host) }
         .build()
 
-    fun client(route: Route): OkHttpClient = when (route) {
+    internal fun client(route: Route): OkHttpClient = when (route) {
         Route.APP -> client
         Route.OUTSIDE_TUNNEL -> outsideTunnel
     }
 
     /** The configured proxy as a [Proxy], ignoring the tunnel; null for a direct connection. */
-    fun proxyOutsideTunnel(): Proxy? = settings.proxy?.let {
+    internal fun proxyOutsideTunnel(): Proxy? = settings.proxy?.let {
         Proxy(if (it.type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress(it.host, it.port))
     }
 
     /** The proxy as a [Proxy], its address resolved by the system; null for a direct connection. */
-    fun proxy(): Proxy? = settings.tunnel?.let {
+    internal fun proxy(): Proxy? = settings.tunnel?.let {
         // why: port 1 has no listener, so a caller that skips the interceptor still fails closed
         Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), it.port ?: 1))
     } ?: proxyOutsideTunnel()
 
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
-    fun lookupInet(host: String): List<InetAddress> = when {
+    internal fun lookupInet(host: String): List<InetAddress> = when {
         isIpLiteral(host) -> listOf(InetAddress.getByName(host.removeSurrounding("[", "]")))
         isLocalName(host) -> Dns.SYSTEM.lookup(host)
         else -> resolver.lookup(host)
@@ -170,6 +174,16 @@ internal class OkHttpNetworkEngine : NetworkEngine {
 
     override fun dial(host: String, port: Int, publicOnly: Boolean): Upstream = if (publicOnly) dialPublicOnly(host, port) else dialLikeApp(host, port)
 
+    override fun httpClient(route: Route, publicOnlyDns: Boolean, block: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(OkHttp) {
+        val base = client(route)
+        engine {
+            preconfigured = base
+            // why: the dns reads the network's current resolver on every lookup, so a DoH change still applies
+            if (publicOnlyDns) config { dns(PublicOnlyDns(base.dns)) }
+        }
+        block()
+    }
+
     // why: ADR 0003, a WebView's direct connection resolves through PublicOnlyDns so a public name cannot rebind to the LAN or loopback
     private fun dialPublicOnly(host: String, port: Int): Upstream {
         if (proxy() != null) return dialLikeApp(host, port)
@@ -195,7 +209,7 @@ internal class OkHttpNetworkEngine : NetworkEngine {
                     connect(InetSocketAddress.createUnresolved(host, port), CONNECT_TIMEOUT)
                 } catch (e: IOException) {
                     close()
-                    throw if (e.isProxyAuthFailure()) ProxyAuthException(AppNetwork.authMessage(), e) else e
+                    throw if (e.isProxyAuthFailure()) ProxyAuthException(network.authMessage(), e) else e
                 }
             }
 
@@ -218,7 +232,7 @@ internal class OkHttpNetworkEngine : NetworkEngine {
         val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
         if (status == "407") {
             socket.close()
-            throw ProxyAuthException(AppNetwork.authMessage())
+            throw ProxyAuthException(network.authMessage())
         }
         if (status != "200") {
             socket.close()
@@ -226,25 +240,18 @@ internal class OkHttpNetworkEngine : NetworkEngine {
         }
         return SocketUpstream(socket, input)
     }
+
+    /** Builds the engine of one [AppNetwork]; the platform modules bind it as the [NetworkEngine.Factory] (ADR 0002). */
+    public companion object : NetworkEngine.Factory {
+        override fun create(network: AppNetwork): NetworkEngine = OkHttpNetworkEngine(network)
+    }
 }
 
 private const val CONNECT_TIMEOUT = 10_000
 
-internal actual fun networkEngine(): NetworkEngine = OkHttpNetworkEngine()
+internal val AppNetwork.okHttpEngine: OkHttpNetworkEngine get() = engine as OkHttpNetworkEngine
 
-internal val okHttpEngine: OkHttpNetworkEngine get() = AppNetwork.engine as OkHttpNetworkEngine
-
-/** The OkHttp client of [AppNetwork], or of [relay] when it is set, for a player that takes one (Media3, the desktop's playlist fetch). */
+/** The OkHttp client of this network, or of [relay] when it is set, for a player that takes one (Media3, the desktop's playlist fetch). */
 public fun AppNetwork.okHttp(relay: RelayProxy? = null): OkHttpClient = relay?.let { (it.clients as OkHttpRelayClients).okHttp } ?: okHttpEngine.client
-
-public actual fun appHttpClient(route: Route, publicOnlyDns: Boolean, block: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(OkHttp) {
-    val base = okHttpEngine.client(route)
-    engine {
-        preconfigured = base
-        // why: the dns reads AppNetwork's current resolver on every lookup, so a DoH change still applies
-        if (publicOnlyDns) config { dns(PublicOnlyDns(base.dns)) }
-    }
-    block()
-}
 
 internal actual fun httpsUrlOrNull(text: String): String? = text.toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()

@@ -11,6 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -48,10 +52,13 @@ internal val androidModule: Module = module {
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
-    single<Tunnel> { androidTunnel(androidContext()) }
+    single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+    single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    single<Tunnel> { androidTunnel(androidContext(), get()) }
     single {
         AndroidStart(
             context = androidContext(),
+            appNetwork = get(),
             tunnelControl = get(),
             network = get(),
             device = get(),
@@ -60,7 +67,7 @@ internal val androidModule: Module = module {
             watchTogether = get(),
         )
     }
-    single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
+    single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
     single { TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false) }

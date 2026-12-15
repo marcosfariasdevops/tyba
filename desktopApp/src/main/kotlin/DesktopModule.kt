@@ -15,6 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -47,9 +51,12 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
-    single<Tunnel> { desktopTunnel() }
-    single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
+    single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+    single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    single<Tunnel> { desktopTunnel(get()) }
+    single { ProxyBridge(get(), get()) }
+    single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
-    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered) }
+    single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<ProxyBridge>()::url) }
     single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
 }

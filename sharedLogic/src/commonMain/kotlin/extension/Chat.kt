@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -41,16 +41,17 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(
-    client: () -> HttpClient = {
-        appHttpClient(publicOnlyDns = true) {
+public class KtorChatConnector(client: () -> HttpClient) : ChatConnector {
+    /** The chat sockets on [network]: a public name keeps only its public addresses (ADR 0004). */
+    public constructor(network: AppNetwork) : this({
+        network.httpClient(publicOnlyDns = true) {
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it
             install(WebSockets) { pingIntervalMillis = CHAT_PING_INTERVAL_MILLIS }
         }
-    },
-) : ChatConnector {
+    })
+
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)

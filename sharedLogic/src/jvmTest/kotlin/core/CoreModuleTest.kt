@@ -8,6 +8,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -106,6 +110,8 @@ class CoreModuleTest {
                         single { SyncHost() }
                         single<SyncSockets> { JsseSyncSockets() }
                         single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+                        single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+                        single<LoopbackProxies> { SocketLoopbackProxies(get()) }
                     },
             )
         }.koin

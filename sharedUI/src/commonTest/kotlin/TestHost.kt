@@ -188,7 +188,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     trackerLogin = graph.trackerLogin,
     device = graph.device,
     networkPreferences = graph.networkPreferences,
-    tunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock),
+    tunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock, graph.network.outsideTunnelHttp),
     lockSecrets = graph.lockSecrets,
     trackers = trackers,
     downloads = fixtureOf(graph).downloads,
@@ -298,6 +298,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.prefs }
     single { graph.http }
     single { graph.networkPreferences }
+    single { graph.network }
     single { graph.lockSecrets }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { graph.syncHost }

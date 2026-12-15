@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayClients
 import okio.IOException
 import kotlin.io.encoding.Base64
 
@@ -26,14 +27,17 @@ public interface LoopbackProxy : AutoCloseable {
     override fun close()
 }
 
-/**
- * Opens a [LoopbackProxy] on 127.0.0.1 whose connections [dial] opens; a target [allowHost] refuses gets `403 Forbidden` before any dial
- * (ADR 0003). It listens from the first read of [LoopbackProxy.port].
- */
-public expect fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean = { true }): LoopbackProxy
+/** Opens the app's loopback proxies and the clients that go through one; the platform modules bind it (ADR 0002). */
+public interface LoopbackProxies {
+    /**
+     * Opens a [LoopbackProxy] on 127.0.0.1 whose connections [dial] opens; a target [allowHost] refuses gets `403 Forbidden` before any
+     * dial (ADR 0003). It listens from the first read of [LoopbackProxy.port].
+     */
+    public fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean = { true }): LoopbackProxy
 
-/** [openLoopbackProxy] that allows every host. */
-public fun LoopbackProxy(dial: suspend (String, Int) -> Upstream): LoopbackProxy = openLoopbackProxy(dial)
+    /** The app's clients through [proxy], with its login: the far end resolves the names, so the resolver here is not asked (ADR 0007). */
+    public fun relayClients(proxy: LoopbackProxy): RelayClients
+}
 
 /** The login of one proxy run: [user], a random [password], and the [authorization] it takes. */
 internal class ProxyLogin {
@@ -97,14 +101,4 @@ public fun hostPort(target: String, default: Int): Pair<String, Int> = if (targe
     target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
 } else {
     target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
-}
-
-/**
- * Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver.
- * Waits for the stored settings and the tunnel ([AppNetwork.ensureTunnel]), then connects on the caller's thread.
- */
-public suspend fun dialLikeApp(host: String, port: Int): Upstream {
-    // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
-    AppNetwork.ensureTunnel()
-    return AppNetwork.engine.dial(host, port, publicOnly = false)
 }

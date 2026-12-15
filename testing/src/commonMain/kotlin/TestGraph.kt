@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -23,8 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
@@ -38,7 +35,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModul
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
@@ -123,6 +126,8 @@ public class TestGraph(public val koin: Koin) {
     public val device: DeviceState by lazy { koin.get() }
     public val syncHost: SyncHost by lazy { koin.get() }
     public val syncSockets: SyncSockets by lazy { koin.get() }
+    public val network: AppNetwork by lazy { koin.get() }
+    public val loopbackProxies: LoopbackProxies by lazy { koin.get() }
     public val networkPolicy: NetworkPolicy by lazy { koin.get() }
     public val networkPreferences: NetworkPreferences by lazy { koin.get() }
     public val tunnelControl: TunnelControl by lazy { koin.get() }
@@ -160,17 +165,18 @@ public class TestGraph(public val koin: Koin) {
 }
 
 /**
- * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`), except
- * the directories, which go to the temp dir. The platform's services ([syncSockets], [loopbackRedirects]) are the real ones unless the test
- * passes a fake from :testing.
+ * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`): a
+ * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
+ * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
+ * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other.
  */
 public fun TestGraph(
     db: TybaDatabase,
-    http: HttpClient = appClient(),
-    extensionHttp: HttpFetcher = KtorFetcher(),
+    http: HttpClient? = null,
+    extensionHttp: HttpFetcher? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     clock: () -> Long = { System.currentTimeMillis() },
-    chatConnector: ChatConnector = KtorChatConnector(),
+    chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,
     cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
@@ -183,6 +189,8 @@ public fun TestGraph(
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
+    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    loopbackProxies: LoopbackProxies? = null,
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -203,11 +211,11 @@ public fun TestGraph(
                 startupModule,
                 module {
                     single<TybaDatabase> { db }
-                    single<HttpClient> { http }
-                    single<HttpFetcher> { extensionHttp }
+                    http?.let { h -> single<HttpClient> { h } }
+                    extensionHttp?.let { e -> single<HttpFetcher> { e } }
                     single<CoroutineScope>(BackgroundScope) { scope }
                     single<() -> Long>(Clock) { clock }
-                    single<ChatConnector> { chatConnector }
+                    chatConnector?.let { c -> single<ChatConnector> { c } }
                     single { pacers }
                     single { prefs }
                     single(CacheDir) { cacheDir }
@@ -216,6 +224,9 @@ public fun TestGraph(
                     single { syncHost }
                     single { syncSockets }
                     single { loopbackRedirects }
+                    single { networkEngine }
+                    // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
+                    single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                 },
@@ -239,6 +250,8 @@ public fun testGraph(
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
+    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    loopbackProxies: LoopbackProxies? = null,
 ): TestGraph = TestGraph(
     db,
     http,
@@ -252,4 +265,6 @@ public fun testGraph(
     secretVault = secretVault,
     syncSockets = syncSockets,
     loopbackRedirects = loopbackRedirects,
+    networkEngine = networkEngine,
+    loopbackProxies = loopbackProxies,
 )

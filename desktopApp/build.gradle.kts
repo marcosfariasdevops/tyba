@@ -31,7 +31,7 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
-    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from appHttpClient
+    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
     testImplementation(libs.ktor.client.core)
     testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library

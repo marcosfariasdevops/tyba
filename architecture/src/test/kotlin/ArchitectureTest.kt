@@ -263,10 +263,10 @@ class ArchitectureTest {
 
     // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
     // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
-    // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the two forms it can tell from a declaration:
-    // an expect type and an expect fun that reads the Koin graph through a Scope; an expect fun that builds a service and returns its
-    // interface (networkEngine, openLoopbackProxy) is the factory form, which #1085 turns into a Koin binding before the rule can reject it too
-    @Test fun noExpectTypeAndNoExpectFunReadsTheKoinGraph() {
+    // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the three forms it can tell from a declaration:
+    // an expect type, an expect fun that reads the Koin graph through a Scope, and the factory form, an expect fun that returns a service,
+    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service
+    @Test fun noExpectTypeAndNoExpectFunIsAService() {
         val expectFunctions = project.functions().filter { it.hasExpectModifier }
         assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")
         val types = project.classes(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
@@ -275,6 +275,11 @@ class ArchitectureTest {
         assertNone("declare a platform service as an interface the platform Koin module binds, not an expect type", types)
         val reaching = expectFunctions.filter { f -> (listOfNotNull(f.receiverType?.name) + f.parameters.map { it.type.name }).any { it == "Scope" } }.map { it.where() }
         assertNone("an expect fun that reads the Koin graph is a service: bind it in the platform Koin module instead", reaching)
+        val faked = project.classes(includeNested = true).filter { "/testing/src/" in it.containingFile.path }.flatMap { c -> c.parents().map { it.name.substringBefore('<') } }.toSet()
+        val services = project.interfaces(includeNested = true).map { it.name }.filter { it in faked }.toSet()
+        assertTrue(services.size > 5, "found only ${services.size} interfaces with a fake in :testing: is the testing path right?")
+        val factories = expectFunctions.filter { f -> f.returnType?.name?.substringBefore('<')?.removeSuffix("?") in services }.map { it.where() }
+        assertNone("an expect fun that returns a service the tests fake is a factory: bind the service in the platform Koin module instead", factories)
     }
 
     // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it

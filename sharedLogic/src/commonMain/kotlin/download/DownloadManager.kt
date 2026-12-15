@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
@@ -102,7 +101,7 @@ public class DownloadManager(
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope] in the app. */
     private val scope: CoroutineScope,
     /** No request timeout on purpose: downloads run for minutes. */
-    private val http: HttpClient = appHttpClient(),
+    private val http: HttpClient,
     private val systemLanguage: () -> String = ::deviceLanguage,
     /** Detail + streams for an item; tests replace it. */
     internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { streamRepository.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },

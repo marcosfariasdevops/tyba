@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
@@ -39,9 +38,9 @@ import kotlin.test.assertTrue
 private class RelayNode(name: String, dial: (suspend (String, Int) -> Upstream)? = null) {
     val library: TestGraph = testGraph(clock = { System.currentTimeMillis() })
     val sync = if (dial == null) {
-        SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, platformName = name, port = 0, dialEveryMillis = 100)
+        SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, library.network, library.loopbackProxies, platformName = name, port = 0, dialEveryMillis = 100)
     } else {
-        SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
+        SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, library.network, library.loopbackProxies, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
     }
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
@@ -244,7 +243,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val relay = a.sync.relayProxy(bid)
         assertEquals("Desktop", relay.deviceName)
-        val body = threads.run { AppNetwork.okHttp(relay).newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        val body = threads.run { a.library.network.okHttp(relay).newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
         assertEquals("hi", body)
         assertEquals("feeds.example" to 80, dialed)
         assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
@@ -259,7 +258,7 @@ class TunnelTest {
         a.sync.offers.await { it[bid] }
         val relay = a.sync.relayProxy(bid)
         threads.run {
-            assertFailsWith<java.io.IOException> { AppNetwork.okHttp(relay).newCall(Request.Builder().url("https://media.example/x").build()).execute() }
+            assertFailsWith<java.io.IOException> { a.library.network.okHttp(relay).newCall(Request.Builder().url("https://media.example/x").build()).execute() }
         }
         assertEquals(null, dialed)
     }

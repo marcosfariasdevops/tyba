@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.OkHttpRelayClients
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayClients
 import kotlinx.coroutines.runBlocking
 import okio.IOException
 import java.io.BufferedInputStream
@@ -57,7 +59,12 @@ private class SocketLoopbackProxy(private val dial: suspend (String, Int) -> Ups
     }
 }
 
-public actual fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
+/** The loopback proxies on java.net sockets, and relay clients on [network]'s OkHttp client; the platform modules bind it. */
+public class SocketLoopbackProxies(private val network: AppNetwork) : LoopbackProxies {
+    override fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
+
+    override fun relayClients(proxy: LoopbackProxy): RelayClients = OkHttpRelayClients(network, proxy)
+}
 
 /** The request or response head up to the blank line, read without taking a byte past it; null if the stream ends first. */
 public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {

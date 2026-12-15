@@ -151,6 +151,8 @@ public class RoomExtensionRepository(
     private val cacheDir: Path,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** The loopback proxy of each WebView session. */
+    private val webViewProxies: WebViewProxies,
 ) : ExtensionRepository {
 
     override fun installed(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
@@ -325,6 +327,7 @@ public class RoomExtensionRepository(
             webViewSession = webViewSession,
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = clock,
+            webViewProxies = webViewProxies,
         )
     }
 
@@ -372,7 +375,7 @@ public class RoomExtensionRepository(
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
         val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
-        val snapshot = WebViewProxy(policy).use { proxy ->
+        val snapshot = webViewProxies.open(policy).use { proxy ->
             backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
         }
         if (!snapshot.cancelled) {

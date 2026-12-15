@@ -21,6 +21,8 @@ public class NetworkPreferences(
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
     private val tunnelControl: TunnelControl,
+    /** The network the stored settings apply to. */
+    private val network: AppNetwork,
 ) {
     /** Picks [service]'s default preset. A custom service is picked only with a valid stored URL; see [setCustomDohUrl]. */
     public suspend fun pickDohService(service: DohService) {
@@ -82,7 +84,7 @@ public class NetworkPreferences(
         val tunnel = if (tunnelWanted(prefs.prefValue(TunnelOnPref), prefs.prefValue(TunnelSourcePref), prefs.prefValue(TunnelServersPref), prefs.prefValue(TunnelProviderPref))) TunnelRoute(null) else null
         seedDoh()
         val doh = resolveDoh(prefs.prefValue(DohPref), prefs.prefValue(DohUrlPref), prefs.prefValue(DohTrustedUrlPref), prefs.prefValue(DohActivePref)).use
-        AppNetwork.apply(NetworkSettings(prefs.prefValue(ProxyPref)?.withLogin(prefs.prefValue(ProxyUserPref), prefs.prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
+        network.apply(NetworkSettings(prefs.prefValue(ProxyPref)?.withLogin(prefs.prefValue(ProxyUserPref), prefs.prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
     }
 
     // why: an install that already had a custom resolver keeps it; only what arrives later is held
@@ -124,15 +126,15 @@ public class NetworkPreferences(
                 NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
             },
             tunnel,
-        ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
+        ) { settings, route -> settings.copy(tunnel = route) }.collect(network::apply)
     }
 }
 
 // why: the stored proxy, resolver and tunnel apply in a start-up coroutine that every connection waits for (AppNetwork.awaitStored), so the first request cannot go around them and no thread waits on the database; it is set before the tunnel control starts, so the control's own requests wait too
 
-/** Puts [AppNetwork] on the stored proxy, resolver and tunnel and keeps it there; the platform runs it once per process, before the app's first request. */
-public fun startAppNetwork(tunnelControl: TunnelControl, network: NetworkPreferences) {
-    AppNetwork.tunnelHooks = tunnelControl
-    AppNetwork.startup = network.start()
+/** Puts [network] on the stored proxy, resolver and tunnel and keeps it there; the platform runs it once per process, before the app's first request. */
+public fun startAppNetwork(network: AppNetwork, tunnelControl: TunnelControl, preferences: NetworkPreferences) {
+    network.tunnelHooks = tunnelControl
+    network.startup = preferences.start()
     tunnelControl.start()
 }

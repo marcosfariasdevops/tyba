@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -47,8 +48,8 @@ public val CacheDir: Qualifier = named("cacheDir")
 /** The app's own copies of books opened from this device (docs/reader.md), never a downloads location. The platform module binds it. */
 public val BooksDir: Qualifier = named("booksDir")
 
-/** The app's HTTP client: a non-2xx response throws, and a request gives up after 30 s. */
-public fun appClient(): HttpClient = appHttpClient {
+/** The app's HTTP client on [network]: a non-2xx response throws, and a request gives up after 30 s. */
+public fun appClient(network: AppNetwork): HttpClient = network.httpClient {
     expectSuccess = true
     install(HttpTimeout) { requestTimeoutMillis = 30_000 }
 }
@@ -56,7 +57,7 @@ public fun appClient(): HttpClient = appHttpClient {
 /**
  * The app's infrastructure, the same on every platform (ADR 0002): the database and its DAOs, the HTTP clients, the background scope,
  * the clock, the dispatchers, the settings ([PrefStore]), the platform's [DeviceState] and the [NetworkPolicy] over them, the extensions' pacers,
- * chat connector and store write queue. The platform module binds [AppScope], Room's `RoomDatabase.Builder` over [DatabaseFile], [CacheDir],
+ * chat connector, WebView proxies and store write queue. The platform module binds [AppScope], Room's `RoomDatabase.Builder` over [DatabaseFile], [CacheDir],
  * [BooksDir] and the platform's `SyncHost`.
  */
 // why: a getter, so each graph gets its own module (see repositoryModule)
@@ -96,15 +97,16 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().pendingProgress() }
     single { get<TybaDatabase>().trackerRecords() }
     single { get<TybaDatabase>().sync() }
-    single { appClient() }
-    single<HttpFetcher> { KtorFetcher() }
+    single { appClient(get()) }
+    single<HttpFetcher> { KtorFetcher(get<AppNetwork>()) }
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }
     // why: process-wide, so nothing cancels it; tests that build a graph cancel it themselves
     single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
     single<() -> Long>(Clock) { { System.currentTimeMillis() } }
     single { Pacers() }
-    single<ChatConnector> { KtorChatConnector() }
+    single<ChatConnector> { KtorChatConnector(get<AppNetwork>()) }
+    single { WebViewProxies(get(), get()) }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
     single { StoreWrites(get(BackgroundScope)) }
     single { PrefStore(get(), get(BackgroundScope)) }

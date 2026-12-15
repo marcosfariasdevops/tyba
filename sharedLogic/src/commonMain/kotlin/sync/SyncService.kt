@@ -8,7 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -214,6 +215,10 @@ public class SyncService(
     private val clock: () -> Long,
     /** The platform's TLS sockets, probe and splice. */
     private val sockets: SyncSockets,
+    /** The network a relayed tunnel's target is dialed through. */
+    private val network: AppNetwork,
+    /** Opens the loopback proxy into tunnels through a peer ([relayProxy]). */
+    private val proxies: LoopbackProxies,
     private val discovery: Discovery = syncHost.discovery,
     private val platformName: String = syncHost.deviceName,
     private val port: Int = SYNC_PORT,
@@ -221,7 +226,7 @@ public class SyncService(
     /** How long an accepted connection may take for the handshake and its first frame, before the peer is admitted. */
     private val greetingTimeoutMillis: Int = GREETING_TIMEOUT_MILLIS,
     /** How a tunnel's target is dialed on this device; tests point it at a local server. */
-    private val tunnelDial: suspend (String, Int) -> Upstream = ::dialPublic,
+    private val tunnelDial: suspend (String, Int) -> Upstream = { host, port -> network.dialPublic(host, port) },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
@@ -813,7 +818,7 @@ public class SyncService(
     /** The loopback proxy into tunnels through [deviceId], made once per run. */
     public suspend fun relayProxy(deviceId: String): RelayProxy {
         val name = dao.device(deviceId)?.name ?: deviceId
-        return relayProxies.getOrCreate(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> openTunnel(deviceId, h, p) }) }
+        return relayProxies.getOrCreate(deviceId) { RelayProxy(deviceId, name, proxies) { h, p -> openTunnel(deviceId, h, p) } }
     }
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */

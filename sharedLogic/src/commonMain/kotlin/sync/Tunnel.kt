@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IpAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import okio.IOException
@@ -63,8 +62,8 @@ internal fun relayTarget(host: String, port: Int, lookup: (String) -> List<IpAdd
 }
 
 /** How a relaying device dials a tunnel's target: checked by [relayTarget], then dialed like the app. A device with a proxy set does not relay. */
-internal suspend fun dialPublic(host: String, port: Int): Upstream {
+internal suspend fun AppNetwork.dialPublic(host: String, port: Int): Upstream {
     // why: the target is looked up before the dial, so it waits for the stored resolver like the dial does
-    AppNetwork.awaitStored()
-    return dialLikeApp(relayTarget(host, port, AppNetwork::lookup).hostAddress, port)
+    awaitStored()
+    return dialLikeApp(relayTarget(host, port, ::lookup).hostAddress, port)
 }

@@ -5,19 +5,15 @@ import okhttp3.Request
 import java.io.InputStream
 import java.net.ServerSocket
 import kotlin.concurrent.thread
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class TunnelRouteTest {
-    @AfterTest fun reset() {
-        AppNetwork.apply(NetworkSettings())
-        AppNetwork.tunnelHooks = null
-    }
+    private val network = AppNetwork(OkHttpNetworkEngine)
 
-    private fun get(url: String) = AppNetwork.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+    private fun get(url: String) = network.okHttp().newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
 
     /** A SOCKS5 proxy that needs "tyba"/"pw", expects the target by name and serves "ok"; [connected] collects the names. */
     private fun socksProxy(connected: MutableList<String>): ServerSocket {
@@ -61,7 +57,7 @@ class TunnelRouteTest {
     @Test fun `the tunnel's SOCKS5 port gets the login and the unresolved name`() {
         val connected = mutableListOf<String>()
         val proxy = socksProxy(connected)
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(proxy.localPort, "tyba", "pw")))
+        network.apply(NetworkSettings(tunnel = TunnelRoute(proxy.localPort, "tyba", "pw")))
         assertEquals("ok", get("http://example.invalid/feed"))
         assertEquals(listOf("example.invalid"), connected)
         proxy.close()
@@ -72,7 +68,7 @@ class TunnelRouteTest {
         val viaProxy = mutableListOf<String>()
         val tunnel = socksProxy(viaTunnel)
         val proxy = socksProxy(viaProxy)
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "x"), tunnel = TunnelRoute(tunnel.localPort, "tyba", "pw")))
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", proxy.localPort, "ana", "x"), tunnel = TunnelRoute(tunnel.localPort, "tyba", "pw")))
         assertEquals("ok", get("http://example.invalid/feed"))
         assertEquals(listOf("example.invalid"), viaTunnel)
         assertEquals(emptyList(), viaProxy)
@@ -91,14 +87,14 @@ class TunnelRouteTest {
                 }
             }
         }
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
         assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message.orEmpty().contains("not up"))
         assertEquals(0, connections)
         origin.close()
     }
 
     @Test fun `dialLikeApp fails closed the same way`() {
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { runBlocking { dialLikeApp("example.invalid", 443) } }
+        network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        assertFailsWith<TunnelDownException> { runBlocking { network.dialLikeApp("example.invalid", 443) } }
     }
 }

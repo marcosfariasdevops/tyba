@@ -8,7 +8,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,13 +17,10 @@ class TunnelControlTest {
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     private fun conf(host: String) = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = $host:51820\n"
 
-    @AfterTest fun reset() {
-        AppNetwork.startup = null
-        AppNetwork.apply(NetworkSettings())
-        AppNetwork.tunnelHooks = null
+    private fun lib(tunnel: Tunnel?, startup: Job? = null) = TestGraph(testDatabase(), tunnel = tunnel).also {
+        it.network.startup = startup
+        it.tunnelControl.start()
     }
-
-    private fun lib(tunnel: Tunnel?) = TestGraph(testDatabase(), tunnel = tunnel).also { it.tunnelControl.start() }
 
     private suspend fun TunnelControl.reach(match: (TunnelState) -> Boolean) = withTimeout(10_000) { state.first(match) }
 
@@ -47,8 +43,7 @@ class TunnelControlTest {
     @Test fun `the tunnel starts only once the stored settings apply`() = runBlocking {
         val tunnel = FakeTunnel()
         val startup = Job()
-        AppNetwork.startup = startup
-        val lib = lib(tunnel)
+        val lib = lib(tunnel, startup)
         lib.tunnelControl.importServer("a.conf", conf("a.example"))
         lib.prefs.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Connecting("a") }
