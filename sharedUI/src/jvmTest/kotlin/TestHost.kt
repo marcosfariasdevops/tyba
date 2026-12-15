@@ -119,6 +119,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -234,7 +235,8 @@ internal class TestWindowMode : WindowMode {
  * another thread, such as an extension call on its runtime's dispatcher, resumes through Main when it ends, and would fail a later test
  * with uncaught exceptions once Main is reset.
  */
-internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+// why: bounded, so a coroutine that ignores cancellation fails this test instead of hanging the whole jvmTest run
+internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads)
