@@ -190,13 +190,21 @@ class ManagerTest {
         assertEquals(1, r.attempts)
     }
 
-    @Test fun anErrorFromTheSourceIsNotAFailedAttempt() = runTest {
+    @Test fun anErrorFromTheSourceIsCountedAsAnAttemptSoTheItemEventuallyFails() = runTest {
         val t = Env(resolve = { throw Fatal() })
         t.m.download(item("1"))
+        for ((i, delay) in listOf(30_000L, 60_000L, 120_000L).withIndex()) {
+            assertFailsWith<Fatal> { t.m.runNext() }
+            val r = t.row("1")
+            assertEquals(DownloadStatus.QUEUED, r.status, "the attempt is recorded before the Error leaves, so a relaunch does not replay it at once")
+            assertEquals(i + 1, r.attempts)
+            assertEquals(t.now + delay, r.retryAtMillis)
+            t.now = r.retryAtMillis
+        }
         assertFailsWith<Fatal> { t.m.runNext() }
-        val r = t.row("1")
-        assertEquals(DownloadStatus.RUNNING, r.status, "the row is neither failed nor requeued: the Error leaves the runner")
-        assertEquals(0, r.attempts)
+        assertEquals(DownloadStatus.FAILED, t.row("1").status)
+        assertNotNull(t.row("1").error)
+        assertFalse(t.m.runNext())
     }
 
     @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {

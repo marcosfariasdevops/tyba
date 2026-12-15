@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -20,6 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterVisit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -27,9 +30,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -71,7 +74,36 @@ globalThis.extension = {
   },
   async pages(itemId) { return { images: [{ url: "https://example.org/" + itemId + "/1.png" }] }; } };"""
 
-private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher())) {
+// why: an Error (out of memory, a broken JVM) is not an Exception, so a test throws one of its own
+private class SourceFatal : Error("fatal")
+
+/** [real], except that a chapter of the section "down" throws what [failure] makes, once the call is [called]. */
+private class FailingSource(private val real: SeriesRepository, private val failure: () -> Throwable) : SeriesRepository by real {
+    val called = CompletableDeferred<Unit>()
+
+    private fun check(ref: EntryRef) {
+        if (ref.sectionId == "down") {
+            called.complete(Unit)
+            throw failure()
+        }
+    }
+
+    override suspend fun nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? {
+        check(ref)
+        return real.nextEntry(source, ref, currentId, visit)
+    }
+
+    override suspend fun nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? {
+        check(ref)
+        return real.nextUnreadEntry(source, ref, currentId, visit)
+    }
+}
+
+private class SeriesEnv(
+    bundle: String = SERIES_BUNDLE,
+    scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
+    series: (SeriesRepository) -> SeriesRepository = { it },
+) {
     val keys = Keys()
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
@@ -91,7 +123,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = 
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = downloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = downloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) }, seriesRepository = series(lib.seriesRepository))
     }
 
     val dao get() = lib.db.downloads()
@@ -225,21 +257,25 @@ class SeriesManagerTest {
         assertTrue(t.lib.prefs.prefValue(RemovedDownloadsPref).isEmpty(), "a chapter read on is not a removal")
     }
 
-    @Test fun aSourceThatFailsOnOneChapterDoesNotEndTheWatch() = runBlocking<Unit> {
+    private fun theWatchGoesOnAfter(failure: () -> Throwable) = runBlocking<Unit> {
         val threads = TestThreads()
         val scope = threads.scope()
-        val down = SERIES_BUNDLE.replace("async section(seriesId, sectionId, cursor) {", "async section(seriesId, sectionId, cursor) {\n    if (sectionId === \"down\") throw new Error(\"source down\");")
-        val t = SeriesEnv(down, scope = scope)
+        lateinit var source: FailingSource
+        val t = SeriesEnv(scope = scope) { real -> FailingSource(real, failure).also { source = it } }
         t.lib.prefs.set(DownloadAheadPref, 1)
         t.m.start()
         t.lib.history.recordPageProgress(PlayItem(SRC, "bad", ContentType.COMIC, "Bad", "u", entry = EntryRef("cm", "Comic", "down", 9, 9.0)), 0, 10)
         threads.use {
-            it.run { delay(300) }
+            it.run { withTimeout(10_000) { source.called.await() } }
             t.lib.history.recordPageProgress(chapter(1), 0, 10)
             it.run { withTimeout(10_000) { t.dao.observe().first { rows -> rows.any { r -> r.itemId == "c2" } } } }
             scope.cancel()
         }
     }
+
+    @Test fun anExceptionFromTheSourceOnOneChapterDoesNotEndTheWatch() = theWatchGoesOnAfter { IllegalStateException("source down") }
+
+    @Test fun anErrorOnOneChapterDoesNotEndTheWatchNorTheRunner() = theWatchGoesOnAfter { SourceFatal() }
 
     @Test fun aChapterOpenedOnThisDeviceStartsReadAlongAndOneFromAnotherDoesNot() = runBlocking<Unit> {
         val threads = TestThreads()

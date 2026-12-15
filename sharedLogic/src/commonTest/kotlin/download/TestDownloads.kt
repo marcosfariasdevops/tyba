@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ internal fun downloadManager(
     systemLanguage: () -> String = ::deviceLanguage,
     resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.streams.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     pages: suspend (PlayItem) -> Pages = { library.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
+    seriesRepository: SeriesRepository = library.seriesRepository,
 ): DownloadManager = DownloadManager(
     db = library.db,
     prefs = library.prefs,
@@ -26,7 +28,7 @@ internal fun downloadManager(
     sourceCalls = library.sourceCalls,
     sourceRelay = library.sourceRelay,
     streamRepository = library.streams,
-    seriesRepository = library.seriesRepository,
+    seriesRepository = seriesRepository,
     thisDevice = library.thisDevice,
     workReader = library.workReader,
     clock = library.clock,

@@ -8,9 +8,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
@@ -27,6 +33,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
+
+// why: an Error (out of memory, a broken JVM) is not an Exception, so a test throws one of its own
+private class WriteFatal : Error("fatal")
 
 class ManualTest {
     private val threads = TestThreads()
@@ -88,6 +97,19 @@ class ManualTest {
         val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
         l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
         repeat(40) { i -> l.extensions.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+    }
+
+    @Test fun aStoreWriteThatThrowsAnErrorDoesNotStopTheWritesAfterIt() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
+        val writes = StoreWrites(scope)
+        val ran = CompletableDeferred<Unit>()
+        writes.trySend { throw WriteFatal() }
+        writes.trySend { ran.complete(Unit) }
+        try {
+            withTimeout(10_000) { ran.await() }
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
