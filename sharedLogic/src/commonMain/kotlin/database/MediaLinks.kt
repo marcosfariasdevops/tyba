@@ -40,7 +40,7 @@ public data class MediaLink(
     val avatarKind: SubscriptionKind? = null,
     val avatarRefId: String? = null,
     val createdAtMillis: Long = 0,
-    /** The source this media link plays its copies from (docs/library.md); null follows [SourceOrderPref]. */
+    /** The source this media link plays its copies from (docs/library.md); null follows [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref]. */
     val preferredSource: String? = null,
 ) {
     val avatarKey: MemberKey? get() =

@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
 import kotlinx.coroutines.flow.Flow
 
-/** What a card's [ItemStatus] reads of a history row. */
+/** What a card's [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus] reads of a history row. */
 public data class HistoryStatusRow(val source: String, val itemId: String, val type: ContentType, val positionMillis: Long, val durationMillis: Long?, val finished: Boolean)
 
 /** A channel's newest watch time. */

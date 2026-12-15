@@ -59,7 +59,7 @@ public data class PeerOverview(
 }
 
 /**
- * Everything this device knows about each paired peer (ADR 0007 and docs/sync.md): what is stored ([SyncPeer], [LastSeenPref],
+ * Everything this device knows about each paired peer (ADR 0007 and docs/sync.md): what is stored ([io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer], [LastSeenPref],
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */

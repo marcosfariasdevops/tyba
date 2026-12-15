@@ -42,9 +42,9 @@ public data class Subscription(
     val alwaysArchiveSinceMillis: Long? = null,
     /** The channel's category (most common among its newest items), set once by auto-grouping (AutoCategory.kt); null = not looked at yet, "" = none. */
     val category: String? = null,
-    /** The median gap between the channel's known uploads ([uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
+    /** The median gap between the channel's known uploads ([io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
-    /** Whether this channel's new uploads notify: follow [NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
+    /** Whether this channel's new uploads notify: follow [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
     @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
     /** The channel's description on its source, for group rules (docs/library.md); null = not fetched yet, "" = it has none. */
     val description: String? = null,
@@ -141,7 +141,7 @@ public data class FeedItem(
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
     /** Podcasting 2.0 `podcast:chapters` URL (docs/library.md); RSS items only. */
     val chaptersUrl: String? = null,
-    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscripts]; RSS items only. */
+    /** Podcasting 2.0 `podcast:transcript` entries, encoded by [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeTranscripts]; RSS items only. */
     val transcripts: String? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 public data class SeriesGrouping(
     val source: String,
     val seriesId: String,
-    /** Chapters or episodes per block, in [GroupSizeRange]. */
+    /** Chapters or episodes per block, in [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange]. */
     val blockSize: Int,
     /** The blocks replace the volumes or seasons the source sends (own volumes still win). */
     val overSource: Boolean = false,
