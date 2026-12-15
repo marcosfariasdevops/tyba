@@ -6,13 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.SaveThumbnailVariantsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -26,12 +26,10 @@ internal fun interface ThumbnailFetcher {
 
 /** [ThumbnailFetcher] over the app's [http] client. */
 internal fun httpThumbnailFetcher(http: HttpClient): ThumbnailFetcher = ThumbnailFetcher { url ->
-    try {
+    runCatchingExceptions {
         http.get(url).body<ByteArray>()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-        // why: a missing or unreachable variant image is reported via notice or skipped on background save; CancellationException is rethrown above
+    }.getOrElse { _ ->
+        // why: a missing or unreachable variant image is reported via notice or skipped on background save
         null
     }
 }

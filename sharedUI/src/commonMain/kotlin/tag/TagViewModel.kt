@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -19,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -90,13 +90,13 @@ internal class TagViewModel(
         paging.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                val page = series.tagged(route.source, route.tagId, if (more) paging.value.cursor else null)
-                paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed page is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(error = e.errorText()) }
+                runCatchingExceptions {
+                    val page = series.tagged(route.source, route.tagId, if (more) paging.value.cursor else null)
+                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
+                }.onFailure { e ->
+                    // why: a failed page is shown, never fatal
+                    paging.update { it.copy(error = e.errorText()) }
+                }
             } finally {
                 // why: a first page that failed still leaves the skeleton, for the error and the empty state
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -28,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -243,12 +243,12 @@ internal class PlaylistsViewModel(
         syncError.value = null
         viewModelScope.launch {
             try {
-                playlists.syncPlaylist(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed sync is shown on the page, never fatal; CancellationException is rethrown above
-                syncError.value = e.errorText()
+                runCatchingExceptions {
+                    playlists.syncPlaylist(id)
+                }.onFailure { e ->
+                    // why: a failed sync is shown on the page, never fatal
+                    syncError.value = e.errorText()
+                }
             } finally {
                 syncing.value = false
             }

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -26,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -119,13 +119,13 @@ internal class RemotePlaylistViewModel(
         paging.update { it.copy(saving = true, saveError = null) }
         viewModelScope.launch {
             try {
-                val creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }
-                playlists.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = creator))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed save is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(saveError = e.errorText()) }
+                runCatchingExceptions {
+                    val creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }
+                    playlists.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = creator))
+                }.onFailure { e ->
+                    // why: a failed save is shown, never fatal
+                    paging.update { it.copy(saveError = e.errorText()) }
+                }
             } finally {
                 paging.update { it.copy(saving = false) }
             }
@@ -137,13 +137,13 @@ internal class RemotePlaylistViewModel(
         paging.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
             try {
-                val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
-                paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed page is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(loadError = e.errorText()) }
+                runCatchingExceptions {
+                    val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
+                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
+                }.onFailure { e ->
+                    // why: a failed page is shown, never fatal
+                    paging.update { it.copy(loadError = e.errorText()) }
+                }
             } finally {
                 // why: a first page that failed still leaves the skeleton, for the error and the empty state
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }

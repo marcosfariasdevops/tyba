@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
@@ -123,7 +124,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -181,12 +181,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         r.error = null
         loadError = null
         val previews = repos.mapNotNull { repo ->
-            try {
+            runCatchingExceptions {
                 viewModel.previewRepo(repo.url)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            }.getOrElse { e ->
                 loadError = e.errorText()
                 null
             }
