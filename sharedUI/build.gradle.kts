@@ -44,6 +44,8 @@ kotlin {
             implementation(libs.koin.compose)
             // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
             implementation(libs.lifecycle.viewmodel.compose)
+            // why: #1010, collectAsStateWithLifecycle stops collecting a ViewModel's flow while the screen is in the background
+            implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.savedstate)
             implementation(libs.koin.compose.viewmodel)

@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -26,7 +26,7 @@ class TrayDevices(val devices: List<TrayDevice>, val paused: Boolean)
 /** The paired devices for the tray menu, kept current; null until the first answer. */
 @Composable
 fun trayDevices(sync: SyncService): TrayDevices? {
-    val overview by remember(sync) { sync.overview() }.collectAsState(null)
+    val overview by remember(sync) { sync.overview() }.collectAsStateWithLifecycle(null)
     // why: read only to recompose each minute, so "Last seen 2 h ago" does not go stale between sync events
     val minute = produceState(0) {
         while (true) {

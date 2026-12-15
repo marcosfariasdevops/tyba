@@ -50,7 +50,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +65,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -177,12 +177,12 @@ internal fun rememberCatalogView(session: BrowseViewModel, feedable: List<Browse
         session.catalog.show(feedable)
         onDispose {}
     }
-    val ui = session.uiState.collectAsState().value
+    val ui = session.uiState.collectAsStateWithLifecycle().value
     val pins = ui.pins
     val labelList = ui.labels
     val hidden = ui.hideFeeds
     val labels = remember(labelList) { labelList.associateBy { it.pin } }
-    val state = session.catalog.state.collectAsState().value
+    val state = session.catalog.state.collectAsStateWithLifecycle().value
     return remember(state, feedable, pins, labelList, hidden) {
         if (state == null) {
             CatalogView(provisionalCatalog(feedable, pins, labelList, hidden), session.catalog::shelf, {}, { _, _ -> }, labels, provisional = true)
@@ -433,7 +433,7 @@ internal fun Shelf(
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
     val section = view.state.sectionOf(pin)
-    val feed by remember(view, pin) { view.shelf(pin) }.collectAsState()
+    val feed by remember(view, pin) { view.shelf(pin) }.collectAsStateWithLifecycle()
     val title = (section?.title ?: view.labels[pin]?.title)?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(

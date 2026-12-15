@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +52,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
@@ -143,10 +143,10 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Composable
 internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, width: Dp, bar: SectionBar, viewModel: QueueViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     // why: null until the first query answers, so the first frame is a skeleton and not "the queue is empty"
     val loaded = state.entries
-    val nowPlaying by viewModel.nowPlaying.collectAsState()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)

@@ -20,7 +20,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -132,7 +132,7 @@ internal fun BrowseFrame(
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
     val installed = ui.sources.installed
-    val st by session.search.state.collectAsState()
+    val st by session.search.state.collectAsStateWithLifecycle()
     val subscribe = rememberSubscribe(ui, events.subscribe)
     val shell = LocalShell.current
     val ss = rememberSearchSources(ui.sources, ui.keys)
@@ -188,7 +188,7 @@ internal fun BrowseFrame(
 /** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. A card's tap goes to [onPlay]. */
 @Composable
 internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
-    val state by session.uiState.collectAsState()
+    val state by session.uiState.collectAsStateWithLifecycle()
     val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }

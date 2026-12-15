@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.shell
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SystemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seedScheme
 
@@ -24,7 +24,7 @@ internal fun portalTheme(p: PortalAppearance): SystemTheme {
 @Composable
 internal actual fun systemTheme(): SystemTheme {
     // why: the flow is remembered once so only one gdbus monitor runs
-    val p by remember { portalAppearance() }.collectAsState(PortalAppearance())
+    val p by remember { portalAppearance() }.collectAsStateWithLifecycle(PortalAppearance())
     return remember(p) { portalTheme(p) }
 }
 

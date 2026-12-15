@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePages
@@ -164,7 +164,7 @@ private fun NotificationRows(model: SettingsModel) {
     val on = rememberPref(model.prefs, NewUploadsPref)
     val minimizes = rememberPref(model.prefs, CloseMinimizesPref)
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
-    val frequent by remember { model.hasFrequentChannels() }.collectAsState(true)
+    val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
     SwitchRow(Setting.notifyUploads, model.prefs)
     if (!on.value) return
     ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
@@ -223,7 +223,7 @@ private fun AutoloadRows(model: SettingsModel) {
 
 @Composable
 private fun SmartRows(model: SettingsModel) {
-    val updates by model.updates.collectAsState()
+    val updates by model.updates.collectAsStateWithLifecycle()
     Box(Modifier.testTag("updates-refresh")) {
         ActionRow(
             Setting.updatesRefreshNow,
@@ -253,7 +253,7 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
 private fun SourceCards(model: SettingsModel) {
-    val overview by remember { model.updateOverview() }.collectAsState(emptyList())
+    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(emptyList())
     val installed = rememberInstalledExtensions(model).orEmpty()
     val icons = rememberInstalledIcons(model)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists

@@ -14,7 +14,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -59,7 +59,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Failed subscriptions (docs/ui.md): the channels whose last refresh failed, each retried or unsubscribed from. Its state is [viewModel]'s. */
 @Composable
 internal fun FailedSubscriptionsScreen(onBack: () -> Unit, viewModel: FailedSubscriptionsViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     FailedSubscriptionsContent(state, onBack, { sub ->

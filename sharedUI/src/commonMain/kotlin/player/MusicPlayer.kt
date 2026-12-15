@@ -61,7 +61,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
@@ -148,7 +148,7 @@ private const val SHEET_DRAG_THRESHOLD = 40f
 
 @Composable
 internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, queue: PlayerQueue, onCollapse: () -> Unit) {
-    val c = player.controller.controls.collectAsState().value ?: controlState(n, es)
+    val c = player.controller.controls.collectAsStateWithLifecycle().value ?: controlState(n, es)
     // why: the player fills the window, so the window class is its own width: the queue sits beside it from expanded, the About card and volume slider join from large
     val window = LocalShell.current.window
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -239,7 +239,7 @@ private fun Progress(es: EngineState, n: NowPlaying, controller: PlayerControlle
 
 @Composable
 private fun Transport(es: EngineState, c: ControlState, controller: PlayerController, large: Boolean) {
-    val options = controller.options.collectAsState().value.orEmpty()
+    val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
     val loopRow = options.filterIsInstance<OptionRow.Toggle>().firstOrNull { it.id == OptionId.LOOP }
     val speedRow = options.filterIsInstance<OptionRow.Menu>().firstOrNull { it.id == OptionId.SPEED }
     var speedMenu by remember { mutableStateOf(false) }

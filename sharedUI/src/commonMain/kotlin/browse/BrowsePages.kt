@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
@@ -113,7 +113,7 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 /** A source's page: a search field that asks only this source, its header, then the pinned sections as shelves and the rest as chips. */
 @Composable
 internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
-    val ui by session.uiState.collectAsState()
+    val ui by session.uiState.collectAsStateWithLifecycle()
     val browse = ui.sources.browseSources.orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
     val view = rememberCatalogView(session, browse.feedable())
@@ -153,14 +153,14 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
 /** A section's page: its feed as a paged grid, with a pin action in the bar. */
 @Composable
 internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
-    val ui by session.uiState.collectAsState()
+    val ui by session.uiState.collectAsStateWithLifecycle()
     val browse = ui.sources.browseSources.orEmpty()
     val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
     val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
-    val st by feed.state.collectAsState()
-    val end by feed.end.collectAsState()
-    val more by feed.more.collectAsState()
+    val st by feed.state.collectAsStateWithLifecycle()
+    val end by feed.end.collectAsStateWithLifecycle()
+    val more by feed.more.collectAsStateWithLifecycle()
     val subscribe = rememberSubscribe(ui, session::subscribe)
     val shell = LocalShell.current
     val pin = ShelfPin(route.source, route.section)
@@ -212,7 +212,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 /** "See all N": every result of a search in one source, paged. */
 @Composable
 internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
-    val ui by session.uiState.collectAsState()
+    val ui by session.uiState.collectAsStateWithLifecycle()
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {
@@ -226,9 +226,9 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
         }
         onDispose {}
     }
-    val st by search.state.collectAsState()
-    val end by search.end.collectAsState()
-    val more by search.more.collectAsState()
+    val st by search.state.collectAsStateWithLifecycle()
+    val end by search.end.collectAsStateWithLifecycle()
+    val more by search.more.collectAsStateWithLifecycle()
     val subscribe = rememberSubscribe(ui, session::subscribe)
     val shell = LocalShell.current
     val texts = LocalExtensionTexts.current

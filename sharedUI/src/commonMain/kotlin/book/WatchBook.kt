@@ -7,7 +7,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
@@ -115,7 +115,7 @@ internal class WatchBook(
 @Composable
 internal fun rememberWatchBook(control: SessionControl?, item: PlayItem): WatchBook? {
     val session = control ?: return null
-    val state by session.state.collectAsState()
+    val state by session.state.collectAsStateWithLifecycle()
     if (!state.isBook(item.source, item.itemId)) return null
     return key(session, item.source, item.itemId) {
         val scope = rememberCoroutineScope()
@@ -127,7 +127,7 @@ internal fun rememberWatchBook(control: SessionControl?, item: PlayItem): WatchB
 
 @Composable
 internal fun WatchBookReadiness(watch: WatchBook, readiness: Readiness) {
-    val state by watch.control.state.collectAsState()
+    val state by watch.control.state.collectAsStateWithLifecycle()
     val reported = state?.participants?.firstOrNull { it.id == watch.control.selfId }?.readiness
     LaunchedEffect(watch, reported, readiness) {
         if (reported != readiness && watch.matches(watch.control.state.value)) watch.control.ready(readiness)
