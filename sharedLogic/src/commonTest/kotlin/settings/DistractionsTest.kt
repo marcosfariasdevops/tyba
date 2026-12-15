@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

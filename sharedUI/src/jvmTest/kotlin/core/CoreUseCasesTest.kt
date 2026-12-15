@@ -5,12 +5,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

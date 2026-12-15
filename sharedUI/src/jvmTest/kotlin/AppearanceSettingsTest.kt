@@ -27,7 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode

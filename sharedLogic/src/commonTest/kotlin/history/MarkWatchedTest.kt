@@ -4,9 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

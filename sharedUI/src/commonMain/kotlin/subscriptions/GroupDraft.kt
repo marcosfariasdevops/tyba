@@ -13,12 +13,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.withRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle

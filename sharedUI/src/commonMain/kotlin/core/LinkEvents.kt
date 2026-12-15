@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Stable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolution
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
 
 /**
  * What a tappable link in text does (ADR 0003, docs/ui.md), handed down from its destination's ViewModel: [resolve] a link or [resolveHandle] an

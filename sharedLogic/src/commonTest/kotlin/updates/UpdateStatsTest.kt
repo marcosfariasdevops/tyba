@@ -9,10 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.nextCheckAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph

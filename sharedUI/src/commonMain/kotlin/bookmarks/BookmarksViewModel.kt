@@ -10,10 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

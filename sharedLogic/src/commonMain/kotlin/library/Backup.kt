@@ -36,10 +36,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.derivedPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.newRowId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format

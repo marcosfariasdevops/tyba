@@ -49,6 +49,7 @@ import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AUTO_BACKUP_KEEP_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
@@ -57,7 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult

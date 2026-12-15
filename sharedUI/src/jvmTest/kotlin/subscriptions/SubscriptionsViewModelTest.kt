@@ -10,8 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFailedSubscriptionsViewModel

@@ -21,11 +21,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WeeklySlot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UNWATCHED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadCadence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WeeklySlot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop

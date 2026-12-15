@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
@@ -34,9 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -61,6 +59,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository

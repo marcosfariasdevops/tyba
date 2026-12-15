@@ -3,10 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_PAGE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedPager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newestFirst
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.newestFirst
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map

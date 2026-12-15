@@ -2,12 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.homeScope
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.pickedType
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.provisionalCatalog

@@ -1,4 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FEED_PAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 
 /** A list of stored rows the content gate applies to (docs/library.md). */
 public sealed interface StoredList {

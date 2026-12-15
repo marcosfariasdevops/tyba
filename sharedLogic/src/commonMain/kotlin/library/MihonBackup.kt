@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.ExperimentalSerializationApi

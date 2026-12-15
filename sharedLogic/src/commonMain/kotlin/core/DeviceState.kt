@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**

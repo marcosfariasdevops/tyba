@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
@@ -27,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Fetched
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
@@ -37,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUGGEST_ITEMS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
@@ -49,9 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.suggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.withCachedSeriesRating

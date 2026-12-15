@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 

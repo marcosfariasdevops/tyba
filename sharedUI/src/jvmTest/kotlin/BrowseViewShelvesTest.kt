@@ -16,12 +16,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.CatalogView
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SourcePageBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.TypeHome

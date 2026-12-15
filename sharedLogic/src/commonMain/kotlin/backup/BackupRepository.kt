@@ -24,7 +24,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
@@ -71,12 +74,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.displayTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encryptBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opmlKeyOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFreeTube
@@ -84,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseTakeout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScore

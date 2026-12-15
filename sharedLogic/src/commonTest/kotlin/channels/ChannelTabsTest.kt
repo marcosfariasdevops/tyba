@@ -11,8 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope

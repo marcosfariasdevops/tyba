@@ -7,9 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

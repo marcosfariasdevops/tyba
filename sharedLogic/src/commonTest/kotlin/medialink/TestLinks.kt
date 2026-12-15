@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultDispatcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LINK_RESOLVE_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LINK_RESOLVE_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
 /** A link resolver over [graph]'s parts, as `repositoryModule` builds one, with its own [limitMillis]. */
