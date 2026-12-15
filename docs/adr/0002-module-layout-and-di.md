@@ -13,7 +13,7 @@ AGP 9 no longer lets the KMP plugin share a module with `com.android.application
 - `sharedLogic` and `sharedUI` group code by feature, one package per feature (`history/`, `feed/`, `subscriptions/`) with its models, DAO, repository, Koin module, ViewModel and screens, and shared code in `core/`; a file moves in the pull request that touches its feature.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
-- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, one in `sharedUI`, a platform module per app. Classes take their dependencies as constructor parameters; no facade (the former `Library`) hands out the graph. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
+- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, `uiModule` in `sharedUI` (including each feature's module), a platform module per app. Classes take their dependencies as constructor parameters; no facade (the former `Library`) hands out the graph. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
 - Destinations keep state in a multiplatform `ViewModel` with a `SavedStateHandle`.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
@@ -21,7 +21,7 @@ Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 ## Alternatives
 - **Mirror the full package path in directories:** a mechanical move for no compile-time or runtime difference.
 - **Gradle feature modules:** not taken for now: every domain shares one Room `TybaDatabase`, so the gain is build time against a large move. Revisit once the packages are clean.
-- **A hand-built graph:** it grew with each platform object and ran through `App`'s parameters; ViewModels would need hand-written factories.
+- **A hand-built graph:** it ran through `App`'s parameters; ViewModels would need hand-written factories.
 - **Hilt or Koin Annotations:** compile-time checks, but Hilt is Android-only and both need annotation processing.
 
 ## Consequences
